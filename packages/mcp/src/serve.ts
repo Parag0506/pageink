@@ -1,6 +1,7 @@
 /** Serving MCP on stdio over one browser link, and stopping cleanly. */
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import type { ChromiumLink } from './browser';
+import { LOCAL_ONLY, type Policy } from './policy';
 import { createServer } from './server';
 import { Session } from './tools';
 import { VERSION } from './version';
@@ -10,8 +11,12 @@ import { VERSION } from './version';
  * removed on SIGINT, SIGTERM, SIGHUP, and when stdin ends or closes. If the process exits any
  * other way, the profile is still removed on exit, and a crash leaves it for the next start.
  */
-export async function serve(link: ChromiumLink, logLine: (line: string) => void): Promise<void> {
-  const server = createServer(new Session(link));
+export async function serve(
+  link: ChromiumLink,
+  logLine: (line: string) => void,
+  policy: Policy = LOCAL_ONLY,
+): Promise<void> {
+  const server = createServer(new Session(link, { policy }));
   const transport = new StdioServerTransport();
 
   let stopping = false;

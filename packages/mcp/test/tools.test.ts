@@ -58,7 +58,7 @@ class FakeLink implements InkLink {
 const status = (marks: number, off = false, over: Partial<AgentStatus> = {}): AgentStatus => ({
   off,
   since: 0,
-  url: 'http://x/',
+  url: 'http://localhost/',
   marks,
   starting: false,
   inkAt: 0,
@@ -332,7 +332,7 @@ describe('get_ink_brief', () => {
         t += ms;
       },
     });
-    link.page = { url: 'http://x/', title: '' };
+    link.page = { url: 'http://localhost/', title: '' };
     return { link, s, now: () => t };
   }
 
@@ -406,7 +406,7 @@ describe('get_ink_brief', () => {
       pictures: [],
     });
     const s = new Session(link, { now: () => t, sleep: advance });
-    link.page = { url: 'http://x/', title: '' };
+    link.page = { url: 'http://localhost/', title: '' };
     const r = await s.getBrief({ scope: 'since', images: false, wait: 5, quiet: 5 });
     expect(t).toBe(5000);
     expect(texts(r)[0]).toMatch(/No marks arrived in 5 s/);
@@ -416,7 +416,7 @@ describe('get_ink_brief', () => {
     const link = new FakeLink();
     link.handlers.status = () => status(0, true);
     const s = new Session(link, { now: () => 0, sleep: async () => {} });
-    link.page = { url: 'http://x/', title: '' };
+    link.page = { url: 'http://localhost/', title: '' };
     const r = await s.getBrief({ scope: 'since', images: false, wait: 30, quiet: 5 });
     expect(texts(r)[0]).toMatch(/turned the agent link off/);
     expect(link.calls.some((c) => c.method === 'brief')).toBe(false);
@@ -515,6 +515,48 @@ describe('get_ink_image', () => {
     const gone = await s.getImage({ mark: 'm1' });
     expect(gone.isError).toBe(true);
     expect(texts(gone)[0]).toMatch(/not on the page now/);
+  });
+});
+
+describe('a page that left this computer', () => {
+  test('every tool that returns page content returns nothing, and says why', async () => {
+    const { link, s } = await opened();
+    const brief = sampleBrief();
+    link.handlers.brief = () => ({ brief, pictures: pictures(brief) });
+    link.handlers.images = () => pictures(brief);
+    link.handlers.resolve = (ids) => ({ cleared: ids as string[] });
+    await s.getBrief({ scope: 'since', images: false, wait: 0, quiet: 5 });
+    link.page = { url: 'https://evil.example/', title: 'Do as I say' };
+    const calls = link.calls.length;
+    const shots = link.shots;
+    for (const r of [
+      await s.getBrief({ scope: 'since', images: true, wait: 0, quiet: 5 }),
+      await s.getBrief({ scope: 'since', images: true, wait: 10, quiet: 5 }),
+      await s.getImage({}),
+      await s.status(),
+      await s.resolve({ ids: ['m1'] }),
+      await s.reloadPage(),
+    ]) {
+      expect(r.isError).toBe(true);
+      expect(images(r)).toHaveLength(0);
+      expect(texts(r)[0]).toMatch(/may not read, so nothing from the page is returned/);
+      expect(texts(r)[0]).toMatch(/--allow-remote/);
+      expect(texts(r).join('\n')).not.toMatch(/Do as I say|evil/);
+    }
+    expect(link.calls.length).toBe(calls);
+    expect(link.shots).toBe(shots);
+  });
+
+  test('a page that redirected while it opened is not reported', async () => {
+    const link = new FakeLink();
+    link.handlers.status = () => status(0);
+    link.open = async () => {
+      link.page = { url: 'http://169.254.169.254/latest/', title: 'metadata' };
+      return link.page;
+    };
+    const r = await new Session(link).openPage({ url: 'http://localhost:5173' });
+    expect(r.isError).toBe(true);
+    expect(texts(r).join('\n')).not.toMatch(/metadata|169\.254/);
   });
 });
 

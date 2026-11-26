@@ -3,10 +3,10 @@
  * and the handlers check the few rules a schema cannot say. Objects are strict: an unknown
  * field is an error, not something quietly ignored.
  */
-import { isAbsolute } from 'node:path';
-import { pathToFileURL } from 'node:url';
+
 import { NEAR_MS } from 'pageink-core/brief';
 import * as z from 'zod';
+import { FILES_REFUSED, LOCAL_ONLY, type Policy, pageAllowed } from './policy';
 
 /** Schemes open_page accepts. Everything else (javascript:, data:, chrome:, about:, ...) is refused. */
 export const SCHEMES = ['http:', 'https:', 'file:'] as const;
@@ -34,17 +34,20 @@ export type UrlCheck = { ok: true; url: string } | { ok: false; why: string };
 
 /**
  * Turn what the agent passed into an address to open, or say why not. A bare host such as
- * "localhost:5173" gets http://, and an absolute file path becomes a file: address.
+ * "localhost:5173" gets http://. A file path is refused: a local file is opened only as a file:
+ * address inside a folder the person allowed. The address must pass `policy` (pageAllowed).
  */
-export function checkUrl(given: string): UrlCheck {
+export function checkUrl(given: string, policy: Policy = LOCAL_ONLY): UrlCheck {
   const raw = given.trim();
   if (!raw) return { ok: false, why: 'The address is empty.' };
   if (raw.length > MAX_URL) return { ok: false, why: `The address is longer than ${MAX_URL} characters.` };
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses.
   if (/[\u0000-\u001f\u007f]/.test(raw)) return { ok: false, why: 'The address holds control characters.' };
+  if (/^([/\\~]|[a-z]:[/\\])/i.test(raw)) {
+    return { ok: false, why: `A file path is not an address. ${FILES_REFUSED}` };
+  }
   let text = raw;
-  if (isAbsolute(raw) && !raw.startsWith('//')) text = pathToFileURL(raw).href;
-  else if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) || /^[\w.-]+:\d+(\/|$)/.test(raw)) text = `http://${raw}`;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) || /^[\w.-]+:\d+(\/|$)/.test(raw)) text = `http://${raw}`;
   let url: URL;
   try {
     url = new URL(text);
@@ -58,6 +61,8 @@ export function checkUrl(given: string): UrlCheck {
   if (url.username || url.password) {
     return { ok: false, why: 'Addresses with a user name or password in them are not opened.' };
   }
+  const allowed = pageAllowed(url.href, policy);
+  if (!allowed.ok) return { ok: false, why: allowed.why };
   return { ok: true, url: url.href };
 }
 
@@ -72,8 +77,8 @@ export const openPageInput = z.strictObject({
     .min(1)
     .max(MAX_URL)
     .describe(
-      'The address to open: http://localhost:5173, http://127.0.0.1:8080/page.html, a file: address, ' +
-        'or any http or https address the person asked for.',
+      'The address to open, on this computer: http://localhost:5173 or http://127.0.0.1:8080/page.html. ' +
+        'Other hosts and file: addresses only when the person allowed them when they set up pageink-mcp.',
     ),
 });
 

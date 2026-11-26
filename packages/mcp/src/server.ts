@@ -49,7 +49,9 @@ export function createServer(session: Session): McpServer {
       description:
         `Open an address in the ${NAME} browser window, where the person draws on the page. The window ` +
         'starts on the first call, with its own profile, separate from the person’s everyday browser. ' +
-        'Accepts http and https addresses (such as http://localhost:5173) and file: addresses. ' +
+        'Accepts http and https addresses on this computer (such as http://localhost:5173), other ' +
+        'hosts only when the person allowed them, and file: addresses only inside folders the person ' +
+        'allowed. ' +
         'It opens only what you ask for and never navigates by itself. ' +
         DATA,
       inputSchema: openPageInput,

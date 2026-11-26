@@ -4,7 +4,7 @@
  * says what to do next, never a stack.
  */
 import type { AgentBrief, AgentOff, AgentPicture, AgentStatus, InkBrief, InkMark } from 'pageink-core/brief';
-import { BRIEF_FORMAT, cleanText } from 'pageink-core/brief';
+import { BRIEF_FORMAT, cleanText, cutSentence, fitBrief } from 'pageink-core/brief';
 import { inkBrief } from './brief-schema';
 import {
   checkImageInput,
@@ -17,6 +17,7 @@ import {
 import { type Clip, type InkLink, LinkError } from './link';
 import { MarkMap } from './marks';
 import { CROP_MAX, MAX_CROPS, MAX_IMAGE_B64, MAX_PAGE_CROPS, PAGE_CROP_PAD, pngSize, VIEW_MAX } from './png';
+import { LOCAL_ONLY, type Policy, pageAllowed } from './policy';
 
 export type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: 'image/png' };
 export interface ToolResult {
@@ -38,7 +39,7 @@ export const LIMITS = {
 /** Longest page address a tool result quotes. */
 export const URL_SHOWN = 300;
 
-/** Longest brief JSON sent as is. Above it, mark paths are left out (the pictures show the ink). */
+/** Longest brief JSON sent. A longer brief is cut in the order of CUT_STEPS, and the text says so. */
 export const MAX_BRIEF_TEXT = 45_000;
 
 const DATA_NOTE =
@@ -62,6 +63,8 @@ export interface SessionOptions {
   /** Clock for waits, in ms. Tests drive it. */
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** Which addresses may be opened and read. Default: pages on this computer only. */
+  policy?: Policy;
 }
 
 /** One server's state: the link to the browser and the marks of the last brief. */
@@ -71,6 +74,7 @@ export class Session {
   private fresh = false;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
+  readonly policy: Policy;
 
   constructor(
     readonly link: InkLink,
@@ -78,13 +82,33 @@ export class Session {
   ) {
     this.now = opts.now ?? Date.now;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.policy = opts.policy ?? LOCAL_ONLY;
+  }
+
+  /**
+   * A result that returns nothing from the page, when the tab's address now is not one the
+   * server may read: a page that navigated by itself to another host or to a local file.
+   * Null when the address is allowed, or when no page is open.
+   */
+  private refused(): ToolResult | null {
+    const page = this.link.current();
+    if (!page) return null;
+    const allowed = pageAllowed(page.url, this.policy);
+    if (allowed.ok) return null;
+    return fail(
+      `The tab now shows an address pageink-mcp may not read, so nothing from the page is returned. ${allowed.why} ` +
+        'Call open_page with an allowed address.',
+    );
   }
 
   async openPage(input: OpenPageInput): Promise<ToolResult> {
-    const checked = checkUrl(input.url);
+    const checked = checkUrl(input.url, this.policy);
     if (!checked.ok) return fail(checked.why);
     return this.guard(async () => {
       const info = await this.link.open(checked.url);
+      // The page may have gone elsewhere as it loaded, such as by a redirect.
+      const no = this.refused();
+      if (no) return no;
       // Each session starts the link fresh, so a brief holds only marks made for this agent.
       if (!this.fresh) {
         try {
@@ -102,18 +126,23 @@ export class Session {
   async reloadPage(): Promise<ToolResult> {
     return this.guard(async () => {
       if (!this.link.current()) return fail('No page is open. Call open_page first.');
+      const before = this.refused();
+      if (before) return before;
       const info = await this.link.reload();
-      return this.pageReport('Reloaded', info.url, info.title);
+      return this.refused() ?? this.pageReport('Reloaded', info.url, info.title);
     });
   }
 
   async getBrief(input: GetBriefInput): Promise<ToolResult> {
     return this.guard(async () => {
       if (!this.link.current()) return fail('No page is open. Call open_page first.');
+      const first = this.refused();
+      if (first) return first;
       const notes: string[] = [];
       if (input.wait > 0) {
         const waited = await this.waitForInk(input.wait * 1000, input.quiet * 1000);
         if (waited.kind === 'off') return { content: [text(OFF_TEXT)] };
+        if (waited.kind === 'refused') return waited.result;
         if (waited.kind === 'none') notes.push(`No marks arrived in ${input.wait} s.`);
         else if (waited.kind === 'quiet') {
           notes.push(
@@ -134,6 +163,9 @@ export class Session {
         { scope: input.scope, images: input.images, ...(shot ? { shot } : {}) },
         LIMITS.brief,
       );
+      // Checked again: the page may have navigated while the brief was made.
+      const after = this.refused();
+      if (after) return after;
       if (isOff(got)) return { content: [text(OFF_TEXT)] };
       const brief = got?.brief;
       if (!brief || brief.format !== BRIEF_FORMAT || !Array.isArray(brief.marks)) {
@@ -142,7 +174,7 @@ export class Session {
       this.marks.set(brief.marks);
       const pictures = input.images ? got.pictures : [];
       const crops = input.images ? await this.offScreenCrops(brief) : [];
-      return this.briefResult(brief, pictures, crops, notes);
+      return this.refused() ?? this.briefResult(brief, pictures, crops, notes);
     });
   }
 
@@ -159,6 +191,8 @@ export class Session {
         note = this.marks.note(input.mark);
         if (note === undefined) return fail(this.unknownMarks([input.mark]));
       }
+      const before = this.refused();
+      if (before) return before;
       const shot = await this.link.shot();
       const got = await this.link.agent<AgentPicture[] | AgentOff>(
         'images',
@@ -174,6 +208,8 @@ export class Session {
             : 'The page made no picture.',
         );
       }
+      const after = this.refused();
+      if (after) return after;
       const content: Content[] = [text(DATA_NOTE)];
       for (const p of got) await this.addPicture(content, p);
       return { content };
@@ -184,6 +220,8 @@ export class Session {
     return this.guard(async () => {
       if (!this.link.current()) return fail('No page is open. Call open_page first.');
       if (this.marks.empty) return fail('There is no brief yet. Call get_ink_brief first.');
+      const no = this.refused();
+      if (no) return no;
       const { notes, unknown } = this.marks.notesFor(input.ids);
       if (notes.length === 0) return fail(this.unknownMarks(unknown));
       // Note ids. The page clears only notes a brief of its link returned on this page, before a
@@ -213,6 +251,8 @@ export class Session {
       if (!this.link.running() || !page) {
         return { content: [text('No browser window is open. Call open_page to open one.')] };
       }
+      const no = this.refused();
+      if (no) return no;
       const s = await this.link.agent<AgentStatus>('status', undefined, LIMITS.status);
       const lines = [
         'A browser window is open.',
@@ -238,6 +278,8 @@ export class Session {
     let lastInk = -1;
     let changedAt = this.now();
     for (;;) {
+      const no = this.refused();
+      if (no) return { kind: 'refused', result: no };
       const s = await this.link.agent<AgentStatus>('status', undefined, LIMITS.status);
       if (s.off) return { kind: 'off' };
       const t = this.now();
@@ -307,13 +349,17 @@ export class Session {
           `${first?.path.join('.') || 'the top'}: ${first?.message ?? 'unknown'}.`,
       );
     }
-    content.push(text(head.join('\n')));
-    let json = JSON.stringify(brief);
-    if (json.length > MAX_BRIEF_TEXT) {
-      json = JSON.stringify({ ...brief, marks: brief.marks.map((m) => ({ ...m, path: [] })) });
-      content.push(text('The brief is long, so mark paths are left out. The pictures show the ink.'));
+    // A hard cap on the brief: cut in a fixed order, and say so. Never more than MAX_BRIEF_TEXT.
+    const fit = fitBrief(brief, MAX_BRIEF_TEXT, (cut) => JSON.stringify(cut).length);
+    if (!fit) {
+      head.push('The brief is too long to send, even cut down. Use the pictures, or ask for fewer marks.');
+      content.push(text(head.join('\n')));
+      return { content };
     }
-    content.push(text(json));
+    const cut = cutSentence(fit.level, n - fit.keep);
+    if (cut) head.push(`${cut} The pictures still show the ink.`);
+    content.push(text(head.join('\n')));
+    content.push(text(JSON.stringify(fit.brief)));
     if (n === 0) return { content };
     const view = pictures.filter((p) => p.image.kind === 'view-annotated');
     const crops = pictures.filter((p) => p.image.kind === 'ink-crop');
@@ -414,6 +460,7 @@ export class Session {
 
 type Waited =
   | { kind: 'off' }
+  | { kind: 'refused'; result: ToolResult }
   | { kind: 'none' }
   | { kind: 'quiet'; marks: number }
   | { kind: 'time'; marks: number; pen: boolean };

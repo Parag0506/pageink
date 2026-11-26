@@ -16,15 +16,21 @@ describe('checkUrl', () => {
   test.each([
     ['http://localhost:5173', 'http://localhost:5173/'],
     ['http://127.0.0.1:8080/page.html', 'http://127.0.0.1:8080/page.html'],
-    ['https://example.org/a?b=1#c', 'https://example.org/a?b=1#c'],
-    ['file:///tmp/site/index.html', 'file:///tmp/site/index.html'],
+    ['https://app.localhost/a?b=1#c', 'https://app.localhost/a?b=1#c'],
     ['localhost:5173', 'http://localhost:5173/'],
     ['127.0.0.1:3000/about', 'http://127.0.0.1:3000/about'],
-    ['example.org/docs', 'http://example.org/docs'],
     ['  http://localhost:5173  ', 'http://localhost:5173/'],
-    ['/tmp/site/index.html', 'file:///tmp/site/index.html'],
+    ['http://[::1]:8080/', 'http://[::1]:8080/'],
   ])('opens %s as %s', (given, url) => {
     expect(checkUrl(given)).toEqual({ ok: true, url });
+  });
+
+  test.each([
+    ['https://example.org/a?b=1#c', 'https://example.org/a?b=1#c'],
+    ['example.org/docs', 'http://example.org/docs'],
+  ])('opens %s as %s when the person allows other hosts', (given, url) => {
+    expect(checkUrl(given, { files: [], remote: true })).toEqual({ ok: true, url });
+    expect(checkUrl(given).ok).toBe(false);
   });
 
   test.each([
@@ -39,7 +45,7 @@ describe('checkUrl', () => {
   ])('refuses the scheme of %s', (given) => {
     const r = checkUrl(given);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.why).toMatch(/Only http:, https: and file:/);
+    if (!r.ok) expect(r.why).toMatch(/Only http:, https: and file:|not on this computer/);
   });
 
   test('refuses empty, overlong, control characters and credentials', () => {

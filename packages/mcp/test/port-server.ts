@@ -30,5 +30,6 @@ if (opts.help || opts.version) {
   await serve(
     new PortLink({ extension: opts.extension, headless: opts.headless, profileRoot: opts.profileRoot, log }),
     log,
+    opts.policy,
   );
 }

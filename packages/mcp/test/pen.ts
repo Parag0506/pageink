@@ -16,9 +16,10 @@ export type Box = { x: number; y: number; w: number; h: number };
 
 /** The debugging port the server's browser wrote into its profile. */
 function portOf(profileRoot: string): number {
-  for (const d of readdirSync(profileRoot)) {
+  const home = join(profileRoot, 'pageink-mcp');
+  for (const d of readdirSync(home)) {
     try {
-      const [port] = readFileSync(join(profileRoot, d, 'DevToolsActivePort'), 'utf8').split('\n');
+      const [port] = readFileSync(join(home, d, 'DevToolsActivePort'), 'utf8').split('\n');
       if (port && Number(port) > 0) return Number(port);
     } catch {
       // Not the profile folder, or not written yet.

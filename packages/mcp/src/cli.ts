@@ -36,7 +36,9 @@ async function main(): Promise<void> {
     profileRoot: opts.profileRoot,
     log,
   });
-  await serve(link, log);
+  if (opts.policy.remote) log('pages on other hosts may be opened (--allow-remote)');
+  for (const d of opts.policy.files) log(`local files may be opened inside ${d}`);
+  await serve(link, log, opts.policy);
 }
 
 main().catch((e) => {

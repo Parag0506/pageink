@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { ChromiumLink } from '../src/browser';
+import type { Policy } from '../src/policy';
 import { createServer } from '../src/server';
 import { Session } from '../src/tools';
 import { type Pen, penOn } from './pen';
@@ -21,10 +22,10 @@ export interface InProcess {
   close: () => Promise<void>;
 }
 
-export async function startInProcess(): Promise<InProcess> {
+export async function startInProcess(policy?: Policy): Promise<InProcess> {
   const profileRoot = mkdtempSync(join(tmpdir(), 'pageink-mcp-inproc-'));
   const link = new ChromiumLink({ extension: agentBuild, headless: true, profileRoot });
-  const server = createServer(new Session(link));
+  const server = createServer(new Session(link, policy ? { policy } : {}));
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: 'pageink-mcp-test', version: '0.0.0' });

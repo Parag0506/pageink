@@ -1,7 +1,8 @@
 /** Command line flags and environment variables of the server. */
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { allowedFolder, type Policy } from './policy';
 import { defaultProfileRoot } from './profile';
 
 export interface Options {
@@ -10,6 +11,8 @@ export interface Options {
   headless: boolean;
   /** Folder the fresh browser profile is made in. */
   profileRoot: string;
+  /** Which addresses may be opened and read. */
+  policy: Policy;
   help: boolean;
   version: boolean;
 }
@@ -25,8 +28,16 @@ Options:
                         packages/extension/.output/chrome-mv3-agent in the repo.
   --headless            Run the browser without a window (for tests). Also PAGEINK_MCP_HEADLESS=1.
   --profile-root <dir>  Where the fresh profile is made. Also PAGEINK_MCP_PROFILE_ROOT.
-                        Default: pageink-mcp in your cache folder. The profile is removed when
-                        the server stops, and a profile a crash left is removed on the next start.
+                        Default: your cache folder. Profiles go in a pageink-mcp folder inside it.
+                        The profile is removed when the server stops, and a profile a crash left
+                        is removed on the next start.
+  --allow-remote        Also open pages that are not on this computer. Also
+                        PAGEINK_MCP_ALLOW_REMOTE=1. Off by default: only localhost, *.localhost,
+                        127.0.0.0/8 and ::1. With it, page text from any site reaches your agent,
+                        and the agent can load any address.
+  --allow-files <dir>   Also open local files inside this folder (file: addresses). May be given
+                        more than once. Also PAGEINK_MCP_ALLOW_FILES, folders separated by "${delimiter}".
+                        Off by default. The root of a disk and your home folder are refused.
   --help                Show this text.
   --version             Show the version.
 `;
@@ -45,6 +56,8 @@ export function parseOptions(argv: string[], env: NodeJS.ProcessEnv, pkgDir: str
       extension: { type: 'string' },
       headless: { type: 'boolean' },
       'profile-root': { type: 'string' },
+      'allow-remote': { type: 'boolean' },
+      'allow-files': { type: 'string', multiple: true },
       help: { type: 'boolean' },
       version: { type: 'boolean' },
     },
@@ -60,6 +73,13 @@ export function parseOptions(argv: string[], env: NodeJS.ProcessEnv, pkgDir: str
     extension,
     headless: values.headless ?? yes(env.PAGEINK_MCP_HEADLESS),
     profileRoot: resolve(values['profile-root'] ?? env.PAGEINK_MCP_PROFILE_ROOT ?? defaultProfileRoot(env)),
+    policy: {
+      remote: values['allow-remote'] ?? yes(env.PAGEINK_MCP_ALLOW_REMOTE),
+      files: [
+        ...(values['allow-files'] ?? []),
+        ...(env.PAGEINK_MCP_ALLOW_FILES ?? '').split(delimiter).filter(Boolean),
+      ].map(allowedFolder),
+    },
     help: values.help ?? false,
     version: values.version ?? false,
   };

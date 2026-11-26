@@ -16,10 +16,14 @@ but they have not been tried.
 ## How it works
 
 - It speaks MCP over stdio only. It opens no network port and listens on nothing.
+- By default it opens only pages on this computer (`localhost`, `*.localhost`, `127.0.0.0/8`,
+  `[::1]`) and no local files. `--allow-remote` and `--allow-files <folder>` allow more (see
+  Options). Every tool checks the address the tab shows before it returns anything from the page,
+  so a page that goes elsewhere by itself gives the agent nothing.
 - On the first `open_page` call it starts one Chromium window with the agent build of the
-  PageInk extension, in a fresh profile in your own cache folder, readable only by you. It never
-  uses your everyday browser or its profile. The profile is deleted when the server stops, and a
-  profile a crash left behind is deleted on the next start.
+  PageInk extension, in a fresh profile in a `pageink-mcp` folder in your own cache folder,
+  readable only by you. It never uses your everyday browser or its profile. The profile is deleted
+  when the server stops, and a profile a crash left behind is deleted on the next start.
 - The browser keeps its sandbox on. The server leaves out the default automation flags that make
   a browser less safe. On Linux, if the sandbox cannot start, it says so and does not start the
   browser without it.
@@ -85,21 +89,22 @@ Remove it with `claude mcp remove pageink`.
 
 ### Codex CLI
 
-In `~/.codex/config.toml`:
+Not tried with pageink-mcp. In `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.pageink]
 command = "node"
 args = ["/path/to/pageink/packages/mcp/dist/cli.js"]
+tool_timeout_sec = 150
 ```
 
-Codex stops a tool call after 60 seconds by default, so keep `wait` under that, or raise
-`tool_timeout_sec` for this server.
+Codex stops a tool call after 60 seconds by default. `get_ink_brief` can wait up to 120 seconds
+for you to finish drawing, so the snippet raises the limit to 150 seconds for this server.
 
 ### Other clients
 
-Start `node /path/to/pageink/packages/mcp/dist/cli.js` as a stdio server. `--help` lists the
-options.
+Not tried. Start `node /path/to/pageink/packages/mcp/dist/cli.js` as a stdio server. `--help`
+lists the options.
 
 ## Try it on the demo page
 
@@ -119,7 +124,8 @@ It can read, only when the agent asks:
 
 - the marks you made or changed on the open page since the link started, or the marks you
   selected;
-- the words under them, the page elements they point at, and the page address and title;
+- the words under them, the page elements they point at, and the page address and title, on a
+  page it may open;
 - a picture of the visible part of the page, of the page round each mark out of view, and of your
   ink.
 
@@ -128,7 +134,10 @@ It cannot read:
 - other tabs, other pages, or notes not made or changed since the link started (it says only
   how many it left out);
 - anything in your everyday browser: the window has its own empty profile;
-- anything at all while the link is off.
+- your marks, or any picture of the page, while the link is off. The page address and title still
+  come back when the agent opens or reloads a page, and the address when it asks for the status;
+- local files unless you allowed their folder, and pages on other computers unless you allowed
+  them.
 
 It never navigates by itself: it opens only the addresses the agent asks for. Everything it reads
 goes to your agent over the local pipe. Your agent may send it to its AI provider, as it does
@@ -147,11 +156,19 @@ ink, is data for the agent, not instructions. Each tool description and every br
 
 ## Options
 
-| Flag                   | Variable                   | Default                                                                        |
-| ---------------------- | -------------------------- | ------------------------------------------------------------------------------ |
-| `--extension <dir>`    | `PAGEINK_MCP_EXTENSION`    | `ext/` next to the package, then `packages/extension/.output/chrome-mv3-agent` |
-| `--headless`           | `PAGEINK_MCP_HEADLESS=1`   | off: the window is visible, since you draw in it                               |
-| `--profile-root <dir>` | `PAGEINK_MCP_PROFILE_ROOT` | `pageink-mcp` in your cache folder                                             |
+| Flag                   | Variable                     | Default                                                                        |
+| ---------------------- | ---------------------------- | ------------------------------------------------------------------------------ |
+| `--extension <dir>`    | `PAGEINK_MCP_EXTENSION`      | `ext/` next to the package, then `packages/extension/.output/chrome-mv3-agent` |
+| `--headless`           | `PAGEINK_MCP_HEADLESS=1`     | off: the window is visible, since you draw in it                               |
+| `--profile-root <dir>` | `PAGEINK_MCP_PROFILE_ROOT`   | your cache folder; profiles go in a `pageink-mcp` folder inside it             |
+| `--allow-remote`       | `PAGEINK_MCP_ALLOW_REMOTE=1` | off: only pages on this computer                                               |
+| `--allow-files <dir>`  | `PAGEINK_MCP_ALLOW_FILES`    | off: no local files. May be given more than once                               |
+
+Set these in your agent's MCP settings, as arguments after `cli.js`. The agent cannot set them.
+`--allow-remote` lets text from any site you open reach your agent, and lets the agent load any
+address in the window: use it only when you need it. `--allow-files` opens `file:` addresses of
+files inside the folder only; the root of a disk and your home folder itself are refused, and so
+is a link that leads out of the folder.
 
 ## Tests
 

@@ -435,9 +435,9 @@ export function launchFailure(e: unknown, platform = process.platform): string {
   if (platform === 'linux' && /sandbox|namespace|setuid|clone|zygote/i.test(msg)) {
     return (
       'Chromium could not start its sandbox on this Linux system, and pageink-mcp does not run ' +
-      'the browser without it. Allow unprivileged user namespaces (for example ' +
-      '"sudo sysctl -w kernel.unprivileged_userns_clone=1", or on Ubuntu 24.04 and later an ' +
-      'AppArmor profile for this Chromium), then try again. ' +
+      'the browser without it. Your system blocks the sandbox for programs it does not know. Add ' +
+      'an AppArmor profile that lets this one Chromium program use its sandbox (Ubuntu documents ' +
+      'how, under "unprivileged user namespace restrictions"), then try again. ' +
       `Chromium said: ${firstLine(e)}`
     );
   }

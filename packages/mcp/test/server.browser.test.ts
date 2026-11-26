@@ -121,7 +121,8 @@ test('stops cleanly when the client closes: no browser left, profile removed', a
   expect(procs.length).toBeGreaterThan(1);
   await srv.client.close();
   for (const p of procs) expect(await gone(p), `process ${p}`).toBe(true);
-  expect(existsSync(srv.profileRoot) ? readdirSync(srv.profileRoot) : []).toEqual([]);
+  const home = join(srv.profileRoot, 'pageink-mcp');
+  expect(existsSync(home) ? readdirSync(home) : []).toEqual([]);
   expect(srv.log()).toMatch(/stopping/);
 });
 
@@ -131,10 +132,14 @@ test('a SIGTERM closes the browser and removes the profile', async () => {
     await s.call('open_page', { url: site.url });
     const procs = tree(s.pid);
     expect(procs.length).toBeGreaterThan(1);
-    expect(readdirSync(s.profileRoot).filter((d) => d.startsWith('profile-'))).toHaveLength(1);
+    expect(
+      readdirSync(join(s.profileRoot, 'pageink-mcp')).filter((d) => d.startsWith('profile-')),
+    ).toHaveLength(1);
     process.kill(s.pid, 'SIGTERM');
     for (const p of procs) expect(await gone(p), `process ${p}`).toBe(true);
-    expect(readdirSync(s.profileRoot).filter((d) => d.startsWith('profile-'))).toEqual([]);
+    expect(readdirSync(join(s.profileRoot, 'pageink-mcp')).filter((d) => d.startsWith('profile-'))).toEqual(
+      [],
+    );
   } finally {
     await s.client.close().catch(() => {});
     rmSync(s.profileRoot, { recursive: true, force: true });
@@ -147,7 +152,7 @@ test('a profile a crash left behind is removed when the next server starts its b
   try {
     await first.call('open_page', { url: site.url });
     const procs = tree(first.pid);
-    const left = readdirSync(root).filter((d) => d.startsWith('profile-'));
+    const left = readdirSync(join(root, 'pageink-mcp')).filter((d) => d.startsWith('profile-'));
     expect(left).toHaveLength(1);
     // A crash: no chance to clean up.
     for (const p of procs) {
@@ -158,11 +163,11 @@ test('a profile a crash left behind is removed when the next server starts its b
       }
     }
     for (const p of procs) expect(await gone(p), `process ${p}`).toBe(true);
-    expect(readdirSync(root)).toContain(left[0]);
+    expect(readdirSync(join(root, 'pageink-mcp'))).toContain(left[0]);
     const second = await start({ profileRoot: root });
     try {
       await second.call('open_page', { url: site.url });
-      const now = readdirSync(root).filter((d) => d.startsWith('profile-'));
+      const now = readdirSync(join(root, 'pageink-mcp')).filter((d) => d.startsWith('profile-'));
       expect(now).toHaveLength(1);
       expect(now).not.toContain(left[0]);
     } finally {

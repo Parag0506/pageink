@@ -2,7 +2,7 @@
 // page's own scripts never seeing the agent API.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { serve } from '../scripts/demo.mjs';
@@ -80,9 +80,9 @@ test('the browser runs with its sandbox on and without the flags that make it le
 
 test('the profile is private to its owner, in the given root, with this process as its owner', () => {
   const profile = link.profileDir()!;
-  expect(profile.startsWith(join(root, 'profile-'))).toBe(true);
+  expect(profile.startsWith(join(root, 'pageink-mcp', 'profile-'))).toBe(true);
   expect(statSync(profile).mode & 0o777).toBe(0o700);
-  expect(readFileSync(join(profile, OWNER_FILE), 'utf8')).toBe(String(process.pid));
+  expect(readFileSync(join(profile, OWNER_FILE), 'utf8')).toBe(`${process.pid} ${hostname()}`);
 });
 
 test('the agent API is in the extension world only, not the page', async () => {
@@ -111,7 +111,8 @@ test('on Linux, a sandbox that cannot start is reported plainly, never turned of
   const msg = launchFailure(new Error('No usable sandbox! Update your kernel'), 'linux');
   expect(msg).toMatch(/could not start its sandbox/);
   expect(msg).toMatch(/does not run the browser without it/);
-  expect(msg).not.toMatch(/--no-sandbox/);
+  expect(msg).not.toMatch(/--no-sandbox|sysctl|userns_clone|disable/);
+  expect(msg).toMatch(/AppArmor profile that lets this one Chromium program use its sandbox/);
   // Elsewhere the message says how to install the Chromium this package uses.
   expect(launchFailure(new Error('Executable does not exist'), 'darwin')).toContain(
     'corepack pnpm exec playwright install chromium',

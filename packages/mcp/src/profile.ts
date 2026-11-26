@@ -1,12 +1,12 @@
 /**
- * The browser profile of one server. It is made fresh with mkdtemp in a folder of the person's
- * own (their cache folder, never a shared fixed path), readable by them alone, and removed when
- * the server stops. A profile left by a server that crashed is removed when the next one starts:
- * only folders this tool made, with a mark that names the process that used it, and only when
- * that process is gone.
+ * The browser profile of one server. It is made fresh with mkdtemp in a pageink-mcp folder
+ * inside a folder of the person's own (their cache folder, never a shared fixed path), readable
+ * by them alone, and removed when the server stops. A profile left by a server that crashed is
+ * removed when the next one starts: only folders this tool made, with a mark that names the
+ * computer and the process that used it, and only when that process on this computer is gone.
+ * The given folder itself is never changed.
  */
 import {
-  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -16,25 +16,27 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { homedir, hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /** Name start of every profile folder this tool makes. */
 export const PROFILE_PREFIX = 'profile-';
-/** File in each profile that names the server process using it. */
+/** File in each profile that names the computer and the server process using it. */
 export const OWNER_FILE = 'pageink-mcp.owner';
+/** The folder this tool makes inside the given root, and keeps its profiles in. */
+export const SUBFOLDER = 'pageink-mcp';
 
 /**
- * The default folder for profiles: the person's own cache folder. macOS: ~/Library/Caches,
+ * The default root for profiles: the person's own cache folder. macOS: ~/Library/Caches,
  * Windows: %LOCALAPPDATA%, elsewhere $XDG_CACHE_HOME or ~/.cache. The temp folder only when
- * there is no home folder.
+ * there is no home folder. Profiles go in a pageink-mcp folder inside it.
  */
 export function defaultProfileRoot(env: NodeJS.ProcessEnv, platform = process.platform): string {
   const home = env.HOME || env.USERPROFILE || safeHome();
-  if (platform === 'darwin' && home) return join(home, 'Library', 'Caches', 'pageink-mcp');
-  if (platform === 'win32' && env.LOCALAPPDATA) return join(env.LOCALAPPDATA, 'pageink-mcp');
-  if (env.XDG_CACHE_HOME?.startsWith('/')) return join(env.XDG_CACHE_HOME, 'pageink-mcp');
-  if (home) return join(home, '.cache', 'pageink-mcp');
+  if (platform === 'darwin' && home) return join(home, 'Library', 'Caches');
+  if (platform === 'win32' && env.LOCALAPPDATA) return env.LOCALAPPDATA;
+  if (env.XDG_CACHE_HOME?.startsWith('/')) return env.XDG_CACHE_HOME;
+  if (home) return join(home, '.cache');
   return join(tmpdir(), `pageink-mcp-${process.getuid?.() ?? 'user'}`);
 }
 
@@ -47,20 +49,28 @@ function safeHome(): string {
 }
 
 /**
- * Make the root folder, readable by its owner alone. Refuses a root that is a link, or that
- * belongs to someone else: a profile holds cookies and must not land where others can reach it.
+ * The pageink-mcp folder inside `root`, made readable by its owner alone when this creates it.
+ * The root is made when missing but never changed when it exists. Refuses a pageink-mcp folder
+ * that is a link, or that belongs to someone else: a profile holds cookies and must not land
+ * where others can reach it. Returns its path.
  */
-export function prepareRoot(root: string): void {
-  mkdirSync(root, { recursive: true, mode: 0o700 });
-  const st = lstatSync(root);
+export function prepareRoot(root: string): string {
+  if (!existsSync(root)) mkdirSync(root, { recursive: true, mode: 0o700 });
+  const dir = join(root, SUBFOLDER);
+  try {
+    mkdirSync(dir, { mode: 0o700 });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+  }
+  const st = lstatSync(dir);
   if (st.isSymbolicLink() || !st.isDirectory()) {
-    throw new Error(`The profile folder ${root} is not a plain folder.`);
+    throw new Error(`The profile folder ${dir} is not a plain folder.`);
   }
   const uid = process.getuid?.();
   if (uid !== undefined && st.uid !== uid) {
-    throw new Error(`The profile folder ${root} belongs to another user.`);
+    throw new Error(`The profile folder ${dir} belongs to another user.`);
   }
-  if (process.platform !== 'win32' && (st.mode & 0o077) !== 0) chmodSync(root, 0o700);
+  return dir;
 }
 
 /** True while a process with this id runs. */
@@ -73,20 +83,25 @@ function alive(pid: number): boolean {
   }
 }
 
-/** The process that owns a profile folder, or null when it has no owner mark. */
-function ownerOf(dir: string): number | null {
+/** The owner mark of this process: "<pid> <host name>". */
+export const ownerMark = (): string => `${process.pid} ${hostname()}`;
+
+/** The process and the computer that own a profile folder, or null when it has no owner mark. */
+function ownerOf(dir: string): { pid: number; host: string } | null {
   try {
-    const pid = Number.parseInt(readFileSync(join(dir, OWNER_FILE), 'utf8'), 10);
-    return Number.isInteger(pid) && pid > 0 ? pid : null;
+    const m = /^(\d+) (.+)$/.exec(readFileSync(join(dir, OWNER_FILE), 'utf8').trim());
+    const pid = m ? Number.parseInt(m[1]!, 10) : 0;
+    return m && pid > 0 ? { pid, host: m[2]! } : null;
   } catch {
     return null;
   }
 }
 
 /**
- * Remove profiles a server of this tool left behind: folders named PROFILE_PREFIX... with an
- * owner mark whose process is gone. Folders without the mark, and folders of live servers, stay.
- * Returns the folders removed.
+ * Remove profiles a server of this tool left behind in its folder `dir`: folders named
+ * PROFILE_PREFIX... with an owner mark of this computer whose process is gone. Folders without
+ * the mark, folders of another computer (a cache folder synced between computers), and folders
+ * of live servers stay. Returns the folders removed.
  */
 export function sweepStale(root: string): string[] {
   if (!existsSync(root)) return [];
@@ -99,20 +114,20 @@ export function sweepStale(root: string): string[] {
     } catch {
       continue;
     }
-    const pid = ownerOf(dir);
-    if (pid === null || pid === process.pid || alive(pid)) continue;
+    const owner = ownerOf(dir);
+    if (!owner || owner.host !== hostname() || owner.pid === process.pid || alive(owner.pid)) continue;
     rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     gone.push(dir);
   }
   return gone;
 }
 
-/** A fresh profile folder (mode 0700, from mkdtemp) with this process's owner mark. */
+/** A fresh profile folder (mode 0700, from mkdtemp) in root/pageink-mcp, with this process's owner mark. */
 export function makeProfile(root: string): string {
-  prepareRoot(root);
-  sweepStale(root);
-  const dir = mkdtempSync(join(root, PROFILE_PREFIX));
-  writeFileSync(join(dir, OWNER_FILE), String(process.pid), { mode: 0o600 });
+  const home = prepareRoot(root);
+  sweepStale(home);
+  const dir = mkdtempSync(join(home, PROFILE_PREFIX));
+  writeFileSync(join(dir, OWNER_FILE), ownerMark(), { mode: 0o600 });
   return dir;
 }
 
