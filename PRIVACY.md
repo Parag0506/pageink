@@ -45,6 +45,7 @@ The facts below can each be checked in the source.
 | The app's one network type refuses every host not on the pinned list, also on redirects                                                                   | `PinnedNet` in `apple/Shared/CloudNet.swift`; `apple/Tests/NetworkRuleTests.swift`                                              |
 | A test scans the app's Swift sources and fails on any other network call                                                                                  | `testNoOtherNetworkCodeInTheSources` in `apple/Tests/NetworkRuleTests.swift`                                                    |
 | The app leaves App Transport Security strict: https only                                                                                                  | `apple/Config/*.plist`; `testTransportSecurityIsLeftStrict`                                                                     |
+| No store build carries the agent link or its chip; the agent build has the store build's permissions and the same no-network test                         | `packages/extension/test/agent-absent.test.ts`; `test/no-network.test.ts`                                                       |
 
 ## When you connect a cloud
 
@@ -167,12 +168,33 @@ makes no network requests.
 ## What leaves the device when you ask
 
 Syncing with the place you chose sends your notes there. Exporting an image, Markdown or an
-archive writes a file where you choose. "Copy for chat" puts text on your clipboard. "Copy for
-agent" puts a picture of the screen and a description of your marks on your clipboard, or saves
-them as files when the browser has no clipboard for them. Opening a link from a note opens it in
+archive writes a file where you choose. "Copy for chat" puts the text of the part of the page in
+view (its title, address, visible text and the words you marked) and a picture of the visible page
+with your ink on your clipboard; a browser that takes only text gets the text. "Copy for agent"
+puts a picture of the screen and a description of your marks on your clipboard, or saves them as
+files when the browser has no clipboard for them. Opening a link from a note opens it in
 your browser like any other link. "Rate PageInk" opens the store's page in a new tab the same way;
 to ask only once, the extension keeps when it first saw ink and your answer in its own storage on
 this device, and sends them nowhere.
+
+## The agent build and pageink-mcp
+
+The agent build of the extension is in no store. It is made for the browser window that
+pageink-mcp, a program on your computer, starts for your coding agent, in a fresh profile of its
+own. Your everyday browser and its notes are not in that window.
+
+Your agent can read, only when it asks: the marks you made on the page open in that window since
+the agent link started (or the marks you selected), the words under them, the page elements they
+point at, the page address and title, and pictures of the visible page and of your ink. It cannot
+read other tabs, other pages, notes made before the link started, or anything while the link is
+off. The agent chip on the bar says that the link is on and since when, and turns it off.
+
+pageink-mcp talks to your agent only over the pipe it was started with (stdio), drives its browser
+over a pipe too, and opens no network port. The agent build has the store build's permissions and
+passes the same no-network test: like the store build, it sends nothing anywhere unless you connect
+a cloud folder yourself in its settings. Your agent may send what it
+reads to its AI provider, as it does with anything else you show it. When pageink-mcp stops, the
+window closes and its profile is deleted.
 
 ## The one other request
 
