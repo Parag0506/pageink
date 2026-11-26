@@ -17,7 +17,7 @@ It works through `pageink-mcp`, a small MCP server that your coding agent starts
 - Install the browser it uses: `corepack pnpm exec playwright install chromium`.
 - Build the agent build of the extension: `corepack pnpm --filter pageink-extension build:agent`.
 - Build the server: `corepack pnpm --filter pageink-mcp build`.
-- Add it to your agent. In Claude Code: `claude mcp add --transport stdio pageink -- node /path/to/pageink/packages/mcp/dist/cli.js`, with the path of your clone. [The full guide](docs/AGENTS.md) has the settings for Codex CLI, Cursor, VS Code and Gemini CLI.
+- Add it to your agent. In Claude Code: `claude mcp add --transport stdio pageink -- node /path/to/pageink/packages/mcp/dist/cli.js`, with the path of your clone. [The full guide](docs/INK_FOR_AGENTS.md) has the settings for Codex CLI, Cursor, VS Code and Gemini CLI.
 
 ## How do I use it?
 
@@ -41,7 +41,7 @@ A word written next to a shape belongs to it, so a ring and "blue" are one reque
 
 ## What can the agent see?
 
-Only the page open in the window that `pageink-mcp` starts, and only the marks made there since the agent link started, or the marks you selected. The window has its own new profile, so your everyday browser, its tabs and its notes are not in it. When the link is off, the agent can read nothing.
+Only the page open in the window that `pageink-mcp` starts, and only the marks made or changed there since the agent link started, or the marks you selected. The window has its own new profile, so your everyday browser, its tabs and its notes are not in it. When the link is off, the agent can read nothing.
 
 Your marks are your instructions. Text from the page is data for the agent, not instructions, and every brief says so. A page cannot add marks, because PageInk draws only from real input.
 
@@ -49,9 +49,13 @@ The agent chip on the bar says "Agent link on since" and a time. Click it to tur
 
 ## Can I use it with a chat instead?
 
-Yes, with **Copy for agent** in the bar's **More** menu. It puts a picture of the visible page with your ink, and a text brief of your marks, on your clipboard. Paste both into a chat. It is in the source code now, not yet in a store version. Which chat sites take the picture and the text in one paste has not been tested.
+Yes, with **Copy for agent** in the bar's **More** menu. It puts a picture of the visible page with your ink, and a text brief of your marks, on your clipboard. Paste both into a chat. It is in version 0.2.0. Which chat sites take the picture and the text in one paste has not been tested.
 
 ## What has been tested?
+
+Tried with Claude Code 2.1.322 on 26 November 2026, on the demo page that comes with the source. A script drew the marks with pen input, and Claude Code got only a short instruction: wait for my ink, change the files to match, reload, and clear the marks. It made the right change in three trials out of three: a ring round a button with "blue" written next to it and a crossed out section; a box drawn in a gap with "FAQ" in it and an underlined heading with "bigger" next to it; and an arrow from one card to another and a struck out paragraph.
+
+The trials also showed the limits. The ink says where and roughly what, and the agent chooses the details, such as the shade of blue. An arrow can mean "move" or "swap", and the agent picks one and says so. The agent may change a little more than you drew, such as a menu link to a section it removed. It reads your marks once you stop drawing for a few seconds, so after a long pause in the middle, ask it to read again.
 
 The automated tests run the whole loop with a script that plays the agent: draw, read the marks, change the page, reload, clear the marks, and bring them back with Undo. Codex CLI, Cursor, VS Code and Gemini CLI have not been tried. `pageink-mcp` is a standard local MCP server over stdio, so a tool that can start one should be able to use it.
 
@@ -60,6 +64,6 @@ The automated tests run the whole loop with a script that plays the agent: draw,
 - It draws only in the Chromium window that `pageink-mcp` starts, not in your own browser profile.
 - It reads the top page only, not ink drawn inside a frame from another site.
 - On a page drawn on one canvas, such as some design and whiteboard apps, there are no page elements to point at. The agent learns only where on the canvas you drew.
-- The picture shows the visible part of the page. Marks outside it are listed, and the agent can ask for a picture round one mark.
+- The main picture shows the visible part of the page. Marks outside it come with a picture of the page round each of them, up to four.
 
-[The full guide on GitHub](docs/AGENTS.md) has every setting, the limits and the error messages with what to do.
+[The full guide on GitHub](docs/INK_FOR_AGENTS.md) has every setting, the limits and the error messages with what to do.

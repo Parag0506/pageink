@@ -19,6 +19,27 @@ There are two ways to do this:
 It was tried with Claude Code. Other tools that can start a local stdio MCP server should work,
 but they have not been tried.
 
+Tried with Claude Code 2.1.322 on 26 November 2026, on the demo page in this repo. A script drew
+the marks with pen input, and Claude Code got only a short instruction: open the page, wait for my
+ink, change the files to match, reload, and clear the marks. It read the marks through pageink-mcp
+and made the right change in three trials out of three:
+
+- a ring round a button with the word "blue" written next to it, and a section crossed out;
+- a box drawn in a gap with "FAQ" written in it, and a heading underlined with "bigger" next to it;
+- an arrow from one card to another, and a paragraph struck out.
+
+What those trials showed, and what still holds:
+
+- The ink says where and roughly what. The agent chose the details itself, such as the shade of
+  blue and the questions in the FAQ, and said so. It made the FAQ full width, not the size of the
+  box.
+- An arrow can mean more than one thing. The agent read "move this card to the front" and said it
+  could swap the two cards instead.
+- The agent may change a little more than you drew, such as a menu link to a section it removed. It
+  said so each time.
+- The agent reads your marks once you have stopped drawing for a few seconds. If you pause for
+  longer in the middle, it may read only the first part: draw the rest and ask it again.
+
 The automated tests run the whole loop with a script that plays the agent: draw, read the marks,
 change the page, reload, clear the marks, and bring them back with Undo. Codex CLI, Cursor, VS
 Code, Gemini CLI, Claude Desktop and ChatGPT have not been tried. pageink-mcp is a standard local
@@ -169,8 +190,10 @@ Start `node /path/to/pageink/packages/mcp/dist/cli.js` as a local stdio server.
   and clears the marks it handled with `resolve_marks`.
 - If a mark was cleared too soon, press **Undo** on the bar. The marks come back.
 
-You can also ask the agent to wait while you draw. `get_ink_brief` can wait up to 120 seconds, and
-it answers once you have stopped drawing for 2 seconds.
+You can also ask the agent to wait while you draw. `get_ink_brief` can wait up to 120 seconds. It
+answers once you have stopped: the pen is up and nothing has changed in your ink for 5 seconds.
+The agent can ask for a longer pause, up to 30 seconds. You can keep drawing after it answers, and
+ask it to read again.
 
 To send only some of your marks, select them with the lasso, then ask the agent to read only the
 selected marks.
@@ -224,25 +247,26 @@ It needs no helper program and no network. If the browser cannot put the picture
 the clipboard together, it copies the text and saves the picture as a file, and the bar says so.
 Add the file to the chat too.
 
-Copy for agent is in the source code now. It is not in a store version yet: it is listed under
-"Unreleased" in the [changelog](../CHANGELOG.md). Which chat sites take a pasted picture and text
-together has not been tested.
+Copy for agent is in version 0.2.0 ([changelog](../CHANGELOG.md)). Which chat sites take a pasted
+picture and text together has not been tested.
 
 ## What the agent can read, and what it cannot
 
 Through pageink-mcp, and only when it asks, the agent can read:
 
-- the marks you made on the page open in the helper's window since the agent link started, or the
-  marks you selected;
+- the marks you made or changed on the page open in the helper's window since the agent link
+  started, or the marks you selected;
 - the words under them, the page elements they point at, and the page address and title;
-- a picture of the visible part of the page, and pictures of your ink.
+- a picture of the visible part of the page, a picture of the page round each mark that is out of
+  view, and pictures of your ink.
 
 It cannot read:
 
 - your everyday browser, its tabs or its notes. The helper's window has its own new, empty
   profile;
 - other tabs or other pages in the helper's window;
-- marks made before the agent link started. The brief says only how many it left out;
+- marks not made or changed since the agent link started. The brief says only how many it left
+  out;
 - anything at all while the agent link is off.
 
 The link starts when the agent opens its first page in a session. **Start fresh** on the agent
@@ -266,7 +290,8 @@ in the store build. [PRIVACY.md](../PRIVACY.md) has the details.
 - **Turn ink off for the site** from the bar's **More** menu. The agent then reads nothing there.
 - **Close the window.** Calls then say the window was closed, until the agent opens a page again.
 - **Stop the helper, or remove it from your agent's settings.** The window closes, and its profile
-  is deleted, with the notes made in it.
+  is deleted, with the notes made in it. The profile is in your own cache folder. If the helper
+  crashes, the profile it leaves is deleted the next time it starts.
 
 ## Limits
 
@@ -274,8 +299,7 @@ in the store build. [PRIVACY.md](../PRIVACY.md) has the details.
   cannot use your own browser or your own profile. Sign-ins and cookies from your everyday browser
   are not there.
 - **Store versions.** The extension from a store has no agent link, so pageink-mcp cannot read ink
-  from it. Copy for agent is the way to share ink from your own browser, once it is in a store
-  version.
+  from it. Copy for agent, from version 0.2.0, is the way to share ink from your own browser.
 - **Frames.** pageink-mcp reads the top page only. Ink drawn inside a frame, such as a page from
   another site shown inside yours, is not in its brief.
 - **Canvas apps.** On a page drawn on one canvas, such as some design and whiteboard apps, there
@@ -285,8 +309,12 @@ in the store build. [PRIVACY.md](../PRIVACY.md) has the details.
   says the page has no agent link, serve the file over http and open that address instead.
 - **One window, one tab.** The helper drives one tab. It never navigates by itself: it opens only
   the addresses the agent asks for.
-- **Big pages.** The picture shows the visible part of the page only. Marks outside it are listed
-  in the brief, and the agent can ask for a picture round one mark.
+- **Big pages.** The main picture shows the visible part of the page. Each mark outside it comes
+  with a picture of the page round it, up to four, and the agent can ask for a picture round any
+  other mark.
+- **Arrows.** When an arrow starts or ends on text inside a card, a list item, a table row or a
+  section, the brief names both the text and the card, so the agent can tell which you meant. It
+  still has to choose between "move" and "swap" itself.
 
 ## Troubleshooting
 
@@ -297,14 +325,18 @@ These are the messages the tools give, and what to do.
   `--extension <folder>` or `PAGEINK_MCP_EXTENSION`.
 - **"Chromium did not start: ..."** Install it from the root of the repo with
   `corepack pnpm exec playwright install chromium`, then ask the agent to open the page again.
+  This installs the Chromium that matches the Playwright version of the repo.
+- **"Chromium could not start its sandbox on this Linux system ..."** pageink-mcp keeps the browser's
+  sandbox on. Allow unprivileged user namespaces, as the message says, then try again.
 - **"This page has no agent link."** The window must load the agent build, not a store build, and
   the page must be an http or https page, or a `file:` page with file access allowed. Check that
   `--extension` or `PAGEINK_MCP_EXTENSION`, if you set one, names the agent build.
 - **"The person has turned the agent link off in the browser window."** Turn it on with the agent
   chip on the bar, if you want the agent to read your marks.
 - **"No marks on this page since the link started."** Draw on the page in the helper's window,
-  not in your everyday browser. Marks made before the link started, or before **Start fresh**, are
-  left out.
+  not in your everyday browser. Marks not made or changed since the link started, or since **Start
+  fresh**, are left out.
+- **"The page is still loading, so its marks are not counted yet."** Ask again in a moment.
 - **"The browser window was closed. Call open_page to open it again."** Ask the agent to open the
   page again. A new window starts, with no marks.
 - **"The page did not load: ..."** Check that your site is running at that address.

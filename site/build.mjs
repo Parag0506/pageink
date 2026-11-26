@@ -841,7 +841,7 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 <li><code>identity</code>, for the sign-in window of Google Drive or OneDrive, used only if you turn on a cloud copy. Chrome and Edge ask for it only when you click to connect. Firefox lists it at install because it cannot ask later, and it shows no warning for it.</li>
 <li><code>nativeMessaging</code> in Safari only, to reach the app on the same device.</li>
 </ul>
-<p>After you add it, a short guide opens once in a tab. The extension also suggests a shortcut, Alt+Shift+D, to turn on Draw. Holding Alt while you drag the mouse makes a quick mark. You can pick another key, or none, in its settings.</p>
+<p>After you add it, a short guide opens once in a tab. The extension also suggests a shortcut, Alt+Shift+D, to turn on Draw. Holding Alt while you drag the mouse makes a quick mark. You can pick another key, or none, for the mouse in the extension's settings.</p>
 <p>In Chrome and Edge, a PDF you open in the browser shows in the extension's own viewer, so you can write on it. To keep the browser's own PDF viewer, turn off <strong>Open PDFs with ink</strong> in the extension's settings. A button on the PDF then opens the extension's viewer when you want it. Firefox and Safari keep their own PDF viewer.</p>
 <p>${n} does not change your search engine, your home page or your new tab page.</p>
 <h3>How to turn it off or remove it</h3>
@@ -849,7 +849,7 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 <li>Chrome: open the <strong>More</strong> menu, then <strong>Extensions</strong>, then <strong>Manage extensions</strong>. Use the switch to turn ${n} off, or click <strong>Remove</strong>.</li>
 <li>Edge: select <strong>Extensions</strong> to the right of the address bar, then <strong>Manage extensions</strong>, and use the switch to turn ${n} off. To remove it, select <strong>Extensions</strong>, then <strong>More actions</strong> next to ${n}, then <strong>Remove from Microsoft Edge</strong>.</li>
 <li>Firefox: open the menu, click <strong>Extensions and themes</strong>, then <strong>Extensions</strong>. Use the switch to turn ${n} off, or click the three dots next to it and choose <strong>Remove</strong>.</li>
-<li>Safari on iPad: tap the <strong>Manage Extensions</strong> button at the right of the search field, then <strong>Manage Extensions</strong>, and turn ${n} off. On iPadOS 18 or later you can also do this in <strong>Settings</strong>, <strong>Apps</strong>, <strong>Safari</strong>, <strong>Extensions</strong>. To remove it, delete the ${n} app: touch and hold its icon and tap <strong>Delete app</strong>.</li>
+<li>Safari on iPad: tap the page menu button at the right of the search field, then <strong>Manage Extensions</strong>, and turn ${n} off. On iPadOS 18 or later you can also do this in <strong>Settings</strong>, <strong>Apps</strong>, <strong>Safari</strong>, <strong>Extensions</strong>. To remove it, delete the ${n} app: touch and hold its icon and tap <strong>Delete app</strong>.</li>
 </ul>
 <p>Removing the extension deletes its storage on that device: your notes, settings and sign-in tokens. It does not delete files in your cloud or your folder, and it does not take back the access you gave a cloud. So disconnect first. Deleting the Safari app deletes the notes kept in it, so keep a copy first and disconnect in the app.</p>
 <p>The <a href="${href('privacy/')}">privacy policy</a> says what is stored and where. The <a href="${esc(f.repoUrl)}">source code</a> is on GitHub.</p>

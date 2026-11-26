@@ -183,18 +183,20 @@ The agent build of the extension is in no store. It is made for the browser wind
 pageink-mcp, a program on your computer, starts for your coding agent, in a fresh profile of its
 own. Your everyday browser and its notes are not in that window.
 
-Your agent can read, only when it asks: the marks you made on the page open in that window since
-the agent link started (or the marks you selected), the words under them, the page elements they
-point at, the page address and title, and pictures of the visible page and of your ink. It cannot
-read other tabs, other pages, notes made before the link started, or anything while the link is
-off. The agent chip on the bar says that the link is on and since when, and turns it off.
+Your agent can read, only when it asks: the marks you made or changed on the page open in that
+window since the agent link started (or the marks you selected), the words under them, the page
+elements they point at, the page address and title, and pictures of the visible page, of the page
+round each mark out of view, and of your ink. It cannot read other tabs, other pages, notes not
+made or changed since the link started, or anything while the link is off. The agent chip on the
+bar says that the link is on and since when, and turns it off.
 
 pageink-mcp talks to your agent only over the pipe it was started with (stdio), drives its browser
 over a pipe too, and opens no network port. The agent build has the store build's permissions and
 passes the same no-network test: like the store build, it sends nothing anywhere unless you connect
 a cloud folder yourself in its settings. Your agent may send what it
-reads to its AI provider, as it does with anything else you show it. When pageink-mcp stops, the
-window closes and its profile is deleted.
+reads to its AI provider, as it does with anything else you show it. The window's profile is in your
+own cache folder, readable only by you. When pageink-mcp stops, the window closes and its profile
+is deleted. If pageink-mcp crashes, the profile it leaves is deleted the next time it starts.
 
 ## The one other request
 

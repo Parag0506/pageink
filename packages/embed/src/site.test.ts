@@ -136,7 +136,10 @@ test('the home page says what installing changes and how to remove it in each br
   expect(text).toContain('Chrome: open the More menu, then Extensions, then Manage extensions.');
   expect(text).toContain('Remove from Microsoft Edge');
   expect(text).toContain('Firefox: open the menu, click Extensions and themes, then Extensions.');
-  expect(text).toContain(`Safari on iPad: tap the Manage Extensions button`);
+  expect(text).toContain(
+    `Safari on iPad: tap the page menu button at the right of the search field, then Manage Extensions`,
+  );
+  expect(text).toContain('You can pick another key, or none, for the mouse in the extension');
   expect(text).toContain('Delete app');
   expect(text).toContain('Removing the extension deletes its storage on that device');
 });

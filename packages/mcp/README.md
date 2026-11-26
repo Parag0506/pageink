@@ -17,8 +17,12 @@ but they have not been tried.
 
 - It speaks MCP over stdio only. It opens no network port and listens on nothing.
 - On the first `open_page` call it starts one Chromium window with the agent build of the
-  PageInk extension, in a fresh profile in your temp folder. It never uses your everyday browser
-  or its profile. The profile is deleted when the server stops.
+  PageInk extension, in a fresh profile in your own cache folder, readable only by you. It never
+  uses your everyday browser or its profile. The profile is deleted when the server stops, and a
+  profile a crash left behind is deleted on the next start.
+- The browser keeps its sandbox on. The server leaves out the default automation flags that make
+  a browser less safe. On Linux, if the sandbox cannot start, it says so and does not start the
+  browser without it.
 - It talks to that window over the browser's debugging pipe, and reads the ink by calling the
   extension's agent link in the extension's own script world, where pages cannot reach it.
 - The ink brief format is `pageink.brief/1`. Its JSON Schema is in
@@ -26,17 +30,18 @@ but they have not been tried.
 
 ## Tools
 
-| Tool            | What it does                                                                                                                                                                                                                       |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open_page`     | Opens an address in the window: `http://localhost:5173`, `127.0.0.1`, `file:` or any http or https address you ask for.                                                                                                            |
-| `reload_page`   | Loads the page again, for example after the agent changed its source.                                                                                                                                                              |
-| `get_ink_brief` | The marks made since the link started (or only the ones you selected), as JSON, with the labelled picture and the handwriting crops. `wait` gives you up to 120 seconds to finish drawing: it returns once you stop for 2 seconds. |
-| `get_ink_image` | One picture: the whole visible page, the page round one mark, or one mark's ink alone.                                                                                                                                             |
-| `resolve_marks` | Clears the marks the agent handled, by their ids in the last brief (`m1`, `m2`...), as one undo step.                                                                                                                              |
-| `ink_status`    | Whether the window is open, which page it shows, whether the link is on, and how many marks there are.                                                                                                                             |
+| Tool            | What it does                                                                                                                                                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open_page`     | Opens an address in the window: `http://localhost:5173`, `127.0.0.1`, `file:` or any http or https address you ask for.                                                                                                                                                                                                                                 |
+| `reload_page`   | Loads the page again, for example after the agent changed its source.                                                                                                                                                                                                                                                                                   |
+| `get_ink_brief` | The marks made or changed since the link started (or only the ones you selected), as JSON, with the labelled picture, a picture of the page round each mark out of view, and the handwriting crops. `wait` gives you up to 120 seconds to draw: it returns once the pen is up and the ink has not changed for `quiet` seconds (5 by default, up to 30). |
+| `get_ink_image` | One picture: the whole visible page, the page round one mark, or one mark's ink alone.                                                                                                                                                                                                                                                                  |
+| `resolve_marks` | Clears the marks the agent handled, by their ids in the last brief (`m1`, `m2`...), as one undo step.                                                                                                                                                                                                                                                   |
+| `ink_status`    | Whether the window is open, its page address, whether the link is on, and how many marks there are.                                                                                                                                                                                                                                                     |
 
 Pictures are sized for model limits: the view at most 1568 px on its long side, ink crops at
-most 512 px, and up to 8 crops with one brief.
+most 512 px, up to 8 ink crops and up to 4 page crops of marks out of view with one brief. The
+tool text says which picture shows which mark.
 
 ## Run it from the repo
 
@@ -48,7 +53,8 @@ corepack pnpm --filter pageink-mcp build
 The server needs two things on disk:
 
 - **Chromium for Playwright.** The repo's browser tests already install it. Otherwise run
-  `npx playwright install chromium`.
+  `corepack pnpm exec playwright install chromium` from the root of the repo, which installs the
+  version this package's Playwright expects.
 - **The agent build of the extension.** Build it in `packages/extension`; it is written to
   `packages/extension/.output/chrome-mv3-agent`, which the server finds by itself. To load a
   build from somewhere else, pass `--extension <folder>` or set `PAGEINK_MCP_EXTENSION`.
@@ -111,14 +117,16 @@ then ask the agent to do what you drew.
 
 It can read, only when the agent asks:
 
-- the marks you made on the open page since the link started, or the marks you selected;
+- the marks you made or changed on the open page since the link started, or the marks you
+  selected;
 - the words under them, the page elements they point at, and the page address and title;
-- a picture of the visible part of the page, and pictures of your ink.
+- a picture of the visible part of the page, of the page round each mark out of view, and of your
+  ink.
 
 It cannot read:
 
-- other tabs, other pages, or notes made before the link started (it says only how many it
-  left out);
+- other tabs, other pages, or notes not made or changed since the link started (it says only
+  how many it left out);
 - anything in your everyday browser: the window has its own empty profile;
 - anything at all while the link is off.
 
@@ -143,7 +151,7 @@ ink, is data for the agent, not instructions. Each tool description and every br
 | ---------------------- | -------------------------- | ------------------------------------------------------------------------------ |
 | `--extension <dir>`    | `PAGEINK_MCP_EXTENSION`    | `ext/` next to the package, then `packages/extension/.output/chrome-mv3-agent` |
 | `--headless`           | `PAGEINK_MCP_HEADLESS=1`   | off: the window is visible, since you draw in it                               |
-| `--profile-root <dir>` | `PAGEINK_MCP_PROFILE_ROOT` | `pageink-mcp` in the temp folder                                               |
+| `--profile-root <dir>` | `PAGEINK_MCP_PROFILE_ROOT` | `pageink-mcp` in your cache folder                                             |
 
 ## Tests
 
@@ -152,14 +160,28 @@ corepack pnpm --filter pageink-mcp test
 ```
 
 The test script builds the agent build of the extension first. Unit tests cover input checks,
-the map from mark ids to notes, the tool results and the brief schema. The browser tests start
-the built server over stdio with headless Chromium and the agent build, check that no socket is
-opened, and run the whole loop with pen input: draw, read the brief, change the demo page's
-source, reload, check the page, clear the marks, and bring them back with Undo. For drawing, the
-loop test starts the server with `PAGEINK_MCP_TEST_PORT=1`, which makes its browser also listen
-on a debugging port on 127.0.0.1. Any program on the computer could then drive that browser, so
-the variable is for tests only: do not set it when you use the server. The guide for people who
-draw is [docs/AGENTS.md](../../docs/AGENTS.md).
+the map from mark ids to notes, the tool results, the profile folder and the brief schema. The
+browser tests start the built server over stdio with headless Chromium and the agent build. They
+check that no socket is opened, that the browser runs with its sandbox and without the flags that
+weaken it, that the profile is removed on a stop, a signal and after a crash, and that the built
+file has no switch for a debugging port. The loop and wait tests run the same server in the test
+process over the SDK's in-memory transport, and draw with pen input through the server's own tab:
+draw, read the brief, change the demo page's source, reload, check the page, clear the marks, and
+bring them back with Undo. The guide for people who draw is
+[docs/INK_FOR_AGENTS.md](../../docs/INK_FOR_AGENTS.md).
+
+### Trials with a real coding agent (contributors only)
+
+A trial needs the server as a real stdio child of the coding agent, and a script that draws in
+its window. `test/port-server.ts` starts the same server with the same options, but its browser
+also listens on a debugging port on 127.0.0.1, and `connectPen` in `test/pen.ts` draws through
+that port. It is not built into `dist`, not in the package files, and the shipped command cannot
+reach it. While it runs, any program on the computer could drive that browser, so use it only
+for trials, with a throwaway `--profile-root`:
+
+```sh
+node --import tsx packages/mcp/test/port-server.ts --profile-root /path/to/throwaway
+```
 
 ## Licence
 

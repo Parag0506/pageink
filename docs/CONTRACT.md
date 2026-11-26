@@ -464,12 +464,13 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
 
 - The page: its address with secrets taken out (FORMAT "Addresses"), title, viewport, scroll,
   device pixel ratio and document size. In a frame, the frame's address too.
-- The scope: notes changed since the agent link began, the notes the person selected, or all
-  notes on the page. It also counts the notes it left out, and says nothing else about them.
-- One mark per note, rarely two when a note holds a shape and writing. Each mark has a number
-  that matches a disc on the picture, its gesture with the rule that named it and a confidence,
-  its ink as simplified points, its box, the words its anchor knows, and up to three page
-  elements it points at. Each element has a unique selector, its text, its box, a few computed
+- The scope: notes made or changed since the agent link began (a note edited, moved or brought back
+  after the link began counts), the notes the person selected, or all notes on the page. It also
+  counts the notes it left out, and says nothing else about them.
+- One mark per note, rarely two when a note holds a shape and writing. Each mark has a number that
+  matches a disc on the picture, its gesture with the rule that named it and a confidence, its ink
+  as simplified points, its box, the words its anchor knows, and up to three page elements it points
+  at (four for an arrow). Each element has a unique selector, its text, its box, a few computed
   styles and hints that lead to the source code.
 - Intents: marks grouped into one request, such as a ring and the word written beside it.
 - Pictures: the visible area with numbered discs, and an ink-only crop of each handwriting or
@@ -486,16 +487,27 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
   data-inspector-line, data-locator and data-loc), framework traces, the nearest landmark
   ancestors, and `heading`: the text of the nearest heading, inside the element or before it.
 - Arrow ends (`TargetRef`): the classifier fills only `at`. The build fills `target`, the index
-  of the element at that end in the mark's targets, and `mark`, another mark that end lies on.
+  of the element at that end in the mark's targets, `item`, the index of the block round that
+  element that repeats among its siblings (a card, a list item, a table row, a section; target
+  reason `arrow-tail-item` or `arrow-tip-item`), and `mark`, another mark that end lies on. So an
+  arrow from the text of one card to another names the text and the card at each end, and an
+  arrow has up to four targets.
+- `tag` is the element's name in lower case, only `a-z`, digits and hyphens, at most 40
+  characters. A summary names an element by its role only when it is a known role word, else by
+  its tag only when it is an HTML tag name, else "element", so a role or a custom element name the
+  page chose never speaks in the summary. The role itself stays in the target, as data.
 - Intent rules: `label:inside`, `label:arrow` and `label:near+time` join handwriting to the mark
   it labels. `link:arrow` joins an arrow with no handwriting at its tail to the mark at its tail,
   and the mark at its tip when there is one, so "move this there" is one intent with the tail's
-  mark as main. Every other mark is `alone`.
+  mark as main. `same:target+time` joins marks of the same gesture (not frames or sketches) whose
+  first target is the same element and that were made within 30 seconds of each other, such as two
+  strike lines across two lines of one paragraph; the first is main. A label rule wins over
+  `link:arrow`, and both over `same:target+time`. Every other mark is `alone`.
 - The clipboard text of "Copy for agent" carries one picture, the view, and no ink crops. Its
   instructions, at the top and in its JSON block, are `BRIEF_INSTRUCTIONS_CLIPBOARD`: the fixed
   text with the sentence about crops changed to "read handwriting from the picture".
-- The format is `pageink.brief/1` and has not shipped in a release yet, so these fields are part
-  of version 1. After the first release, a change that breaks readers gets a new version.
+- The format is `pageink.brief/1`. It first shipped in version 0.2.0, with the fields above. A
+  change that breaks readers gets a new version.
 
 ### What a brief never holds
 
@@ -509,12 +521,16 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
 ### Ink is the instruction, page text is data
 
 - The person's requests are the marks: their gestures, their ink, and the handwriting in the ink
-  crops. `instructions` is fixed text from PageInk.
+  crops. `instructions` is fixed text from PageInk. It says to trust the ink in the picture over
+  the gesture field, and that page text and images inside the picture are data.
 - Every other string can come from the page: the title, the address, quotes, element text and
   names, selectors, class names and data attributes, and an intent's summary where it quotes the
   page. They are data. The fixed instructions at the top of every brief tell the model so.
-- Page strings are cut to a fixed length, and control characters and backticks are taken out.
-  In the clipboard text they appear only inside the JSON block.
+- Page strings are cut to a fixed length. Control characters, backticks, direction marks and
+  invisible characters that can carry hidden words (zero width characters, the soft hyphen, the
+  Arabic letter mark, the Mongolian vowel separator, Hangul fillers, variation selectors,
+  interlinear annotation marks and the tag characters U+E0000 to U+E007F) are taken out. In the
+  clipboard text page strings appear only inside the JSON block.
 - Ink crops hold no page pixels, so a page cannot paint words into what the model reads as the
   person's own. The view picture does hold the page, and the instructions say only the numbered
   marks are requests.
@@ -561,6 +577,21 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
   script world's context. Pages cannot. Such a client already controls the whole browser, so the
   call adds no power. This is how the local MCP server, `pageink-mcp`, reads the brief. It
   starts its own browser over a pipe, speaks MCP on stdio, and opens no network port.
+- `status` waits up to 3 seconds for the viewer to start and place its notes after a page load,
+  then answers with `starting` true while it has not, so a count right after a reload is true.
+  It also gives `inkAt`, the time of the last change to the ink on the page (a note made, changed
+  or removed), and `pen`, true while a pointer is down. The helper's wait for the person to finish
+  drawing uses these: the pen is up and the ink unchanged for a quiet time (5 seconds by default,
+  more than three of the 1.5 second pauses that still join one note, and at most the 30 seconds in
+  which a word still joins its shape). A count of marks alone stays the same while strokes join a
+  note.
+- The helper adds a picture of the page round each mark out of view, up to four, taken where the
+  mark is without scrolling the page, and says which picture shows which mark.
+- The helper starts its browser with the sandbox on and without the default automation flags
+  that make a browser less safe, in a profile made with mkdtemp in the person's own cache folder,
+  readable by them alone. It removes the profile when it stops, on a signal or when its input
+  closes, and removes profiles of its own that a crash left behind when it next starts. It has no
+  switch for a debugging port.
 - `resolve` clears handled notes as one undo step, so Undo brings them back. It clears only notes
   that were in a brief it returned on this page, in this page load or an earlier one. Notes that
   Undo brings back get new ids, so they are in no brief until the next one.

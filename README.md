@@ -39,8 +39,8 @@ reads your marks, with the page elements each one points at, changes your code, 
 and clears the marks. It speaks MCP over stdio and opens no network port. It was tried with Claude
 Code. Other tools that can start a local stdio MCP server should work, but they have not been
 tried. For a chat, **Copy for agent** in the **More** menu puts a picture of the page with your
-ink and a text brief on the clipboard. Both are new in the source and not in a store version yet.
-[docs/AGENTS.md](docs/AGENTS.md) is the guide.
+ink and a text brief on the clipboard. Both are new in version 0.2.0.
+[docs/INK_FOR_AGENTS.md](docs/INK_FOR_AGENTS.md) is the guide.
 
 ## Four promises
 
@@ -184,10 +184,10 @@ nobody until you connect a cloud, and then only to that provider.
 - **Moved notes tray.** If a note loses its words, the tray button on the bar shows a count. Open the
   tray to see the note and its saved words, choose **Place**, then tap where it belongs.
 - **Export.** The **More** menu on the bar saves the page with its ink as an image, saves the notes as
-  Markdown, copies them for a chat, or prints the page with its ink. In the source, not yet in a store
-  version, **Copy for agent** copies a picture of the page and a brief of your marks for a coding
-  agent. The Library in the extension's settings lists every page you wrote on and exports an archive
-  of everything.
+  Markdown, copies them for a chat, or prints the page with its ink. **Copy for agent**, new in
+  version 0.2.0, copies a picture of the page and a brief of your marks for a coding agent. The
+  Library in the extension's settings lists every page you wrote on and exports an archive of
+  everything.
 - **Your own cloud or folder, and sync.** In the extension's settings, choose Google Drive, OneDrive or a
   folder on this device: one click, then the provider's own sign-in. Each page becomes one small JSON file
   there. Connect the same place on another device and the notes meet there. An optional password lock
