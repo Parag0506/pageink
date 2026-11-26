@@ -3,9 +3,9 @@
  * this page record's own notes, which only trusted input can write. Page text is read
  * as data and cut short. Reads layout, writes nothing.
  *
- * The classifier and the intent grouping are passed in (createBuildBrief), so this file
- * depends only on their types in ./types. `buildBrief` uses the small stand-ins below
- * until the real ones are wired in.
+ * The classifier and the intent grouping are passed in (createBuildBrief). `buildBrief`
+ * uses the real ones from ./classify and ./intent. The small stand-ins below stay for tests
+ * that want a fixed gesture, and as the fallback when a classifier gives a wrong answer.
  */
 import { docSize } from '../anchor/geom';
 import { stripCredentials } from '../hash';
@@ -15,8 +15,10 @@ import { decodePts } from '../strokes/codec';
 import { simplify } from '../strokes/simplify';
 import { strokeBBox } from '../strokes/stroke';
 import type { Note, Placed, Point, Rect, Sample, Stroke, StrokeTool, ViewerInternals } from '../types';
+import { classifyNote } from './classify';
 import { cleanText } from './hints';
 import { cropImage, rememberParts, viewImage } from './image';
+import { groupIntents } from './intent';
 import { briefBox, findTargets, nearbyBoxes, viewOf } from './targets';
 import {
   BRIEF_FORMAT,
@@ -55,7 +57,7 @@ export interface BuildDeps {
   now?: () => number;
 }
 
-// ---- stand-ins until the classifier and grouping are wired in --------------------
+// ---- stand-ins for tests, and the fallback for a wrong answer ---------------------
 
 /**
  * A classifier with the three rules that need no shape reading: a text mark keeps its
@@ -482,8 +484,8 @@ function linkArrowEnds(marks: InkMark[]): void {
   }
 }
 
-/** The brief for the page, with the stand-in classifier and grouping until the real ones are wired in. */
-export const buildBrief: BuildBrief = createBuildBrief({ classify: standInClassify, group: groupAlone });
+/** The brief for the page, with the real classifier and intent grouping. */
+export const buildBrief: BuildBrief = createBuildBrief({ classify: classifyNote, group: groupIntents });
 
 // ---- checking a brief ---------------------------------------------------------------
 

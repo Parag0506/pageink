@@ -144,10 +144,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // written in; the limit rose by the same. The tools grew by 38,460 B to 123,457 B for "Copy for
   // agent": the ink brief (targets, selectors, source hints, the labelled picture and its text)
   // now comes with them. Their limit rose by the same. The way back is a brief chunk of its own,
-  // loaded on the first "Copy for agent", so a pen down loads only what it needs.
+  // loaded on the first "Copy for agent", so a pen down loads only what it needs. The gesture
+  // rules and the intent grouping added 16,526 B: 139,983 B. Their limit rose by the same.
   test('the viewer and the tools fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(119_680);
-    expect(Buffer.byteLength(tools)).toBeLessThan(123_560);
+    expect(Buffer.byteLength(tools)).toBeLessThan(140_090);
   });
 });
 

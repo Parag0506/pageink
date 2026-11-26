@@ -1,5 +1,6 @@
 // The public surface of brief/: the contract types, and the functions that implement them.
-// The classifier and the intent grouping plug into createBuildBrief (see build.ts).
+// buildBrief uses classifyNote and groupIntents. createBuildBrief takes others, such as the
+// stand-ins, for tests.
 
 export {
   type BuildDeps,
@@ -10,8 +11,10 @@ export {
   markSummary,
   standInClassify,
 } from './build';
+export { classifyNote } from './classify';
 export { cleanText, sourceHints } from './hints';
 export { base64ToBlob, blobToBase64, briefImages, placeLabels, toAgentPicture } from './image';
+export { groupIntents } from './intent';
 export { resolveSelector, selectorFor } from './selector';
 export { findTargets, nearbyBoxes } from './targets';
 export { briefText } from './text';

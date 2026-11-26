@@ -9,6 +9,7 @@
  *  1 textmark:<style>     a text mark note: underline, strike or highlight
  *  2 tool:hi              the highlighter: highlight
  *  3 cross:two-lines      two straight lines crossing near their middles: cross
+ *    cross:diagonals      the same, corner to corner over a wide block, so the angle is flat
  *  4 scribble:turns       one or two strokes going back and forth over something: scribble
  *  5 arrow:head-strokes   a long stroke plus one or two short head strokes at one end: arrow
  *  6 arrow:hook           one stroke whose end turns back into a head: arrow
@@ -127,6 +128,14 @@ export const CROSS_MID = 0.2;
 export const CROSS_ANGLE_MIN = 50;
 /** The longer line is at most this many times the shorter one. */
 export const CROSS_LEN_RATIO = 2;
+/**
+ * A cross over a wide block is drawn corner to corner, so its lines meet at a smaller angle.
+ * Two lines that are the diagonals of their shared box (each spans DIAG_SPAN of its width and
+ * height, with opposite slopes) are a cross down to this acute angle.
+ */
+export const CROSS_DIAG_MIN = 15;
+/** Share of the shared box's width and height each diagonal of a flat cross spans. */
+export const DIAG_SPAN = 0.75;
 /** A cross with a long side under this many px over no element is ambiguous with the letter x. */
 export const CROSS_MIN_PX = 28;
 /** An element under a small cross may be at most this many times the cross's area, or it is the page around it. */
@@ -698,7 +707,13 @@ function cross(fs: Feat[], boxes: readonly Rect[]): MarkGesture | null {
   // Lines have no direction here, so 50 to 130 degrees is an acute angle of at least 50.
   const ang = Math.abs(f.angle - g.angle);
   const acute = Math.min(ang, 180 - ang);
-  if (acute < CROSS_ANGLE_MIN) return null;
+  const all = unionBox([f.box, g.box]);
+  // Opposite slopes, and each line runs most of the way across and down the shared box.
+  const diagonals =
+    f.angle < 90 !== g.angle < 90 &&
+    [f, g].every((h) => h.box.w >= DIAG_SPAN * all.w && h.box.h >= DIAG_SPAN * all.h);
+  const flat = acute < CROSS_ANGLE_MIN;
+  if (flat && !(diagonals && acute >= CROSS_DIAG_MIN)) return null;
   const ratio = Math.max(f.len, g.len) / Math.min(f.len, g.len);
   if (ratio > CROSS_LEN_RATIO) return null;
   const level = (a: number) => Math.min(a, 180 - a);
@@ -709,7 +724,6 @@ function cross(fs: Feat[], boxes: readonly Rect[]): MarkGesture | null {
   ) {
     return gesture('sketch', CONF_FALLBACK, 'fallback:plus');
   }
-  const all = unionBox([f.box, g.box]);
   const long = Math.max(all.w, all.h);
   if (long < CROSS_MIN_PX) {
     const c = { x: all.x + all.w / 2, y: all.y + all.h / 2 };
@@ -719,6 +733,7 @@ function cross(fs: Feat[], boxes: readonly Rect[]): MarkGesture | null {
     );
     if (!under) return gesture('sketch', CONF_FALLBACK, 'fallback:small-cross');
   }
+  if (flat) return gesture('cross', CONF_SHAPE, 'cross:diagonals', near(acute, CROSS_DIAG_MIN));
   const nearCall =
     near(acute, CROSS_ANGLE_MIN) ||
     near(ratio, CROSS_LEN_RATIO) ||

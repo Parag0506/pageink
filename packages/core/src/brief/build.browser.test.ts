@@ -149,6 +149,54 @@ test('a brief of several marks validates, is numbered in reading order, and find
   expect(brief.intents[2]!.summary).toBe('ring round button "Get started" (#cta)');
 });
 
+test('the real classifier and grouping name the same gestures and elements', async () => {
+  const rig = await rigOn(PAGE);
+  const cta = pageRect($('#cta'));
+  const title = pageRect($('#title'));
+  const b = pageRect($('#card-b'));
+  const f = pageRect($('#features'));
+  const frame = { x: f.x + 20, y: f.y + f.h + 60, w: 600, h: 150 };
+  const ring = await addInk(rig, [loopRound(cta)]);
+  const under = await addInk(rig, [
+    straight([title.x + 4, title.y + title.h + 3], [title.x + title.w - 4, title.y + title.h + 4]),
+  ]);
+  const box = await addInk(rig, [
+    [
+      [frame.x, frame.y],
+      [frame.x + frame.w, frame.y],
+      [frame.x + frame.w, frame.y + frame.h],
+      [frame.x, frame.y + frame.h],
+      [frame.x, frame.y],
+    ],
+  ]);
+  // A cross over the second card: two straight strokes in one note.
+  const cross = await addInk(rig, [
+    straight([b.x + 20, b.y + 10], [b.x + b.w - 20, b.y + b.h - 10]),
+    straight([b.x + b.w - 20, b.y + 10], [b.x + 20, b.y + b.h - 10]),
+  ]);
+  const strike = await addTextMark(rig, $('#lede'), 'words to strike', 'strike');
+  await settle();
+
+  const brief = await buildBrief(rig.v!, { scope: 'all' });
+  expect(briefProblems(brief)).toEqual([]);
+  const by = (id: string) => brief.marks.find((m) => m.note === id)!;
+  expect(by(ring).gesture.kind).toBe('ring');
+  expect(by(under).gesture.kind).toBe('underline');
+  expect(by(box).gesture.kind).toBe('frame');
+  expect(by(cross).gesture.kind).toBe('cross');
+  expect(by(strike).gesture).toMatchObject({ kind: 'strike', rule: 'textmark:strike' });
+  const first = (id: string) => {
+    const t = by(id).targets[0];
+    return t ? resolveSelector(document, t.selector, t.shadow) : null;
+  };
+  expect(first(ring)).toBe($('#cta'));
+  expect(first(under)).toBe($('#title'));
+  expect(first(cross)).toBe($('#card-b'));
+  expect(first(strike)).toBe($('#lede'));
+  const whys = by(box).targets.map((t) => t.why);
+  expect(whys.slice(0, 2)).toEqual(['container', 'after']);
+});
+
 test('left_out counts notes in the tray and notes out of scope; they never appear', async () => {
   const rig = await rigOn(`${PAGE}<p id="gone">This paragraph will be removed from the page soon.</p>`);
   const before = await addInk(rig, [loopRound(pageRect($('#cta')))]);

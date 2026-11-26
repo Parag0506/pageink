@@ -123,6 +123,18 @@ describe('the rules', () => {
     expect(g).toMatchObject({ kind: 'cross', rule: 'cross:two-lines' });
   });
 
+  it('3 cross:diagonals, corner to corner over a wide block', () => {
+    const e = { x: 100, y: 400, w: 600, h: 140 };
+    const h = hand(7);
+    const a = h.stroke(line({ x: 110, y: 410 }, { x: 690, y: 530 }, 0.4));
+    const b = h.stroke(line({ x: 690, y: 412 }, { x: 112, y: 528 }, -0.3));
+    expect(only(classifyNote(ink([a, b], [e])))).toMatchObject({ kind: 'cross', rule: 'cross:diagonals' });
+    // Two flat lines that are not the diagonals of their box stay out of it.
+    const c = h.stroke(line({ x: 110, y: 410 }, { x: 690, y: 530 }, 0));
+    const d = h.stroke(line({ x: 400, y: 412 }, { x: 112, y: 528 }, 0));
+    expect(only(classifyNote(ink([c, d], [e]))).kind).not.toBe('cross');
+  });
+
   it('4 scribble:turns, back and forth along a line and up and down across it', () => {
     const e = { x: 200, y: 400, w: 180, h: 22 };
     expect(only(classifyNote(ink(scribbleOver(hand(4), e), [e])))).toMatchObject({

@@ -51,9 +51,10 @@ export const VIEW_SPLIT_BUDGET = 116_144;
  * refused picture of the page: 84,522 B. "Copy for agent" brings the ink brief with it (targets,
  * selectors, source hints, the labelled picture and its text) and added 38.1 KB: 122,654 B. The
  * limit rose by the same. A brief chunk of its own, loaded on the first "Copy for agent", would
- * take it back out of the tools.
+ * take it back out of the tools. The gesture rules and the intent grouping added 16.4 KB:
+ * 139,072 B. The limit rose by the same.
  */
-export const TOOLS_BUDGET = 122_762;
+export const TOOLS_BUDGET = 139_180;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
