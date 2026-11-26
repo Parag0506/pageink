@@ -485,23 +485,50 @@ export type BriefText = (brief: InkBrief) => string;
  * Runtime.evaluate in that world's context, which is how the MCP server reads it. Store
  * builds have no such object. Every value in and out is plain JSON, so it crosses the
  * debugging protocol as it is. Each call is for the frame whose world it runs in.
+ *
+ * The link. There is one link per browser profile, and the agent build runs in a profile of
+ * its own. It begins the first time the agent build runs in that profile, and again when
+ * `since` moves it. Its start, whether the person turned it off, and the note ids each brief
+ * returned are kept in extension storage that content scripts can read and pages cannot, so
+ * they stay the same when the page reloads, for the life of the link.
+ *
+ * Timing. `__ink.agent` is there as soon as the agent build's scripts run in a frame, and the
+ * agent build starts the viewer on every page by itself. A call made before the viewer is up
+ * waits for it, up to 15 seconds, and then fails with an error. A call with a wrong argument
+ * fails with a TypeError and changes nothing.
+ *
+ * Addresses. The agent build runs on http, https and file pages. Chromium runs an extension
+ * on file pages only while its file access switch ("Allow access to file URLs") is on. An
+ * unpacked build loaded with --load-extension, as the helper program loads it, has it on.
+ * When it is off, no script of the extension runs on file pages, so there is no content
+ * script world and no `__ink.agent` to ask: the helper should say so and suggest an http page.
  */
 export interface AgentApi {
   /** The brief, and its pictures when `images` is set. */
   brief(opts?: AgentBriefOptions): Promise<AgentBrief | AgentOff>;
   /**
-   * Pictures for the brief the last brief() call returned (one is made first when there is
-   * none). A mark out of view is scrolled into view first, and then the picture is taken
-   * with the host's capture hook, not from `shot`.
+   * Pictures for the brief the last brief() call returned in this page load (one is made
+   * first, with scope 'since', when there is none). A mark out of view is scrolled into view
+   * first, and then the picture is taken with the host's capture hook, not from `shot`. The
+   * view picture is made from a fresh brief of the same scope when the window scrolled or
+   * changed size since that brief, so its discs sit on the marks. A mark or note that cannot
+   * be found gives an empty list.
    */
   images(opts?: AgentImageOptions): Promise<AgentPicture[] | AgentOff>;
   /**
    * Clear handled notes as one undo step, so Undo brings them back. Takes note ids
-   * (InkMark.note). Ids that were in no brief this API returned, or that are not on this
-   * page, are ignored.
+   * (InkMark.note). Only notes that were in a brief this link returned on this page, in this
+   * page load or an earlier one, and that are still in this page's record in this frame, are
+   * cleared. That holds after a reload, and for notes in the tray because the element they sat
+   * on is gone. Other ids are ignored. `cleared` lists the ids that were cleared. Notes that
+   * Undo brings back get new ids, as every note does that comes back, so they are in no brief
+   * until the next one.
    */
   resolve(noteIds: string[]): Promise<{ cleared: string[] } | AgentOff>;
-  /** Move the start of the link to `t`, epoch ms. Default now: "Start fresh". */
+  /**
+   * Move the start of the link to `t`, epoch ms. Default now: "Start fresh". It changes nothing
+   * while the link is off, and answers the status with `off` true.
+   */
   since(t?: number): Promise<AgentStatus>;
   status(): AgentStatus;
 }
@@ -512,13 +539,17 @@ export interface AgentOff {
 }
 
 export interface AgentStatus {
-  /** True when the person has turned the link off. */
+  /**
+   * True when the person has turned the link off, or has switched ink off for this site.
+   * Every call that reads or changes ink then answers AgentOff. Only the person can turn the
+   * link back on. The agent API has no call for it.
+   */
   off: boolean;
-  /** Epoch ms the link began. */
+  /** Epoch ms the link began. The same across page reloads. 0 until the link has been read. */
   since: number;
-  /** Same as BriefPage.url. */
+  /** Same as BriefPage.url. Until the viewer is up, this frame's own address, cleaned the same way. */
   url: string;
-  /** Notes a brief with scope 'since' would hold now. */
+  /** Notes a brief with scope 'since' would hold now. 0 until the viewer is up, and while off. */
   marks: number;
 }
 
@@ -541,10 +572,21 @@ export interface AgentBrief {
 }
 
 export interface AgentImageOptions {
-  /** A mark id from the last brief. Without it, the view. */
+  /**
+   * A mark id from the last brief in this page load. Without it and without `note`, the view.
+   * Mark ids are numbered again in every brief, so after a reload the same id may name
+   * another note. Use `note` then.
+   */
   mark?: string;
   /**
-   * Default: the view without `mark`, the page crop with it. An ink crop may be asked for
+   * A note id (InkMark.note). It names the same note across reloads, so it wins when `mark`
+   * is given too. A note made of two marks gives its first one. A note in no brief of this
+   * page load but in one this link returned on this page earlier is found with a fresh brief
+   * of scope 'selected'. A note that is not placed now (in the tray) has no picture.
+   */
+  note?: string;
+  /**
+   * Default: the view without `mark` or `note`, the page crop with one. An ink crop may be asked for
    * any mark, not only the ones brief.images lists.
    */
   kind?: BriefImageKind;

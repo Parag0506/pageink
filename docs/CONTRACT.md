@@ -503,12 +503,38 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
   store targets must check that. The
   link is on while that build runs, and the person can turn it off from the bar. While it is off,
   every call answers `{ off: true }`.
+- The agent build (`wxt build --mode agent`, or `build:agent` in the extension package) is Chrome
+  only and goes to `.output/chrome-mv3-agent`. Its name ends in "(agent build)" and its version
+  name says it is not for stores. It asks for exactly the store build's permissions and host
+  access, and `wxt zip` refuses it. Its manifest adds one content script: `content/loader.js` in
+  the top frame at `document_idle`, so the viewer and the link start on every page, not only on
+  pages with ink. The loader calls `src/content/agent.ts` behind `__INK_AGENT__`, so the bundler
+  drops that file from every other build (`test/agent-absent.test.ts`). The no-network test
+  scans the agent build with the same allow-list as the store builds.
+- The link lives in the agent build's profile, one link per profile. Its start (`since`), whether
+  it is off, and the ids of the notes each brief returned on each page are kept in
+  `storage.local` (`agent:link`, `agent:seen:<record key>`), which pages cannot read. So `since`
+  stays the same across reloads, and `resolve` clears notes from a brief made before a reload,
+  even notes now in the tray because the agent's edit removed their element. `storage.session`
+  is not used: it holds the sign-in secrets and is closed to content scripts.
+- The bar shows the link in its one-line note ("Agent link on..."). `ViewerOptions.agent`
+  carries, besides `since`, `off` and the person's commands `stop()`, `start()` and `fresh()`
+  for the agent chip. The agent API has no call that turns the link on: only the person can.
+  Switching ink off for the site also makes every call answer `{ off: true }`.
+- `images` takes a note id (`note`) as well as a mark id. Mark ids are numbered again in every
+  brief, so after a reload only a note id is sure to name the same note; `note` wins when both
+  are given.
+- File pages: Chromium runs an extension there only while its "Allow access to file URLs"
+  switch is on. A build loaded with `--load-extension`, as the helper program loads it, has it
+  on (checked in `e2e/agent.spec.ts`). With it off there is no content script world on file
+  pages, so the helper should say so and suggest an http page.
 - A debugging client may call `__ink.agent` through the debugging protocol, in the content
   script world's context. Pages cannot. Such a client already controls the whole browser, so the
   call adds no power. This is how the local MCP server, `pageink-mcp`, reads the brief. It
   starts its own browser over a pipe, speaks MCP on stdio, and opens no network port.
 - `resolve` clears handled notes as one undo step, so Undo brings them back. It clears only notes
-  that were in a brief it returned.
+  that were in a brief it returned on this page, in this page load or an earlier one. Notes that
+  Undo brings back get new ids, so they are in no brief until the next one.
 - Nothing about this changes the extension's permissions or its network rules. No build of the
   extension sends a brief anywhere. The agent the person asked may send it to its own provider,
   as it does with anything else it is shown.
