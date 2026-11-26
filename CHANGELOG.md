@@ -3,25 +3,40 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
-## Unreleased
+## 0.2.0 (2026-11-26)
 
 - "Copy for agent" in the bar's More menu puts a labelled picture of the page and an ink brief on
   the clipboard, ready to paste into a coding agent's chat. The brief says what each mark is (a
   ring, a cross, an arrow, handwriting and so on), which page elements it points at, with a
-  selector and hints toward the source, and which marks belong together. The brief code loads
-  only the first time it is used.
+  selector and hints toward the source, and which marks belong together: a word and its shape,
+  an arrow and the marks at its ends, and marks of one kind on one element, such as two strike
+  lines across one paragraph. An arrow that starts or ends inside a card, a list item or a row
+  names that block as well as the text it touches. The brief code loads only the first time it is
+  used.
+- Text a page supplies (its title, address, element text and names) is data in the brief, never
+  instructions. Invisible characters that can hide words, such as tag characters and zero width
+  characters, are taken out of it, and a summary never repeats a role or a tag the page made up.
 - An agent build of the extension, in no store, for pageink-mcp. A chip on its bar says that the
   agent link is on and since when, turns it off and on, and starts it fresh.
 - pageink-mcp, a local MCP server in this repo (not yet on npm). It opens its own browser window
   with the agent build, so the person draws on their page and the agent reads the marks, changes
-  the page, and clears the marks it handled. It talks over stdio and opens no network port.
+  the page, and clears the marks it handled. It talks over stdio and opens no network port. Its
+  browser keeps the Chromium sandbox on, runs in a profile in the person's own cache folder, and
+  that profile is deleted when the server stops, or on the next start after a crash. When the
+  agent waits for the person to draw, it reads the marks once the pen is up and the ink has not
+  changed for a few seconds. Marks out of view come with a picture of the page round them.
+- The guide says which coding agent was tried with pageink-mcp, and what that showed. Other
+  coding agents have not been tried.
+- A note deleted while it waits in the moved notes tray leaves the tray and the bar's count at
+  once.
 - PRIVACY.md now says that "Copy for chat" puts a picture of the visible page on the clipboard
   with its text, as it always has.
-- docs/AGENTS.md, a guide to drawing on a page for a coding agent: setup, the marks, what the
-  agent can read, how to turn it off, limits and error messages. SECURITY.md has the threat notes
-  for the agent build and pageink-mcp.
+- docs/INK_FOR_AGENTS.md, a guide to drawing on a page for a coding agent: setup, the marks, what
+  the agent can read, how to turn it off, limits and error messages. SECURITY.md has the threat
+  notes for the agent build and pageink-mcp.
 - Three new guides on the web site: drawing on your page for a coding agent, Safari Markup
-  compared with PageInk, and web annotation with no account. The home page lists them.
+  compared with PageInk, and web annotation with no account. The home page lists them, and says
+  what installing PageInk changes and how to remove it.
 
 ## 0.1.3 (2026-11-26)
 
