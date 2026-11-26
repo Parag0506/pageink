@@ -5,8 +5,11 @@
  * it. Every browser, Safari included, works this way. The tools are loaded by the viewer through the same seam, so they share the
  * loader's modules.
  */
+import type { AgentApi } from 'pageink-core/brief';
 import type { ElementPath, Front, InkConfig, Viewer } from 'pageink-core/types';
 import type { Api } from '../api';
+
+export type { AgentApi };
 
 export interface LoaderStart {
   api: Api;
@@ -60,6 +63,8 @@ export type World = { [K in keyof Modules]?: Modules[K] } & {
   need?: (name: string) => Promise<unknown>;
   early?: Early;
   diag?: DiagEarly;
+  /** The agent link. Only agent builds set it. A debugging client calls it, never a page. */
+  agent?: AgentApi;
 };
 
 export const world = (): World => ((globalThis as { __ink?: World }).__ink ??= {});

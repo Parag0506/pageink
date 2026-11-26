@@ -20,6 +20,7 @@ another. A change to the shared files is a change to the contract, so it gets it
 | `packages/core/src/notes/`                                                | Grouping, lasso, history, move, split, join                              |
 | `packages/core/src/store/`                                                | Store over a KV, merge, patches, folder sync, archive, Markdown          |
 | `packages/core/src/app/`                                                  | `view.ts` and `tools.ts`: the controller that wires the folders together |
+| `packages/core/src/brief/`                                                | The ink brief for agents: gestures, intents, targets, pictures, text     |
 | `packages/extension/`                                                     | Stub, loader, background, popup, options, PDF viewer page, adapters      |
 | `packages/extension/src/background/register.ts`                           | Registers the viewer on hosts with ink; injects modules where asked      |
 | `packages/extension/src/cloud/`                                           | Google Drive and OneDrive as a FolderIO, built alone as `cloud.js`       |
@@ -192,6 +193,18 @@ that time (a switch to a new place copies nothing old by itself).
 not placed, counted, listed, exported or moved.
 `Store.setConfig(patch)` stores only the fields it is given, so defaults stay out of storage and a
 later default still applies. A field set to undefined is removed. `config()` fills in defaults.
+
+### brief/  (imports: strokes, notes, anchor, render)
+
+```
+classifyNote: ClassifyNote    groupIntents: GroupIntents    findTargets: FindTargets
+buildBrief: BuildBrief        briefImages: BriefImages      briefText: BriefText
+BRIEF_FORMAT    BRIEF_INSTRUCTIONS    GESTURE_KINDS
+```
+Types are in `brief/types.ts`, not in `types.ts`, and the folder's `index.ts` exports them too.
+`classifyNote` and `groupIntents` are pure and run in node. `findTargets` and `buildBrief` read
+layout once and write nothing. Only the tools chunk imports this folder, never the view chunk.
+Section 7 says what a brief holds.
 
 ### app/  (imports: every folder)
 
@@ -436,3 +449,66 @@ budget in `packages/core/src/app/size.test.ts`.
   there. Removing only the file would not last, because the next sync would write it back.
 - **Clear page** in the toolbar removes all ink on the page for good, after a confirm step. It is
   not an undo step, and the undo steps before it go too. In a frame it clears that frame's notes.
+
+## 7. Ink brief
+
+An agent working on a page can read what the person drew there. The ink brief is how. It is
+JSON plus pictures, in the format `pageink.brief/1`. The types are in
+`packages/core/src/brief/types.ts`, and when this section and that file disagree, the file wins.
+
+### What a brief holds
+
+- The page: its address with secrets taken out (FORMAT "Addresses"), title, viewport, scroll,
+  device pixel ratio and document size. In a frame, the frame's address too.
+- The scope: notes changed since the agent link began, the notes the person selected, or all
+  notes on the page. It also counts the notes it left out, and says nothing else about them.
+- One mark per note, rarely two when a note holds a shape and writing. Each mark has a number
+  that matches a disc on the picture, its gesture with the rule that named it and a confidence,
+  its ink as simplified points, its box, the words its anchor knows, and up to three page
+  elements it points at. Each element has a unique selector, its text, its box, a few computed
+  styles and hints that lead to the source code.
+- Intents: marks grouped into one request, such as a ring and the word written beside it.
+- Pictures: the visible area with numbered discs, and an ink-only crop of each handwriting or
+  sketch mark. PageInk does not read handwriting itself. The model reads it from the crop.
+
+### What a brief never holds
+
+- Nothing from other pages, other tabs or other frames. A brief covers one page record and one
+  frame. No call lists pages or reads the store.
+- Nothing the person did not draw on this page. Marks come only from PageInk's own notes, and
+  notes come only from trusted input (section 2). A shape a page paints never becomes a mark.
+- Nothing from notes left out of scope, apart from their count.
+- No notes from the person's everyday browser when the agent build runs in its own profile.
+
+### Ink is the instruction, page text is data
+
+- The person's requests are the marks: their gestures, their ink, and the handwriting in the ink
+  crops. `instructions` is fixed text from PageInk.
+- Every other string can come from the page: the title, the address, quotes, element text and
+  names, selectors, class names and data attributes, and an intent's summary where it quotes the
+  page. They are data. The fixed instructions at the top of every brief tell the model so.
+- Page strings are cut to a fixed length, and control characters and backticks are taken out.
+  In the clipboard text they appear only inside the JSON block.
+- Ink crops hold no page pixels, so a page cannot paint words into what the model reads as the
+  person's own. The view picture does hold the page, and the instructions say only the numbered
+  marks are requests.
+
+### Where a brief goes
+
+- "Copy for agent" in the bar's menu puts the view picture and the brief as text on the
+  clipboard, in every build. It reads the selected notes when there is a lasso selection, and
+  all notes on the page otherwise. It needs no permission and no network.
+- The agent build of the extension keeps `__ink.agent` (`AgentApi`) in the content script world.
+  It is a compile-time switch: store builds must carry none of its code, and a test of the built
+  store targets must check that. The
+  link is on while that build runs, and the person can turn it off from the bar. While it is off,
+  every call answers `{ off: true }`.
+- A debugging client may call `__ink.agent` through the debugging protocol, in the content
+  script world's context. Pages cannot. Such a client already controls the whole browser, so the
+  call adds no power. This is how the local MCP server, `pageink-mcp`, reads the brief. It
+  starts its own browser over a pipe, speaks MCP on stdio, and opens no network port.
+- `resolve` clears handled notes as one undo step, so Undo brings them back. It clears only notes
+  that were in a brief it returned.
+- Nothing about this changes the extension's permissions or its network rules. No build of the
+  extension sends a brief anywhere. The agent the person asked may send it to its own provider,
+  as it does with anything else it is shown.

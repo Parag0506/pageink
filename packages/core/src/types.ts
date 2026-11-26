@@ -799,6 +799,12 @@ export interface InkCommands {
   exportMarkdown(): Promise<void>;
   /** Text of the section in view and a picture of its ink, to the clipboard. */
   copyForChat(): Promise<void>;
+  /**
+   * The labelled picture of the visible page and the ink brief as text, to the clipboard
+   * (docs/CONTRACT.md section 7). Optional until the tools carry it; then it is required,
+   * as copyForChat is.
+   */
+  copyForAgent?(): Promise<void>;
   /** Print dialog. The ink prints with the page. */
   print(): void;
   setSiteOff(off: boolean): void;
@@ -899,6 +905,12 @@ export interface ViewerOptions {
   real?(e: Event): boolean;
   /** The clock for placement and text model budgets, in ms. Default performance.now(). Tests drive it. */
   now?(): number;
+  /**
+   * Set only by the agent build of the extension, while its agent link is on. `since` is
+   * the epoch ms the link began. It is the link's start, not this page load's, so it stays
+   * the same when the page reloads. Absent: no agent link, and no agent chip in the bar.
+   */
+  agent?: { since: number };
 }
 
 export interface Viewer {
