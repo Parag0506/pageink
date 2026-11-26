@@ -18,6 +18,7 @@ import { createInkViewer, type InkViewer } from 'pageink-core/view';
 import { localKV } from '../adapters/kv';
 import type { Api } from '../api';
 import type { FramePathReply, ToBackground, TopReply } from '../messages';
+import { agentViewer } from './agent';
 import { probeFor } from './diag';
 import { pathOf } from './frame-path';
 import { type LoaderStart, world } from './modules';
@@ -191,7 +192,8 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   if (inPrivate(api)) opts.private = true;
   if (ctx.front) opts.front = ctx.front;
   if (!top) Object.assign(opts, await frameOptions(api));
-  const v = await createInkViewer(opts);
+  // The agent build attaches its agent link. Other builds carry none of it: the constant is false there.
+  const v = __INK_AGENT__ ? await agentViewer(api, opts, top, createInkViewer) : await createInkViewer(opts);
   viewer = v;
   if (!top) return v;
 
