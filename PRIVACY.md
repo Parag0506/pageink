@@ -167,10 +167,12 @@ makes no network requests.
 ## What leaves the device when you ask
 
 Syncing with the place you chose sends your notes there. Exporting an image, Markdown or an
-archive writes a file where you choose. "Copy for chat" puts text on your clipboard. Opening a
-link from a note opens it in your browser like any other link. "Rate PageInk" opens the store's
-page in a new tab the same way; to ask only once, the extension keeps when it first saw ink and
-your answer in its own storage on this device, and sends them nowhere.
+archive writes a file where you choose. "Copy for chat" puts text on your clipboard. "Copy for
+agent" puts a picture of the screen and a description of your marks on your clipboard, or saves
+them as files when the browser has no clipboard for them. Opening a link from a note opens it in
+your browser like any other link. "Rate PageInk" opens the store's page in a new tab the same way;
+to ask only once, the extension keeps when it first saw ink and your answer in its own storage on
+this device, and sends them nowhere.
 
 ## The one other request
 
