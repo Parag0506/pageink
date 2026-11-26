@@ -157,7 +157,9 @@ the built server over stdio with headless Chromium and the agent build, check th
 opened, and run the whole loop with pen input: draw, read the brief, change the demo page's
 source, reload, check the page, clear the marks, and bring them back with Undo. For drawing, the
 loop test starts the server with `PAGEINK_MCP_TEST_PORT=1`, which makes its browser also listen
-on a debugging port on 127.0.0.1. That variable is for tests only.
+on a debugging port on 127.0.0.1. Any program on the computer could then drive that browser, so
+the variable is for tests only: do not set it when you use the server. The guide for people who
+draw is [docs/AGENTS.md](../../docs/AGENTS.md).
 
 ## Licence
 

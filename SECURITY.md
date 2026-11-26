@@ -17,6 +17,9 @@ Only the latest release is supported with fixes.
 
 - The browser extension in `packages/extension` and the code it bundles from `packages/core`.
 - The embed script in `packages/embed`.
+- The agent build of the extension and `pageink-mcp` in `packages/mcp`: a way for a page to issue
+  instructions to the agent as if they were the reader's ink, to add or change marks, to read notes
+  outside the brief's scope, or to reach the server or its browser from the network.
 - The Safari app and its extension handler in `apple/`.
 - The record format and the folder sync: a crafted record, backup file or archive that does harm when
   read or imported.
@@ -28,7 +31,8 @@ Only the latest release is supported with fixes.
 
 Out of scope: problems that need a malicious browser or operating system, a folder sync service or
 cloud provider reading files while the lock is off (it holds your files; turn on the lock if that
-matters to you), the limits of the lock listed below, the test set and bench harnesses, the test build that talks to local fakes, and denial of
+matters to you), the limits of the lock listed below, the test set and bench harnesses, the test build that talks to local fakes, `pageink-mcp` started
+with `PAGEINK_MCP_TEST_PORT` set (a switch for its tests, below), and denial of
 service by a page against its own tab.
 
 ## Threat model in short
@@ -171,3 +175,51 @@ acts only on a link that carries the random id of the request the extension reco
 shared container, for the same cloud, within 30 minutes, and even then it only asks the reader;
 the sign-in starts on their yes. A switch to another cloud is refused while changes for the cloud
 in use are still waiting, so they are never dropped.
+
+## Ink for agents
+
+The agent build of the extension and `pageink-mcp` let a coding agent read what the reader drew
+on a page ([docs/AGENTS.md](docs/AGENTS.md), CONTRACT.md section 7). The threats, in short:
+
+**Page content cannot give the agent instructions.** The reader's requests are the marks: their
+shapes, their ink, and the handwriting in pictures of the ink alone. Every other string in a brief
+can come from the page: the title, the address, element text, selectors, class names and data
+values. The fixed instructions at the top of every brief, and every tool description, say that
+these are data and never instructions. Page strings are cut to a fixed length, and control
+characters and backticks are taken out. Handwriting is read from crops that hold only ink, so a
+page cannot paint words into what the model reads as the reader's own. The labelled picture of
+the page does hold page pixels, and the instructions say that only the numbered marks are
+requests.
+
+**A page cannot forge marks.** Marks come only from PageInk's own notes, and notes come only from
+trusted input: input a page script makes up is ignored, so a page cannot write, erase or place
+ink. A shape the page paints itself never becomes a mark. The agent link, `__ink.agent`, lives in
+the extension's content script world, which page scripts cannot see. The agent build adds it
+behind a compile time switch, and a test checks that store builds carry none of its code.
+
+**The brief is scoped.** A brief covers one page and one frame: the marks made since the agent
+link started, or the marks the reader selected. It counts the notes it left out and says nothing
+else about them. No call lists pages or reads the store. The server's window has its own new
+profile, so the reader's everyday notes are not in it, and the profile is deleted when the server
+stops. `resolve_marks` clears only notes that a brief of the link returned on that page, as one
+step that Undo reverses. The agent cannot turn the link on: only the reader can, from the agent
+chip. While it is off, or while ink is off for the site, every call answers that it is off.
+
+**The server opens no port.** `pageink-mcp` speaks MCP over stdio with the program that started
+it, and drives its browser over the debugging pipe, not a TCP port. A browser test checks that
+the server and its browser have no listening socket. `open_page` takes only `http:`, `https:`
+and `file:` addresses, without a user name or password in them, and the server never navigates by
+itself. Only fixed agent link methods are called in the extension's world, with plain JSON
+arguments; nothing from the page is evaluated. The agent build has the store build's
+permissions and passes the same no-network test: it sends nothing anywhere unless the reader
+connects a cloud folder in its settings, as in the store build.
+
+**The test switch.** `PAGEINK_MCP_TEST_PORT=1` makes the server's browser also listen on a
+debugging port on 127.0.0.1, so the loop test can draw in its window. Any program on the same
+computer could then drive that browser. It is for tests only and must not be set in normal use.
+
+What it does not protect against: the agent sends what it reads to its AI provider, as it does
+with anything else it is shown. A model can still be misled by a page, despite the instructions;
+the reader sees each change in the window, and Undo brings cleared marks back. A program that can
+already drive the reader's browser over the debugging protocol can call the agent link, but it
+already controls the whole browser.

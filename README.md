@@ -29,6 +29,19 @@ check behind it.
   <img src="docs/media/3-reload.webp" alt="The same ink back on the page after a reload" width="32%">
 </p>
 
+## Show a coding agent what you mean
+
+Draw on your web page, and your coding agent makes the change. Circle a button and write "blue"
+beside it, or cross out a section. `pageink-mcp`, a local MCP server in
+[packages/mcp](packages/mcp/README.md), opens its own browser window with an agent build of the
+extension. You draw there, and the agent
+reads your marks, with the page elements each one points at, changes your code, reloads the page
+and clears the marks. It speaks MCP over stdio and opens no network port. It was tried with Claude
+Code. Other tools that can start a local stdio MCP server should work, but they have not been
+tried. For a chat, **Copy for agent** in the **More** menu puts a picture of the page with your
+ink and a text brief on the clipboard. Both are new in the source and not in a store version yet.
+[docs/AGENTS.md](docs/AGENTS.md) is the guide.
+
 ## Four promises
 
 Each promise has a mechanism and, where one exists, a measured number. The table at the end of this
@@ -171,8 +184,10 @@ nobody until you connect a cloud, and then only to that provider.
 - **Moved notes tray.** If a note loses its words, the tray button on the bar shows a count. Open the
   tray to see the note and its saved words, choose **Place**, then tap where it belongs.
 - **Export.** The **More** menu on the bar saves the page with its ink as an image, saves the notes as
-  Markdown, copies them for a chat, or prints the page with its ink. The Library in the extension's
-  settings lists every page you wrote on and exports an archive of everything.
+  Markdown, copies them for a chat, or prints the page with its ink. In the source, not yet in a store
+  version, **Copy for agent** copies a picture of the page and a brief of your marks for a coding
+  agent. The Library in the extension's settings lists every page you wrote on and exports an archive
+  of everything.
 - **Your own cloud or folder, and sync.** In the extension's settings, choose Google Drive, OneDrive or a
   folder on this device: one click, then the provider's own sign-in. Each page becomes one small JSON file
   there. Connect the same place on another device and the notes meet there. An optional password lock
@@ -252,6 +267,7 @@ backup. Neither package is on npm yet.
 | `packages/core/`      | The library. `demo/` is a page that runs it without the extension.                          |
 | `packages/extension/` | The browser extension: stub, loader, background, popup, settings, adapters.                 |
 | `packages/embed/`     | One script build of the library for your own pages, with an example.                        |
+| `packages/mcp/`       | `pageink-mcp`, the local MCP server that lets a coding agent read the ink on a page.        |
 | `apple/`              | The Xcode project that carries the Safari build on Mac and iPad.                            |
 | `testset/`            | The anchor test set: page pairs, note generator, scorer and results.                        |
 | `bench/`              | The speed bench: load cost, time to ink, scroll and stress.                                 |
@@ -282,6 +298,8 @@ From the repository root. Commands use `corepack pnpm` so everyone runs the pinn
 | Library tests (Node, Chromium, WebKit and Firefox) | `corepack pnpm --filter pageink-core test`                                                                |
 | Demo page for the library                          | `corepack pnpm --filter pageink-core demo`                                                                |
 | Embed script: build and test                       | `corepack pnpm --filter pageink-embed test`                                                               |
+| pageink-mcp: build, and test with the agent build  | `corepack pnpm --filter pageink-mcp build`, `corepack pnpm --filter pageink-mcp test`                     |
+| Extension: the agent build for pageink-mcp         | `corepack pnpm --filter pageink-extension build:agent`                                                    |
 | Extension: build for Chrome                        | `corepack pnpm --filter pageink-extension build`                                                          |
 | Extension: build every browser                     | `corepack pnpm --filter pageink-extension build:all`                                                      |
 | Extension unit tests, no-network and size          | `corepack pnpm --filter pageink-extension test`                                                           |
