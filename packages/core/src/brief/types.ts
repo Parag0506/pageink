@@ -578,7 +578,12 @@ export interface AgentApi {
    * while the link is off, and answers the status with `off` true.
    */
   since(t?: number): Promise<AgentStatus>;
-  status(): AgentStatus;
+  /**
+   * The link and the ink on this page now. Right after a page load the viewer may not be up
+   * yet, or may not have placed its notes: the call waits for both up to 3 seconds, then
+   * answers with `starting` true.
+   */
+  status(): Promise<AgentStatus>;
 }
 
 /** The answer of every call that reads or changes ink while the person has turned the link off. */
@@ -599,6 +604,18 @@ export interface AgentStatus {
   url: string;
   /** Notes a brief with scope 'since' would hold now. 0 until the viewer is up, and while off. */
   marks: number;
+  /**
+   * True while the page is still loading: the viewer is not up yet, or has not placed its notes
+   * in its first pass, so `marks` says nothing yet.
+   */
+  starting: boolean;
+  /**
+   * Epoch ms of the last change to the ink on this page in this frame: a stroke added to a note,
+   * a note changed, or a note removed. 0 when there has been none, and until the viewer is up.
+   */
+  inkAt: number;
+  /** True while a pointer is down on the page, as when a stroke is being drawn. */
+  pen: boolean;
 }
 
 export interface AgentBriefOptions {

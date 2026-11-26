@@ -1,13 +1,15 @@
 /**
- * Draw in the server's own browser window, as the person would. The server starts with
- * PAGEINK_MCP_TEST_PORT=1, so its browser also listens on a debugging port on 127.0.0.1 (a test
- * mode only). This kit connects there and sends real pen input through the debugging protocol,
- * the same events as the extension's e2e kit (packages/extension/e2e/fixtures.ts, `stroke`).
+ * Draw in the server's own browser window, as the person would: real pen input through the
+ * debugging protocol, the same events as the extension's e2e kit
+ * (packages/extension/e2e/fixtures.ts, `stroke`). Tests run the server in process and draw
+ * through its own link (penOn). The launcher for trials with a real coding agent
+ * (test/port-server.ts) gives its browser a debugging port, and connectPen draws through that.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LAYER_TAG } from 'pageink-core/brand';
-import { type Browser, chromium, type Page } from 'playwright-core';
+import { type BrowserContext, chromium, type Page } from 'playwright-core';
+import type { ChromiumLink } from '../src/browser';
 
 export type Pt = { x: number; y: number };
 export type Box = { x: number; y: number; w: number; h: number };
@@ -22,20 +24,39 @@ function portOf(profileRoot: string): number {
       // Not the profile folder, or not written yet.
     }
   }
-  throw new Error('The server’s browser has no debugging port. Start it with PAGEINK_MCP_TEST_PORT=1.');
+  throw new Error('The server’s browser has no debugging port. Start it with test/port-server.ts.');
 }
 
 export interface Pen {
-  browser: Browser;
+  /** The browser contexts the pen reaches. */
+  contexts(): BrowserContext[];
   /** The server's tab: the one page that shows `url`. */
   page(url: string): Promise<Page>;
   close(): Promise<void>;
 }
 
+/** A pen in the window of a link that runs in this process: it uses the link's own tab. */
+export function penOn(link: ChromiumLink): Pen {
+  const inner = link as unknown as { page: Page | null; ctx: BrowserContext | null };
+  return {
+    contexts: () => (inner.ctx ? [inner.ctx] : []),
+    async page(url) {
+      for (let i = 0; i < 100; i++) {
+        const p = inner.page;
+        if (p?.url().startsWith(url)) return p;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error(`no tab shows ${url}`);
+    },
+    close: async () => {},
+  };
+}
+
+/** A pen in the window of test/port-server.ts, over its debugging port. Trials only. */
 export async function connectPen(profileRoot: string): Promise<Pen> {
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${portOf(profileRoot)}`);
   return {
-    browser,
+    contexts: () => browser.contexts(),
     async page(url) {
       for (let i = 0; i < 100; i++) {
         const p = browser
@@ -152,7 +173,7 @@ export async function boxOf(page: Page, selector: string): Promise<Box> {
 export const centre = (b: Box): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 /** Run a function on the ink layer's closed shadow root, which only the debugging protocol reaches. */
-async function inLayer<R>(page: Page, fn: string): Promise<R | null> {
+export async function inLayer<R>(page: Page, fn: string): Promise<R | null> {
   const cdp = await page.context().newCDPSession(page);
   try {
     type Node = { nodeName: string; backendNodeId: number; children?: Node[]; shadowRoots?: Node[] };
@@ -207,7 +228,7 @@ export function shownNotes(page: Page): Promise<number> {
 
 /** Set keys in the extension's own storage, as its options page or the person's choice would. */
 export async function setStorage(pen: Pen, items: Record<string, unknown>): Promise<void> {
-  const sw = pen.browser
+  const sw = pen
     .contexts()
     .flatMap((c) => c.serviceWorkers())
     .find((w) => w.url().startsWith('chrome-extension://'));

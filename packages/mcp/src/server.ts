@@ -81,9 +81,11 @@ export function createServer(session: Session): McpServer {
         'Returns the ink brief as JSON (format pageink.brief/1): one mark per drawing with its id (m1, ' +
         'm2...), gesture, ink box and the page elements it points at (selector, text, styles, source ' +
         'hints), marks grouped into requests, and the page address. Then the pictures: the visible page ' +
-        'with a numbered disc per mark, and the ink alone on white for each handwriting or sketch mark. ' +
-        'It covers only the open page, and only marks made since the link started (or the ones the ' +
-        'person selected). Set wait to give the person time to finish drawing. ' +
+        'with a numbered disc per mark, the page round each mark out of view, and the ink alone on white ' +
+        'for each handwriting or sketch mark. It covers only the open page, and only marks made or ' +
+        'changed since the link started (or the ones the person selected). Set wait to give the person ' +
+        'time to finish drawing: it answers once the pen is up and the ink has not changed for quiet ' +
+        'seconds. ' +
         DATA,
       inputSchema: getBriefInput,
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -125,8 +127,8 @@ export function createServer(session: Session): McpServer {
     {
       title: 'Agent link status',
       description:
-        'Whether the browser window is open, which page it shows, whether the person has the agent link ' +
-        'on, and how many marks they made since it started. ' +
+        'Whether the browser window is open, the address of the page it shows, whether the person has ' +
+        'the agent link on, and how many marks they made or changed since it started. ' +
         DATA,
       inputSchema: statusInput,
       annotations: { readOnlyHint: true, openWorldHint: false },

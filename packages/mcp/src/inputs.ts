@@ -5,6 +5,7 @@
  */
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { NEAR_MS } from 'pageink-core/brief';
 import * as z from 'zod';
 
 /** Schemes open_page accepts. Everything else (javascript:, data:, chrome:, about:, ...) is refused. */
@@ -15,6 +16,16 @@ export const MAX_URL = 2048;
 
 /** Longest wait for the person to draw, in seconds. */
 export const MAX_WAIT_S = 120;
+
+/**
+ * How long the person must stop before a waiting get_ink_brief answers, in seconds. Strokes that
+ * start within the notes' JOIN_MS (1.5 s) of the last one join its note, so a pause of that length is part
+ * of drawing one thing. The default is more than three of those pauses, so a shape and the word
+ * written after it, or a second shape a few seconds later, still come in one brief.
+ */
+export const QUIET_S = 5;
+/** A word joins its shape when made within NEAR_MS (30 s). Waiting longer than that joins nothing more. */
+export const MAX_QUIET_S = NEAR_MS / 1000;
 
 /** A mark id from a brief: "m" and a number from 1. */
 export const MARK_ID = /^m[1-9][0-9]{0,3}$/;
@@ -73,7 +84,7 @@ export const getBriefInput = z.strictObject({
     .enum(['since', 'selected'])
     .default('since')
     .describe(
-      'since: the marks made on this page since the link started (default). ' +
+      'since: the marks made or changed on this page since the link started (default). ' +
         'selected: only the marks the person selected with the lasso.',
     ),
   images: z
@@ -88,7 +99,18 @@ export const getBriefInput = z.strictObject({
     .default(0)
     .describe(
       `Seconds to wait for the person to draw, 0 to ${MAX_WAIT_S}. With a wait, the call returns once ` +
-        'there is at least one mark and the person has stopped drawing for 2 seconds, or when the time is up.',
+        'there is at least one mark and the person has stopped: the pen is up and the ink has not ' +
+        'changed for `quiet` seconds. Or when the time is up.',
+    ),
+  quiet: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_QUIET_S)
+    .default(QUIET_S)
+    .describe(
+      `With wait: how many seconds without drawing count as "the person has stopped", 1 to ${MAX_QUIET_S}. ` +
+        `Default ${QUIET_S}. Raise it for a person who pauses between a shape and the word they write next to it.`,
     ),
 });
 

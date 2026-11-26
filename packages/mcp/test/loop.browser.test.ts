@@ -12,43 +12,36 @@ import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { serve } from '../scripts/demo.mjs';
 import { inkBrief } from '../src/brief-schema';
-import { pngSize } from '../src/png';
+import { PAGE_CROP_PAD, pngSize } from '../src/png';
 import { decodePng } from './brief-sample';
-import {
-  barClick,
-  blue,
-  boxOf,
-  centre,
-  connectPen,
-  line,
-  type Pen,
-  ring,
-  setStorage,
-  stroke,
-  strokes,
-} from './pen';
-import { briefOf, demoDir, pics, type Running, start, texts } from './server-kit';
+import { type InProcess, startInProcess } from './inproc';
+import { barClick, blue, boxOf, centre, inLayer, line, ring, setStorage, stroke, strokes } from './pen';
+import { briefOf, demoDir, pics, texts } from './server-kit';
 
 const BLUE = '#1d4ed8';
 let site: { url: string; close: () => Promise<void> };
-let srv: Running;
-let pen: Pen;
+let srv: InProcess;
 let dir: string;
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'pageink-mcp-loop-'));
   cpSync(demoDir, dir, { recursive: true });
   site = await serve(dir);
-  srv = await start({ testPort: true });
+  srv = await startInProcess();
 });
 
 afterAll(async () => {
-  await pen?.close().catch(() => {});
-  await srv?.client.close().catch(() => {});
-  if (srv) rmSync(srv.profileRoot, { recursive: true, force: true });
+  await srv?.close();
   await site?.close();
   rmSync(dir, { recursive: true, force: true });
 });
+
+/** The count of moved notes on the bar, or '' when it shows none. */
+const trayCount = (page: Page) =>
+  inLayer<string>(
+    page,
+    `(root) => { const c = root.querySelector('.iu .cnt'); return c && !c.hidden ? c.textContent : ''; }`,
+  );
 
 /** The scripted agent: turn the brief into edits of index.html and style.css. Returns the marks it handled. */
 function apply(brief: InkBrief): string[] {
@@ -113,10 +106,9 @@ test('draw, brief, edit, reload, check, clear, undo', async () => {
   // 1. Open the page. The person draws while the agent waits for them to finish.
   const opened = await srv.call('open_page', { url: site.url });
   expect(texts(opened)[0]).toContain('The agent link is on');
-  pen = await connectPen(srv.profileRoot);
-  const page = await pen.page(site.url);
+  const page = await srv.pen.page(site.url);
   // The agent waits for the person to draw, and gets the brief once they stop.
-  const waiting = srv.call('get_ink_brief', { wait: 40, images: false });
+  const waiting = srv.call('get_ink_brief', { wait: 40, quiet: 2, images: false });
   await page.waitForTimeout(500);
   await drawRing(page);
   const early = briefOf(await waiting);
@@ -141,11 +133,29 @@ test('draw, brief, edit, reload, check, clear, undo', async () => {
   const asked = brief.intents.find((i) => i.main === ringMark.id)!;
   expect(asked).toMatchObject({ labels: [word.id], rule: 'label:near+time' });
   expect(brief.intents).toHaveLength(2);
-  // The pictures: the real view of the 1280 x 800 window, and the word's ink alone.
+  // The pictures: the real view of the 1280 x 800 window, the page round the cross, which is out
+  // of view now, and the word's ink alone. The text says which picture shows which mark.
   const images = pics(first);
-  expect(images.map((i) => i.mimeType)).toEqual(['image/png', 'image/png']);
+  expect(images.map((i) => i.mimeType)).toEqual(['image/png', 'image/png', 'image/png']);
   expect(pngSize(images[0]!.data)).toEqual({ w: 1280, h: 800 });
-  expect(Math.max(...Object.values(pngSize(images[1]!.data)!))).toBeLessThanOrEqual(512);
+  expect(cross.in_view).toBe(false);
+  const crossCrop = pngSize(images[1]!.data)!;
+  expect(crossCrop.w).toBe(cross.box.page.w + 2 * PAGE_CROP_PAD);
+  expect(Math.max(...Object.values(pngSize(images[2]!.data)!))).toBeLessThanOrEqual(512);
+  const said = texts(first).join('\n');
+  expect(said).toContain(`Off screen, so not in the view: ${cross.id}.`);
+  expect(said).toContain(`"page-crop-${cross.id}"`);
+  // The page crop is the real page there, painted without scrolling it: it shows the sage edge of
+  // the quotes, a colour of the page and not of the ink, and the page stayed at the top.
+  const px = decodePng(images[1]!.data);
+  let sage = 0;
+  for (let y = 0; y < px.h; y += 3)
+    for (let x = 0; x < px.w; x += 3) {
+      const [r, g, b] = px.at(x, y);
+      if (Math.abs(r! - 0x7d) < 14 && Math.abs(g! - 0x9a) < 14 && Math.abs(b! - 0x82) < 14) sage++;
+    }
+  expect(sage).toBeGreaterThan(20);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const cta = ringMark.targets[0]!;
   expect(isBlue(colourAt(images[0]!.data, cta.box.viewport!))).toBe(false);
   const crop = await srv.call('get_ink_image', { mark: word.id, kind: 'ink-crop' });
@@ -160,14 +170,11 @@ test('draw, brief, edit, reload, check, clear, undo', async () => {
   // 4. Reload, and see the change in the browser.
   const reloaded = await srv.call('reload_page');
   expect(reloaded.isError).toBeUndefined();
-  // The cross's element is gone, so its note waits in the tray: two marks show now.
-  // The status counts 0 until the viewer is up again after the reload.
-  let status = texts(await srv.call('ink_status'))[0] ?? '';
-  for (let i = 0; i < 40 && !status.includes('2 marks on this page'); i++) {
-    await page.waitForTimeout(250);
-    status = texts(await srv.call('ink_status'))[0] ?? '';
-  }
-  expect(status).toContain('2 marks on this page');
+  // The cross's element is gone, so its note waits in the tray: two marks show now. The status
+  // right after the reload waits for the viewer, so it counts them at once.
+  expect(texts(reloaded)[0]).toContain('2 marks on this page');
+  expect(texts(await srv.call('ink_status'))[0]).toContain('2 marks on this page');
+  await expect.poll(() => trayCount(page), { timeout: 10_000 }).toBe('1');
   const view = await srv.call('get_ink_image', {});
   expect(isBlue(colourAt(pics(view)[0]!.data, cta.box.viewport!))).toBe(true);
   // A mark id of the brief before the reload still names its note: the ring, round the blue button.
@@ -183,6 +190,8 @@ test('draw, brief, edit, reload, check, clear, undo', async () => {
   const done = await srv.call('resolve_marks', { ids: handled });
   expect(done.isError).toBeUndefined();
   expect(texts(done)[0]).toMatch(/^Cleared m1, m2, m3 \(3 notes\)/);
+  // The cross's note was in the tray. It is gone from there too, not only from the record.
+  await expect.poll(() => trayCount(page), { timeout: 3_000 }).toBe('');
 
   // 6. Nothing is left: no marks, and no notes left out.
   const last = briefOf(await srv.call('get_ink_brief', { images: false }));
@@ -202,7 +211,7 @@ test('draw, brief, edit, reload, check, clear, undo', async () => {
 
   // 8. The person turns the link off in the window: the agent is told to ask them to turn it on.
   const since = Date.now();
-  await setStorage(pen, { 'agent:link': { since, off: true } });
+  await setStorage(srv.pen, { 'agent:link': { since, off: true } });
   let off = await srv.call('get_ink_brief', { images: false });
   for (let i = 0; i < 20 && !/turned the agent link off/.test(texts(off)[0] ?? ''); i++) {
     await page.waitForTimeout(200);

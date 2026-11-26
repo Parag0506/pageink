@@ -1,3 +1,4 @@
+import { JOIN_MS } from 'pageink-core/notes';
 import { describe, expect, test } from 'vitest';
 import {
   checkImageInput,
@@ -6,6 +7,7 @@ import {
   getImageInput,
   MAX_URL,
   openPageInput,
+  QUIET_S,
   resolveInput,
   statusInput,
 } from '../src/inputs';
@@ -64,13 +66,18 @@ describe('tool input schemas', () => {
     expect(openPageInput.safeParse({ url: 'http://a.b', extra: 1 }).success).toBe(false);
   });
 
-  test('get_ink_brief fills defaults and bounds the wait', () => {
-    expect(getBriefInput.parse({})).toEqual({ scope: 'since', images: true, wait: 0 });
-    expect(getBriefInput.parse({ scope: 'selected', images: false, wait: 30 })).toEqual({
+  test('get_ink_brief fills defaults and bounds the wait and the quiet time', () => {
+    expect(getBriefInput.parse({})).toEqual({ scope: 'since', images: true, wait: 0, quiet: QUIET_S });
+    expect(getBriefInput.parse({ scope: 'selected', images: false, wait: 30, quiet: 10 })).toEqual({
       scope: 'selected',
       images: false,
       wait: 30,
+      quiet: 10,
     });
+    expect(getBriefInput.safeParse({ quiet: 0 }).success).toBe(false);
+    expect(getBriefInput.safeParse({ quiet: 31 }).success).toBe(false);
+    // The default quiet time is longer than three of the pauses that still join one note.
+    expect(QUIET_S * 1000).toBeGreaterThan(3 * JOIN_MS);
     expect(getBriefInput.safeParse({ wait: 121 }).success).toBe(false);
     expect(getBriefInput.safeParse({ wait: -1 }).success).toBe(false);
     expect(getBriefInput.safeParse({ wait: 1.5 }).success).toBe(false);

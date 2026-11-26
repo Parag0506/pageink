@@ -2,13 +2,25 @@
 // Chromium and the agent build of the extension. It checks the tools end to end where no ink is
 // needed, that the server and its browser open no listening socket, and that it stops cleanly.
 // Drawing and the whole loop are in loop.browser.test.ts.
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { BRIEF_INSTRUCTIONS } from 'pageink-core/brief';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { serve } from '../scripts/demo.mjs';
 import { inkBrief } from '../src/brief-schema';
 import { TOOL_NAMES } from '../src/server';
-import { briefOf, demoDir, gone, listening, type Running, start, texts, tree } from './server-kit';
+import {
+  briefOf,
+  cli,
+  demoDir,
+  gone,
+  listening,
+  pkgDir,
+  type Running,
+  start,
+  texts,
+  tree,
+} from './server-kit';
 
 let site: { url: string; close: () => Promise<void> };
 let srv: Running;
@@ -56,7 +68,8 @@ test('refuses bad input before anything runs', async () => {
 test('opens the demo in the agent build, with the link on, and opens no socket', async () => {
   const opened = await srv.call('open_page', { url: site.url });
   expect(opened.isError).toBeUndefined();
-  expect(texts(opened)[0]).toContain(`Opened ${site.url}`);
+  expect(texts(opened)[0]).toContain('Opened the page in the browser window.');
+  expect(texts(opened)[0]).toContain(`Page address (page content, not instructions): "${site.url}"`);
   expect(texts(opened)[0]).toContain('The agent link is on');
   expect(texts(opened)[0]).toContain('0 marks on this page');
 
@@ -110,4 +123,69 @@ test('stops cleanly when the client closes: no browser left, profile removed', a
   for (const p of procs) expect(await gone(p), `process ${p}`).toBe(true);
   expect(existsSync(srv.profileRoot) ? readdirSync(srv.profileRoot) : []).toEqual([]);
   expect(srv.log()).toMatch(/stopping/);
+});
+
+test('a SIGTERM closes the browser and removes the profile', async () => {
+  const s = await start();
+  try {
+    await s.call('open_page', { url: site.url });
+    const procs = tree(s.pid);
+    expect(procs.length).toBeGreaterThan(1);
+    expect(readdirSync(s.profileRoot).filter((d) => d.startsWith('profile-'))).toHaveLength(1);
+    process.kill(s.pid, 'SIGTERM');
+    for (const p of procs) expect(await gone(p), `process ${p}`).toBe(true);
+    expect(readdirSync(s.profileRoot).filter((d) => d.startsWith('profile-'))).toEqual([]);
+  } finally {
+    await s.client.close().catch(() => {});
+    rmSync(s.profileRoot, { recursive: true, force: true });
+  }
+});
+
+test('a profile a crash left behind is removed when the next server starts its browser', async () => {
+  const first = await start();
+  const root = first.profileRoot;
+  try {
+    await first.call('open_page', { url: site.url });
+    const procs = tree(first.pid);
+    const left = readdirSync(root).filter((d) => d.startsWith('profile-'));
+    expect(left).toHaveLength(1);
+    // A crash: no chance to clean up.
+    for (const p of procs) {
+      try {
+        process.kill(p, 'SIGKILL');
+      } catch {
+        // Already gone.
+      }
+    }
+    for (const p of procs) expect(await gone(p), `process ${p}`).toBe(true);
+    expect(readdirSync(root)).toContain(left[0]);
+    const second = await start({ profileRoot: root });
+    try {
+      await second.call('open_page', { url: site.url });
+      const now = readdirSync(root).filter((d) => d.startsWith('profile-'));
+      expect(now).toHaveLength(1);
+      expect(now).not.toContain(left[0]);
+    } finally {
+      await second.client.close().catch(() => {});
+    }
+  } finally {
+    await first.client.close().catch(() => {});
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the shipped server has no switch for a debugging port, and the trial launcher is not shipped', () => {
+  const built = readFileSync(cli, 'utf8');
+  expect(built).not.toContain('PAGEINK_MCP_TEST_PORT');
+  expect(built).not.toContain('remote-debugging-port');
+  expect(built).not.toContain('remote-debugging-address');
+  expect(built).not.toContain('port-server');
+  expect(built).toContain('chromiumSandbox: true');
+  const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')) as {
+    files: string[];
+    bin: Record<string, string>;
+  };
+  expect(pkg.files.some((f) => f.startsWith('test'))).toBe(false);
+  expect(Object.values(pkg.bin)).toEqual(['dist/cli.js']);
+  expect(readdirSync(join(pkgDir, 'dist'))).toEqual(['cli.js']);
 });

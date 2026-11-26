@@ -11,6 +11,10 @@ export const CROP_MAX = 512;
 export const MAX_IMAGE_B64 = 3_500_000;
 /** Most ink crops sent with one brief. The rest are named, and get_ink_image fetches them. */
 export const MAX_CROPS = 8;
+/** Most page crops of marks out of view sent with one brief. The rest are named. */
+export const MAX_PAGE_CROPS = 4;
+/** Room round a mark in its page crop, CSS px. */
+export const PAGE_CROP_PAD = 48;
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 

@@ -29,15 +29,12 @@ export interface Result {
   isError?: boolean;
 }
 
-/**
- * `testPort`: the browser also listens on a debugging port on 127.0.0.1, so the test can draw in
- * its window (test/pen.ts). The test of listening sockets starts the server without it.
- */
-export async function start(o: { testPort?: boolean } = {}): Promise<Running> {
+/** The shipped server, dist/cli.js, as a child process with a profile root of its own. */
+export async function start(o: { profileRoot?: string } = {}): Promise<Running> {
   if (!existsSync(cli)) throw new Error('Build first: corepack pnpm --filter pageink-mcp build');
   if (!existsSync(join(agentBuild, 'manifest.json')))
     throw new Error('Build the agent build first: corepack pnpm --filter pageink-extension build:agent');
-  const profileRoot = mkdtempSync(join(tmpdir(), 'pageink-mcp-test-'));
+  const profileRoot = o.profileRoot ?? mkdtempSync(join(tmpdir(), 'pageink-mcp-test-'));
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v;
   Object.assign(env, {
@@ -45,8 +42,6 @@ export async function start(o: { testPort?: boolean } = {}): Promise<Running> {
     PAGEINK_MCP_HEADLESS: '1',
     PAGEINK_MCP_PROFILE_ROOT: profileRoot,
   });
-  delete env.PAGEINK_MCP_TEST_PORT;
-  if (o.testPort) env.PAGEINK_MCP_TEST_PORT = '1';
   const transport = new StdioClientTransport({ command: process.execPath, args: [cli], env, stderr: 'pipe' });
   let log = '';
   (transport.stderr as PassThrough | null)?.on('data', (d: Buffer) => {

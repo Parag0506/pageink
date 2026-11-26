@@ -1,8 +1,8 @@
 /** Command line flags and environment variables of the server. */
 import { existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { defaultProfileRoot } from './profile';
 
 export interface Options {
   /** Folder of the unpacked extension to load. */
@@ -10,8 +10,6 @@ export interface Options {
   headless: boolean;
   /** Folder the fresh browser profile is made in. */
   profileRoot: string;
-  /** Tests only: the browser also listens on a local debugging port, so a test can draw in it. */
-  testPort: boolean;
   help: boolean;
   version: boolean;
 }
@@ -19,7 +17,7 @@ export interface Options {
 export const HELP = `Usage: pageink-mcp [options]
 
 A local MCP server on stdio. It opens no network port. On the first open_page call it starts a
-Chromium window with the agent build of the extension, in a fresh profile in the temp folder.
+Chromium window with the agent build of the extension, in a fresh profile in your cache folder.
 
 Options:
   --extension <dir>     Folder of the agent build of the extension.
@@ -27,10 +25,8 @@ Options:
                         packages/extension/.output/chrome-mv3-agent in the repo.
   --headless            Run the browser without a window (for tests). Also PAGEINK_MCP_HEADLESS=1.
   --profile-root <dir>  Where the fresh profile is made. Also PAGEINK_MCP_PROFILE_ROOT.
-                        Default: <temp>/pageink-mcp. The profile is removed when the server stops.
-  PAGEINK_MCP_TEST_PORT=1
-                        For tests only: the browser also listens on a debugging port on
-                        127.0.0.1, so a test can draw in its window with pen input. Off by default.
+                        Default: pageink-mcp in your cache folder. The profile is removed when
+                        the server stops, and a profile a crash left is removed on the next start.
   --help                Show this text.
   --version             Show the version.
 `;
@@ -63,10 +59,7 @@ export function parseOptions(argv: string[], env: NodeJS.ProcessEnv, pkgDir: str
   return {
     extension,
     headless: values.headless ?? yes(env.PAGEINK_MCP_HEADLESS),
-    profileRoot: resolve(
-      values['profile-root'] ?? env.PAGEINK_MCP_PROFILE_ROOT ?? join(tmpdir(), 'pageink-mcp'),
-    ),
-    testPort: yes(env.PAGEINK_MCP_TEST_PORT),
+    profileRoot: resolve(values['profile-root'] ?? env.PAGEINK_MCP_PROFILE_ROOT ?? defaultProfileRoot(env)),
     help: values.help ?? false,
     version: values.version ?? false,
   };

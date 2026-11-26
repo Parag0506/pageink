@@ -1,7 +1,8 @@
 /**
- * InkLink over Chromium. One window, one tab the server owns, a fresh profile in the temp
- * folder, and the extension loaded from a folder. Playwright drives the browser over the
- * debugging pipe (--remote-debugging-pipe), so no TCP port is opened.
+ * InkLink over Chromium. One window, one tab the server owns, a fresh profile in the person's
+ * own cache folder, and the extension loaded from a folder. Playwright drives the browser over
+ * the debugging pipe (--remote-debugging-pipe), so no TCP port is opened. The browser keeps its
+ * sandbox on, and runs without the flags of Playwright's that make it less safe (BROWSER_FLAGS).
  *
  * The extension keeps `__ink.agent` in its content script world. Pages cannot see that world.
  * The server finds the world's execution context through the debugging protocol (an isolated
@@ -10,11 +11,65 @@
  * names in AgentMethod are called, with plain JSON arguments. Nothing from the page is ever
  * evaluated.
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BrowserContext, type CDPSession, chromium, type Page } from 'playwright-core';
-import { type AgentMethod, type InkLink, LinkError, type PageInfo, within } from './link';
+import { type AgentMethod, type Clip, type InkLink, LinkError, type PageInfo, within } from './link';
 import { pngSize } from './png';
+import { dropProfile, makeProfile } from './profile';
+
+/** The command that installs the Chromium this package's Playwright version expects, from the repo. */
+export const INSTALL_CHROMIUM = 'corepack pnpm exec playwright install chromium';
+
+/**
+ * Features Playwright turns off by default, as one flag. It must match Playwright's own list
+ * exactly, so it can be left out (`ignoreDefaultArgs`). browser.browser.test.ts reads the flags
+ * of the real browser process, so a Playwright update that changes the list fails a test.
+ */
+const PLAYWRIGHT_DISABLED_FEATURES =
+  '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,' +
+  'HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,' +
+  'ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,' +
+  'OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,' +
+  'msEdgeUpdateLaunchServicesPreferredVersion';
+
+/**
+ * The features this server turns off: only those that call home on start or that no one here
+ * uses. HTTPS upgrades, storage partitioning, the CORS redirect fix and port randomisation stay
+ * on, as in an everyday browser.
+ */
+const DISABLED_FEATURES =
+  '--disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,' +
+  'LensOverlay,MediaRouter,PaintHolding,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,' +
+  'PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion';
+
+/**
+ * Default flags of Playwright's that make the browser less safe, left out. The sandbox stays on
+ * through `chromiumSandbox`, which keeps out --no-sandbox.
+ * - --enable-unsafe-swiftshader: software WebGL that Chromium itself calls unsafe.
+ * - --disable-popup-blocking: pages could open windows without a click.
+ * - --disable-ipc-flooding-protection: lets a page flood the browser with messages.
+ * - --unsafely-disable-devtools-self-xss-warnings: the warning before pasting code into DevTools.
+ * - the --disable-features list above, swapped for DISABLED_FEATURES.
+ * Kept: --password-store=basic and --use-mock-keychain, so the window never asks for the
+ * system keychain. The profile is the server's own and is deleted when it stops.
+ */
+export const DROPPED_FLAGS = [
+  '--enable-unsafe-swiftshader',
+  '--disable-popup-blocking',
+  '--disable-ipc-flooding-protection',
+  '--unsafely-disable-devtools-self-xss-warnings',
+  PLAYWRIGHT_DISABLED_FEATURES,
+];
+
+/** Features that must stay on in the server's browser. Tests check the real process flags for them. */
+export const KEPT_FEATURES = [
+  'HttpsUpgrades',
+  'HttpsFirstBalancedModeAutoEnable',
+  'ThirdPartyStoragePartitioning',
+  'AvoidCorsURLLoaderRestartOnRedirect',
+  'TcpPortRandomizationWin',
+];
 
 export interface ChromiumOptions {
   /** Folder of the unpacked extension: the agent build. */
@@ -25,11 +80,6 @@ export interface ChromiumOptions {
   profileRoot: string;
   /** Lines for the server's stderr log. */
   log?: (line: string) => void;
-  /**
-   * Tests only: the browser also listens on a debugging port on 127.0.0.1 (the port is in the
-   * profile's DevToolsActivePort file), so a test can draw in the window with pen input.
-   */
-  testPort?: boolean;
 }
 
 /** Name of the server's own isolated world, used only to scale pictures. */
@@ -66,6 +116,22 @@ export class ChromiumLink implements InkLink {
   private extId = '';
 
   constructor(private readonly opts: ChromiumOptions) {}
+
+  /** The profile folder while the browser runs. Null before and after. */
+  profileDir(): string | null {
+    return this.profile;
+  }
+
+  /** Flags added to the launch. None here. A test kit may add its own in a subclass. */
+  protected extraFlags(): string[] {
+    return [];
+  }
+
+  /** Remove the profile now, without waiting for the browser. For a process that is about to exit. */
+  dropNow(): void {
+    if (this.profile) dropProfile(this.profile);
+    this.profile = null;
+  }
 
   async open(url: string): Promise<PageInfo> {
     await this.ensure();
@@ -162,11 +228,20 @@ export class ChromiumLink implements InkLink {
     }
   }
 
-  async shot(): Promise<string> {
+  async shot(clip?: Clip): Promise<string> {
     this.alive();
     try {
+      // A clip is in page px and may lie outside the visible area: it is painted where it is,
+      // without scrolling the person's page.
+      const params = clip
+        ? {
+            format: 'png' as const,
+            captureBeyondViewport: true,
+            clip: { x: clip.x, y: clip.y, width: clip.w, height: clip.h, scale: 1 },
+          }
+        : { format: 'png' as const };
       const { data } = await within(
-        this.cdp!.send('Page.captureScreenshot', { format: 'png' }),
+        this.cdp!.send('Page.captureScreenshot', params),
         SHOT_MS,
         'the screenshot',
       );
@@ -218,10 +293,7 @@ export class ChromiumLink implements InkLink {
     this.page = null;
     this.cdp = null;
     if (ctx) await within(ctx.close(), CLOSE_MS, 'closing').catch(() => {});
-    if (this.profile) {
-      rmSync(this.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-      this.profile = null;
-    }
+    this.dropNow();
   }
 
   // -------------------------------------------------------------------------
@@ -269,8 +341,11 @@ export class ChromiumLink implements InkLink {
       );
     }
     if (!this.profile) {
-      mkdirSync(this.opts.profileRoot, { recursive: true });
-      this.profile = mkdtempSync(join(this.opts.profileRoot, 'profile-'));
+      try {
+        this.profile = makeProfile(this.opts.profileRoot);
+      } catch (e) {
+        throw new LinkError('failed', `No browser profile could be made: ${firstLine(e)}`);
+      }
     }
     let ctx: BrowserContext;
     try {
@@ -278,21 +353,20 @@ export class ChromiumLink implements InkLink {
         channel: 'chromium',
         headless: this.opts.headless,
         viewport: this.opts.headless ? { width: 1280, height: 800 } : null,
+        chromiumSandbox: true,
+        ignoreDefaultArgs: DROPPED_FLAGS,
         args: [
+          DISABLED_FEATURES,
           `--disable-extensions-except=${ext}`,
           `--load-extension=${ext}`,
-          ...(this.opts.testPort
-            ? ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0']
-            : []),
+          ...this.extraFlags(),
         ],
         timeout: LAUNCH_MS,
       });
     } catch (e) {
       this.opts.log?.(`launch failed: ${firstLine(e)}`);
-      throw new LinkError(
-        'failed',
-        `Chromium did not start: ${firstLine(e)}. Install it with "npx playwright install chromium".`,
-      );
+      this.dropNow();
+      throw new LinkError('failed', launchFailure(e));
     }
     this.ctx = ctx;
     this.gone = null;
@@ -353,6 +427,21 @@ export class ChromiumLink implements InkLink {
     this.frameId = tree.frameTree.frame.id;
     await cdp.send('Runtime.enable');
   }
+}
+
+/** What to tell the agent when Chromium did not start. The sandbox is never turned off to make it start. */
+export function launchFailure(e: unknown, platform = process.platform): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (platform === 'linux' && /sandbox|namespace|setuid|clone|zygote/i.test(msg)) {
+    return (
+      'Chromium could not start its sandbox on this Linux system, and pageink-mcp does not run ' +
+      'the browser without it. Allow unprivileged user namespaces (for example ' +
+      '"sudo sysctl -w kernel.unprivileged_userns_clone=1", or on Ubuntu 24.04 and later an ' +
+      'AppArmor profile for this Chromium), then try again. ' +
+      `Chromium said: ${firstLine(e)}`
+    );
+  }
+  return `Chromium did not start: ${firstLine(e)}. Install the Chromium this package uses: from the root of the repo, run "${INSTALL_CHROMIUM}".`;
 }
 
 /**

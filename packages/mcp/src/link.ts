@@ -8,6 +8,14 @@
 /** The AgentApi methods the server calls. Nothing else is ever evaluated in the extension's world. */
 export type AgentMethod = 'brief' | 'images' | 'resolve' | 'since' | 'status';
 
+/** An area of the page, page px. */
+export interface Clip {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface PageInfo {
   /** The address the tab shows now. */
   url: string;
@@ -27,8 +35,11 @@ export interface InkLink {
    * `arg` is plain JSON. Throws LinkError.
    */
   agent<T>(method: AgentMethod, arg: unknown, timeoutMs: number): Promise<T>;
-  /** A screenshot of the visible area, base64 PNG. */
-  shot(): Promise<string>;
+  /**
+   * A screenshot, base64 PNG: the visible area, or with `clip` that area of the page, painted
+   * where it is without scrolling the page.
+   */
+  shot(clip?: Clip): Promise<string>;
   /** The PNG scaled down so its long side is at most `max` pixels. Returned unchanged when it fits. */
   fit(png: string, max: number): Promise<string>;
   /** Changes whenever the tab's extension world is replaced, as on a reload or a navigation. */

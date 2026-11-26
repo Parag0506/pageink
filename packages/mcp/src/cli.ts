@@ -4,11 +4,9 @@
  */
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { ChromiumLink } from './browser';
 import { HELP, parseOptions } from './options';
-import { createServer } from './server';
-import { Session } from './tools';
+import { serve } from './serve';
 import { VERSION } from './version';
 
 const log = (line: string) => process.stderr.write(`pageink-mcp: ${line}\n`);
@@ -37,26 +35,8 @@ async function main(): Promise<void> {
     headless: opts.headless,
     profileRoot: opts.profileRoot,
     log,
-    ...(opts.testPort ? { testPort: true } : {}),
   });
-  const server = createServer(new Session(link));
-  const transport = new StdioServerTransport();
-
-  let stopping = false;
-  const stop = async (why: string) => {
-    if (stopping) return;
-    stopping = true;
-    log(`stopping (${why})`);
-    await link.close().catch(() => {});
-    await server.close().catch(() => {});
-    process.exit(0);
-  };
-  transport.onclose = () => void stop('the client closed the connection');
-  process.stdin.on('end', () => void stop('stdin ended'));
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(sig, () => void stop(sig));
-
-  await server.connect(transport);
-  log(`ready, version ${VERSION}, stdio only`);
+  await serve(link, log);
 }
 
 main().catch((e) => {

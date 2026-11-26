@@ -44,6 +44,8 @@ export const SEEN_PREFIX = 'agent:seen:';
 export const SEEN_MAX = 2000;
 /** How long a call waits for the viewer to start on this page. */
 const START_MS = 15_000;
+/** How long a status call waits for the viewer before it answers that the page is starting. */
+export const STATUS_WAIT_MS = 3_000;
 
 /**
  * The brief code is the brief chunk, content/brief.js, which the tools also load for "Copy for
@@ -210,22 +212,70 @@ export function createAgent(api: Api, win: Window = window): Agent {
     }
   });
 
+  /** Wait up to `ms` for the viewer to start. True when it is up. */
+  const viewerUp = (ms: number): Promise<boolean> =>
+    live
+      ? Promise.resolve(true)
+      : new Promise<boolean>((done) => {
+          const t = win.setTimeout(() => {
+            waiting.delete(go);
+            done(false);
+          }, ms);
+          const go = (): void => {
+            win.clearTimeout(t);
+            done(true);
+          };
+          waiting.add(go);
+        });
+
+  // Pointers down on the page now, so a caller can tell a stroke is being drawn. Only input the
+  // browser made counts. Capture stops a stroke's events at the window, so the link listens
+  // through the front, the stub's first window listeners, ahead of capture (see attach).
+  const down = new Set<number>();
+  const onDown = (e: Event): void => {
+    if (e.isTrusted) down.add((e as PointerEvent).pointerId);
+  };
+  const onUp = (e: Event): void => {
+    if (e.isTrusted) down.delete((e as PointerEvent).pointerId);
+  };
+  let tracking = false;
+  const track = (front: ViewerOptions['front']): void => {
+    if (tracking) return;
+    tracking = true;
+    if (front) {
+      front.on('pointerdown', onDown);
+      front.on('pointerup', onUp);
+      front.on('pointercancel', onUp);
+    } else {
+      win.addEventListener('pointerdown', onDown, true);
+      win.addEventListener('pointerup', onUp, true);
+      win.addEventListener('pointercancel', onUp, true);
+    }
+    win.addEventListener('blur', () => down.clear());
+  };
+
+  /** True when `p` settles within `ms`. */
+  const within = (p: Promise<unknown>, ms: number): Promise<boolean> =>
+    new Promise<boolean>((done) => {
+      const t = win.setTimeout(() => done(false), ms);
+      p.then(
+        () => {
+          win.clearTimeout(t);
+          done(true);
+        },
+        () => {
+          win.clearTimeout(t);
+          done(true);
+        },
+      );
+    });
+
   /** The live viewer with its internals, or null when the link or ink is off here. */
   async function ready(): Promise<Live | null> {
     if ((link ?? (await linkRead)).off) return null;
     if (!live) {
       if (siteOff || offList((await local.get('cfg')).cfg)) return null;
-      await new Promise<void>((done, fail) => {
-        const t = win.setTimeout(() => {
-          waiting.delete(go);
-          fail(new Error('The viewer has not started on this page.'));
-        }, START_MS);
-        const go = (): void => {
-          win.clearTimeout(t);
-          done();
-        };
-        waiting.add(go);
-      });
+      if (!(await viewerUp(START_MS))) throw new Error('The viewer has not started on this page.');
     }
     if (link?.off || !live) return null;
     // Ink switched back on for the site wakes a full viewer behind the stand-in. Its tools load here.
@@ -249,6 +299,16 @@ export function createAgent(api: Api, win: Window = window): Agent {
     return notesHere(vi, frameUrl(l)).filter(
       (n) => showsInk(n) && n.updatedAt >= since && !away.has(n.id) && !!vi.placer.get(n.id),
     ).length;
+  }
+
+  /** When the ink on this page in this frame last changed: a note made, changed or removed. */
+  function inkAt(l: Live): number {
+    const vi = l.vi;
+    if (!vi) return 0;
+    let t = 0;
+    for (const n of notesHere(vi, frameUrl(l))) t = Math.max(t, n.updatedAt);
+    for (const d of vi.record().deleted ?? []) t = Math.max(t, d.t);
+    return t;
   }
 
   // ---- the ids a brief returned, per page --------------------------------------------
@@ -421,8 +481,14 @@ export function createAgent(api: Api, win: Window = window): Agent {
       return agentApi.status();
     },
 
-    status(): AgentStatus {
+    async status(): Promise<AgentStatus> {
+      await linkRead.catch(() => {});
+      // Right after a page load the viewer starts a moment later, and places its notes in its
+      // first pass. A short wait for both gives a true count.
+      const end = Date.now() + STATUS_WAIT_MS;
+      if (!live && !link?.off && !siteOff) await viewerUp(STATUS_WAIT_MS);
       const l = live;
+      const placed = l ? await within(l.v.ready, Math.max(0, end - Date.now())) : false;
       const since = link?.since ?? 0;
       const off = !!link?.off || (!l && siteOff) || (!!l && !l.vi);
       return {
@@ -430,6 +496,9 @@ export function createAgent(api: Api, win: Window = window): Agent {
         since,
         url: cleanUrl(l?.vi ? l.vi.identity().url : win.location.href),
         marks: l && !off ? sinceCount(l, since) : 0,
+        starting: !off && (!l || !placed),
+        inkAt: l && !off ? inkAt(l) : 0,
+        pen: down.size > 0,
       };
     },
   };
@@ -439,6 +508,8 @@ export function createAgent(api: Api, win: Window = window): Agent {
     top: boolean,
     create: (o: ViewerOptions) => Promise<InkViewer>,
   ): Promise<InkViewer> {
+    // Before the viewer and its tools, so the link hears pointer events ahead of capture.
+    track(opts.front);
     const l0 = await linkRead.catch(() => null);
     if (l0) changed();
     opts.agent = options;

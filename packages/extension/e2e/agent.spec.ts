@@ -81,7 +81,15 @@ async function inWorld<T>(page: Page, extId: string, expression: string): Promis
 const call = <T>(page: Page, extId: string, fn: string, ...args: unknown[]): Promise<T> =>
   inWorld<T>(page, extId, `globalThis.__ink.agent.${fn}(${args.map((a) => JSON.stringify(a)).join(',')})`);
 
-type Status = { off: boolean; since: number; url: string; marks: number };
+type Status = {
+  off: boolean;
+  since: number;
+  url: string;
+  marks: number;
+  starting: boolean;
+  inkAt: number;
+  pen: boolean;
+};
 type Mark = {
   id: string;
   note: string;
@@ -210,6 +218,11 @@ test('the agent build reads, pictures and resolves what the person drew, across 
     await notes(3);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect.poll(async () => (await call<Status>(page, extId, 'status')).marks).toBe(3);
+    // The pen is up, and the last change to the ink is the line far down.
+    const drawn = await call<Status>(page, extId, 'status');
+    expect(drawn).toMatchObject({ starting: false, pen: false });
+    expect(drawn.inkAt).toBeGreaterThan(s0.since);
+    expect(drawn.inkAt).toBeLessThanOrEqual(Date.now());
 
     // The brief: three marks from this page only, with targets and pictures.
     const got = await call<BriefAnswer>(page, extId, 'brief', { images: true });
@@ -253,12 +266,20 @@ test('the agent build reads, pictures and resolves what the person drew, across 
     await page.reload();
     const s1 = await linkUp(page, extId);
     expect(s1.since).toBe(s0.since);
+    expect(s1.starting).toBe(false);
     expect(await page.locator('.testimonials').count()).toBe(0);
     // The cross lost its words, so it waits in the tray and is in no brief.
     await expect.poll(() => shown(page)).toBe(2);
     const after = (await call<BriefAnswer>(page, extId, 'brief', { scope: 'all' })).brief;
     expect(after.marks.map((x) => x.note).sort()).toEqual([ring1!.note, far.note].sort());
     expect(after.scope.left_out).toBe(1);
+    // The bar counts it as a moved note.
+    const badge = () =>
+      inLayer(page, (root) => {
+        const c = root.querySelector<HTMLElement>('.iu .cnt');
+        return c && !c.hidden ? (c.textContent ?? '') : '';
+      });
+    await expect.poll(badge).toBe('1');
 
     // Resolve in this fresh page load: the ring and the cross, which were in a brief before the
     // reload, go. The note from the other page and an unknown id are ignored.
@@ -275,6 +296,8 @@ test('the agent build reads, pictures and resolves what the person drew, across 
     expect(ids).toContain(far.note);
     expect(ids).toContain(otherNote);
     await expect.poll(() => shown(page)).toBe(1);
+    // The cross was in the tray. It is gone from there too: the bar counts no moved note.
+    await expect.poll(badge).toBe('');
 
     // One Undo brings both back. Notes that come back get new ids: ids are never used twice.
     await barClick(page, 'Undo');
