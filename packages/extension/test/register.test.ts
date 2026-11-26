@@ -271,8 +271,8 @@ describe('Safari and older browsers', () => {
     expect(f.injected.at(-1)).toEqual({ target: { tabId: 1, frameIds: [0] }, files: ['content/loader.js'] });
   });
 
-  test('Safari injects the viewer and the tools only: it keeps PDFs in its own viewer', () => {
-    expect(modulesFor('safari')).toEqual(['loader', 'tools']);
-    expect(modulesFor('chrome')).toEqual(['loader', 'tools', 'pdf']);
+  test('Safari injects the viewer, the tools and the brief only: it keeps PDFs in its own viewer', () => {
+    expect(modulesFor('safari')).toEqual(['loader', 'tools', 'brief']);
+    expect(modulesFor('chrome')).toEqual(['loader', 'tools', 'brief', 'pdf']);
   });
 });

@@ -203,7 +203,8 @@ BRIEF_FORMAT    BRIEF_INSTRUCTIONS    BRIEF_INSTRUCTIONS_CLIPBOARD    GESTURE_KI
 ```
 Types are in `brief/types.ts`, not in `types.ts`, and the folder's `index.ts` exports them too.
 `classifyNote` and `groupIntents` are pure and run in node. `findTargets` and `buildBrief` read
-layout once and write nothing. Only the tools chunk imports this folder, never the view chunk.
+layout once and write nothing. This folder is a chunk of its own: the tools load it the first time
+"Copy for agent" needs it, and the agent link asks for the same chunk. The view chunk never imports it.
 Section 7 says what a brief holds.
 
 ### app/  (imports: every folder)
@@ -237,9 +238,10 @@ They arrive with `tools.ts` through a dynamic import. This split is the lazy loa
   queue (`readConfig` in `store.ts`). Pointer events seen before the tools load are buffered and handed
   to `viewer.adopt()`.
 - How the code gets into the page (`build/content.ts`, `src/background/register.ts`). The viewer
-  (`content/loader.js`), the tools (`content/tools.js`) and the PDF chunk (`content/pdf.js`) are plain
-  scripts. Each stores its exports on `globalThis.__ink` in the content script world, which pages
-  cannot see, and the tools take the viewer's shared modules from there. No content script is web
+  (`content/loader.js`), the tools (`content/tools.js`), the ink brief (`content/brief.js`) and the PDF
+  chunk (`content/pdf.js`) are plain scripts. Each stores its exports on `globalThis.__ink` in the
+  content script world, which pages cannot see, and the tools take the viewer's shared modules from
+  there. The brief takes shared modules from the viewer and the tools. No content script is web
   accessible; the only web accessible file is `pdf.html`, at a per-session address in Chromium.
   - Hosts with ink: the background keeps one registered content script, `content/boot.js` then
     `content/loader.js`, at `document_start`, top frame only, matching exactly the hosts that have an
@@ -254,7 +256,8 @@ They arrive with `tools.ts` through a dynamic import. This split is the lazy loa
   - Everywhere else: when the stub needs a module it is missing (a pen touch, the draw toggle, a frame
     woken by its top page, a PDF), it sends `{ ink: 'inject', files }` and the background injects
     those files into that frame and document with `scripting.executeScript`. A pen touch asks for the
-    viewer and the tools in one request. The viewer asks for the tools through `globalThis.__ink.need`.
+    viewer and the tools in one request. The viewer asks for the tools through `globalThis.__ink.need`,
+    and the tools ask for the brief the same way the first time "Copy for agent" needs it.
   - Safari does the same (Safari 17 or later; 4.2). Two differences: Safari keeps PDFs in its own
     viewer, so its build has no `content/pdf.js`; and Safari stops its background often, so the stub
     sends a lost inject request once more, and each start of the background registers the viewer
@@ -387,8 +390,9 @@ code is not public, so this is read from WebKit and from what the simulator show
 | Stub main-thread time on a page with no ink | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser          | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,051 B in Chrome, Edge and Firefox, 3,066 B in Safari                  |
 | First read (`content/boot.js`)              | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,169 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified      | under 119,680 B (`test/stub-size.test.ts`)                                                                                        | 119,574 B (44,179 B gzip), every browser                                |
-| Tools (`content/tools.js`), minified        | under 85,100 B (`test/stub-size.test.ts`)                                                                                         | 84,997 B (32,531 B gzip), every browser                                 |
+| Viewer (`content/loader.js`), minified      | under 119,680 B (`test/stub-size.test.ts`)                                                                                        | 119,621 B (44,201 B gzip) in Chrome                                     |
+| Tools (`content/tools.js`), minified        | under 87,430 B (`test/stub-size.test.ts`)                                                                                         | 87,327 B (33,516 B gzip) in Chrome                                      |
+| Ink brief (`content/brief.js`), minified    | under 62,030 B (`test/stub-size.test.ts`)                                                                                         | 61,924 B (23,282 B gzip) in Chrome                                      |
 | Ink visible after its anchor content exists | within 50 ms, when the page's first layout allows                                                                                 | `docs/RESULTS.md`, with the page's own time to first paint it           |
 | Ink visible after its content's first paint | same frame, or within one frame (16.7 ms), in every case                                                                          | `docs/RESULTS.md`                                                       |
 | Script on scroll, normal pages              | none                                                                                                                              | `docs/RESULTS.md`                                                       |

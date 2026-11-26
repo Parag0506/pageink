@@ -50,13 +50,15 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const loader = read(b.dir, 'content/loader.js');
   const tools = read(b.dir, 'content/tools.js');
 
+  const brief = read(b.dir, 'content/brief.js');
+
   // Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
   const want =
     b.target === 'safari'
-      ? ['boot.js', 'loader.js', 'tools.js']
-      : ['boot.js', 'loader.js', 'pdf.js', 'tools.js'];
+      ? ['boot.js', 'brief.js', 'loader.js', 'tools.js']
+      : ['boot.js', 'brief.js', 'loader.js', 'pdf.js', 'tools.js'];
 
-  test('the content folder holds plain scripts only: the first read, loader, tools and PDF', () => {
+  test('the content folder holds plain scripts only: the first read, loader, tools, brief and PDF', () => {
     expect(readdirSync(dir).sort()).toEqual(want);
     for (const f of want) {
       // Plain scripts: they parse as scripts, so no import or export, and import no code.
@@ -109,7 +111,21 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
       return `${Buffer.byteLength(c)} B minified, ${gzipSync(c).length} B gzip`;
     };
     const pdf = want.includes('pdf.js') ? `; pdf ${sizes('pdf.js')}` : '';
-    console.log(`${b.name} loader ${sizes('loader.js')}; tools ${sizes('tools.js')}${pdf}`);
+    console.log(
+      `${b.name} loader ${sizes('loader.js')}; tools ${sizes('tools.js')}; brief ${sizes('brief.js')}${pdf}`,
+    );
+  });
+
+  test('the tools ask for the brief through the stub, and the brief takes shared code from both', () => {
+    expect(tools.match(/globalThis\.__ink\.need\(`brief`\)/g)).toHaveLength(1);
+    expect(loader).not.toContain('globalThis.__ink.need(`brief`)');
+    expect(brief.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).brief)return;')).toBe(true);
+    expect(brief).toContain('globalThis.__ink.brief={');
+    expect(brief).toMatch(/=globalThis\.__ink\.loader;/);
+    expect(brief).toMatch(/=globalThis\.__ink\.tools;/);
+    // The brief is not in the tools: its classifier rules and pictures are only in brief.js.
+    expect(tools).not.toContain('cross:diagonals');
+    expect(brief).toContain('cross:diagonals');
   });
 
   // CONTRACT 5. Measured at 114,181 B and 80,443 B. The tools grew by the stroke probe calls in capture.
@@ -141,15 +157,17 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // those words, and a refused picture of the page is asked for again. Both limits rose by the
   // growth. The viewer grew by 720 B to 119,574 B when the placer learnt to measure the ink of a
   // margin note where its box reaches content, and to leave a note alone in the layout it was
-  // written in; the limit rose by the same. The tools grew by 38,460 B to 123,457 B for "Copy for
-  // agent": the ink brief (targets, selectors, source hints, the labelled picture and its text)
-  // now comes with them. Their limit rose by the same. The way back is a brief chunk of its own,
-  // loaded on the first "Copy for agent", so a pen down loads only what it needs. The gesture
-  // rules and the intent grouping added 16,526 B: 139,983 B. Heading hints, data selectors and
-  // arrow links added 1,199 B: 141,182 B. Their limit rose by the same.
-  test('the viewer and the tools fit their budgets', () => {
+  // written in; the limit rose by the same. "Copy for agent" brought the ink brief: targets,
+  // selectors, source hints, gestures, the labelled picture and its text. It is brief.js, which the
+  // tools ask for the first time "Copy for agent" needs it, and the agent link once the tools are
+  // in. Measured at 61,924 B. The tools grew by 2,330 B to 87,327 B for what has to stay with the
+  // bar: the menu item, the clipboard write that starts inside the reader's tap (some browsers
+  // allow a write only there), the request for the brief, and the agent chip, which only the agent
+  // build shows. Their limit rose by the same.
+  test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(119_680);
-    expect(Buffer.byteLength(tools)).toBeLessThan(141_290);
+    expect(Buffer.byteLength(tools)).toBeLessThan(87_430);
+    expect(Buffer.byteLength(brief)).toBeLessThan(62_030);
   });
 });
 

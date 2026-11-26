@@ -4,7 +4,6 @@
  */
 import { describe, describeRange } from '../anchor/describe';
 import { recognizeTextMark } from '../anchor/mark';
-import { briefImages, briefText, buildBrief } from '../brief';
 import { createCapture } from '../capture/capture';
 import { newId } from '../hash';
 import { createHistory } from '../notes/history';
@@ -49,22 +48,11 @@ const CHAT_TEXT_MAX = 6000;
 /** The one-line hint after the reader's first ink. Shown once, ever. */
 export const FIRST_HINT = 'Your ink stays on this page. Tap the tray to see moved notes.';
 
-const markCount = (n: number): string => `${n} mark${n === 1 ? '' : 's'}`;
-
-/** What "Copy for agent" tells the reader. Each is one line beside the bar. */
-export const AGENT_SAY = {
-  copied: (n: number) => `Copied ${markCount(n)} for your agent. Paste into a chat.`,
-  textOnly: (n: number) =>
-    `Copied ${markCount(n)} for your agent as text. The picture is saved as a file. Add it to the chat too.`,
-  textNoPicture: (n: number) => `Copied ${markCount(n)} for your agent as text, with no picture.`,
-  files: (n: number) =>
-    `Could not reach the clipboard. The brief for ${markCount(n)} and its picture are saved as files.`,
-  noInk: 'No ink on this page to copy.',
-  failed: 'Could not copy the ink for your agent. Nothing was copied.',
-} as const;
-
-/** The brief has no marks after all. Nothing is copied. */
-const NO_MARKS = new Error('no marks');
+/**
+ * The brief code (targets, gestures, pictures, text) is a chunk of its own. It loads the first
+ * time "Copy for agent" needs it, so a pen down loads only the drawing tools.
+ */
+const loadBrief = (): Promise<typeof import('../brief')> => import('../brief');
 
 // Tool and colour choices last for the page session, across viewers.
 const session: { tool: Tool; pen: InkColor; hi: InkColor } = { tool: 'pen', pen: 'ink-1', hi: 'hi-1' };
@@ -832,35 +820,34 @@ export const attachTools: AttachTools = (v) => {
       ).length;
   };
 
-  /** The brief for the selected notes, or for every note here, as clipboard text and a PNG. */
-  const agentCopy = async (ids: string[] | null): Promise<{ n: number; text: string; png: Blob }> => {
-    const brief = await buildBrief(v, ids ? { scope: 'selected', ids } : { scope: 'all' });
-    if (!brief.marks.length) throw NO_MARKS;
-    const [view] = await briefImages(v, brief, { ids: ['view'] });
-    const png = await toPng(view ? view.png : await viewImage());
-    return { n: brief.marks.length, text: briefText(brief), png };
-  };
-
   /**
    * Copy for agent. The clipboard write starts before the first wait, with the brief still
    * being made, so it counts as part of the reader's tap in every browser. One item holds
-   * the picture and the text. A browser that refuses that gets the text alone, and the
-   * picture is saved as a file. A page with no clipboard at all gets both as files.
+   * the picture and the text. The brief chunk makes them and handles a refusal.
    */
   const copyForAgent = async (): Promise<void> => {
     const sel = v.state().selected;
     const ids = sel.length ? [...sel] : null;
-    const say = (tip: string): void => {
-      if (!dead) v.setState({ tip });
+    const h = {
+      v,
+      ids,
+      toPng,
+      viewImage,
+      saveFile,
+      base: baseName(),
+      stamp: stamp(),
+      say: (tip: string): void => {
+        if (!dead) v.setState({ tip });
+      },
     };
-    if (!inkHere(ids)) return say(AGENT_SAY.noInk);
-    const made = agentCopy(ids);
+    const brief = loadBrief();
+    if (!inkHere(ids)) return brief.then((b) => h.say(b.AGENT_SAY.noInk)).catch(() => {});
+    const made = brief.then((b) => b.agentCopy(h));
     made.catch(() => {});
     const clip = win.navigator.clipboard as Clipboard | undefined;
     const Item = (win as { ClipboardItem?: typeof ClipboardItem }).ClipboardItem;
-    const both = !!(clip?.write && Item && (Item.supports?.('image/png') ?? true));
     let rich: Promise<void> | null = null;
-    if (both && clip && Item) {
+    if (clip?.write && Item && (Item.supports?.('image/png') ?? true)) {
       try {
         rich = clip.write([
           new Item({
@@ -873,39 +860,10 @@ export const attachTools: AttachTools = (v) => {
       }
       rich?.catch(() => {});
     }
-    let m: Awaited<typeof made>;
-    try {
-      m = await made;
-    } catch (e) {
-      return say(e === NO_MARKS ? AGENT_SAY.noInk : AGENT_SAY.failed);
-    }
-    if (rich) {
-      try {
-        await rich;
-        return say(AGENT_SAY.copied(m.n));
-      } catch {
-        // Some browsers take only one type at a time. The text goes on its own below.
-      }
-    }
-    const pic = `${baseName()}-agent-${stamp()}.png`;
-    try {
-      if (!clip?.writeText) throw new Error('no clipboard');
-      await clip.writeText(m.text);
-    } catch {
-      // No clipboard here (a page that is not secure has none), or it refused: both parts become files.
-      try {
-        await saveFile(`${baseName()}-agent.md`, new Blob([m.text], { type: 'text/markdown' }));
-        await saveFile(pic, m.png);
-        return say(AGENT_SAY.files(m.n));
-      } catch {
-        return say(AGENT_SAY.failed);
-      }
-    }
-    const saved = await saveFile(pic, m.png).then(
-      () => true,
-      () => false,
-    );
-    say(saved ? AGENT_SAY.textOnly(m.n) : AGENT_SAY.textNoPicture(m.n));
+    // The brief chunk did not load, so its words did not either.
+    const b = await brief.catch(() => null);
+    if (!b) return h.say('Could not copy the ink for your agent. Nothing was copied.');
+    return b.finishAgentCopy(h, made, rich, clip);
   };
 
   const setSiteOff = (off: boolean): void => {

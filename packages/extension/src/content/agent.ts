@@ -15,25 +15,19 @@
  *   resolve still clears them after the page reloads, even notes whose element is gone.
  * storage.session is not used: it holds the sign-in secrets and is closed to content scripts.
  */
-import {
-  type AgentApi,
-  type AgentBrief,
-  type AgentBriefOptions,
-  type AgentImageOptions,
-  type AgentOff,
-  type AgentPicture,
-  type AgentStatus,
-  type BriefImageKind,
-  type BriefOptions,
-  type BriefScopeKind,
-  base64ToBlob,
-  briefImages,
-  buildBrief,
-  cleanText,
-  type InkBrief,
-  type InkMark,
-  toAgentPicture,
-  viewOf,
+import type {
+  AgentApi,
+  AgentBrief,
+  AgentBriefOptions,
+  AgentImageOptions,
+  AgentOff,
+  AgentPicture,
+  AgentStatus,
+  BriefImageKind,
+  BriefOptions,
+  BriefScopeKind,
+  InkBrief,
+  InkMark,
 } from 'pageink-core/brief';
 import { stripCredentials } from 'pageink-core/hash';
 import { showsInk } from 'pageink-core/store';
@@ -50,6 +44,20 @@ export const SEEN_PREFIX = 'agent:seen:';
 export const SEEN_MAX = 2000;
 /** How long a call waits for the viewer to start on this page. */
 const START_MS = 15_000;
+
+/**
+ * The brief code is the brief chunk, content/brief.js, which the tools also load for "Copy for
+ * agent". The link asks for it once the tools are in, so the loader carries none of it.
+ */
+type BriefModule = typeof import('pageink-core/brief');
+let bm: BriefModule | null = null;
+async function briefModule(): Promise<BriefModule> {
+  const need = world().need;
+  if (!need) throw new Error('No module loader in this world.');
+  bm ??= (await need('brief')) as BriefModule;
+  if (!bm) throw new Error('The brief module did not load.');
+  return bm;
+}
 
 export interface LinkState {
   /** Epoch ms the link began. */
@@ -84,8 +92,12 @@ function strings(v: unknown, what: string): string[] {
   return [...new Set(v)];
 }
 
-/** The page address as BriefPage.url gives it. */
-const cleanUrl = (u: string): string => cleanText(stripCredentials(u), 2048);
+/**
+ * The page address as BriefPage.url gives it. Before the brief module is in, it is cut the same
+ * way; an address the browser made holds none of the characters cleanText takes out.
+ */
+const cleanUrl = (u: string): string =>
+  bm ? bm.cleanText(stripCredentials(u), 2048) : stripCredentials(u).slice(0, 2048);
 
 const time = (t: number): string => {
   const d = new Date(t);
@@ -218,7 +230,9 @@ export function createAgent(api: Api, win: Window = window): Agent {
     if (link?.off || !live) return null;
     // Ink switched back on for the site wakes a full viewer behind the stand-in. Its tools load here.
     if (!live.vi) await live.v.tools().catch(() => {});
-    return live.vi ? live : null;
+    if (!live.vi) return null;
+    await briefModule();
+    return live;
   }
 
   const frameUrl = (l: Live): string | undefined => l.opts.frame?.url;
@@ -269,16 +283,16 @@ export function createAgent(api: Api, win: Window = window): Agent {
   // ---- briefs and pictures -------------------------------------------------------------
 
   async function make(l: Live, opts: BriefOptions): Promise<InkBrief> {
-    const b = await buildBrief(l.vi!, opts);
+    const b = await bm!.buildBrief(l.vi!, opts);
     last = { brief: b, opts };
     return b;
   }
 
-  const shotOf = (s: unknown): Blob | undefined => {
-    if (s === undefined) return undefined;
-    if (!isStr(s)) throw new TypeError('shot must be a base64 PNG string.');
-    return base64ToBlob(s);
+  const checkShot = (s: unknown): void => {
+    if (s !== undefined && !isStr(s)) throw new TypeError('shot must be a base64 PNG string.');
   };
+  const shotOf = (s: string | undefined): Blob | undefined =>
+    s === undefined ? undefined : bm!.base64ToBlob(s);
 
   const render = async (
     l: Live,
@@ -286,13 +300,13 @@ export function createAgent(api: Api, win: Window = window): Agent {
     ids: string[] | undefined,
     shot?: Blob,
   ): Promise<AgentPicture[]> => {
-    const pics = await briefImages(l.vi!, b, { ...(ids ? { ids } : {}), ...(shot ? { shot } : {}) });
-    return Promise.all(pics.map(toAgentPicture));
+    const pics = await bm!.briefImages(l.vi!, b, { ...(ids ? { ids } : {}), ...(shot ? { shot } : {}) });
+    return Promise.all(pics.map(bm!.toAgentPicture));
   };
 
   /** True when the window scrolled or changed size since the brief was made. Measured as the build measures. */
   const moved = (b: InkBrief): boolean => {
-    const v = viewOf(viewWin().document);
+    const v = bm!.viewOf(viewWin().document);
     return (
       Math.round(v.sx) !== b.page.scroll.x ||
       Math.round(v.sy) !== b.page.scroll.y ||
@@ -305,7 +319,7 @@ export function createAgent(api: Api, win: Window = window): Agent {
   /** Scroll so the mark's box is in view, centred where it fits. */
   function scrollTo(m: InkMark): void {
     const w = viewWin();
-    const v = viewOf(w.document);
+    const v = bm!.viewOf(w.document);
     const b = m.box.page;
     const left = b.w > v.vw || (b.x >= v.sx && b.x + b.w <= v.sx + v.vw) ? v.sx : b.x + b.w / 2 - v.vw / 2;
     const top = b.y + b.h / 2 - v.vh / 2;
@@ -322,9 +336,10 @@ export function createAgent(api: Api, win: Window = window): Agent {
     async brief(o: AgentBriefOptions = {}): Promise<AgentBrief | AgentOff> {
       const scope = o.scope ?? 'since';
       if (!SCOPES.includes(scope)) throw new TypeError(`scope must be one of ${SCOPES.join(', ')}.`);
-      const shot = shotOf(o.shot);
+      checkShot(o.shot);
       const l = await ready();
       if (!l) return offAnswer();
+      const shot = shotOf(o.shot);
       const opts: BriefOptions = { scope, since: link!.since };
       if (o.ids !== undefined) opts.ids = strings(o.ids, 'ids');
       if (o.raw) opts.raw = true;
@@ -339,9 +354,10 @@ export function createAgent(api: Api, win: Window = window): Agent {
         throw new TypeError(`kind must be one of ${KINDS.join(', ')}.`);
       if (o.mark !== undefined && !isStr(o.mark)) throw new TypeError('mark must be a mark id.');
       if (o.note !== undefined && !isStr(o.note)) throw new TypeError('note must be a note id.');
-      const shot = shotOf(o.shot);
+      checkShot(o.shot);
       const l = await ready();
       if (!l) return offAnswer();
+      const shot = shotOf(o.shot);
       if (!last) await make(l, { scope: 'since', since: link!.since });
       let cur: Last = last!;
       let m: InkMark | undefined;
@@ -350,7 +366,7 @@ export function createAgent(api: Api, win: Window = window): Agent {
         m = cur.brief.marks.find((x) => x.note === o.note);
         if (!m && (await readSeen(l.vi!)).includes(o.note)) {
           const opts: BriefOptions = { scope: 'selected', ids: [o.note] };
-          const b = await buildBrief(l.vi!, opts);
+          const b = await bm!.buildBrief(l.vi!, opts);
           cur = { brief: b, opts };
           m = b.marks[0];
         }
@@ -363,20 +379,20 @@ export function createAgent(api: Api, win: Window = window): Agent {
       if (kind === 'ink-crop') return m ? render(l, cur.brief, [`crop-${m.id}`]) : [];
       if (kind === 'view-annotated' || !m) {
         // A picture of the view now, with the discs where the marks are now.
-        const b = moved(cur.brief) ? await buildBrief(l.vi!, cur.opts) : cur.brief;
+        const b = moved(cur.brief) ? await bm!.buildBrief(l.vi!, cur.opts) : cur.brief;
         return render(l, b, ['view'], shot);
       }
       // Where the mark is now: the page may have scrolled since the brief.
       let b = cur.brief;
       if (moved(b)) {
-        b = await buildBrief(l.vi!, cur.opts);
+        b = await bm!.buildBrief(l.vi!, cur.opts);
         m = sameMark(m, cur.brief, b);
         if (!m) return [];
       }
       if (m.in_view) return render(l, b, [`page-crop-${m.id}`], shot);
       // Out of view: scroll it in, and take the picture with the capture hook.
       scrollTo(m);
-      const fresh = await buildBrief(l.vi!, cur.opts);
+      const fresh = await bm!.buildBrief(l.vi!, cur.opts);
       const m2 = sameMark(m, b, fresh);
       return m2 ? render(l, fresh, [`page-crop-${m2.id}`]) : [];
     },

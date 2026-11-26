@@ -23,11 +23,12 @@ const src = (p: string) => resolve(pkgDir, 'src/content', p);
 export const GLOBAL = 'globalThis.__ink';
 
 /**
- * Module names the background may inject. Each is content/<name>.js. Safari keeps PDFs in its
- * own viewer, so its build has no PDF chunk.
+ * Module names the background may inject. Each is content/<name>.js. The brief is the ink
+ * brief for "Copy for agent", which the tools load the first time it is used. Safari keeps
+ * PDFs in its own viewer, so its build has no PDF chunk.
  */
 export const modulesFor = (t: Target): string[] =>
-  t === 'safari' ? ['loader', 'tools'] : ['loader', 'tools', 'pdf'];
+  t === 'safari' ? ['loader', 'tools', 'brief'] : ['loader', 'tools', 'brief', 'pdf'];
 
 function base(t: Target, mode: string): InlineConfig {
   return {
@@ -47,28 +48,33 @@ type Spec = {
 };
 
 /**
- * One ES module as a plain script that stores its exports under `name`. An import from
- * `from` reads that module's stored exports. A dynamic import of `lazy` becomes a request
+ * One ES module as a plain script that stores its exports under `name`. An import from one
+ * of `from` reads that module's stored exports. A dynamic import of `lazy` becomes a request
  * for that module through `need`, which the stub provides. Bindings are copied once, so
  * no source module may export a binding that changes (test/stub-size.test.ts checks this).
  */
 export function toScript(
   code: string,
   name: string,
-  o: { from?: { spec: string; name: string }; lazy?: { spec: RegExp; name: string } } = {},
+  o: {
+    from?: { spec: string; name: string } | { spec: string; name: string }[];
+    lazy?: { spec: RegExp; name: string };
+  } = {},
 ): string {
+  const froms = o.from ? (Array.isArray(o.from) ? o.from : [o.from]) : [];
   const ast = parse(code, { ecmaVersion: 'latest', sourceType: 'module' }) as unknown as { body: Node[] };
   const cuts: { start: number; end: number; text: string }[] = [];
   let exports = '';
   for (const n of ast.body) {
     if (n.type === 'ImportDeclaration') {
       const from = (n.source as { value: string }).value;
-      if (!o.from || from !== o.from.spec) throw new Error(`${name}: unexpected import of ${from}`);
+      const src = froms.find((f) => f.spec === from);
+      if (!src) throw new Error(`${name}: unexpected import of ${from}`);
       const parts = (n.specifiers as Spec[]).map((s) => {
         if (s.type !== 'ImportSpecifier') throw new Error(`${name}: only named imports are supported`);
         return `${s.imported!.name}:${s.local.name}`;
       });
-      cuts.push({ start: n.start, end: n.end, text: `const{${parts.join(',')}}=${GLOBAL}.${o.from.name};` });
+      cuts.push({ start: n.start, end: n.end, text: `const{${parts.join(',')}}=${GLOBAL}.${src.name};` });
     } else if (n.type === 'ExportNamedDeclaration' && !n.declaration && !n.source) {
       const parts = (n.specifiers as Spec[]).map((s) => `${s.exported!.name}:${s.local.name}`);
       exports += parts.join(',');
@@ -175,9 +181,11 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
       rolldownOptions: { output: { entryFileNames: '[name].js', minify: true } },
     },
   });
-  const chunks = readdirSync(resolve(tmp, 'chunks')).filter((f) => !f.endsWith('.map'));
-  if (chunks.length !== 1 || chunks[0] !== 'tools.js')
-    throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
+  // The tools, and the brief they load the first time "Copy for agent" or the agent link needs it.
+  const chunks = readdirSync(resolve(tmp, 'chunks'))
+    .filter((f) => !f.endsWith('.map'))
+    .sort();
+  if (chunks.join() !== 'brief.js,tools.js') throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
   const out = resolve(outDir, 'content');
   mkdirSync(out, { recursive: true });
@@ -189,7 +197,17 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     loader: toScript(read('loader.js'), 'loader', {
       lazy: { spec: /^\.\/chunks\/tools\.js$/, name: 'tools' },
     }),
-    tools: toScript(read('chunks/tools.js'), 'tools', { from: { spec: '../loader.js', name: 'loader' } }),
+    tools: toScript(read('chunks/tools.js'), 'tools', {
+      from: { spec: '../loader.js', name: 'loader' },
+      lazy: { spec: /^\.\/brief\.js$/, name: 'brief' },
+    }),
+    // The tools are always in before the brief: only they ask for it, and the agent link waits for them.
+    brief: toScript(read('chunks/brief.js'), 'brief', {
+      from: [
+        { spec: '../loader.js', name: 'loader' },
+        { spec: './tools.js', name: 'tools' },
+      ],
+    }),
     ...(pdf ? { pdf: toScript(read('pdf.js'), 'pdf') } : {}),
     // Registered ahead of loader.js on hosts with ink: the record read is on its way while the
     // viewer compiles.

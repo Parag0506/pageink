@@ -12,6 +12,7 @@ export {
   standInClassify,
 } from './build';
 export { classifyNote } from './classify';
+export { AGENT_SAY, type AgentCopy, type AgentCopyHost, agentCopy, finishAgentCopy } from './copy';
 export { cleanText, sourceHints } from './hints';
 export { base64ToBlob, blobToBase64, briefImages, placeLabels, toAgentPicture } from './image';
 export { groupIntents } from './intent';

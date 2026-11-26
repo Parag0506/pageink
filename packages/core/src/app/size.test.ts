@@ -48,14 +48,18 @@ export const VIEW_SPLIT_BUDGET = 116_144;
  * wraps into a second column on short screens added 1.9 KB: 80,441 B to 82,370 B. Text marks
  * that leave out a word the stroke only touches at an end, and a shape round the words of one
  * table cell that is anchored to those words, added 2.1 KB: 84,453 B. Asking again for a
- * refused picture of the page: 84,522 B. "Copy for agent" brings the ink brief with it (targets,
- * selectors, source hints, the labelled picture and its text) and added 38.1 KB: 122,654 B. The
- * limit rose by the same. A brief chunk of its own, loaded on the first "Copy for agent", would
- * take it back out of the tools. The gesture rules and the intent grouping added 16.4 KB:
- * 139,072 B. Heading hints, data selectors and arrow links added 1.2 KB: 140,255 B. The limit
- * rose by the same.
+ * refused picture of the page: 84,522 B. "Copy for agent" added 2,379 B: 86,901 B. That is the
+ * part that stays with the bar: the menu item, the clipboard write that starts inside the reader's
+ * tap (some browsers allow a write only there), the request for the brief chunk, and the agent
+ * chip, which only the agent build shows. The limit rose by the same.
  */
-export const TOOLS_BUDGET = 140_360;
+export const TOOLS_BUDGET = 87_010;
+/**
+ * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
+ * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured
+ * at 61,527 B.
+ */
+export const BRIEF_BUDGET = 61_640;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
@@ -109,16 +113,27 @@ describe('chunks', () => {
     // What the view loads up front: the entry and the shared chunks it imports statically.
     const up = new Set([entry.name, ...entry.imports]);
     const viewSize = chunks.filter((c) => up.has(c.name)).reduce((n, c) => n + c.size, 0);
-    const tools = chunks.filter((c) => !up.has(c.name));
-    expect(tools.some((c) => c.modules.some((m) => /app[\\/]tools\.ts$/.test(m)))).toBe(true);
+    const later = chunks.filter((c) => !up.has(c.name));
+    const main = later.find((c) => c.modules.some((m) => /app[\\/]tools\.ts$/.test(m)));
+    expect(main).toBeTruthy();
+    // The tools: their chunk and what it imports statically. The brief chunk loads only on its first use.
+    const toolsNames = new Set([main!.name, ...main!.imports.filter((n) => !up.has(n))]);
+    const tools = later.filter((c) => toolsNames.has(c.name));
+    const brief = later.filter((c) => !toolsNames.has(c.name));
+    expect(tools.flatMap((c) => c.modules).filter((m) => /[\\/]brief[\\/]/.test(m))).toEqual([]);
+    expect(brief.flatMap((c) => c.modules).some((m) => /brief[\\/]build\.ts$/.test(m))).toBe(true);
     // Shared code stays with the view; the tools chunk holds only what drawing adds.
     expect(
       tools.flatMap((c) => c.modules).filter((m) => /place[\\/]placer|anchor[\\/]resolve/.test(m)),
     ).toEqual([]);
     const size = tools.reduce((n, c) => n + c.size, 0);
     const gz = tools.reduce((n, c) => n + c.gz, 0);
-    console.info(`split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped)`);
+    const briefSize = brief.reduce((n, c) => n + c.size, 0);
+    console.info(
+      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes`,
+    );
     expect(viewSize).toBeLessThan(VIEW_SPLIT_BUDGET);
     expect(size).toBeLessThan(TOOLS_BUDGET);
+    expect(briefSize).toBeLessThan(BRIEF_BUDGET);
   }, 60_000);
 });

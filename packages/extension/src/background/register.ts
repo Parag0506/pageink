@@ -19,11 +19,12 @@ export const SCRIPT_ID = 'ink-view';
  */
 export const VIEW_FILES = ['content/boot.js', 'content/loader.js'];
 /**
- * Modules a content script may ask for. Each is content/<name>.js. Safari keeps PDFs in its
- * own viewer, so its build has no PDF chunk.
+ * Modules a content script may ask for. Each is content/<name>.js. The brief comes the first
+ * time "Copy for agent" or the agent link needs it. Safari keeps PDFs in its own viewer, so its
+ * build has no PDF chunk.
  */
 export const modulesFor = (target: string): string[] =>
-  target === 'safari' ? ['loader', 'tools'] : ['loader', 'tools', 'pdf'];
+  target === 'safari' ? ['loader', 'tools', 'brief'] : ['loader', 'tools', 'brief', 'pdf'];
 export const MODULES = modulesFor(__INK_TARGET__);
 
 /** Host names a match pattern can hold: DNS names and bracketed IPv6 addresses. */

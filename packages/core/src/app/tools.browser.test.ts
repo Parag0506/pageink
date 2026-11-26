@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { NAME } from '../brand';
+import { AGENT_SAY } from '../brief/copy';
 import { penBurst } from '../capture/testkit';
 import { memoryKV } from '../store/memory';
 import {
@@ -20,7 +21,6 @@ import {
   until,
   wait,
 } from './testkit';
-import { AGENT_SAY } from './tools';
 
 beforeAll(async () => {
   await page.viewport(900, 800);

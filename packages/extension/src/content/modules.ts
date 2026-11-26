@@ -60,6 +60,8 @@ export interface Early {
  */
 export type World = { [K in keyof Modules]?: Modules[K] } & {
   tools?: unknown;
+  /** The brief chunk, which the tools and the agent link ask for on first use. */
+  brief?: unknown;
   need?: (name: string) => Promise<unknown>;
   early?: Early;
   diag?: DiagEarly;

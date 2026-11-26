@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { AGENT_SCRIPT, checkAgent, manifestFor } from '../build/targets';
+import { AGENT_SCRIPT, checkAgent, manifestFor, storeName } from '../build/targets';
 import { NAME } from '../src/brand';
 import { AGENT_NAME, agentBuild, builds, files, manifest, pkg, read } from './builds';
 
@@ -56,6 +56,9 @@ test('agent.ts has strings of its own to look for, and the agent build carries t
   const loader = read(agent!.dir, 'content/loader.js');
   for (const s of unique) expect(loader, s).toContain(s);
   expect(loader).toMatch(/\.agent=/);
+  // The link asks for the brief chunk; the loader carries none of the brief itself.
+  expect(loader).toMatch(/[`'"]brief[`'"]/);
+  expect(loader).not.toContain('cross:diagonals');
 });
 
 describe.each(stores.map((b) => [b.name, b] as const))('%s', (_n, b) => {
@@ -65,13 +68,17 @@ describe.each(stores.map((b) => [b.name, b] as const))('%s', (_n, b) => {
       expect(t, f).not.toContain('__ink.agent');
       for (const s of unique) expect(t, `${f}: ${s}`).not.toContain(s);
     }
-    // Page code names no `agent` at all: no property, no variable, no text.
-    for (const f of pageCode(b.dir)) expect(read(b.dir, f), f).not.toMatch(/(?<![\w$])agent(?![\w$])/i);
+    // "Copy for agent" is in every build, so page code may say "agent". It never sets an agent
+    // property: only agent.ts gives the viewer its agent link, and with it the agent chip.
+    for (const f of pageCode(b.dir)) expect(read(b.dir, f), f).not.toMatch(/\.agent\s*=(?!=)/);
+    // The loader, which agent.ts would be bundled into, does not even name it.
+    expect(read(b.dir, 'content/loader.js')).not.toMatch(/(?<![\w$])agent(?![\w$])/i);
   });
 
   test('its manifest is the store manifest, with no trace of the agent build', () => {
     const m = manifest(b);
-    expect(m.name).toBe(NAME);
+    expect(m.name).toBe(storeName(b.target));
+    expect(m.short_name).toBe(NAME);
     expect(m.version_name).toBeUndefined();
     expect((m.action as { default_title: string }).default_title).toBe(NAME);
     const perms =
