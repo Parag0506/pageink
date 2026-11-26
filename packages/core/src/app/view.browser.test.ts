@@ -435,6 +435,29 @@ describe('harder pages', () => {
     await until(() => badge.hidden === true, 'badge hidden');
     expect(rig.v!.layer.root.querySelector('.iu .cnt')?.textContent).toBe('1');
   });
+
+  test('a moved note that is deleted leaves the tray and the count at once', async () => {
+    setPage(articleHtml());
+    const note = noteAt(toDocRect(el('w-target').getBoundingClientRect()));
+    const kv = await seed([note]);
+    el('p2').remove();
+    const rig = await openViewer(kv);
+    await rig.viewer.ready;
+    await until(() => rig.viewer.state().tray === 1, 'tray');
+    await wait(QUIET_MS);
+    const cmd = await rig.cmd();
+    const cnt = rig.v!.layer.root.querySelector<HTMLElement>('.iu .cnt')!;
+    await until(() => cnt.textContent === '1' && !cnt.hidden, 'count 1');
+    // As the agent link's resolve does: delete the note while it waits in the tray.
+    cmd.deleteNotes([note.id]);
+    expect(rig.v!.record().notes).toEqual([]);
+    expect(rig.viewer.state().tray).toBe(0);
+    expect(rig.v!.tray()).toEqual([]);
+    await until(() => cnt.hidden === true, 'count hidden');
+    // Undo brings it back to the tray.
+    cmd.undo();
+    await until(() => rig.viewer.state().tray === 1, 'back in the tray');
+  });
 });
 
 describe('page edge markers for moved notes', () => {

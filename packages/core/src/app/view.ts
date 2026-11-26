@@ -372,6 +372,12 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
       ensure().placer.upsert(n, known?.[n.id]);
     }
     for (const oid of old.keys()) if (!keep.has(oid)) placer?.remove(oid);
+    // A removed note leaves no pass behind it, so the tray drops a note that was waiting there now.
+    const left = unplaced.filter((n) => keep.has(n.id));
+    if (left.length !== unplaced.length) {
+      unplaced = left;
+      updateTray();
+    }
     const notes = countNotes();
     if (notes !== st.notes) setState({ notes });
   };
