@@ -13,7 +13,7 @@ import { describe, expect, test } from 'vitest';
 import { type Hit, scanFile } from '../../../scripts/netscan';
 import { NO_NET_TEXT } from '../build/pdfjs';
 import { RATE_URL } from '../build/targets';
-import { builds, diagBuild, files, globToRegExp, manifest, pkg, read } from './builds';
+import { agentBuild, builds, diagBuild, files, globToRegExp, manifest, pkg, read } from './builds';
 
 type Allow = {
   file: string;
@@ -92,8 +92,12 @@ test('a finding outside the list, a wrong count or a moved PDF read fails', () =
   expect(check([{ file: 'stub.js', hit: read(true).hit }], [pdf]).bad).toHaveLength(1);
 });
 
-/** Builds that never ship but run on real browsers: the bench builds and a diagnostics build. */
-const extra = [...builds(true), ...(diagBuild() ? [diagBuild()!] : [])];
+/** Builds that never ship but run on real browsers: the bench builds, a diagnostics build and the agent build. */
+const extra = [
+  ...builds(true),
+  ...(diagBuild() ? [diagBuild()!] : []),
+  ...(agentBuild() ? [agentBuild()!] : []),
+];
 
 describe.each(all.map((b) => [b.name, b] as const))('%s', (_name, b) => {
   test('no network calls and no remote addresses', () => {
