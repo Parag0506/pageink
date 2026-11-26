@@ -17,6 +17,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   the page, and clears the marks it handled. It talks over stdio and opens no network port.
 - PRIVACY.md now says that "Copy for chat" puts a picture of the visible page on the clipboard
   with its text, as it always has.
+- docs/AGENTS.md, a guide to drawing on a page for a coding agent: setup, the marks, what the
+  agent can read, how to turn it off, limits and error messages. SECURITY.md has the threat notes
+  for the agent build and pageink-mcp.
+- Three new guides on the web site: drawing on your page for a coding agent, Safari Markup
+  compared with PageInk, and web annotation with no account. The home page lists them.
 
 ## 0.1.3 (2026-11-26)
 

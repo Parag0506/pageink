@@ -57,6 +57,9 @@ const indexed = [
   'notes-stay-after-reload/index.html',
   'apple-pencil-safari/index.html',
   'edge-web-notes-alternative/index.html',
+  'draw-for-coding-agents/index.html',
+  'safari-markup-vs-pageink/index.html',
+  'no-account-web-annotation/index.html',
   'privacy/index.html',
 ];
 const guides = indexed.filter((f) => !['index.html', 'privacy/index.html'].includes(f));

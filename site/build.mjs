@@ -426,6 +426,33 @@ const PAGES = (n) => [
     guide: 'What to use in Microsoft Edge now that Web Notes is gone',
   },
   {
+    path: 'draw-for-coding-agents/',
+    name: 'Draw for your coding agent',
+    title: 'Draw on your website. Your coding agent builds it.',
+    description: `Circle a button, write what you want, and your coding agent changes the code. It was tried with Claude Code.`,
+    body: { md: 'site/pages/draw-for-coding-agents.md' },
+    lastmod: '2026-11-26',
+    guide: 'How to show your coding agent what to change by drawing on your page',
+  },
+  {
+    path: 'safari-markup-vs-pageink/',
+    name: 'Safari Markup compared',
+    title: `Safari Markup vs ${n} on iPad`,
+    description: `Safari Markup saves a marked up PDF of a web page. ${n} writes on the live page, and your notes come back. Which fits, and when to use both.`,
+    body: { md: 'site/pages/safari-markup-vs-pageink.md' },
+    lastmod: '2026-11-26',
+    guide: 'Safari Markup compared with writing on the live page on iPad',
+  },
+  {
+    path: 'no-account-web-annotation/',
+    name: 'No account needed',
+    title: `Web annotation with no account: ${n}`,
+    description: `${n} is a free, open source web annotation extension. No account, no server, and notes stay on your device. Read the code and check each claim.`,
+    body: { md: 'site/pages/no-account-web-annotation.md' },
+    lastmod: '2026-11-26',
+    guide: 'Do you need an account to annotate a web page?',
+  },
+  {
     path: 'privacy/',
     name: 'Privacy policy',
     nav: true,
@@ -738,6 +765,7 @@ function home(f, p, href, all) {
     .filter((q) => q.guide)
     .map((q) => `<li><a href="${href(q.path)}">${esc(q.guide)}</a></li>`);
   const reload = all.find((q) => q.path === 'notes-stay-after-reload/');
+  const agents = all.find((q) => q.path === 'draw-for-coding-agents/');
   const sameWords = 'stays on the same words when the page changes or reflows';
   return `<h1 class="lead">${esc(p.h1)}</h1>
 <p>The ${n} browser extension keeps your ink on your device. The ink loads with the page and ${reload ? `<a href="${href(reload.path)}">${sameWords}</a>` : sameWords}. The extension runs in Chrome, Edge and Firefox, and an app brings it to Safari on iPad. ${n} is also a library any site can add to its own pages.</p>
@@ -781,6 +809,7 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 <li>Annotate PDFs in the extension's own viewer. In Chrome and Edge a PDF opens there by itself. In Safari, you pick the file.</li>
 <li>Come back later and your notes are on the same words. If a passage is gone, its note waits in a tray with its words.</li>
 <li>Save a page with its ink as a picture, save your notes as a Markdown file, or print the page with its ink.</li>
+<li>Show a coding agent what to change on your own web page: draw on it, and the agent reads your marks through a local helper built from the source code${agents ? `. <a href="${href(agents.path)}">How it works</a>` : ''}.</li>
 <li>Keep a copy in a folder you choose, or in your own Google Drive or OneDrive, and see the same notes on another device. So far, Google Drive and OneDrive have been tested only against local stand-ins for the services, and some points still need a check with the real ones.</li>
 </ul>
 </section>
