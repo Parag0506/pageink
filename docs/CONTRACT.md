@@ -493,9 +493,18 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
   arrow from the text of one card to another names the text and the card at each end, and an
   arrow has up to four targets.
 - `tag` is the element's name in lower case, only `a-z`, digits and hyphens, at most 40
-  characters. A summary names an element by its role only when it is a known role word, else by
-  its tag only when it is an HTML tag name, else "element", so a role or a custom element name the
-  page chose never speaks in the summary. The role itself stays in the target, as data.
+  characters. `role` is given only when it is a known role word, and left out otherwise. A
+  summary names an element by its role, else by its tag only when it is an HTML tag name, else
+  "element", with its quoted name. It names no selector: selectors stay in their own fields.
+- Paths are capped at 500 characters. `xpath` names a tag only when it is a plain name of at most
+  40 characters, else `*`, and is left out when it is longer. A path selector that names a longer
+  tag falls back to a path of `nth-child` steps. A target whose selector, or one of whose `shadow`
+  host selectors, is longer is left out. An ancestor whose selector is longer is skipped.
+- A brief that is too long for the helper's tool text (45,000 characters) or the clipboard
+  (12,000) is cut, least important first: the ink paths, the recorded classifier input, the
+  target styles, the source hints, every target but the first, the target text, names and XPaths
+  and the words under each mark, then marks from the end with their requests. The text says what
+  was left out. A brief that does not fit even then is not sent.
 - Intent rules: `label:inside`, `label:arrow` and `label:near+time` join handwriting to the mark
   it labels. `link:arrow` joins an arrow with no handwriting at its tail to the mark at its tail,
   and the mark at its tip when there is one, so "move this there" is one intent with the tail's
@@ -590,8 +599,13 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
 - The helper starts its browser with the sandbox on and without the default automation flags
   that make a browser less safe, in a profile made with mkdtemp in the person's own cache folder,
   readable by them alone. It removes the profile when it stops, on a signal or when its input
-  closes, and removes profiles of its own that a crash left behind when it next starts. It has no
-  switch for a debugging port.
+  closes, and removes profiles of its own that a crash left behind on this computer when it next
+  starts. It never changes the given folder: it keeps its profiles in a `pageink-mcp` folder
+  inside it. It has no switch for a debugging port.
+- The helper opens only pages on this computer (`localhost`, `*.localhost`, `127.0.0.0/8`,
+  `[::1]`) and no local files, unless the person allows other hosts (`--allow-remote`) or the files
+  in named folders (`--allow-files`). Before a tool returns anything from the page, it checks the
+  address the tab shows now against the same rule.
 - `resolve` clears handled notes as one undo step, so Undo brings them back. It clears only notes
   that were in a brief it returned on this page, in this page load or an earlier one. Notes that
   Undo brings back get new ids, so they are in no brief until the next one.

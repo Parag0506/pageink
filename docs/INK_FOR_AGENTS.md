@@ -42,8 +42,7 @@ What those trials showed, and what still holds:
 
 The automated tests run the whole loop with a script that plays the agent: draw, read the marks,
 change the page, reload, clear the marks, and bring them back with Undo. Codex CLI, Cursor, VS
-Code, Gemini CLI, Claude Desktop and ChatGPT have not been tried. pageink-mcp is a standard local
-MCP server over stdio, so a tool that can start such a server should be able to use it.
+Code, Gemini CLI, Claude Desktop and ChatGPT have not been tried.
 
 ## What you need
 
@@ -74,7 +73,25 @@ In the snippets below, replace `/path/to/pageink` with the folder of your clone.
 ## Add pageink-mcp to your coding agent
 
 Each tool starts the server itself, as `node /path/to/pageink/packages/mcp/dist/cli.js`. You do
-not start it by hand.
+not start it by hand. Only Claude Code was tried. The settings for the other tools below follow
+their own documentation, and those tools have not been tried with pageink-mcp.
+
+### Which pages it opens
+
+By default, pageink-mcp opens only pages on this computer: `localhost`, names that end in
+`.localhost`, `127.0.0.1` (and the rest of `127.0.0.0/8`) and `[::1]`, over http or https. It
+opens no local files. Two options change that. You set them in your agent's MCP settings, as
+arguments after `cli.js`. The agent cannot set them.
+
+- `--allow-remote` (or `PAGEINK_MCP_ALLOW_REMOTE=1`) also opens pages on other hosts. Then text
+  from any site you open reaches your agent, and the agent can load any address in that window.
+  Use it only when you need it.
+- `--allow-files <folder>` (or `PAGEINK_MCP_ALLOW_FILES`) also opens `file:` addresses of files
+  inside that folder. You can give it more than once. The root of a disk and your home folder
+  itself are refused. A link inside the folder that leads outside it is refused too.
+
+Each tool also checks the address the tab shows before it returns anything from the page. If a
+page goes by itself to an address that is not allowed, the agent gets nothing from it.
 
 ### Claude Code
 
@@ -116,7 +133,8 @@ tool_timeout_sec = 150
 ```
 
 Codex stops a tool call after 60 seconds by default. `get_ink_brief` can wait up to 120 seconds
-for you to finish drawing, so the snippet raises the limit for this server.
+for you to finish drawing, so the snippet raises the limit to 150 seconds for this server. With
+`codex mcp add`, add the `tool_timeout_sec` line to the config file afterwards.
 
 ### Cursor
 
@@ -256,7 +274,8 @@ Through pageink-mcp, and only when it asks, the agent can read:
 
 - the marks you made or changed on the page open in the helper's window since the agent link
   started, or the marks you selected;
-- the words under them, the page elements they point at, and the page address and title;
+- the words under them, the page elements they point at, and the page address and title, on a
+  page it is allowed to open (see "Which pages it opens");
 - a picture of the visible part of the page, a picture of the page round each mark that is out of
   view, and pictures of your ink.
 
@@ -267,7 +286,10 @@ It cannot read:
 - other tabs or other pages in the helper's window;
 - marks not made or changed since the agent link started. The brief says only how many it left
   out;
-- anything at all while the agent link is off.
+- your marks, or any picture of the page, while the agent link is off. It still gets the page
+  address and title when it opens or reloads a page, and the address when it asks for the status;
+- local files, unless you allowed their folder with `--allow-files`, and pages on other computers,
+  unless you started pageink-mcp with `--allow-remote`.
 
 The link starts when the agent opens its first page in a session. **Start fresh** on the agent
 chip starts it again from now.
@@ -304,11 +326,10 @@ in the store build. [PRIVACY.md](../PRIVACY.md) has the details.
   another site shown inside yours, is not in its brief.
 - **Canvas apps.** On a page drawn on one canvas, such as some design and whiteboard apps, there
   are no page elements to point at. The brief can name only the canvas and where you drew on it.
-- **`file:` pages.** The agent can open a `file:` address. The extension runs there only when
-  file access is allowed for it, which is the case for the window pageink-mcp starts. If the agent
-  says the page has no agent link, serve the file over http and open that address instead.
+- **`file:` pages.** The agent can open a `file:` address only inside a folder you allowed with
+  `--allow-files`. Or serve the folder over http on this computer and open that address.
 - **One window, one tab.** The helper drives one tab. It never navigates by itself: it opens only
-  the addresses the agent asks for.
+  the addresses the agent asks for, and only pages on this computer unless you allowed more.
 - **Big pages.** The main picture shows the visible part of the page. Each mark outside it comes
   with a picture of the page round it, up to four, and the agent can ask for a picture round any
   other mark.
@@ -327,9 +348,16 @@ These are the messages the tools give, and what to do.
   `corepack pnpm exec playwright install chromium`, then ask the agent to open the page again.
   This installs the Chromium that matches the Playwright version of the repo.
 - **"Chromium could not start its sandbox on this Linux system ..."** pageink-mcp keeps the browser's
-  sandbox on. Allow unprivileged user namespaces, as the message says, then try again.
+  sandbox on. Add an AppArmor profile that lets this one Chromium program use its sandbox, as the
+  message says, then try again.
+- **"This address is not on this computer ..."** Open your site on `localhost` or `127.0.0.1`, or
+  start pageink-mcp with `--allow-remote` if you mean to open other hosts.
+- **"Local files are not opened ..."** Serve the folder over http on this computer, or start
+  pageink-mcp with `--allow-files <folder>`.
+- **"The tab now shows an address pageink-mcp may not read ..."** The page went somewhere that is
+  not allowed. Ask the agent to open your page again.
 - **"This page has no agent link."** The window must load the agent build, not a store build, and
-  the page must be an http or https page, or a `file:` page with file access allowed. Check that
+  the page must be an http or https page, or an allowed `file:` page. Check that
   `--extension` or `PAGEINK_MCP_EXTENSION`, if you set one, names the agent build.
 - **"The person has turned the agent link off in the browser window."** Turn it on with the agent
   chip on the bar, if you want the agent to read your marks.

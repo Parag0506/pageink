@@ -201,16 +201,30 @@ ink. A shape the page paints itself never becomes a mark. The agent link, `__ink
 the extension's content script world, which page scripts cannot see. The agent build adds it
 behind a compile time switch, and a test checks that store builds carry none of its code.
 
-**The brief is scoped.** A brief covers one page and one frame: the marks made or changed since the
-agent link started, or the marks the reader selected. It counts the notes it left out and says
-nothing else about them. No call lists pages or reads the store. The server's window has its own new
+**The brief is scoped.** A brief covers one page and one frame. The agent link itself can give
+every note on the open page (scope `all`, or by note ids). pageink-mcp limits itself to the marks
+made or changed since the agent link started, or the marks the reader selected: it never asks for
+scope `all`. A brief counts the notes it left out and says nothing else about them. No call lists
+pages or reads the store. The server's window has its own new
 profile, so the reader's everyday notes are not in it. The profile is made with mkdtemp in the
 reader's own cache folder, readable by them alone, and deleted when the server stops, on a signal,
 or when its input closes. A profile a crash left behind is deleted when the next server starts, once
 the process that used it is gone. `resolve_marks` clears only notes that a brief of the link
 returned on that page, as one step that Undo reverses. The agent cannot turn the link on: only the
-reader can, from the agent chip. While it is off, or while ink is off for the site, every call
-answers that it is off.
+reader can, from the agent chip. While it is off, or while ink is off for the site, every call of
+the agent link answers that it is off. pageink-mcp still returns the address and title of the page
+it opened, and the address in its status.
+
+**Only allowed pages are opened and read.** By default pageink-mcp opens only pages on this
+computer (`localhost`, `*.localhost`, `127.0.0.0/8`, `[::1]`) and no local files. The reader may
+allow other hosts (`--allow-remote`) and local files inside named folders (`--allow-files`) in
+the MCP settings; the agent cannot. A file is allowed only when its real path, with links and
+`..` resolved, is inside an allowed folder, and the root of a disk and the home folder itself are
+refused as folders. Before any tool returns page content, it checks the address the tab shows
+now, so a page that navigates by itself to a host or a file that is not allowed gives nothing.
+Allowing remote pages lets text from any site reach the agent, and lets the agent load any
+address in the window. The extension in that window can still read `file:` pages, because an
+unpacked build loaded on the command line gets file access, so the address check is the guard.
 
 **The browser keeps its sandbox.** The server starts Chromium with its sandbox on, and leaves out
 the default automation flags that make a browser less safe: software WebGL that Chromium calls
@@ -221,10 +235,10 @@ without it.
 
 **The server opens no port.** `pageink-mcp` speaks MCP over stdio with the program that started
 it, and drives its browser over the debugging pipe, not a TCP port. A browser test checks that
-the server and its browser have no listening socket. `open_page` takes only `http:`, `https:`
-and `file:` addresses, without a user name or password in them, and the server never navigates by
-itself. Only fixed agent link methods are called in the extension's world, with plain JSON
-arguments; nothing from the page is evaluated. The agent build has the store build's
+the server and its browser have no listening socket. `open_page` takes only allowed `http:`,
+`https:` and `file:` addresses, without a user name or password in them, and the server never
+navigates by itself. Only fixed agent link methods are called in the extension's world, with plain
+JSON arguments; nothing from the page is evaluated. The agent build has the store build's
 permissions and passes the same no-network test: it sends nothing anywhere unless the reader
 connects a cloud folder in its settings, as in the store build.
 

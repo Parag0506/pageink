@@ -20,7 +20,7 @@ If you connect your own cloud, the extension talks only to that provider, and on
 
 The one other request: when you open a PDF, the extension reads that PDF once more from the same address your browser already loaded, to give it to its own viewer. Nothing is sent anywhere else.
 
-Some things leave only when you ask. **Copy for chat** in the **More** menu puts the text of the part of the page in view and a picture of it with your ink on your clipboard, and you choose where to paste it. The source code also has **Copy for agent**, not yet in a store version, which copies a picture of the page and a description of your marks the same way. In Chrome, Edge and Firefox, the **Rate PageInk** link in the popup opens the store's page in a new tab, like any link. To ask you only once, the extension keeps when it first saw ink and your answer in its own storage on your device, and sends them nowhere.
+Some things leave only when you ask. **Copy for chat** in the **More** menu puts the text of the part of the page in view and a picture of it with your ink on your clipboard, and you choose where to paste it. Version 0.2.0 and later also have **Copy for agent**, which copies a picture of the page and a description of your marks the same way. In Chrome, Edge and Firefox, the **Rate PageInk** link in the popup opens the store's page in a new tab, like any link. To ask you only once, the extension keeps when it first saw ink and your answer in its own storage on your device, and sends them nowhere.
 
 ## What does the optional backup do?
 

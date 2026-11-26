@@ -15,7 +15,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   used.
 - Text a page supplies (its title, address, element text and names) is data in the brief, never
   instructions. Invisible characters that can hide words, such as tag characters and zero width
-  characters, are taken out of it, and a summary never repeats a role or a tag the page made up.
+  characters, are taken out of it. A role or a tag the page made up is never repeated, summaries
+  name no selectors, paths are capped at 500 characters, and a brief that is too long is cut in a
+  fixed order and says so.
 - An agent build of the extension, in no store, for pageink-mcp. A chip on its bar says that the
   agent link is on and since when, turns it off and on, and starts it fresh.
 - pageink-mcp, a local MCP server in this repo (not yet on npm). It opens its own browser window
@@ -25,6 +27,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   that profile is deleted when the server stops, or on the next start after a crash. When the
   agent waits for the person to draw, it reads the marks once the pen is up and the ink has not
   changed for a few seconds. Marks out of view come with a picture of the page round them.
+- pageink-mcp opens only pages on this computer by default, and no local files. The person can
+  allow pages on other hosts with `--allow-remote`, and files in a folder with
+  `--allow-files <folder>`, in the MCP settings. Allowing other hosts lets page text from any site
+  reach the agent, and lets the agent load any address. Every tool checks the tab's address
+  before it returns anything from the page.
 - The guide says which coding agent was tried with pageink-mcp, and what that showed. Other
   coding agents have not been tried.
 - A note deleted while it waits in the moved notes tray leaves the tray and the bar's count at

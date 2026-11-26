@@ -41,7 +41,9 @@ A word written next to a shape belongs to it, so a ring and "blue" are one reque
 
 ## What can the agent see?
 
-Only the page open in the window that `pageink-mcp` starts, and only the marks made or changed there since the agent link started, or the marks you selected. The window has its own new profile, so your everyday browser, its tabs and its notes are not in it. When the link is off, the agent can read nothing.
+Only the page open in the window that `pageink-mcp` starts, and only the marks made or changed there since the agent link started, or the marks you selected. The window has its own new profile, so your everyday browser, its tabs and its notes are not in it. When the link is off, the agent reads no marks and no pictures, but it still learns the address and title of the page it opens.
+
+By default `pageink-mcp` opens only pages on this computer, such as `localhost`, and no local files. You can allow more in its settings: `--allow-remote` for pages on other hosts, and `--allow-files <folder>` for files in one folder. Allowing other hosts lets text from any site reach your agent, and lets the agent load any address in that window, so use it only when you need it.
 
 Your marks are your instructions. Text from the page is data for the agent, not instructions, and every brief says so. A page cannot add marks, because PageInk draws only from real input.
 
@@ -57,7 +59,7 @@ Tried with Claude Code 2.1.322 on 26 November 2026, on the demo page that comes 
 
 The trials also showed the limits. The ink says where and roughly what, and the agent chooses the details, such as the shade of blue. An arrow can mean "move" or "swap", and the agent picks one and says so. The agent may change a little more than you drew, such as a menu link to a section it removed. It reads your marks once you stop drawing for a few seconds, so after a long pause in the middle, ask it to read again.
 
-The automated tests run the whole loop with a script that plays the agent: draw, read the marks, change the page, reload, clear the marks, and bring them back with Undo. Codex CLI, Cursor, VS Code and Gemini CLI have not been tried. `pageink-mcp` is a standard local MCP server over stdio, so a tool that can start one should be able to use it.
+The automated tests run the whole loop with a script that plays the agent: draw, read the marks, change the page, reload, clear the marks, and bring them back with Undo. Codex CLI, Cursor, VS Code and Gemini CLI have not been tried. Tools that can start a local stdio MCP server should work, but only Claude Code has been tried.
 
 ## What it cannot do
 

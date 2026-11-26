@@ -36,9 +36,9 @@ beside it, or cross out a section. `pageink-mcp`, a local MCP server in
 [packages/mcp](packages/mcp/README.md), opens its own browser window with an agent build of the
 extension. You draw there, and the agent
 reads your marks, with the page elements each one points at, changes your code, reloads the page
-and clears the marks. It speaks MCP over stdio and opens no network port. It was tried with Claude
-Code. Other tools that can start a local stdio MCP server should work, but they have not been
-tried. For a chat, **Copy for agent** in the **More** menu puts a picture of the page with your
+and clears the marks. It speaks MCP over stdio and opens no network port, and by default it opens
+only pages on this computer. It was tried with Claude Code. Other tools that can start a local
+stdio MCP server should work, but they have not been tried. For a chat, **Copy for agent** in the **More** menu puts a picture of the page with your
 ink and a text brief on the clipboard. Both are new in version 0.2.0.
 [docs/INK_FOR_AGENTS.md](docs/INK_FOR_AGENTS.md) is the guide.
 
