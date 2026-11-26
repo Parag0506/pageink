@@ -16,10 +16,10 @@ import { simplify } from '../strokes/simplify';
 import { strokeBBox } from '../strokes/stroke';
 import type { Note, Placed, Point, Rect, Sample, Stroke, StrokeTool, ViewerInternals } from '../types';
 import { classifyNote } from './classify';
-import { cleanText } from './hints';
+import { cleanText, kindWord } from './hints';
 import { cropImage, rememberParts, viewImage } from './image';
 import { groupIntents } from './intent';
-import { briefBox, findTargets, nearbyBoxes, viewOf } from './targets';
+import { briefBox, findTargets, MAX_ARROW_TARGETS, MAX_TARGETS, nearbyBoxes, viewOf } from './targets';
 import {
   BRIEF_FORMAT,
   BRIEF_INSTRUCTIONS,
@@ -92,7 +92,7 @@ const WORD: Record<string, string> = {
 function targetWords(t: Target | undefined): string {
   if (!t) return 'empty space';
   const label = cleanText(t.name ?? t.text ?? '', 40).replace(/"/g, "'");
-  return `${t.role ?? t.tag}${label ? ` "${label}"` : ''} (${cleanText(t.selector, 80)})`;
+  return `${kindWord(t)}${label ? ` "${label}"` : ''} (${cleanText(t.selector, 80)})`;
 }
 
 /** The summary of one mark on its own. */
@@ -396,7 +396,10 @@ function noteDrafts(
     const gesture: MarkGesture = { ...part.gesture };
     let targets: Target[] = [];
     try {
-      targets = find(v.ctx, { strokes: ps, box, gesture, ...(anchor ? { anchor } : {}) }).slice(0, 3);
+      targets = find(v.ctx, { strokes: ps, box, gesture, ...(anchor ? { anchor } : {}) }).slice(
+        0,
+        gesture.kind === 'arrow' ? MAX_ARROW_TARGETS : MAX_TARGETS,
+      );
     } catch {
       targets = [];
     }
@@ -428,14 +431,16 @@ function toMark(d: Draft, label: number, theme: 'light' | 'dark', view: ReturnTy
     const ends = lineEnds(d.strokes);
     const tail = g.from?.at ?? ends?.[0];
     const tip = g.to?.at ?? ends?.[1];
-    const ref = (at: Point, why: Target['why']): TargetRef => {
+    const ref = (at: Point, why: Target['why'], item: Target['why']): TargetRef => {
       const r: TargetRef = { at: roundPoint(at) };
       const i = d.targets.findIndex((t) => t.why === why);
       if (i >= 0) r.target = i;
+      const k = d.targets.findIndex((t) => t.why === item);
+      if (k >= 0) r.item = k;
       return r;
     };
-    if (tail) gesture.from = ref(tail, 'arrow-tail');
-    if (tip) gesture.to = ref(tip, 'arrow-tip');
+    if (tail) gesture.from = ref(tail, 'arrow-tail', 'arrow-tail-item');
+    if (tip) gesture.to = ref(tip, 'arrow-tip', 'arrow-tip-item');
   }
   const quote = cleanText(d.note.anchor.quote.exact, 200);
   const crop = g.kind === 'handwriting' || g.kind === 'sketch';
@@ -500,9 +505,27 @@ const isBox = (b: unknown): boolean => {
   return !!o && isRect(o.page) && (o.viewport === null || isRect(o.viewport));
 };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
-const WHY = ['inside', 'under', 'on-line', 'arrow-tip', 'arrow-tail', 'container', 'after', 'near'];
+const WHY = [
+  'inside',
+  'under',
+  'on-line',
+  'arrow-tip',
+  'arrow-tail',
+  'arrow-tip-item',
+  'arrow-tail-item',
+  'container',
+  'after',
+  'near',
+];
 const SEL_KIND = ['testid', 'data', 'id', 'aria', 'class', 'path'];
-const INTENT_RULE = ['label:near+time', 'label:arrow', 'label:inside', 'link:arrow', 'alone'];
+const INTENT_RULE = [
+  'label:near+time',
+  'label:arrow',
+  'label:inside',
+  'link:arrow',
+  'same:target+time',
+  'alone',
+];
 const PLACES = ['on', 'left', 'right', 'above', 'below'];
 const STYLE_KEYS = ['color', 'background', 'font', 'size', 'weight', 'line', 'radius', 'padding', 'margin'];
 
@@ -578,10 +601,12 @@ function markProblems(m: InkMark, i: number, out: string[]): void {
     if (!end) continue;
     if (g.kind !== 'arrow') out.push(`${at}.gesture has arrow ends but is not an arrow`);
     if (end.target !== undefined && !m.targets[end.target]) out.push(`${at}.gesture end points at no target`);
+    if (end.item !== undefined && !m.targets[end.item]) out.push(`${at}.gesture end item is no target`);
   }
   if (m.words && (m.words.quote.length > 200 || !PLACES.includes(m.words.place)))
     out.push(`${at}.words is wrong`);
-  if (m.targets.length > 3) out.push(`${at}.targets has more than 3`);
+  const most = g.kind === 'arrow' ? MAX_ARROW_TARGETS : MAX_TARGETS;
+  if (m.targets.length > most) out.push(`${at}.targets has more than ${most}`);
   m.targets.forEach((t, j) => {
     targetProblems(t, `${at}.targets[${j}]`, out);
   });

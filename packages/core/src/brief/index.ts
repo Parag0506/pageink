@@ -15,7 +15,7 @@ export { classifyNote } from './classify';
 export { AGENT_SAY, type AgentCopy, type AgentCopyHost, agentCopy, finishAgentCopy } from './copy';
 export { cleanText, sourceHints } from './hints';
 export { base64ToBlob, blobToBase64, briefImages, placeLabels, toAgentPicture } from './image';
-export { groupIntents } from './intent';
+export { groupIntents, NEAR_MS } from './intent';
 export { resolveSelector, selectorFor } from './selector';
 export { findTargets, nearbyBoxes, type View, viewOf } from './targets';
 export { briefText } from './text';

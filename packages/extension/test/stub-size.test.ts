@@ -164,11 +164,14 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // bar: the menu item, the clipboard write that starts inside the reader's tap (some browsers
   // allow a write only there), the request for the brief, and the agent chip, which only the agent
   // build shows. Their limit rose by the same. A note deleted while it waits in the tray now
-  // leaves the tray at once: the viewer grew by 109 B to 119,683 B. Its limit rose by the growth.
+  // leaves the tray at once: the viewer grew by 109 B to 119,683 B. Taking invisible characters out
+  // of page text, naming elements only by known words, a search off screen with no cap on the
+  // page's size, the repeating block round an arrow's end and the same:target+time rule grew the
+  // brief by 2,746 B to 64,670 B. Both limits rose by the growth.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(119_789);
     expect(Buffer.byteLength(tools)).toBeLessThan(87_520);
-    expect(Buffer.byteLength(brief)).toBeLessThan(62_030);
+    expect(Buffer.byteLength(brief)).toBeLessThan(64_776);
   });
 });
 

@@ -7,8 +7,11 @@ export function rectGap(a: Rect, b: Rect): number {
   return Math.hypot(dx, dy);
 }
 
+/** A stroke that starts within this many ms of a note's last stroke can join it (DESIGN 7.1). */
+export const JOIN_MS = 1500;
+
 export const pickNote: PickNote = (stroke, candidates, opts) => {
-  const gapMs = opts?.gapMs ?? 1500;
+  const gapMs = opts?.gapMs ?? JOIN_MS;
   const gapPx = opts?.gapPx ?? 40;
   let best: { id: string; d: number; end: number } | null = null;
   for (const c of candidates) {

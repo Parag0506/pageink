@@ -59,9 +59,11 @@ export const TOOLS_BUDGET = 87_100;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured
- * at 61,527 B.
+ * at 61,527 B. Taking invisible characters out of page text, naming elements only by known words,
+ * a search off screen with no cap on the page's size, the repeating block round an arrow's end and
+ * the same:target+time rule added 2,701 B: 64,228 B. The limit rose by the same.
  */
-export const BRIEF_BUDGET = 61_640;
+export const BRIEF_BUDGET = 64_341;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

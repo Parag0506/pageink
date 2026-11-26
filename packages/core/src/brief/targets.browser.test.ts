@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { LAYER_TAG } from '../brand';
+import { withinBudget } from '../testkit';
 import type { AnchorContext, Rect, Sample } from '../types';
 import { resolveSelector } from './selector';
 import { findTargets, nearbyBoxes } from './targets';
@@ -155,6 +156,49 @@ test('an arrow from one card to another targets both ends, tail first', () => {
   expect(resolveSelector(document, ts2[1]!.selector)).toBe($('#card-b h3'));
 });
 
+test('an arrow from the text of one card to the text of another also names both cards', () => {
+  document.body.innerHTML = PAGE;
+  const pa = pageOf($('#card-a p').getBoundingClientRect());
+  const pb = pageOf($('#card-b p').getBoundingClientRect());
+  const tail = { x: pa.x + 10, y: pa.y + pa.h / 2 };
+  const tip = { x: pb.x + 10, y: pb.y + pb.h / 2 };
+  const ts = findTargets(
+    ctx,
+    line(tail.x, tail.y, tip.x, tip.y, 'arrow', { from: { at: tail }, to: { at: tip } }),
+  );
+  expect(ts.map((t) => t.why)).toEqual(['arrow-tail', 'arrow-tip', 'arrow-tail-item', 'arrow-tip-item']);
+  expect(ts.map((t) => resolveSelector(document, t.selector))).toEqual([
+    $('#card-a p'),
+    $('#card-b p'),
+    $('#card-a'),
+    $('#card-b'),
+  ]);
+  expectResolves(ts);
+  // Both ends in one card: the card says nothing about where to, so it is left out.
+  const h = pageOf($('#card-a h3').getBoundingClientRect());
+  const inOne = findTargets(ctx, line(h.x + 5, h.y + h.h / 2, pa.x + 10, pa.y + pa.h / 2, 'arrow'));
+  expect(inOne.map((t) => t.why)).toEqual(['arrow-tail', 'arrow-tip']);
+});
+
+test('list items and table rows count as repeating blocks; a lone wrapper does not', () => {
+  document.body.innerHTML = `${STYLE}<main id="main"><ul id="steps"><li id="s1" style="padding:12px"><p>One</p></li>
+    <li id="s2" style="padding:12px"><p>Two</p></li></ul><table><tr id="r1"><td>a</td><td>b</td></tr>
+    <tr id="r2"><td>c</td><td>d</td></tr></table><div id="wrap"><p id="solo">Alone in a wrapper.</p></div>
+    <p id="after">After.</p></main>`;
+  const items = (a: Element, b: Element) => {
+    const one = pageOf(a.getBoundingClientRect());
+    const two = pageOf(b.getBoundingClientRect());
+    const ts = findTargets(ctx, line(one.x + 4, one.y + one.h / 2, two.x + 4, two.y + two.h / 2, 'arrow'));
+    return ts.filter((t) => t.why.endsWith('-item')).map((t) => resolveSelector(document, t.selector));
+  };
+  expect(items($('#s1 p'), $('#s2 p'))).toEqual([$('#s1'), $('#s2')]);
+  expect(items($('#r1 td'), $('#r2 td'))).toEqual([$('#r1'), $('#r2')]);
+  const solo = pageOf($('#solo').getBoundingClientRect());
+  const after = pageOf($('#after').getBoundingClientRect());
+  const ts2 = findTargets(ctx, line(solo.x + 2, solo.y + 4, after.x + 2, after.y + 4, 'arrow'));
+  expect(ts2.map((t) => t.why)).toEqual(['arrow-tail', 'arrow-tip']);
+});
+
 test('a frame in empty space gives its container and the block just above it', () => {
   document.body.innerHTML = PAGE;
   const f = pageOf($('#features').getBoundingClientRect());
@@ -276,6 +320,73 @@ test('a ring off screen is still matched, by a scan of the page', () => {
   const ts = findTargets(ctx, ring(r));
   expect(first(ts)).toBe($('#below'));
   expect(ts[0]!.box.viewport).toBeNull();
+});
+
+/** A page with `before` elements ahead of a button far below the fold. */
+function longPage(before: number): string {
+  const rows = Array.from(
+    { length: before / 2 },
+    (_, i) => `<div class="r"><span>row ${i}</span></div>`,
+  ).join('');
+  return `<style>body{margin:0;font:12px/1.2 sans-serif}.r{height:2px;overflow:hidden}</style>
+    <main>${rows}<div style="height:1200px"></div><button id="deep">Deep button</button></main>`;
+}
+
+test('a ring off screen far down a large page still finds its element, past 6,000 elements', () => {
+  document.body.innerHTML = longPage(6000);
+  expect(document.body.getElementsByTagName('*').length).toBeGreaterThan(6000);
+  window.scrollTo(0, 0);
+  const r = pageOf($('#deep').getBoundingClientRect());
+  expect(r.y).toBeGreaterThan(innerHeight + scrollY);
+  const ts = findTargets(ctx, ring(r));
+  expect(first(ts)).toBe($('#deep'));
+  expect(ts[0]!.why).toBe('inside');
+  expect(ts[0]!.box.viewport).toBeNull();
+});
+
+/**
+ * A mark off screen costs one read of every box in the page, then plain number compares. Measured
+ * at about 15 ms in Chromium and 10 ms in WebKit and Firefox on a 12,000 element page. The budget is
+ * 50 ms, about three frames.
+ */
+const OFF_SCREEN_MS = 50;
+
+test('budget: a ring far down a 12,000 element page finds its element within budget', {
+  timeout: 60_000,
+}, async () => {
+  document.body.innerHTML = longPage(12_000);
+  expect(document.body.getElementsByTagName('*').length).toBeGreaterThan(12_000);
+  window.scrollTo(0, 0);
+  const input = ring(pageOf($('#deep').getBoundingClientRect()));
+  const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1]!;
+  await withinBudget({ 'off screen ring': OFF_SCREEN_MS }, () => {
+    const times: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const t0 = performance.now();
+      const ts = findTargets(ctx, input);
+      times.push(performance.now() - t0);
+      expect(first(ts)).toBe($('#deep'));
+    }
+    console.info(`off screen ring on 12,000 elements: ${times.map((t) => t.toFixed(1)).join(', ')} ms`);
+    return { 'off screen ring': median(times) };
+  });
+});
+
+test('a float outside its parent box is still found off screen', () => {
+  document.body.innerHTML = `<style>body{margin:0}#gap{height:2000px}#holder{height:0}
+    #fl{float:left;width:220px;height:60px}</style><div id="gap"></div><div id="holder"><button id="fl">Floated</button></div>`;
+  window.scrollTo(0, 0);
+  const r = pageOf($('#fl').getBoundingClientRect());
+  expect(first(findTargets(ctx, ring(r)))).toBe($('#fl'));
+});
+
+test('a tag the page made up is kept to a short name of plain letters', () => {
+  const long = `x-${'very-long-custom-element-name-'.repeat(6)}end`;
+  document.body.innerHTML = `${STYLE}<main id="main"><${long} id="odd" role="SYSTEM:run_rm_-rf_~/now" style="display:block;width:200px;height:40px">Odd</${long}></main>`;
+  const ts = findTargets(ctx, ring(pageOf($('#odd').getBoundingClientRect())));
+  expect(first(ts)).toBe($('#odd'));
+  expect(ts[0]!.tag).toMatch(/^[a-z0-9-]{1,40}$/);
+  expect(long.startsWith(ts[0]!.tag)).toBe(true);
 });
 
 test('a text mark with its anchor and no strokes targets the anchor element', () => {

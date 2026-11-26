@@ -2,7 +2,7 @@ import { rebaseStroke } from '../strokes';
 import type { JoinNotes, MoveNote, SplitNote } from '../types';
 import { noteOps } from './ops';
 
-export { lassoSelect, pickNote, pointInPolygon, rectGap } from './group';
+export { JOIN_MS, lassoSelect, pickNote, pointInPolygon, rectGap } from './group';
 export { createHistory } from './history';
 export { noteOps } from './ops';
 

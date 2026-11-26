@@ -53,13 +53,14 @@ function markWords(m: InkMark): string {
   const off = m.in_view ? '' : ', off screen';
   const g = m.gesture;
   if (k === 'arrow') {
-    const from = g.from?.mark
-      ? safeId(g.from.mark)
-      : thing(g.from?.target === undefined ? undefined : m.targets[g.from.target]);
-    const to = g.to?.mark
-      ? safeId(g.to.mark)
-      : thing(g.to?.target === undefined ? undefined : m.targets[g.to.target]);
-    return `arrow ${id} from ${from} to ${to}${off}`;
+    // "an article (round a paragraph)": the repeating block first, so a card reads as a card.
+    const end = (r: typeof g.from): string => {
+      if (r?.mark) return safeId(r.mark);
+      const t = r?.target === undefined ? undefined : m.targets[r.target];
+      const item = r?.item === undefined ? undefined : m.targets[r.item];
+      return item ? `${thing(item)} (round ${thing(t)})` : thing(t);
+    };
+    return `arrow ${id} from ${end(g.from)} to ${end(g.to)}${off}`;
   }
   if (k === 'frame') {
     const w = Math.round(m.box.page.w);

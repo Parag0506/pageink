@@ -30,6 +30,7 @@ const classifyInput = z.object({
 const targetRef = z.object({
   at: point,
   target: count.optional(),
+  item: count.optional(),
   mark: str.optional(),
 });
 
@@ -66,11 +67,22 @@ const hints = z.object({
 });
 
 const target = z.object({
-  why: z.enum(['inside', 'under', 'on-line', 'arrow-tip', 'arrow-tail', 'container', 'after', 'near']),
+  why: z.enum([
+    'inside',
+    'under',
+    'on-line',
+    'arrow-tip',
+    'arrow-tail',
+    'arrow-tip-item',
+    'arrow-tail-item',
+    'container',
+    'after',
+    'near',
+  ]),
   selector: str,
   selector_kind: z.enum(['testid', 'data', 'id', 'aria', 'class', 'path']),
   xpath: str,
-  tag: str,
+  tag: z.string().regex(/^[a-z0-9-]{1,40}$/),
   role: str.optional(),
   name: z.string().max(120).optional(),
   text: z.string().max(200).optional(),
@@ -93,7 +105,7 @@ const mark = z.object({
   path: z.array(z.array(z.tuple([num, num]))),
   gesture,
   words: z.object({ quote: z.string().max(200), place }).optional(),
-  targets: z.array(target).max(3),
+  targets: z.array(target).max(4),
   crop: str.optional(),
   raw: classifyInput.optional(),
 });
@@ -103,7 +115,7 @@ const intent = z.object({
   marks: z.array(str),
   main: str,
   labels: z.array(str),
-  rule: z.enum(['label:near+time', 'label:arrow', 'label:inside', 'link:arrow', 'alone']),
+  rule: z.enum(['label:near+time', 'label:arrow', 'label:inside', 'link:arrow', 'same:target+time', 'alone']),
   summary: str,
 });
 

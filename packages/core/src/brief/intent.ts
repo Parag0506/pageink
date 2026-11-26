@@ -14,11 +14,17 @@
  *  link:arrow       an arrow whose tail is on a mark that is not handwriting joins that mark,
  *                   and so does the mark at its tip, when there is one. The tail's mark is main.
  *
+ * Marks of the same gesture on the same element, made close in time, are one request:
+ *
+ *  same:target+time two strike lines across two lines of one paragraph, or two rings round
+ *                   one button. The first is main.
+ *
  * Handwriting that joins nothing, and every other mark with no handwriting, is its own intent
  * with rule 'alone'.
  */
 import { rectGap } from '../notes/group';
 import type { Point, Rect } from '../types';
+import { kindWord, unsafe } from './hints';
 import type { GroupIntents, InkIntent, InkMark, IntentRule, Target, TargetRef } from './types';
 
 /** Handwriting at most this many px from a mark's box can label it (design value). */
@@ -35,8 +41,15 @@ export const QUOTE_MAX = 40;
 export const SELECTOR_MAX = 60;
 /** A gesture below this confidence is called unsure in the summary. */
 export const UNSURE = 0.5;
+/** Marks of the same gesture on the same element made at most this many ms apart are one request. */
+export const SAME_MS = NEAR_MS;
+/**
+ * Gestures that join by same:target+time. Frames and sketches are left out: two frames in one
+ * section are two new regions, and two sketches are two drawings.
+ */
+const SAME_KINDS = new Set(['ring', 'box', 'underline', 'strike', 'scribble', 'cross', 'highlight']);
 
-type LabelRule = Exclude<IntentRule, 'alone' | 'link:arrow'>;
+type LabelRule = Exclude<IntentRule, 'alone' | 'link:arrow' | 'same:target+time'>;
 
 const RANK: Record<LabelRule, number> = {
   'label:inside': 0,
@@ -154,6 +167,25 @@ export const groupIntents: GroupIntents = (marks: InkMark[]): InkIntent[] => {
   for (const j of joins.values()) {
     if (j.via && j.via !== j.main) groupOf.set(root(j.via), root(j.main));
   }
+  // same:target+time. Marks of one gesture on one element, close in time, in label order.
+  const same = new Set<InkMark>();
+  const key = (m: InkMark): string => {
+    const t = m.targets[0];
+    return t ? `${m.gesture.kind}|${t.selector}|${t.xpath}` : '';
+  };
+  const sameable = others
+    .filter((m) => SAME_KINDS.has(m.gesture.kind) && key(m))
+    .sort((a, b) => a.label - b.label);
+  for (const [i, a] of sameable.entries()) {
+    for (const b of sameable.slice(i + 1)) {
+      if (key(a) !== key(b) || !(Math.abs(time(a) - time(b)) <= SAME_MS)) continue;
+      const ra = root(a);
+      const rb = root(b);
+      if (ra !== rb) groupOf.set(rb, ra);
+      same.add(a).add(b);
+    }
+  }
+
   // link:arrow. An arrow that carried no label, with its tail on a mark that is not
   // handwriting, joins that mark's group, and brings the mark at its tip.
   const carried = new Set([...joins.values()].map((j) => j.via).filter(Boolean));
@@ -179,10 +211,12 @@ export const groupIntents: GroupIntents = (marks: InkMark[]): InkIntent[] => {
     }
     return e;
   };
+  // A label rule names the group first, then link:arrow, then same:target+time.
   for (const m of others) {
     const e = entry(root(m));
     e.marks.push(m);
-    if (linked.has(m) && e.rule === 'alone') e.rule = 'link:arrow';
+    if (linked.has(m) && (e.rule === 'alone' || e.rule === 'same:target+time')) e.rule = 'link:arrow';
+    else if (same.has(m) && e.rule === 'alone') e.rule = 'same:target+time';
   }
   for (const h of writing) {
     const j = joins.get(h);
@@ -193,8 +227,7 @@ export const groupIntents: GroupIntents = (marks: InkMark[]): InkIntent[] => {
     const e = entry(root(j.main));
     e.marks.push(h);
     e.labels.push(h);
-    if (e.rule === 'alone' || e.rule === 'link:arrow' || RANK[j.rule] < RANK[e.rule as LabelRule])
-      e.rule = j.rule;
+    if (!(e.rule in RANK) || RANK[j.rule] < RANK[e.rule as LabelRule]) e.rule = j.rule;
   }
 
   const byLabel = (a: InkMark, b: InkMark) => a.label - b.label;
@@ -210,7 +243,7 @@ export const groupIntents: GroupIntents = (marks: InkMark[]): InkIntent[] => {
     main: g.main.id,
     labels: g.labels.map((m) => m.id),
     rule: g.rule,
-    summary: summary(g.main, g.marks, g.labels, g.rule, marks, linked),
+    summary: summary(g.main, g.marks, g.labels, g.rule, marks, linked, same),
   }));
 };
 
@@ -218,14 +251,10 @@ export const groupIntents: GroupIntents = (marks: InkMark[]): InkIntent[] => {
 // Summary line
 // ---------------------------------------------------------------------------
 
-/** Page text for a summary: control characters, backticks and line breaks out, cut short, in quotes. */
+/** Page text for a summary: unsafe and invisible characters and line breaks out, cut short, in quotes. */
 export function quote(s: string, max = QUOTE_MAX): string {
   let t = '';
-  for (const ch of s) {
-    const c = ch.codePointAt(0) ?? 0;
-    if (c < 32 || (c >= 127 && c < 160) || ch === '`') t += ' ';
-    else t += ch;
-  }
+  for (const ch of s) t += unsafe(ch.codePointAt(0) ?? 0) ? ' ' : ch;
   t = t.replace(/\s+/g, ' ').trim().replace(/'/g, '’');
   const chars = [...t];
   if (chars.length > max)
@@ -238,7 +267,7 @@ export function quote(s: string, max = QUOTE_MAX): string {
 
 /** "button 'Get started' (#cta)". */
 function describeTarget(t: Target): string {
-  const what = t.role ?? t.tag;
+  const what = kindWord(t);
   const words = t.name || t.text;
   return `${what}${words ? ` ${quote(words)}` : ''} (${quote(t.selector, SELECTOR_MAX).slice(1, -1)})`;
 }
@@ -256,7 +285,12 @@ function arrowEnd(m: InkMark, ref: TargetRef | undefined, all: InkMark[]): strin
   if (!ref) return 'somewhere';
   const on = markAt(ref, m, all, () => true);
   if (on) return `mark ${on.id}`;
-  if (ref.target !== undefined && m.targets[ref.target]) return describeTarget(m.targets[ref.target]!);
+  const item = ref.item !== undefined ? m.targets[ref.item] : undefined;
+  const t = ref.target !== undefined ? m.targets[ref.target] : undefined;
+  // "this card" first, then "this text" inside it.
+  if (item && t) return `${describeTarget(item)}, at ${describeTarget(t)}`;
+  if (t) return describeTarget(t);
+  if (item) return describeTarget(item);
   return `${Math.round(ref.at.x)}, ${Math.round(ref.at.y)}`;
 }
 
@@ -315,8 +349,11 @@ function summary(
   rule: IntentRule,
   all: InkMark[],
   linked: Set<InkMark>,
+  same: Set<InkMark>,
 ): string {
   let s = describeMark(main, all);
+  const alike = marks.filter((m) => m !== main && same.has(m) && m.gesture.kind === main.gesture.kind);
+  if (alike.length) s += `, with ${main.gesture.kind} ${list(alike.map((m) => m.id))} on the same element`;
   // "move this there": each linking arrow and where its tip is.
   for (const a of marks.filter((m) => linked.has(m)))
     s += `, then arrow ${a.id} to ${arrowEnd(a, a.gesture.to, all)}`;

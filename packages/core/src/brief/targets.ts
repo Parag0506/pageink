@@ -13,7 +13,7 @@ import { elementAt } from '../anchor/describe';
 import { flatParent, shadowOf } from '../anchor/text';
 import { LAYER_TAG } from '../brand';
 import type { AnchorContext, Point, Rect, Sample } from '../types';
-import { cleanText, nameOf, roleOf, sourceHints, visibleText } from './hints';
+import { cleanText, humanClasses, nameOf, roleOf, sourceHints, visibleText } from './hints';
 import { hostChain, selectorFor, xpathOf } from './selector';
 import type {
   BriefBox,
@@ -27,10 +27,14 @@ import type {
 
 /** Most targets per mark. */
 export const MAX_TARGETS = 3;
+/** Most targets of an arrow: each end, and the repeating block round each end. */
+export const MAX_ARROW_TARGETS = 4;
 /** Elements bigger than this share of the viewport are page layout, not a target. */
 const HUGE = 0.9;
-/** Elements a scan looks at when part of a mark is off screen. */
-const SCAN_LIMIT = 4000;
+/** Longest tag name a target gives. Custom element names can be long. */
+export const TAG_MAX = 40;
+/** How many levels above an arrow end the search for a repeating block climbs. */
+const ITEM_UP = 6;
 /** How far round a point an arrow end or a written word looks for something, CSS px. */
 const NEAR_RADII = [12, 28, 56, 100, 160];
 
@@ -188,7 +192,7 @@ interface Cand {
 class Finder {
   readonly v: View;
   private rects = new Map<Element, Rect>();
-  private scanned: Element[] | null = null;
+  private scanned: Cand[] | null = null;
 
   constructor(readonly ctx: AnchorContext) {
     this.v = viewOf(ctx.doc);
@@ -220,8 +224,7 @@ class Finder {
     }
     let best: Element | null = null;
     let bestA = Number.POSITIVE_INFINITY;
-    for (const el of this.scan()) {
-      const r = this.rect(el);
+    for (const { el, r } of this.scan()) {
       if (p.x < r.x || p.y < r.y || p.x > r.x + r.w || p.y > r.y + r.h) continue;
       const a = area(r);
       if (a > 0 && a <= bestA) {
@@ -232,16 +235,28 @@ class Finder {
     return best;
   }
 
-  /** Every element in the document and its open (or reachable) shadow trees, up to a limit. */
-  private scan(): Element[] {
+  /**
+   * Every element with a box in the document and its open (or reachable) shadow trees, with
+   * its box. No cap: a mark far down a long page must still find its element. Boxes are read
+   * once, in one pass with no writes, and every off screen point then compares numbers only.
+   * A subtree is not skipped when its root's box misses the point, because floats and
+   * positioned children often lie outside their parent's box.
+   */
+  private scan(): Cand[] {
     if (this.scanned) return this.scanned;
-    const out: Element[] = [];
+    const out: Cand[] = [];
     const walk = (root: Document | ShadowRoot | Element): void => {
-      const tw = this.ctx.doc.createTreeWalker(root, 1);
-      for (let n = tw.nextNode(); n && out.length < SCAN_LIMIT; n = tw.nextNode()) {
+      const tw = this.ctx.doc.createTreeWalker(root, 1, {
+        acceptNode: (n) =>
+          NEVER.has((n as Element).localName) || n.nodeName === LAYER_TAG.toUpperCase()
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_ACCEPT,
+      });
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
         const el = n as Element;
-        if (NEVER.has(el.localName) || isOurs(this.ctx, el)) continue;
-        out.push(el);
+        if (this.ctx.isOurs?.(el)) continue;
+        const r = this.rect(el);
+        if (r.w > 0 || r.h > 0) out.push({ el, r });
         const sr = shadowOf(this.ctx, el);
         if (sr) walk(sr);
       }
@@ -466,7 +481,44 @@ function endsOf(strokes: Sample[][]): [Point, Point] | null {
   ];
 }
 
-/** Arrow: the element at the tail and the element at the tip. */
+/** Classes and tag that make two siblings "the same kind of block". */
+function itemKey(el: Element): string {
+  const cls = humanClasses(el).sort().join('.');
+  return `${el.localName}.${cls}`;
+}
+
+/** Blocks that repeat with no class to tell them apart. */
+const PLAIN_ITEMS = new Set(['li', 'tr', 'article', 'section', 'dt', 'dd', 'figure', 'details']);
+
+/** True when the element has a sibling of the same kind: a card among cards, a row among rows. */
+function repeats(el: Element): boolean {
+  const parent = el.parentElement;
+  if (!parent) return false;
+  const key = itemKey(el);
+  if (key.endsWith('.') && !PLAIN_ITEMS.has(el.localName)) return false;
+  for (const s of Array.from(parent.children)) if (s !== el && itemKey(s) === key) return true;
+  return false;
+}
+
+/**
+ * The nearest block round an element that repeats among its siblings: a card, a list item,
+ * a table row, a section. Null when there is none, or when it is the element's own box.
+ */
+function itemOf(f: Finder, el: Element): Element | null {
+  let e = flatParent(el);
+  for (let up = 0; e && up < ITEM_UP; up++, e = flatParent(e)) {
+    if (NEVER.has(e.localName) || isOurs(f.ctx, e)) return null;
+    if (!f.ok(e) || !isBlock(e) || !repeats(e)) continue;
+    return iou(f.rect(e), f.rect(el)) > 0.92 ? null : e;
+  }
+  return null;
+}
+
+/**
+ * Arrow: the element at the tail and the element at the tip. When an end sits inside a block
+ * that repeats among its siblings (a card, a list item, a row), that block is a target too, so
+ * the agent can tell "this text" from "this card".
+ */
 function arrowEnds(f: Finder, g: MarkGesture, strokes: Sample[][]): Pick[] {
   const ends = endsOf(strokes);
   const tail = g.from?.at ?? ends?.[0];
@@ -476,6 +528,11 @@ function arrowEnds(f: Finder, g: MarkGesture, strokes: Sample[][]): Pick[] {
   const h = tip ? f.sensibleNear(tip) : null;
   if (t) out.push({ el: t, why: 'arrow-tail', score: 1 });
   if (h && h !== t) out.push({ el: h, why: 'arrow-tip', score: 0.9 });
+  const ti = t ? itemOf(f, t) : null;
+  const hi = h ? itemOf(f, h) : null;
+  // Both ends in the same block: the arrow moves something inside it, so the block says nothing.
+  if (ti && ti !== hi && ti !== h) out.push({ el: ti, why: 'arrow-tail-item', score: 0.8 });
+  if (hi && hi !== ti && hi !== t) out.push({ el: hi, why: 'arrow-tip-item', score: 0.7 });
   return out;
 }
 
@@ -588,6 +645,16 @@ function styleOf(el: Element): TargetStyle {
   return out;
 }
 
+/** The tag name, lower case, only [a-z0-9-], cut to TAG_MAX. "element" when nothing is left. */
+export function tagOf(el: Element): string {
+  return (
+    el.localName
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '')
+      .slice(0, TAG_MAX) || 'element'
+  );
+}
+
 /** Everything a brief says about one element. */
 export function describeTarget(el: Element, why: TargetWhy, v: View = viewOf(el.ownerDocument)): Target {
   const sel = selectorFor(el);
@@ -597,7 +664,7 @@ export function describeTarget(el: Element, why: TargetWhy, v: View = viewOf(el.
     selector: sel.selector,
     selector_kind: sel.kind,
     xpath: xpathOf(el),
-    tag: el.localName.toLowerCase(),
+    tag: tagOf(el),
     box: briefBox(pageRect(el, v), v),
     style: styleOf(el),
     hints: sourceHints(el, (e) => selectorFor(e).selector),
@@ -656,10 +723,11 @@ export function pickTargets(ctx: AnchorContext, input: TargetInput): { el: Eleme
           : 'near';
     picks = [{ el: usable, why, score: 0 }];
   }
-  return picks.slice(0, MAX_TARGETS).map((p) => ({ el: p.el, why: p.why }));
+  const max = gesture.kind === 'arrow' ? MAX_ARROW_TARGETS : MAX_TARGETS;
+  return picks.slice(0, max).map((p) => ({ el: p.el, why: p.why }));
 }
 
-/** FindTargets: page elements one mark points at, best first, at most 3. */
+/** FindTargets: page elements one mark points at, best first, at most 3 (4 for an arrow). */
 export const findTargets: FindTargets = (ctx, input) => {
   const v = viewOf(ctx.doc);
   return pickTargets(ctx, input).map((p) => describeTarget(p.el, p.why, v));

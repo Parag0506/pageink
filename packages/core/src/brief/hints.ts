@@ -11,16 +11,35 @@ import type { Framework, SourceHints } from './types';
 // Page text
 // ---------------------------------------------------------------------------
 
-/** Control characters, backticks, and the marks that turn text direction around. */
-function unsafe(c: number): boolean {
+/**
+ * Control characters, backticks, the marks that turn text direction around, and invisible
+ * characters that can carry words a person does not see: zero width characters, the soft
+ * hyphen, variation selectors, interlinear annotation marks and the tag characters.
+ */
+export function unsafe(c: number): boolean {
   return (
     c < 0x20 ||
     (c >= 0x7f && c <= 0x9f) ||
     c === 0x60 ||
+    c === 0xad ||
+    c === 0x34f ||
+    c === 0x61c ||
+    c === 0x115f ||
+    c === 0x1160 ||
+    c === 0x17b4 ||
+    c === 0x17b5 ||
+    (c >= 0x180b && c <= 0x180f) ||
     (c >= 0x200b && c <= 0x200f) ||
     (c >= 0x2028 && c <= 0x202e) ||
     (c >= 0x2060 && c <= 0x206f) ||
-    c === 0xfeff
+    c === 0x3164 ||
+    (c >= 0xfe00 && c <= 0xfe0f) ||
+    c === 0xfeff ||
+    c === 0xffa0 ||
+    (c >= 0xfff9 && c <= 0xfffb) ||
+    (c >= 0x1d173 && c <= 0x1d17a) ||
+    (c >= 0xe0000 && c <= 0xe007f) ||
+    (c >= 0xe0100 && c <= 0xe01ef)
   );
 }
 
@@ -175,6 +194,26 @@ export const KNOWN_ROLES = new Set([
   'toolbar',
   'navigation',
 ]);
+
+/**
+ * Tag names of HTML itself. A summary may name an element by one of these when it has no known
+ * role. A custom element's name is chosen by the page, so it is called "element" instead.
+ */
+export const KNOWN_TAGS = new Set(
+  (
+    'a abbr address article aside audio b blockquote button canvas caption cite code dd details ' +
+    'dialog div dl dt em fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr i ' +
+    'iframe img input label legend li main mark menu nav ol output p picture pre progress q ' +
+    's search section select small span strong sub summary sup svg table tbody td textarea tfoot ' +
+    'th thead time tr u ul video'
+  ).split(' '),
+);
+
+/** A word for an element in a summary: a known role, else an HTML tag name, else "element". */
+export function kindWord(t: { role?: string; tag: string }): string {
+  if (t.role && KNOWN_ROLES.has(t.role)) return t.role;
+  return KNOWN_TAGS.has(t.tag) ? t.tag : 'element';
+}
 
 const SECTIONING = new Set(['article', 'aside', 'main', 'nav', 'section']);
 
