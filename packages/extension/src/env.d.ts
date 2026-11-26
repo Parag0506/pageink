@@ -16,3 +16,5 @@ declare const __INK_CLOUD_FAKE__: boolean;
 declare const __INK_DIAG__: boolean;
 /** The one origin that may receive diagnostics. Empty when __INK_DIAG__ is false. */
 declare const __INK_DIAG_ORIGIN__: string;
+/** True only in the agent build (`wxt build --mode agent`), which keeps `__ink.agent`. Never in a store build. */
+declare const __INK_AGENT__: boolean;

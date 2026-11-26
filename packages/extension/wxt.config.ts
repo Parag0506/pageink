@@ -9,6 +9,7 @@ import {
   DIAG_FILE,
   defines,
   diagOrigin,
+  isAgent,
   isFake,
   manifestFor,
   pkgDir,
@@ -19,6 +20,20 @@ import { NAME, SLUG } from './src/brand.ts';
 const repo = resolve(pkgDir, '../..');
 // The test build talks to local fakes. It must never be packed for a store.
 if (isFake() && process.argv.includes('zip')) throw new Error('INK_CLOUD_FAKE builds cannot be zipped.');
+/** The mode given on the command line: `--mode agent`, `--mode=agent` or `-m agent`. */
+const argMode = (argv = process.argv): string | undefined => {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === '--mode' || a === '-m') return argv[i + 1];
+    if (a.startsWith('--mode=')) return a.slice(7);
+  }
+  return undefined;
+};
+// The agent build is handed to the local helper program, never to a store.
+const agentZip = (mode?: string) => {
+  if (isAgent(mode)) throw new Error('The agent build cannot be zipped. It is not for stores.');
+};
+if (process.argv.includes('zip')) agentZip(argMode());
 /** Files every build and every store zip carries at its root. */
 export const LEGAL = ['LICENSE', 'NOTICE'];
 
@@ -31,7 +46,7 @@ export default defineConfig({
   ...(isFake() ? { outDirTemplate: 'test-{{browser}}-mv{{manifestVersion}}' } : {}),
   ...(diag ? { outDir: `.output/${DIAG_DIR}` } : {}),
   manifestVersion: 3,
-  manifest: ({ browser }) => manifestFor(browser as Target),
+  manifest: ({ browser, mode }) => manifestFor(browser as Target, mode),
   vite: ({ browser, mode }) => ({
     define: defines(browser as Target, mode),
     resolve: { alias: pdfjsAlias(browser as Target) },
@@ -75,9 +90,10 @@ export default defineConfig({
     ],
   },
   hooks: {
-    'zip:start': () => {
+    'zip:start': (wxt) => {
       if (process.env.INK_DIAG_ORIGIN)
         throw new Error('A store zip cannot carry diagnostics. Unset INK_DIAG_ORIGIN.');
+      agentZip(wxt?.config.mode);
     },
     // WXT reads the popup's <title> for the toolbar title before the pages are
     // transformed, so the placeholder is filled in the manifest too.

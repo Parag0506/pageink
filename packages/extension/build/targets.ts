@@ -28,6 +28,21 @@ export const pkgDir = resolve(here, '..');
  */
 export const isFake = (): boolean => process.env.INK_CLOUD_FAKE === '1';
 
+/** The mode of the agent build: `wxt build --mode agent`. */
+export const AGENT_MODE = 'agent';
+
+/**
+ * The agent build keeps an agent link in the content script world (`__ink.agent`), which a
+ * local helper program reads through the debugging protocol. It is Chrome only, goes to its own
+ * folder (.output/chrome-mv3-agent), says so in its name and version name, and cannot be
+ * zipped, so it never reaches a store. A test checks that the store builds hold no trace of it.
+ */
+export const isAgent = (mode?: string): boolean => mode === AGENT_MODE;
+
+/** The extension's version, from its package.json. */
+const version = (): string =>
+  (JSON.parse(readFileSync(resolve(pkgDir, 'package.json'), 'utf8')) as { version: string }).version;
+
 /**
  * The cloud addresses the background may connect to: Google's token and file addresses,
  * Microsoft's token address and Graph, and the hosts Graph sends file downloads to. The
@@ -84,8 +99,11 @@ export function permissionsFor(t: Target): { permissions: string[]; optional?: s
  */
 export const useLocalIds = (fake = isFake()): boolean => !fake && process.env.INK_NO_LOCAL_IDS !== '1';
 
-/** Client ids: cloud-ids.json, overridden by the git-ignored cloud-ids.local.json. */
-export function cloudIds(fake = isFake()): { google: string; microsoft: string } {
+/**
+ * Client ids: cloud-ids.json, overridden by the git-ignored cloud-ids.local.json. The agent
+ * build is handed to people outside the stores, so it never takes the local file.
+ */
+export function cloudIds(fake = isFake(), agent = false): { google: string; microsoft: string } {
   const read = (f: string) => {
     const p = resolve(pkgDir, f);
     if (!existsSync(p)) return {};
@@ -94,7 +112,7 @@ export function cloudIds(fake = isFake()): { google: string; microsoft: string }
       ['google', 'microsoft'].filter((k) => typeof v[k] === 'string' && v[k]).map((k) => [k, String(v[k])]),
     );
   };
-  const local = useLocalIds(fake) ? read('cloud-ids.local.json') : {};
+  const local = useLocalIds(fake) && !agent ? read('cloud-ids.local.json') : {};
   const ids = { google: '', microsoft: '', ...read('cloud-ids.json'), ...local };
   if (fake) {
     ids.google ||= 'fake-google-client';
@@ -197,17 +215,35 @@ export const RATE_URL: Record<Target, string> = {
   safari: '',
 };
 
+/** Refuses an agent build for any target but Chrome, and mixed with the test or diagnostics builds. */
+export function checkAgent(
+  t: Target,
+  mode?: string,
+  env: Record<string, string | undefined> = process.env,
+): void {
+  if (!isAgent(mode)) return;
+  if (t !== 'chrome') throw new Error('The agent build is made for Chrome only.');
+  if (env.INK_CLOUD_FAKE === '1' || env.INK_DIAG_ORIGIN)
+    throw new Error('The agent build cannot be a test or diagnostics build too.');
+  if (env.INK_RELEASE === '1') throw new Error('A release build cannot be an agent build.');
+}
+
 export function defines(t: Target, mode?: string): Record<string, string> {
+  checkAgent(t, mode);
   const diag = diagOrigin(t);
+  const agent = isAgent(mode);
   return {
     __INK_TARGET__: JSON.stringify(t),
     __INK_RATE_URL__: JSON.stringify(RATE_URL[t]),
     __INK_PEN_READY__: JSON.stringify(penReadyDefault(t)),
     __INK_BENCH__: JSON.stringify(isBench(mode)),
-    __INK_CLOUD_IDS__: JSON.stringify(t === 'safari' ? { google: '', microsoft: '' } : cloudIds()),
+    __INK_CLOUD_IDS__: JSON.stringify(
+      t === 'safari' ? { google: '', microsoft: '' } : cloudIds(isFake(), agent),
+    ),
     __INK_CLOUD_FAKE__: JSON.stringify(isFake()),
     __INK_DIAG__: JSON.stringify(diag !== null),
     __INK_DIAG_ORIGIN__: JSON.stringify(diag ?? ''),
+    __INK_AGENT__: JSON.stringify(agent),
   };
 }
 
@@ -223,13 +259,30 @@ export function webAccessible(t: Target): Record<string, unknown>[] {
   return [{ resources: ['pdf.html'], matches: all, use_dynamic_url: true }];
 }
 
+/** The agent build's name and version name, so it is never taken for the store build. */
+export const AGENT_NAME = `${NAME} (agent build)`;
+export const agentVersionName = (v = version()): string => `${v} agent build, not for stores`;
+
+/**
+ * The agent build also loads the viewer in the top frame of every page once it has loaded, so
+ * the agent link is there before the person draws. Same permissions as the store build.
+ */
+export const AGENT_SCRIPT = {
+  matches: ['<all_urls>'],
+  js: ['content/loader.js'],
+  run_at: 'document_idle',
+};
+
 /** Manifest fields beyond what WXT derives from the entrypoints. */
-export function manifestFor(t: Target): Record<string, unknown> {
+export function manifestFor(t: Target, mode?: string): Record<string, unknown> {
+  checkAgent(t, mode);
+  const agent = isAgent(mode);
   const war = webAccessible(t);
   const perms = permissionsFor(t);
   const m: Record<string, unknown> = {
-    name: isFake() ? `${storeName(t)} (test build)` : storeName(t),
+    name: agent ? AGENT_NAME : isFake() ? `${storeName(t)} (test build)` : storeName(t),
     short_name: NAME,
+    ...(agent ? { version_name: agentVersionName() } : {}),
     description: t === 'safari' ? DESCRIPTION_SAFARI : DESCRIPTION,
     permissions: perms.permissions,
     ...(perms.optional ? { optional_permissions: perms.optional } : {}),
@@ -237,6 +290,7 @@ export function manifestFor(t: Target): Record<string, unknown> {
     content_security_policy: { extension_pages: extensionCsp(t) },
     content_scripts: [
       { matches: ['<all_urls>'], js: ['stub.js'], run_at: 'document_start', all_frames: true },
+      ...(agent ? [AGENT_SCRIPT] : []),
     ],
     web_accessible_resources: war,
     commands: {
@@ -248,7 +302,7 @@ export function manifestFor(t: Target): Record<string, unknown> {
     action: { default_title: NAME, default_icon: toolbarIcons(t) },
   };
   if (t === 'chrome') m.minimum_chrome_version = String(MIN_VERSION.chrome);
-  const key = chromium(t) && !isFake() ? devKey() : undefined;
+  const key = chromium(t) && !isFake() && !agent ? devKey() : undefined;
   if (key) m.key = key;
   if (t === 'firefox') {
     m.browser_specific_settings = {
