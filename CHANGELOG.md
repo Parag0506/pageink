@@ -3,6 +3,21 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
+## Unreleased
+
+- "Copy for agent" in the bar's More menu puts a labelled picture of the page and an ink brief on
+  the clipboard, ready to paste into a coding agent's chat. The brief says what each mark is (a
+  ring, a cross, an arrow, handwriting and so on), which page elements it points at, with a
+  selector and hints toward the source, and which marks belong together. The brief code loads
+  only the first time it is used.
+- An agent build of the extension, in no store, for pageink-mcp. A chip on its bar says that the
+  agent link is on and since when, turns it off and on, and starts it fresh.
+- pageink-mcp, a local MCP server in this repo (not yet on npm). It opens its own browser window
+  with the agent build, so the person draws on their page and the agent reads the marks, changes
+  the page, and clears the marks it handled. It talks over stdio and opens no network port.
+- PRIVACY.md now says that "Copy for chat" puts a picture of the visible page on the clipboard
+  with its text, as it always has.
+
 ## 0.1.3 (2026-11-26)
 
 - Store names that say what PageInk does, so a search in the store finds it: "PageInk: Handwrite
