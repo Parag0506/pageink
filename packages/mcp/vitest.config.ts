@@ -2,9 +2,9 @@ import { defineConfig } from 'vitest/config';
 import { ciOptions } from '../core/vitest.ci';
 
 // Two projects. Unit tests are pure and fast. The browser tests start the built server
-// (dist/cli.js) as a child process over stdio, with headless Chromium and the stand-in
-// extension in test/standin, so the test script builds first. They run one file at a time,
-// since each starts its own browser.
+// (dist/cli.js) as a child process over stdio, with headless Chromium and the agent build of
+// the extension, so the test script builds both first. They run one file at a time, since
+// each starts its own browser.
 export default defineConfig({
   test: {
     ...ciOptions('mcp'),

@@ -1,12 +1,12 @@
 /**
  * The one seam between the tools and the browser. The tools only ever call this interface.
  * browser.ts implements it with Chromium over the debugging pipe, and the unit tests with a
- * fake. Which extension Chromium loads is an option of browser.ts, so the agent build of the
- * extension and the test stand-in plug in the same way.
+ * fake. Which extension Chromium loads is an option of browser.ts: the agent build of the
+ * extension.
  */
 
 /** The AgentApi methods the server calls. Nothing else is ever evaluated in the extension's world. */
-export type AgentMethod = 'brief' | 'images' | 'resolve' | 'status';
+export type AgentMethod = 'brief' | 'images' | 'resolve' | 'since' | 'status';
 
 export interface PageInfo {
   /** The address the tab shows now. */

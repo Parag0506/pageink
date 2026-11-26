@@ -9,7 +9,7 @@ import { ChromiumLink } from '../src/browser';
 import { LinkError } from '../src/link';
 import { pngSize } from '../src/png';
 import { solidPng } from './brief-sample';
-import { demoDir, standin } from './server-kit';
+import { agentBuild, demoDir } from './server-kit';
 
 let site: { url: string; close: () => Promise<void> };
 let root: string;
@@ -18,7 +18,7 @@ let link: ChromiumLink;
 beforeAll(async () => {
   site = await serve(demoDir);
   root = mkdtempSync(join(tmpdir(), 'pageink-mcp-link-'));
-  link = new ChromiumLink({ extension: standin, headless: true, profileRoot: root });
+  link = new ChromiumLink({ extension: agentBuild, headless: true, profileRoot: root });
 });
 
 afterAll(async () => {

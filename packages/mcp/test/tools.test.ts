@@ -68,6 +68,27 @@ async function opened(): Promise<{ link: FakeLink; s: Session }> {
 }
 
 const texts = (r: ToolResult) => r.content.filter((c) => c.type === 'text').map((c) => c.text);
+
+describe('open_page', () => {
+  test('starts the link fresh once per session, on the first page opened', async () => {
+    const link = new FakeLink();
+    link.handlers.status = () => status(0);
+    link.handlers.since = () => status(0);
+    const s = new Session(link);
+    await s.openPage({ url: 'http://localhost:5173' });
+    await s.openPage({ url: 'http://localhost:5173/other' });
+    expect(link.calls.filter((c) => c.method === 'since')).toEqual([{ method: 'since', arg: undefined }]);
+  });
+
+  test('the link turned off tells the agent to ask the person to turn it on in the window', async () => {
+    const { link, s } = await opened();
+    link.handlers.brief = () => ({ off: true });
+    const r = await s.getBrief({ scope: 'since', images: false, wait: 0 });
+    expect(r.isError).toBeUndefined();
+    expect(texts(r)[0]).toMatch(/turned the agent link off/);
+    expect(texts(r)[0]).toMatch(/turn it on in that window/);
+  });
+});
 const images = (r: ToolResult) => r.content.filter((c) => c.type === 'image');
 const briefOf = (r: ToolResult): InkBrief =>
   JSON.parse(texts(r).find((t) => t.startsWith('{"format"'))!) as InkBrief;
@@ -296,14 +317,14 @@ describe('resolve_marks', () => {
     expect(link.calls.some((c) => c.method === 'resolve')).toBe(false);
   });
 
-  test('after a reload, lets the page side see the brief again before clearing', async () => {
+  test('after a reload, clears by note id at once: the page keeps which notes its briefs held', async () => {
     const { link, s } = await withBrief();
     link.handlers.resolve = (ids) => ({ cleared: ids as string[] });
     await s.reloadPage();
-    await s.resolve({ ids: ['m3'] });
-    const methods = link.calls.map((c) => c.method);
-    expect(methods.slice(-2)).toEqual(['brief', 'resolve']);
-    expect(link.calls.at(-2)!.arg).toEqual({ scope: 'since', images: false });
+    const r = await s.resolve({ ids: ['m3'] });
+    expect(link.calls.at(-1)).toEqual({ method: 'resolve', arg: ['n-cross'] });
+    expect(link.calls.at(-2)!.method).not.toBe('brief');
+    expect(texts(r)[0]).toMatch(/^Cleared m3/);
   });
 });
 
@@ -321,27 +342,28 @@ describe('get_ink_image', () => {
     link.handlers.images = () => pictures(brief).slice(1);
     await s.getBrief({ scope: 'since', images: false, wait: 0 });
     const r = await s.getImage({ mark: 'm2', kind: 'ink-crop' });
-    expect(link.calls.at(-1)!.arg).toMatchObject({ mark: 'm2', kind: 'ink-crop' });
+    // The page is asked by note id, which names the same note after a reload too.
+    expect(link.calls.at(-1)!.arg).toMatchObject({ note: brief.marks[1]!.note, kind: 'ink-crop' });
+    expect(link.calls.at(-1)!.arg).not.toHaveProperty('mark');
     expect(texts(r).join('\n')).toMatch(/Read the person's handwriting here/);
     expect(images(r)).toHaveLength(1);
   });
 
-  test('after a reload, refuses a mark id that now means another note', async () => {
+  test('after a reload, a mark id still names the note the agent was shown', async () => {
     const { link, s } = await opened();
     const first = sampleBrief();
     link.handlers.brief = () => ({ brief: first, pictures: [] });
     await s.getBrief({ scope: 'since', images: false, wait: 0 });
-    // After the reload the ring is gone, so the page side numbers from the word.
-    const after = sampleBrief();
-    after.marks = after.marks.slice(1).map((m, i) => ({ ...m, id: `m${i + 1}`, label: i + 1 }));
-    link.handlers.brief = () => ({ brief: after, pictures: [] });
-    link.handlers.images = () => pictures(after).slice(0, 1);
     await s.reloadPage();
+    link.handlers.images = () => pictures(first).slice(0, 1);
     const r = await s.getImage({ mark: 'm1' });
-    expect(r.isError).toBe(true);
-    expect(texts(r)[0]).toMatch(/Call get_ink_brief for fresh mark ids/);
-    // Our own ids still mean what the agent was shown.
-    expect(s.marks.note('m1')).toBe('n-ring');
+    expect(r.isError).toBeUndefined();
+    expect(link.calls.at(-1)!.arg).toMatchObject({ note: 'n-ring' });
+    // A note that is no longer on the page (in the tray) gives no picture, and says why.
+    link.handlers.images = () => [];
+    const gone = await s.getImage({ mark: 'm1' });
+    expect(gone.isError).toBe(true);
+    expect(texts(gone)[0]).toMatch(/not on the page now/);
   });
 });
 

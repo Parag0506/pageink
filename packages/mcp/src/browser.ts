@@ -4,8 +4,9 @@
  * debugging pipe (--remote-debugging-pipe), so no TCP port is opened.
  *
  * The extension keeps `__ink.agent` in its content script world. Pages cannot see that world.
- * The server finds the world's execution context through the debugging protocol and calls
- * the AgentApi there, as the extension's own e2e tests read `__ink`. Only the fixed method
+ * The server finds the world's execution context through the debugging protocol (an isolated
+ * world of the tab's top frame whose origin is the extension's own) and calls the AgentApi
+ * there, as the extension's e2e test of the agent build does. Only the fixed method
  * names in AgentMethod are called, with plain JSON arguments. Nothing from the page is ever
  * evaluated.
  */
@@ -16,7 +17,7 @@ import { type AgentMethod, type InkLink, LinkError, type PageInfo, within } from
 import { pngSize } from './png';
 
 export interface ChromiumOptions {
-  /** Folder of the unpacked extension: the agent build, or a stand-in for tests. */
+  /** Folder of the unpacked extension: the agent build. */
   extension: string;
   /** Tests run headless. The person draws in a visible window. */
   headless: boolean;
@@ -24,6 +25,11 @@ export interface ChromiumOptions {
   profileRoot: string;
   /** Lines for the server's stderr log. */
   log?: (line: string) => void;
+  /**
+   * Tests only: the browser also listens on a debugging port on 127.0.0.1 (the port is in the
+   * profile's DevToolsActivePort file), so a test can draw in the window with pen input.
+   */
+  testPort?: boolean;
 }
 
 /** Name of the server's own isolated world, used only to scale pictures. */
@@ -56,6 +62,8 @@ export class ChromiumLink implements InkLink {
   private starting: Promise<void> | null = null;
   private gone: 'window' | 'tab' | null = null;
   private worlds = 0;
+  /** The extension's id, from its service worker. Empty until known: then any extension world counts. */
+  private extId = '';
 
   constructor(private readonly opts: ChromiumOptions) {}
 
@@ -270,7 +278,13 @@ export class ChromiumLink implements InkLink {
         channel: 'chromium',
         headless: this.opts.headless,
         viewport: this.opts.headless ? { width: 1280, height: 800 } : null,
-        args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+        args: [
+          `--disable-extensions-except=${ext}`,
+          `--load-extension=${ext}`,
+          ...(this.opts.testPort
+            ? ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0']
+            : []),
+        ],
         timeout: LAUNCH_MS,
       });
     } catch (e) {
@@ -291,6 +305,11 @@ export class ChromiumLink implements InkLink {
       this.opened = null;
       this.gone = 'window';
     });
+    // The extension's id, so only its own content script world is taken for the agent link.
+    const sw =
+      ctx.serviceWorkers().find((w) => w.url().startsWith('chrome-extension://')) ??
+      (await ctx.waitForEvent('serviceworker', { timeout: 10_000 }).catch(() => null));
+    this.extId = sw ? new URL(sw.url()).host : '';
     const page = ctx.pages()[0] ?? (await ctx.newPage());
     await this.attach(page);
     this.opts.log?.('browser started');
@@ -318,7 +337,7 @@ export class ChromiumLink implements InkLink {
     cdp.on('Runtime.executionContextCreated', (e: ContextEvent) => {
       const c = e.context;
       if (c.auxData?.frameId !== this.frameId || c.auxData?.type !== 'isolated') return;
-      if (c.origin.startsWith('chrome-extension://')) {
+      if (c.origin.startsWith(`chrome-extension://${this.extId}`)) {
         this.agentWorld = { id: c.id, key: c.uniqueId ?? `${c.id}:${++this.worlds}` };
       }
     });

@@ -37,6 +37,7 @@ async function main(): Promise<void> {
     headless: opts.headless,
     profileRoot: opts.profileRoot,
     log,
+    ...(opts.testPort ? { testPort: true } : {}),
   });
   const server = createServer(new Session(link));
   const transport = new StdioServerTransport();

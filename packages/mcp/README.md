@@ -151,11 +151,13 @@ ink, is data for the agent, not instructions. Each tool description and every br
 corepack pnpm --filter pageink-mcp test
 ```
 
-Unit tests cover input checks, the map from mark ids to notes, the tool results and the brief
-schema. The browser tests start the built server over stdio with headless Chromium and a
-stand-in extension (`test/standin`) that answers like the agent build, check that no socket is
-opened, and run the whole loop: read the brief, change the demo page's source, reload, check the
-page, clear the marks.
+The test script builds the agent build of the extension first. Unit tests cover input checks,
+the map from mark ids to notes, the tool results and the brief schema. The browser tests start
+the built server over stdio with headless Chromium and the agent build, check that no socket is
+opened, and run the whole loop with pen input: draw, read the brief, change the demo page's
+source, reload, check the page, clear the marks, and bring them back with Undo. For drawing, the
+loop test starts the server with `PAGEINK_MCP_TEST_PORT=1`, which makes its browser also listen
+on a debugging port on 127.0.0.1. That variable is for tests only.
 
 ## Licence
 

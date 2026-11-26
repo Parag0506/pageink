@@ -1,7 +1,7 @@
 /**
  * The same rule as the extension's brand test: the product name is written by hand only in the
  * brand files. The server takes it from pageink-core/brand. Comments are for developers and are
- * not checked. Tests, the stand-in and the README are not shipped code and are not checked.
+ * not checked. Tests and the README are not shipped code and are not checked.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';

@@ -36,7 +36,7 @@
     "start": "node dist/cli.js",
     "demo": "node scripts/demo.mjs",
     "schema": "tsx scripts/schema.ts",
-    "test": "vite build && vitest run",
+    "test": "corepack pnpm --filter pageink-extension build:agent && vite build && vitest run",
     "test:unit": "vitest run --project unit",
     "typecheck": "tsc -p tsconfig.json"
   },

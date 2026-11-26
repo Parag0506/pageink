@@ -1,14 +1,14 @@
 // The real server as a child process over stdio, driven by the SDK's client, with headless
-// Chromium and the stand-in extension. It checks the tools end to end, that the server opens
-// no listening socket, and that it stops cleanly.
+// Chromium and the agent build of the extension. It checks the tools end to end where no ink is
+// needed, that the server and its browser open no listening socket, and that it stops cleanly.
+// Drawing and the whole loop are in loop.browser.test.ts.
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { BRIEF_INSTRUCTIONS } from 'pageink-core/brief';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { serve } from '../scripts/demo.mjs';
 import { inkBrief } from '../src/brief-schema';
-import { pngSize } from '../src/png';
 import { TOOL_NAMES } from '../src/server';
-import { briefOf, demoDir, gone, listening, pics, type Running, start, texts, tree } from './server-kit';
+import { briefOf, demoDir, gone, listening, type Running, start, texts, tree } from './server-kit';
 
 let site: { url: string; close: () => Promise<void> };
 let srv: Running;
@@ -53,12 +53,12 @@ test('refuses bad input before anything runs', async () => {
   expect(tree(srv.pid)).toEqual([srv.pid]);
 });
 
-test('opens the demo, reads a brief and a picture, resolves marks, opens no socket', async () => {
+test('opens the demo in the agent build, with the link on, and opens no socket', async () => {
   const opened = await srv.call('open_page', { url: site.url });
   expect(opened.isError).toBeUndefined();
   expect(texts(opened)[0]).toContain(`Opened ${site.url}`);
   expect(texts(opened)[0]).toContain('The agent link is on');
-  expect(texts(opened)[0]).toContain('3 marks on this page');
+  expect(texts(opened)[0]).toContain('0 marks on this page');
 
   // The check can see a socket: this test process serves the demo, so it has one.
   expect(listening([process.pid]).some((l) => /LISTEN/.test(l))).toBe(true);
@@ -67,58 +67,19 @@ test('opens the demo, reads a brief and a picture, resolves marks, opens no sock
   expect(procs.length).toBeGreaterThan(1);
   expect(listening(procs)).toEqual([]);
 
+  // Nothing drawn yet: a valid brief with no marks, and no pictures.
   const r = await srv.call('get_ink_brief', {});
   expect(r.isError).toBeUndefined();
   const brief = briefOf(r);
   expect(inkBrief.safeParse(brief).success).toBe(true);
   expect(brief.instructions).toBe(BRIEF_INSTRUCTIONS);
-  expect(brief.marks.map((m) => [m.id, m.gesture.kind])).toEqual([
-    ['m1', 'ring'],
-    ['m2', 'handwriting'],
-    ['m3', 'cross'],
-  ]);
-  expect(brief.marks[0]!.targets[0]!.selector).toBe('#cta');
-  expect(brief.intents.map((i) => i.rule)).toEqual(['label:near+time', 'alone']);
-  const images = pics(r);
-  expect(images.map((i) => i.mimeType)).toEqual(['image/png', 'image/png']);
-  // The view is the real screenshot of the 1280 x 800 window; the crop is the ink alone.
-  expect(pngSize(images[0]!.data)).toEqual({ w: 1280, h: 800 });
-  expect(Math.max(...Object.values(pngSize(images[1]!.data)!))).toBeLessThanOrEqual(512);
-
-  const crop = await srv.call('get_ink_image', { mark: 'm2', kind: 'ink-crop' });
-  expect(crop.isError).toBeUndefined();
-  expect(pics(crop)).toHaveLength(1);
-  const near = await srv.call('get_ink_image', { mark: 'm1' });
-  expect(pngSize(pics(near)[0]!.data)!.w).toBeLessThan(400);
-  const unknown = await srv.call('get_ink_image', { mark: 'm9' });
+  expect(brief.marks).toEqual([]);
+  expect(brief.scope.kind).toBe('since');
+  expect(texts(r)[0]).toMatch(/No marks on this page since the link started/);
+  expect(r.content.some((c) => c.type === 'image')).toBe(false);
+  const unknown = await srv.call('get_ink_image', { mark: 'm1' });
   expect(unknown.isError).toBe(true);
-
-  const done = await srv.call('resolve_marks', { ids: ['m1', 'm2', 'm9'] });
-  expect(texts(done)[0]).toMatch(/^Cleared m1, m2 \(2 notes\)/);
-  expect(texts(done)[0]).toMatch(/no mark m9/);
-  const after = briefOf(await srv.call('get_ink_brief', { images: false }));
-  expect(after.marks.map((m) => [m.id, m.note])).toEqual([['m1', 'n-cross-quotes']]);
   expect(listening(tree(srv.pid))).toEqual([]);
-});
-
-test('reports the link turned off', async () => {
-  // A query too, so the page loads again: a change of hash alone would not.
-  await srv.call('open_page', { url: `${site.url}?off=1#standin-off` });
-  const r = await srv.call('get_ink_brief', {});
-  expect(r.isError).toBeUndefined();
-  expect(texts(r)[0]).toMatch(/turned the agent link off/);
-});
-
-test('waits for the person to draw', async () => {
-  // A new tab session: the marks appear 1.5 s after load.
-  await srv.call('open_page', { url: `${site.url}?fresh=1#standin-late=1500` });
-  const t0 = Date.now();
-  const r = await srv.call('get_ink_brief', { wait: 20, images: false });
-  const took = Date.now() - t0;
-  expect(briefOf(r).marks.length).toBeGreaterThan(0);
-  // At least the drawing time plus the 2 s pause, and far less than the 20 s bound.
-  expect(took).toBeGreaterThan(1500);
-  expect(took).toBeLessThan(12_000);
 });
 
 test('says so plainly when the browser was closed, and opens it again', async () => {

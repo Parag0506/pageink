@@ -47,7 +47,8 @@ const DATA_NOTE =
 
 const OFF_TEXT =
   'The person has turned the agent link off in the browser window, so no ink can be read or changed. ' +
-  'Ask them to turn it on again if they want you to read their marks.';
+  'Ask them to turn it on in that window, with the agent chip on the ink bar (or the item in its ' +
+  'More menu), if they want you to read their marks. Only the person can turn it on.';
 
 const text = (t: string): Content => ({ type: 'text', text: t });
 const fail = (t: string): ToolResult => ({ content: [text(t)], isError: true });
@@ -63,11 +64,8 @@ export interface SessionOptions {
 /** One server's state: the link to the browser and the marks of the last brief. */
 export class Session {
   readonly marks = new MarkMap();
-  /** Scope of the last brief, so a refresh after a reload asks the same question. */
-  private lastScope: GetBriefInput['scope'] = 'since';
-  /** World the page side's own last brief belongs to, and its map from mark id to note. */
-  private pageWorld = '';
-  private pageMap = new Map<string, string>();
+  /** True once the link was started fresh for this session, on the first page opened. */
+  private fresh = false;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
 
@@ -84,6 +82,16 @@ export class Session {
     if (!checked.ok) return fail(checked.why);
     return this.guard(async () => {
       const info = await this.link.open(checked.url);
+      // Each session starts the link fresh, so a brief holds only marks made for this agent.
+      if (!this.fresh) {
+        try {
+          await this.link.agent<AgentStatus>('since', undefined, LIMITS.status);
+          this.fresh = true;
+        } catch (e) {
+          if (e instanceof LinkError && e.code === 'closed') throw e;
+          // No agent link on this page. pageReport says so.
+        }
+      }
       return this.pageReport('Opened', info.url, info.title);
     });
   }
@@ -117,8 +125,6 @@ export class Session {
         return fail(`The page answered with something that is not a ${BRIEF_FORMAT} brief.`);
       }
       this.marks.set(brief.marks);
-      this.lastScope = input.scope;
-      this.remember(brief);
       return this.briefResult(brief, input.images ? got.pictures : [], notes);
     });
   }
@@ -128,26 +134,29 @@ export class Session {
     if (bad) return fail(bad);
     return this.guard(async () => {
       if (!this.link.current()) return fail('No page is open. Call open_page first.');
+      // A mark id names a note only in the brief that gave it. The page is asked by note id,
+      // which names the same note after a reload too.
+      let note: string | undefined;
       if (input.mark) {
         if (this.marks.empty) return fail('There is no brief yet. Call get_ink_brief first.');
-        if (!this.marks.has(input.mark)) return fail(this.unknownMarks([input.mark]));
-        const same = await this.sameMark(input.mark);
-        if (same === 'off') return { content: [text(OFF_TEXT)] };
-        if (!same) {
-          return fail(
-            `Mark ${input.mark} is not on the page as it was in the last brief: the page changed or the ` +
-              'mark moved. Call get_ink_brief for fresh mark ids.',
-          );
-        }
+        note = this.marks.note(input.mark);
+        if (note === undefined) return fail(this.unknownMarks([input.mark]));
       }
       const shot = await this.link.shot();
       const got = await this.link.agent<AgentPicture[] | AgentOff>(
         'images',
-        { ...(input.mark ? { mark: input.mark } : {}), ...(input.kind ? { kind: input.kind } : {}), shot },
+        { ...(note ? { note } : {}), ...(input.kind ? { kind: input.kind } : {}), shot },
         LIMITS.images,
       );
       if (isOff(got)) return { content: [text(OFF_TEXT)] };
-      if (!Array.isArray(got) || got.length === 0) return fail('The page made no picture.');
+      if (!Array.isArray(got) || got.length === 0) {
+        return fail(
+          input.mark
+            ? `Mark ${input.mark} is not on the page now: its element may be gone, so it waits in the ` +
+                'moved notes tray. Call get_ink_brief for the marks on the page now.'
+            : 'The page made no picture.',
+        );
+      }
       const content: Content[] = [text(DATA_NOTE)];
       for (const p of got) await this.addPicture(content, p);
       return { content };
@@ -160,18 +169,9 @@ export class Session {
       if (this.marks.empty) return fail('There is no brief yet. Call get_ink_brief first.');
       const { notes, unknown } = this.marks.notesFor(input.ids);
       if (notes.length === 0) return fail(this.unknownMarks(unknown));
+      // Note ids. The page clears only notes a brief of its link returned on this page, before a
+      // reload too, so nothing needs asking again first.
       const safe = notes.filter((n) => this.marks.wasShown(n));
-      // The page side clears only notes it showed in a brief. After a reload it is a new
-      // world, so let it make a brief first. Notes it keeps from before are cleared either way.
-      if (this.pageWorld !== this.link.world()) {
-        const again = await this.link.agent<AgentBrief | AgentOff>(
-          'brief',
-          { scope: this.lastScope, images: false },
-          LIMITS.brief,
-        );
-        if (isOff(again)) return { content: [text(OFF_TEXT)] };
-        if (again?.brief && Array.isArray(again.brief.marks)) this.remember(again.brief);
-      }
       const got = await this.link.agent<{ cleared: string[] } | AgentOff>('resolve', safe, LIMITS.resolve);
       if (isOff(got)) return { content: [text(OFF_TEXT)] };
       const cleared = Array.isArray(got?.cleared) ? got.cleared.filter((n) => safe.includes(n)) : [];
@@ -222,30 +222,6 @@ export class Session {
       if (t >= end) return s.marks > 0 ? 'ready' : 'none';
       await this.sleep(Math.min(LIMITS.poll, Math.max(0, end - t)));
     }
-  }
-
-  /** Keep the page side's mapping of the brief it just made. */
-  private remember(brief: InkBrief): void {
-    this.pageWorld = this.link.world();
-    this.pageMap = new Map(brief.marks.map((m) => [m.id, m.note]));
-  }
-
-  /**
-   * True when the page side's last brief gives this mark id the same note as ours. After a
-   * reload the page side starts with no brief, so ask it for one first. Our own map is kept.
-   */
-  private async sameMark(id: string): Promise<boolean | 'off'> {
-    if (this.pageWorld !== this.link.world()) {
-      const got = await this.link.agent<AgentBrief | AgentOff>(
-        'brief',
-        { scope: this.lastScope, images: false },
-        LIMITS.brief,
-      );
-      if (isOff(got)) return 'off';
-      if (!got?.brief || !Array.isArray(got.brief.marks)) return false;
-      this.remember(got.brief);
-    }
-    return this.pageMap.get(id) === this.marks.note(id);
   }
 
   private async briefResult(brief: InkBrief, pictures: AgentPicture[], notes: string[]): Promise<ToolResult> {
