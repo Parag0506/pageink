@@ -250,9 +250,10 @@ for (const f of ['LICENSE', 'NOTICE', 'pdf.html', 'pdf/worker.js', 'pdf/LICENSE-
   'pdf/wasm/jbig2_nowasm_fallback.js']) {
   if (!has(f)) fail(`${f} is missing`);
 }
-// The page scripts: a small stub on every page, and the viewer and the tools that the
-// background registers or injects. A stub with the viewer inside is an old build.
-for (const f of ['stub.js', 'content/loader.js', 'content/tools.js', 'content/boot.js']) {
+// The page scripts: a small stub on every page, and the viewer, the tools and the ink brief that
+// the background registers or injects. A stub with the viewer inside is an old build.
+const PAGE_SCRIPTS = ['content/loader.js', 'content/tools.js', 'content/brief.js', 'content/boot.js'];
+for (const f of ['stub.js', ...PAGE_SCRIPTS]) {
   if (!has(f)) fail(`${f} is missing`);
 }
 // The release stub is under 3 KB and a bench or diagnostics stub a little over; 8 KB leaves
@@ -262,7 +263,7 @@ if (has('stub.js') && fs.statSync(path.join(ext, 'stub.js')).size > 8192) {
 }
 if (!perms.includes('scripting')) fail('scripting is missing from permissions: the viewer cannot be registered or injected');
 for (const f of files) {
-  if (f.startsWith('content/') && !['content/loader.js', 'content/tools.js', 'content/boot.js'].includes(f)) {
+  if (f.startsWith('content/') && !PAGE_SCRIPTS.includes(f)) {
     fail(`${f} is not a page script of the Safari build`);
   }
 }
