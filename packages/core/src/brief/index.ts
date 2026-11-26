@@ -16,6 +16,6 @@ export { cleanText, sourceHints } from './hints';
 export { base64ToBlob, blobToBase64, briefImages, placeLabels, toAgentPicture } from './image';
 export { groupIntents } from './intent';
 export { resolveSelector, selectorFor } from './selector';
-export { findTargets, nearbyBoxes } from './targets';
+export { findTargets, nearbyBoxes, type View, viewOf } from './targets';
 export { briefText } from './text';
 export * from './types';

@@ -45,13 +45,23 @@ export const BRIEF_INSTRUCTIONS =
   'here; strike, cross or scribble = remove; arrow = move or point; underline = emphasise or change ' +
   'this text. Ask the person when a mark is unclear.';
 
+/**
+ * BRIEF_INSTRUCTIONS for the clipboard text of "Copy for agent". A clipboard holds one
+ * picture, the labelled view, and no ink crops, so it says to read handwriting there. The
+ * clipboard's JSON block carries this text as `instructions` too.
+ */
+export const BRIEF_INSTRUCTIONS_CLIPBOARD = BRIEF_INSTRUCTIONS.replace(
+  'Read handwriting from the ink crop images.',
+  'Read handwriting from the picture: the clipboard holds no ink crops.',
+);
+
 // ---------------------------------------------------------------------------
 // The brief
 // ---------------------------------------------------------------------------
 
 export interface InkBrief {
   format: BriefFormat;
-  /** Always BRIEF_INSTRUCTIONS. */
+  /** Always BRIEF_INSTRUCTIONS. Only the clipboard text's JSON block carries BRIEF_INSTRUCTIONS_CLIPBOARD. */
   instructions: string;
   /** When the brief was made. ISO time. */
   made: string;
@@ -204,7 +214,10 @@ export interface MarkGesture {
   to?: TargetRef;
 }
 
-/** One end of an arrow. */
+/**
+ * One end of an arrow. The classifier fills only `at`. The build fills `target` and `mark`
+ * from the mark's targets and the other marks.
+ */
 export interface TargetRef {
   /** The end point, page px. */
   at: Point;
@@ -234,8 +247,13 @@ export type TargetWhy =
   | 'after'
   | 'near';
 
-/** Which rule made the selector, in the order they are tried. */
-export type SelectorKind = 'testid' | 'id' | 'aria' | 'class' | 'path';
+/**
+ * Which rule made the selector, in the order they are tried. testid: a test id attribute
+ * (data-testid, data-test, data-cy, data-qa, data-test-id). data: another data attribute that
+ * names a component or element (data-oid, data-component, data-sentry-component, data-id,
+ * data-name). id, aria (an accessible name or a name-like attribute), class, then path.
+ */
+export type SelectorKind = 'testid' | 'data' | 'id' | 'aria' | 'class' | 'path';
 
 /**
  * A page element. Every string here except `why` and `selector_kind` is made from page
@@ -305,13 +323,19 @@ export interface SourceHints {
   /**
    * Known source attributes, by full attribute name: data-testid, data-test, data-cy,
    * data-component, data-source, data-oid, data-sentry-component, data-sentry-source-file,
-   * data-astro-source-file, data-astro-source-loc. Each value cut to 160 characters.
+   * data-astro-source-file, data-astro-source-loc, data-inspector-relative-path,
+   * data-inspector-line, data-locator, data-loc. Each value cut to 160 characters.
    */
   data?: Record<string, string>;
   /** Frameworks the DOM shows traces of, such as data-v-* or ng-version. */
   framework?: Framework[];
   /** Selectors of the nearest 3 ancestors with a stable id or a landmark role, nearest first. */
   ancestors?: string[];
+  /**
+   * Visible text of the nearest heading: the first heading inside the element, else the
+   * closest one before it in its section. Page content, cut to 120 characters.
+   */
+  heading?: string;
 }
 
 export type Framework = 'react' | 'vue' | 'svelte' | 'angular' | 'astro' | 'next' | 'nuxt';
@@ -323,9 +347,11 @@ export type Framework = 'react' | 'vue' | 'svelte' | 'angular' | 'astro' | 'next
 /**
  * Why marks were grouped. label:near+time: handwriting close to a mark and made soon
  * after or before it. label:arrow: handwriting at an arrow's tail labels the tip's target.
- * label:inside: handwriting inside a frame. alone: a mark that joined nothing.
+ * label:inside: handwriting inside a frame. link:arrow: an arrow whose tail is on a mark
+ * that is not handwriting ("move this there") joins that mark, with the mark at its tip
+ * when there is one; the mark at the tail is the main mark. alone: a mark that joined nothing.
  */
-export type IntentRule = 'label:near+time' | 'label:arrow' | 'label:inside' | 'alone';
+export type IntentRule = 'label:near+time' | 'label:arrow' | 'label:inside' | 'link:arrow' | 'alone';
 
 /** Marks that together make one request: a ring and the word written beside it. */
 export interface InkIntent {
@@ -402,7 +428,7 @@ export interface ClassifyInput {
 export interface MarkPart {
   /** Indexes into ClassifyInput.strokes. Empty for a text mark. */
   strokes: number[];
-  /** For an arrow, `from` and `to` hold only `at`. FindTargets and the build fill in the rest. */
+  /** For an arrow, `from` and `to` hold only `at`. The build fills in `target` and `mark`. */
   gesture: MarkGesture;
 }
 

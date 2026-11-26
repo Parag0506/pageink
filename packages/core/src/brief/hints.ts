@@ -374,6 +374,34 @@ export function frameworksOf(el: Element): Framework[] {
   return FRAMEWORK_ORDER.filter((f) => set.has(f));
 }
 
+const HEADING_SEL = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
+/** Ancestors and earlier siblings a heading search looks through. */
+const HEADING_UP = 8;
+const HEADING_BACK = 40;
+
+const isHeading = (el: Element): boolean => roleOf(el) === 'heading';
+
+/**
+ * The nearest heading: the first one inside the element, else the closest one before it,
+ * looking back through earlier siblings and then the parent's. Null for a heading itself.
+ */
+export function nearestHeading(el: Element): Element | null {
+  if (isHeading(el)) return null;
+  const inside = el.querySelector(HEADING_SEL);
+  if (inside) return inside;
+  let e: Element | null = el;
+  for (let up = 0; e && up < HEADING_UP; up++, e = e.parentElement) {
+    if (e.localName === 'body' || e.localName === 'html') break;
+    let back = 0;
+    for (let s = e.previousElementSibling; s && back < HEADING_BACK; s = s.previousElementSibling, back++) {
+      if (isHeading(s)) return s;
+      const all = s.querySelectorAll(HEADING_SEL);
+      if (all.length) return all[all.length - 1]!;
+    }
+  }
+  return null;
+}
+
 /**
  * Source hints for an element. `select` makes the selector of an ancestor, so the
  * hints stay free of selector code. It returns '' when it cannot make one.
@@ -402,5 +430,8 @@ export function sourceHints(el: Element, select: (e: Element) => string): Source
     if (s) ancestors.push(s);
   }
   if (ancestors.length) out.ancestors = ancestors;
+  const h = nearestHeading(el);
+  const heading = h ? cleanText(visibleText(h), 120) : '';
+  if (heading) out.heading = heading;
   return out;
 }

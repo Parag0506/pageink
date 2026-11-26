@@ -62,12 +62,13 @@ const hints = z.object({
   data: z.record(z.string(), z.string()).optional(),
   framework: z.array(z.enum(['react', 'vue', 'svelte', 'angular', 'astro', 'next', 'nuxt'])).optional(),
   ancestors: z.array(str).max(3).optional(),
+  heading: z.string().max(120).optional(),
 });
 
 const target = z.object({
   why: z.enum(['inside', 'under', 'on-line', 'arrow-tip', 'arrow-tail', 'container', 'after', 'near']),
   selector: str,
-  selector_kind: z.enum(['testid', 'id', 'aria', 'class', 'path']),
+  selector_kind: z.enum(['testid', 'data', 'id', 'aria', 'class', 'path']),
   xpath: str,
   tag: str,
   role: str.optional(),
@@ -102,7 +103,7 @@ const intent = z.object({
   marks: z.array(str),
   main: str,
   labels: z.array(str),
-  rule: z.enum(['label:near+time', 'label:arrow', 'label:inside', 'alone']),
+  rule: z.enum(['label:near+time', 'label:arrow', 'label:inside', 'link:arrow', 'alone']),
   summary: str,
 });
 

@@ -906,11 +906,17 @@ export interface ViewerOptions {
   /** The clock for placement and text model budgets, in ms. Default performance.now(). Tests drive it. */
   now?(): number;
   /**
-   * Set only by the agent build of the extension, while its agent link is on. `since` is
-   * the epoch ms the link began. It is the link's start, not this page load's, so it stays
-   * the same when the page reloads. Absent: no agent link, and no agent chip in the bar.
+   * Set only by the agent build of the extension. Absent in every other build: no agent link,
+   * and no agent chip in the bar. The object stays present while the person has turned the
+   * link off, and its fields change in place as the link changes:
+   * - `since`: the epoch ms the link began. It is the link's start, not this page load's, so
+   *   it stays the same when the page reloads. "Start fresh" moves it to now.
+   * - `off`: true while the person has turned the link off. Every agent call then answers
+   *   `{ off: true }`.
+   * - `stop()`, `start()` and `fresh()`: the person's commands from the agent chip. They turn
+   *   the link off, turn it back on, and move `since` to now. Only the person calls them.
    */
-  agent?: { since: number };
+  agent?: { since: number; off?: boolean; stop?(): void; start?(): void; fresh?(): void };
 }
 
 export interface Viewer {

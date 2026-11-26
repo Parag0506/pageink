@@ -145,10 +145,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // agent": the ink brief (targets, selectors, source hints, the labelled picture and its text)
   // now comes with them. Their limit rose by the same. The way back is a brief chunk of its own,
   // loaded on the first "Copy for agent", so a pen down loads only what it needs. The gesture
-  // rules and the intent grouping added 16,526 B: 139,983 B. Their limit rose by the same.
+  // rules and the intent grouping added 16,526 B: 139,983 B. Heading hints, data selectors and
+  // arrow links added 1,199 B: 141,182 B. Their limit rose by the same.
   test('the viewer and the tools fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(119_680);
-    expect(Buffer.byteLength(tools)).toBeLessThan(140_090);
+    expect(Buffer.byteLength(tools)).toBeLessThan(141_290);
   });
 });
 

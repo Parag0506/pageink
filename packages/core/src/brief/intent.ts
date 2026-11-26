@@ -9,7 +9,12 @@
  *  label:arrow      handwriting at an arrow's tail labels the mark or place at its tip
  *  label:near+time  handwriting near a mark and made soon before or after it labels it
  *
- * Handwriting that joins nothing, and every mark with no handwriting, is its own intent
+ * An arrow with no handwriting at its tail links marks instead ("move this there"):
+ *
+ *  link:arrow       an arrow whose tail is on a mark that is not handwriting joins that mark,
+ *                   and so does the mark at its tip, when there is one. The tail's mark is main.
+ *
+ * Handwriting that joins nothing, and every other mark with no handwriting, is its own intent
  * with rule 'alone'.
  */
 import { rectGap } from '../notes/group';
@@ -31,7 +36,9 @@ export const SELECTOR_MAX = 60;
 /** A gesture below this confidence is called unsure in the summary. */
 export const UNSURE = 0.5;
 
-const RANK: Record<Exclude<IntentRule, 'alone'>, number> = {
+type LabelRule = Exclude<IntentRule, 'alone' | 'link:arrow'>;
+
+const RANK: Record<LabelRule, number> = {
   'label:inside': 0,
   'label:arrow': 1,
   'label:near+time': 2,
@@ -82,7 +89,7 @@ function markAt(ref: TargetRef | undefined, arrow: InkMark, marks: InkMark[], wa
 interface Join {
   /** The mark this handwriting labels. */
   main: InkMark;
-  rule: Exclude<IntentRule, 'alone'>;
+  rule: LabelRule;
   /** The arrow that carried the label, for label:arrow. */
   via?: InkMark;
 }
@@ -147,6 +154,22 @@ export const groupIntents: GroupIntents = (marks: InkMark[]): InkIntent[] => {
   for (const j of joins.values()) {
     if (j.via && j.via !== j.main) groupOf.set(root(j.via), root(j.main));
   }
+  // link:arrow. An arrow that carried no label, with its tail on a mark that is not
+  // handwriting, joins that mark's group, and brings the mark at its tip.
+  const carried = new Set([...joins.values()].map((j) => j.via).filter(Boolean));
+  const linked = new Set<InkMark>();
+  const linkable = (m: InkMark) => !isWriting(m) && m.gesture.kind !== 'arrow';
+  for (const a of others) {
+    if (a.gesture.kind !== 'arrow' || carried.has(a) || root(a) !== a) continue;
+    const tail = markAt(a.gesture.from, a, marks, linkable);
+    if (!tail) continue;
+    const main = root(tail);
+    if (main === a) continue;
+    groupOf.set(a, main);
+    const tip = markAt(a.gesture.to, a, marks, linkable);
+    if (tip && root(tip) !== main) groupOf.set(root(tip), main);
+    linked.add(a);
+  }
   const members = new Map<InkMark, { marks: InkMark[]; labels: InkMark[]; rule: IntentRule }>();
   const entry = (main: InkMark) => {
     let e = members.get(main);
@@ -156,7 +179,11 @@ export const groupIntents: GroupIntents = (marks: InkMark[]): InkIntent[] => {
     }
     return e;
   };
-  for (const m of others) entry(root(m)).marks.push(m);
+  for (const m of others) {
+    const e = entry(root(m));
+    e.marks.push(m);
+    if (linked.has(m) && e.rule === 'alone') e.rule = 'link:arrow';
+  }
   for (const h of writing) {
     const j = joins.get(h);
     if (!j) {
@@ -166,7 +193,8 @@ export const groupIntents: GroupIntents = (marks: InkMark[]): InkIntent[] => {
     const e = entry(root(j.main));
     e.marks.push(h);
     e.labels.push(h);
-    if (e.rule === 'alone' || RANK[j.rule] < RANK[e.rule as Exclude<IntentRule, 'alone'>]) e.rule = j.rule;
+    if (e.rule === 'alone' || e.rule === 'link:arrow' || RANK[j.rule] < RANK[e.rule as LabelRule])
+      e.rule = j.rule;
   }
 
   const byLabel = (a: InkMark, b: InkMark) => a.label - b.label;
@@ -182,7 +210,7 @@ export const groupIntents: GroupIntents = (marks: InkMark[]): InkIntent[] => {
     main: g.main.id,
     labels: g.labels.map((m) => m.id),
     rule: g.rule,
-    summary: summary(g.main, g.marks, g.labels, g.rule, marks),
+    summary: summary(g.main, g.marks, g.labels, g.rule, marks, linked),
   }));
 };
 
@@ -286,11 +314,17 @@ function summary(
   labels: InkMark[],
   rule: IntentRule,
   all: InkMark[],
+  linked: Set<InkMark>,
 ): string {
   let s = describeMark(main, all);
+  // "move this there": each linking arrow and where its tip is.
+  for (const a of marks.filter((m) => linked.has(m)))
+    s += `, then arrow ${a.id} to ${arrowEnd(a, a.gesture.to, all)}`;
   if (labels.length) {
     const ids = labels.map((l) => l.id);
-    const arrows = marks.filter((m) => m !== main && !labels.includes(m));
+    const arrows = marks.filter(
+      (m) => m !== main && !labels.includes(m) && !linked.has(m) && m.gesture.kind === 'arrow',
+    );
     s +=
       rule === 'label:arrow' && arrows.length
         ? `, labelled by handwriting ${list(ids)} through arrow ${list(arrows.map((a) => a.id))}`

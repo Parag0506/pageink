@@ -52,9 +52,10 @@ export const VIEW_SPLIT_BUDGET = 116_144;
  * selectors, source hints, the labelled picture and its text) and added 38.1 KB: 122,654 B. The
  * limit rose by the same. A brief chunk of its own, loaded on the first "Copy for agent", would
  * take it back out of the tools. The gesture rules and the intent grouping added 16.4 KB:
- * 139,072 B. The limit rose by the same.
+ * 139,072 B. Heading hints, data selectors and arrow links added 1.2 KB: 140,255 B. The limit
+ * rose by the same.
  */
-export const TOOLS_BUDGET = 139_180;
+export const TOOLS_BUDGET = 140_360;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

@@ -94,7 +94,7 @@ function* candidates(el: Element, root: Root): Generator<Selected> {
   }
   for (const a of NAME_ATTRS) {
     const v = el.getAttribute(a);
-    if (fitValue(v)) yield { selector: `${tag}[${a}=${quote(v)}]`, kind: 'testid' };
+    if (fitValue(v)) yield { selector: `${tag}[${a}=${quote(v)}]`, kind: 'data' };
   }
   if (el.id && isStableId(el.id)) yield { selector: `#${cssEscape(el.id)}`, kind: 'id' };
   const label = el.getAttribute('aria-label');

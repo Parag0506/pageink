@@ -199,7 +199,7 @@ later default still applies. A field set to undefined is removed. `config()` fil
 ```
 classifyNote: ClassifyNote    groupIntents: GroupIntents    findTargets: FindTargets
 buildBrief: BuildBrief        briefImages: BriefImages      briefText: BriefText
-BRIEF_FORMAT    BRIEF_INSTRUCTIONS    GESTURE_KINDS
+BRIEF_FORMAT    BRIEF_INSTRUCTIONS    BRIEF_INSTRUCTIONS_CLIPBOARD    GESTURE_KINDS    viewOf
 ```
 Types are in `brief/types.ts`, not in `types.ts`, and the folder's `index.ts` exports them too.
 `classifyNote` and `groupIntents` are pure and run in node. `findTargets` and `buildBrief` read
@@ -471,6 +471,28 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
 - Pictures: the visible area with numbered discs, and an ink-only crop of each handwriting or
   sketch mark. PageInk does not read handwriting itself. The model reads it from the crop.
 
+### Fields the readers rely on
+
+- Selector kinds, in the order they are tried: `testid` (data-testid, data-test, data-cy,
+  data-qa, data-test-id), `data` (another data attribute that names a component or element:
+  data-oid, data-component, data-sentry-component, data-id, data-name), `id`, `aria`, `class`,
+  then `path`.
+- Source hints read the DOM only: a written id, written classes, known source attributes (the
+  list is in `SourceHints.data`, including the inspector attributes data-inspector-relative-path,
+  data-inspector-line, data-locator and data-loc), framework traces, the nearest landmark
+  ancestors, and `heading`: the text of the nearest heading, inside the element or before it.
+- Arrow ends (`TargetRef`): the classifier fills only `at`. The build fills `target`, the index
+  of the element at that end in the mark's targets, and `mark`, another mark that end lies on.
+- Intent rules: `label:inside`, `label:arrow` and `label:near+time` join handwriting to the mark
+  it labels. `link:arrow` joins an arrow with no handwriting at its tail to the mark at its tail,
+  and the mark at its tip when there is one, so "move this there" is one intent with the tail's
+  mark as main. Every other mark is `alone`.
+- The clipboard text of "Copy for agent" carries one picture, the view, and no ink crops. Its
+  instructions, at the top and in its JSON block, are `BRIEF_INSTRUCTIONS_CLIPBOARD`: the fixed
+  text with the sentence about crops changed to "read handwriting from the picture".
+- The format is `pageink.brief/1` and has not shipped in a release yet, so these fields are part
+  of version 1. After the first release, a change that breaks readers gets a new version.
+
 ### What a brief never holds
 
 - Nothing from other pages, other tabs or other frames. A brief covers one page record and one
@@ -517,10 +539,13 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
   stays the same across reloads, and `resolve` clears notes from a brief made before a reload,
   even notes now in the tray because the agent's edit removed their element. `storage.session`
   is not used: it holds the sign-in secrets and is closed to content scripts.
-- The bar shows the link in its one-line note ("Agent link on..."). `ViewerOptions.agent`
-  carries, besides `since`, `off` and the person's commands `stop()`, `start()` and `fresh()`
-  for the agent chip. The agent API has no call that turns the link on: only the person can.
-  Switching ink off for the site also makes every call answer `{ off: true }`.
+- The bar shows the link in its one-line note ("Agent link on...") and in the agent chip.
+  `ViewerOptions.agent` carries, besides `since`, `off` and the person's commands `stop()`,
+  `start()` and `fresh()` for the chip. The object stays on the options while the link is off,
+  and its fields change in place. The agent API has no call that turns the link on: only the
+  person can. Switching ink off for the site also makes every call answer `{ off: true }`.
+- The agent link measures the window with `viewOf` from `brief/`, as the build does, so a brief
+  and a later picture agree on scroll and size.
 - `images` takes a note id (`note`) as well as a mark id. Mark ids are numbered again in every
   brief, so after a reload only a note id is sure to name the same note; `note` wins when both
   are given.

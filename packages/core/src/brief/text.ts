@@ -8,7 +8,7 @@
 import { NAME } from '../brand';
 import { KNOWN_ROLES } from './hints';
 import {
-  BRIEF_INSTRUCTIONS,
+  BRIEF_INSTRUCTIONS_CLIPBOARD,
   type BriefText,
   GESTURE_KINDS,
   type InkBrief,
@@ -116,8 +116,9 @@ function shrink(brief: InkBrief, level: number, keep: number): Plain {
   });
   const ids = new Set(marks.map((m) => m.id));
   const intents = brief.intents.filter((it) => ids.has(it.main));
+  // The clipboard carries no ink crops, so its instructions say to read handwriting in the picture.
   const { images: _images, ...head } = brief;
-  return { ...head, marks, intents };
+  return { ...head, instructions: BRIEF_INSTRUCTIONS_CLIPBOARD, marks, intents };
 }
 
 /** JSON that cannot close a Markdown fence: a backtick can only sit inside a string, so it is escaped there. */
@@ -126,7 +127,7 @@ const fenced = (x: unknown): string => JSON.stringify(x).replace(/`/g, '\\u0060'
 function compose(brief: InkBrief, json: string, lines: string[], dropped: number): string {
   const marks = brief.marks.length;
   const head = `${NAME} ink brief: ${marks} mark${marks === 1 ? '' : 's'} on one page.`;
-  const out = [head, BRIEF_INSTRUCTIONS, ''];
+  const out = [head, BRIEF_INSTRUCTIONS_CLIPBOARD, ''];
   if (lines.length) out.push('Requests:', ...lines);
   else out.push('No marks are in this brief.');
   if (dropped > 0)

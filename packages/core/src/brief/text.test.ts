@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { NAME } from '../brand';
 import { sampleBrief, sampleMark, sampleTarget } from './testkit';
 import { briefText, TEXT_MAX } from './text';
-import { BRIEF_INSTRUCTIONS, type InkBrief } from './types';
+import { BRIEF_INSTRUCTIONS, BRIEF_INSTRUCTIONS_CLIPBOARD, type InkBrief } from './types';
 
 /** The text before the JSON block, and the JSON it carries. */
 function split(text: string): { head: string; json: InkBrief } {
@@ -29,13 +29,24 @@ test('the text opens with a title line and the fixed instructions, then one line
   const t = briefText(b);
   const lines = t.split('\n');
   expect(lines[0]).toBe(`${NAME} ink brief: 3 marks on one page.`);
-  expect(lines[1]).toBe(BRIEF_INSTRUCTIONS);
+  expect(lines[1]).toBe(BRIEF_INSTRUCTIONS_CLIPBOARD);
   expect(t).toContain('1. ring m1 round a button + handwriting m2 (read it in the picture)');
   expect(t).toContain('2. frame m3: a new region here, 140 x 50, below a block');
   const { json } = split(t);
   expect(json.images).toBeUndefined();
   expect(json.marks.every((m) => !('crop' in m))).toBe(true);
-  expect(json.instructions).toBe(BRIEF_INSTRUCTIONS);
+  expect(json.instructions).toBe(BRIEF_INSTRUCTIONS_CLIPBOARD);
+  // The clipboard holds only the view picture, so nothing in it asks for ink crops.
+  expect(t).not.toContain('ink crop images');
+});
+
+test('the clipboard instructions differ from the brief only in where to read handwriting', () => {
+  expect(BRIEF_INSTRUCTIONS).toContain('Read handwriting from the ink crop images.');
+  expect(BRIEF_INSTRUCTIONS_CLIPBOARD).not.toContain('ink crop images');
+  expect(BRIEF_INSTRUCTIONS_CLIPBOARD).toContain('Read handwriting from the picture');
+  expect(BRIEF_INSTRUCTIONS_CLIPBOARD.replace(/Read handwriting[^.]*\./, '')).toBe(
+    BRIEF_INSTRUCTIONS.replace(/Read handwriting[^.]*\./, ''),
+  );
 });
 
 test('page text appears only inside the JSON block, and backticks cannot close it', () => {

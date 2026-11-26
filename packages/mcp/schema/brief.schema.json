@@ -333,7 +333,7 @@
                 },
                 "selector_kind": {
                   "type": "string",
-                  "enum": ["testid", "id", "aria", "class", "path"]
+                  "enum": ["testid", "data", "id", "aria", "class", "path"]
                 },
                 "xpath": {
                   "type": "string"
@@ -490,6 +490,10 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "heading": {
+                      "type": "string",
+                      "maxLength": 120
                     }
                   }
                 },
@@ -612,7 +616,7 @@
           },
           "rule": {
             "type": "string",
-            "enum": ["label:near+time", "label:arrow", "label:inside", "alone"]
+            "enum": ["label:near+time", "label:arrow", "label:inside", "link:arrow", "alone"]
           },
           "summary": {
             "type": "string"

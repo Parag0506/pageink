@@ -29,6 +29,13 @@ test('data-test and data-cy count as test ids, and a repeated test id gets its t
   check($('span'), 'testid', '[data-test="x"]');
 });
 
+test('a data attribute that names a component is kind data, after the test ids', () => {
+  document.body.innerHTML =
+    '<div data-component="Card" class="c">a</div><div data-component="Hero" data-testid="hero">b</div>';
+  check($('.c'), 'data', 'div[data-component="Card"]');
+  check($('[data-testid]'), 'testid', '[data-testid="hero"]');
+});
+
 test('a stable unique id is used; a generated one is not', () => {
   document.body.innerHTML =
     '<section id="pricing"><h2 id="radix-r1a2b3">Plans</h2><p id="ember1234">x</p></section><p>y</p>';

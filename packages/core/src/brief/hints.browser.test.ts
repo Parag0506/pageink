@@ -63,3 +63,29 @@ test('roles and names follow HTML: implied roles, labels, alt text', () => {
   expect(roleOf($('body > header'))).toBe('banner');
   expect(roleOf($('article header'))).toBe('');
 });
+
+test('the nearest heading: one inside the element, else the closest one before it', () => {
+  document.body.innerHTML =
+    '<main><h1>Studio</h1><section id="classes"><h2>Classes</h2><div class="cards">' +
+    '<article id="card"><h3>Wheel</h3><p id="p">Throw a bowl.</p></article></div></section>' +
+    '<section id="visit"><p id="hours">Open daily.</p></section></main>';
+  expect(sourceHints($('#card'), select).heading).toBe('Wheel');
+  expect(sourceHints($('#p'), select).heading).toBe('Wheel');
+  expect(sourceHints($('#classes'), select).heading).toBe('Classes');
+  // Not inside, so the closest heading before it: the last one in the section above.
+  expect(sourceHints($('#hours'), select).heading).toBe('Wheel');
+  // A heading has no heading hint: its text is its own.
+  expect(sourceHints($('h2'), select).heading).toBeUndefined();
+});
+
+test('source locator attributes from inspector tools are hints', () => {
+  document.body.innerHTML =
+    '<button data-inspector-relative-path="src/App.tsx" data-inspector-line="12" ' +
+    'data-locator="App.tsx:12" data-loc="src/App.tsx:12:3">Go</button>';
+  expect(sourceHints($('button'), select).data).toEqual({
+    'data-inspector-relative-path': 'src/App.tsx',
+    'data-inspector-line': '12',
+    'data-locator': 'App.tsx:12',
+    'data-loc': 'src/App.tsx:12:3',
+  });
+});

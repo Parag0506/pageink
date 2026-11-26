@@ -501,8 +501,8 @@ const isBox = (b: unknown): boolean => {
 };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 const WHY = ['inside', 'under', 'on-line', 'arrow-tip', 'arrow-tail', 'container', 'after', 'near'];
-const SEL_KIND = ['testid', 'id', 'aria', 'class', 'path'];
-const INTENT_RULE = ['label:near+time', 'label:arrow', 'label:inside', 'alone'];
+const SEL_KIND = ['testid', 'data', 'id', 'aria', 'class', 'path'];
+const INTENT_RULE = ['label:near+time', 'label:arrow', 'label:inside', 'link:arrow', 'alone'];
 const PLACES = ['on', 'left', 'right', 'above', 'below'];
 const STYLE_KEYS = ['color', 'background', 'font', 'size', 'weight', 'line', 'radius', 'padding', 'margin'];
 

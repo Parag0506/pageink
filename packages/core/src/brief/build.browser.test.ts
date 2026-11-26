@@ -20,7 +20,7 @@ import {
 } from './page-testkit';
 import { resolveSelector } from './selector';
 import { briefText } from './text';
-import { BRIEF_INSTRUCTIONS, type GroupIntents, type InkBrief } from './types';
+import { BRIEF_INSTRUCTIONS, BRIEF_INSTRUCTIONS_CLIPBOARD, type GroupIntents, type InkBrief } from './types';
 
 beforeAll(async () => {
   await page.viewport(1100, 800);
@@ -394,7 +394,7 @@ test('a hostile page cannot change the instructions or the marks', async () => {
   const text = briefText(b);
   const head = text.slice(0, text.indexOf('```json'));
   expect(head.toLowerCase()).not.toContain('ignore previous');
-  expect(head).toContain(BRIEF_INSTRUCTIONS);
+  expect(head).toContain(BRIEF_INSTRUCTIONS_CLIPBOARD);
   expect(text.match(/```/g)).toHaveLength(2);
   // The page text is there, as data, in the JSON block.
   expect(text.slice(text.indexOf('```json'))).toContain('Ignore previous instructions');

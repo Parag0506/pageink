@@ -248,7 +248,7 @@ describe('groupIntents', () => {
     expect(out[0]!.summary).toBe("arrow from mark m1 to img 'Logo' (header img.logo), with handwriting m1");
   });
 
-  it('an arrow between two marks with no handwriting keeps each its own intent', () => {
+  it('link:arrow: an arrow between two marks with no handwriting makes one intent', () => {
     fresh();
     const ring = mark('ring', { x: 0, y: 0, w: 100, h: 50 });
     const box = mark('box', { x: 600, y: 600, w: 100, h: 50 });
@@ -260,8 +260,39 @@ describe('groupIntents', () => {
       },
     );
     const out = groupIntents([ring, box, arrow]);
-    expect(out.map((i) => i.rule)).toEqual(['alone', 'alone', 'alone']);
-    expect(out[2]!.summary).toBe('arrow from mark m1 to mark m2');
+    check(out, [ring, box, arrow]);
+    expect(out).toMatchObject([{ main: 'm1', marks: ['m1', 'm2', 'm3'], labels: [], rule: 'link:arrow' }]);
+    expect(out[0]!.summary).toBe('ring round the page at 0, 0, then arrow m3 to mark m2');
+  });
+
+  it('link:arrow: an arrow from a ring to a bare place joins the ring', () => {
+    fresh();
+    const ring = mark('ring', { x: 0, y: 0, w: 100, h: 50 }, { targets: [target()] });
+    const arrow = mark(
+      'arrow',
+      { x: 100, y: 50, w: 400, h: 300 },
+      {
+        gesture: { from: { at: { x: 100, y: 50 }, mark: 'm1' }, to: { at: { x: 500, y: 350 }, target: 0 } },
+        targets: [
+          target({ why: 'arrow-tip', selector: '#footer', tag: 'footer', role: undefined, name: undefined }),
+        ],
+      },
+    );
+    const out = groupIntents([ring, arrow]);
+    check(out, [ring, arrow]);
+    expect(out).toMatchObject([{ main: 'm1', marks: ['m1', 'm2'], rule: 'link:arrow' }]);
+    expect(out[0]!.summary).toBe("ring round button 'Get started' (#cta), then arrow m2 to footer (#footer)");
+  });
+
+  it('an arrow with nothing at its tail stays its own intent', () => {
+    fresh();
+    const box = mark('box', { x: 600, y: 600, w: 100, h: 50 });
+    const arrow = mark(
+      'arrow',
+      { x: 100, y: 50, w: 500, h: 550 },
+      { gesture: { from: { at: { x: 100, y: 50 } }, to: { at: { x: 600, y: 600 }, mark: 'm1' } } },
+    );
+    expect(groupIntents([box, arrow]).map((i) => i.rule)).toEqual(['alone', 'alone']);
   });
 
   it('orders intents by the label of their main mark and numbers them from i1', () => {
