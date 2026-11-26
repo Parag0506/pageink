@@ -152,6 +152,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     b.tabIndex = -1;
     return b;
   };
+  const clearB = mItem('Clear page', 'trash', () => confirmClear(true), 'bad');
   const main = [
     mItem(
       'Save as image',
@@ -169,11 +170,16 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       run(() => host.cmd.copyForChat()),
     ),
     mItem(
+      'Copy for agent',
+      'agent',
+      run(() => host.cmd.copyForAgent()),
+    ),
+    mItem(
       'Print',
       'print',
       run(() => host.cmd.print()),
     ),
-    mItem('Clear page', 'trash', () => confirmClear(true), 'bad'),
+    clearB,
   ];
   const siteB = mItem(
     'Turn ink off for this site',
@@ -310,7 +316,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   function confirmClear(on: boolean): void {
     for (const m of main) m.hidden = on;
     for (const m of ask) m.hidden = !on;
-    (on ? no : (main[4] as HTMLButtonElement)).focus();
+    (on ? no : clearB).focus();
   }
 
   function openMenu(byKey: boolean): void {
@@ -565,6 +571,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     setA(wn, 'aria-label', s.warn ?? null);
     setA(wn, 'title', s.warn ?? null);
     if (s.warn && s.warn !== prev?.warn) wake();
+    // A tip the state has let go of may come back later, such as the same "Copied" line twice.
+    if (!s.tip) tipGone = undefined;
     const tip = s.tip && s.tip !== tipGone ? s.tip : undefined;
     const line = s.warn ?? tip;
     if (noteMsg.textContent !== (line ?? '')) noteMsg.textContent = line ?? '';

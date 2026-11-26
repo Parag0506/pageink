@@ -141,10 +141,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // those words, and a refused picture of the page is asked for again. Both limits rose by the
   // growth. The viewer grew by 720 B to 119,574 B when the placer learnt to measure the ink of a
   // margin note where its box reaches content, and to leave a note alone in the layout it was
-  // written in; the limit rose by the same.
+  // written in; the limit rose by the same. The tools grew by 38,460 B to 123,457 B for "Copy for
+  // agent": the ink brief (targets, selectors, source hints, the labelled picture and its text)
+  // now comes with them. Their limit rose by the same. The way back is a brief chunk of its own,
+  // loaded on the first "Copy for agent", so a pen down loads only what it needs.
   test('the viewer and the tools fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(119_680);
-    expect(Buffer.byteLength(tools)).toBeLessThan(85_100);
+    expect(Buffer.byteLength(tools)).toBeLessThan(123_560);
   });
 });
 

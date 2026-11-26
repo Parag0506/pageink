@@ -422,6 +422,7 @@ describe('menu', () => {
       ['Save as image', 'exportImage', []],
       ['Save notes as Markdown', 'exportMarkdown', []],
       ['Copy for chat', 'copyForChat', []],
+      ['Copy for agent', 'copyForAgent', []],
       ['Print', 'print', []],
       ['Turn ink off for this site', 'setSiteOff', [true]],
     ];
@@ -468,6 +469,45 @@ describe('menu', () => {
     key(document.activeElement as Element, 'Escape');
     expect(q<HTMLElement>('[role=menu]').hidden).toBe(true);
     expect(document.activeElement).toBe(more);
+  });
+
+  test('"Copy for agent" sits under "Copy for chat" with its icon, and the keyboard reaches it', async () => {
+    const { host, b, q } = setup({ strict: true });
+    const menu = q<HTMLElement>('[role=menu]');
+    const labels = [...menu.querySelectorAll('button')].map((x) => x.getAttribute('aria-label'));
+    expect(labels.indexOf('Copy for agent')).toBe(labels.indexOf('Copy for chat') + 1);
+    const item = b('Copy for agent');
+    expect(item.getAttribute('role')).toBe('menuitem');
+    expect(item.textContent).toBe('Copy for agent');
+    expect(item.querySelector('svg path')?.getAttribute('d')).toBeTruthy();
+    // Real key presses only: Enter opens the menu, three arrows down, Enter copies.
+    b('More').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(menu.hidden).toBe(false);
+    expect(document.activeElement).toBe(b('Save as image'));
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(document.activeElement).toBe(item);
+    await userEvent.keyboard('{Enter}');
+    await wait(0);
+    expect(host.cmd.copyForAgent).toHaveBeenCalledOnce();
+    expect(host.cmd.copyForChat).not.toHaveBeenCalled();
+    expect(menu.hidden).toBe(true);
+    expect(document.activeElement).toBe(b('More'));
+  });
+
+  test('the same one-line note shows again once the state has let it go', () => {
+    const { host, b, q } = setup();
+    const msg = q<HTMLElement>('.note .msg');
+    const line = 'Copied 2 marks for your agent. Paste into a chat.';
+    host.set({ tip: line });
+    expect(msg.hidden).toBe(false);
+    // Any use of the bar puts the note away.
+    b('More').click();
+    expect(msg.hidden).toBe(true);
+    host.set({ tip: undefined });
+    host.set({ tip: line });
+    expect(msg.hidden).toBe(false);
+    expect(msg.textContent).toBe(line);
   });
 });
 

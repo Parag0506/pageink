@@ -58,6 +58,7 @@ export function fakeHost(
     exportImage: p(),
     exportMarkdown: p(),
     copyForChat: p(),
+    copyForAgent: p(),
     print: vi.fn(),
     setSiteOff: vi.fn((off: boolean) => set({ off })),
   };

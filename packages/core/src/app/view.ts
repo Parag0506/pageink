@@ -674,6 +674,7 @@ function offViewer(store: Store, id: PageIdentity, opts: ViewerOptions): InkView
     exportImage: none,
     exportMarkdown: none,
     copyForChat: none,
+    copyForAgent: none,
     print: noop,
     setSiteOff(off) {
       if (off || waking) return;

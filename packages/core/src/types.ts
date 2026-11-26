@@ -801,10 +801,10 @@ export interface InkCommands {
   copyForChat(): Promise<void>;
   /**
    * The labelled picture of the visible page and the ink brief as text, to the clipboard
-   * (docs/CONTRACT.md section 7). Optional until the tools carry it; then it is required,
-   * as copyForChat is.
+   * (docs/CONTRACT.md section 7). It covers the lasso selection when there is one, and every
+   * note on the page otherwise. The bar's one-line note says what was copied.
    */
-  copyForAgent?(): Promise<void>;
+  copyForAgent(): Promise<void>;
   /** Print dialog. The ink prints with the page. */
   print(): void;
   setSiteOff(off: boolean): void;

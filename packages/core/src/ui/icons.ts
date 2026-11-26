@@ -13,6 +13,7 @@ const P: Record<string, string> = {
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9h.01',
   doc: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
   chat: 'M4 5h16v11H9l-5 4z',
+  agent: 'M6 8h12v11H6zM12 4.5V8M9.5 13h.01M14.5 13h.01M10 16h4M3.5 12v3M20.5 12v3',
   print: 'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   power: 'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0',

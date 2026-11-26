@@ -48,9 +48,12 @@ export const VIEW_SPLIT_BUDGET = 116_144;
  * wraps into a second column on short screens added 1.9 KB: 80,441 B to 82,370 B. Text marks
  * that leave out a word the stroke only touches at an end, and a shape round the words of one
  * table cell that is anchored to those words, added 2.1 KB: 84,453 B. Asking again for a
- * refused picture of the page: 84,522 B.
+ * refused picture of the page: 84,522 B. "Copy for agent" brings the ink brief with it (targets,
+ * selectors, source hints, the labelled picture and its text) and added 38.1 KB: 122,654 B. The
+ * limit rose by the same. A brief chunk of its own, loaded on the first "Copy for agent", would
+ * take it back out of the tools.
  */
-export const TOOLS_BUDGET = 84_630;
+export const TOOLS_BUDGET = 122_762;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

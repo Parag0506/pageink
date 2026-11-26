@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import { NAME } from '../brand';
 import { penBurst } from '../capture/testkit';
 import { memoryKV } from '../store/memory';
 import {
@@ -19,6 +20,7 @@ import {
   until,
   wait,
 } from './testkit';
+import { AGENT_SAY } from './tools';
 
 beforeAll(async () => {
   await page.viewport(900, 800);
@@ -447,5 +449,177 @@ describe('commands', () => {
     const b = await openViewer();
     await b.cmd();
     expect(b.viewer.state()).toMatchObject({ tool: 'hi', color: 'hi-2' });
+  });
+});
+
+describe('copy for agent', () => {
+  type ClipMode = 'ok' | 'refuse' | 'absent';
+  const undo: (() => void)[] = [];
+  afterEach(() => {
+    for (const f of undo.splice(0)) f();
+  });
+
+  /** A clipboard the test reads back. It reads every part of an item, as a browser does. */
+  function fakeClipboard(o: { write?: ClipMode; text?: ClipMode; none?: boolean } = {}) {
+    const items: { types: string[]; blobs: Record<string, Blob> }[] = [];
+    const texts: string[] = [];
+    const calls = { write: 0, text: 0 };
+    const clip: Record<string, unknown> | undefined = o.none ? undefined : {};
+    if (clip && o.write !== 'absent')
+      clip.write = async (xs: ClipboardItem[]) => {
+        calls.write++;
+        if (o.write === 'refuse') throw new Error('refused');
+        for (const x of xs) {
+          const blobs: Record<string, Blob> = {};
+          for (const t of x.types) blobs[t] = await x.getType(t);
+          items.push({ types: [...x.types], blobs });
+        }
+      };
+    if (clip && o.text !== 'absent')
+      clip.writeText = async (t: string) => {
+        calls.text++;
+        if (o.text === 'refuse') throw new Error('refused');
+        texts.push(t);
+      };
+    for (const f of undo.splice(0)) f();
+    Object.defineProperty(navigator, 'clipboard', { value: clip, configurable: true });
+    undo.push(() => void delete (navigator as unknown as Record<string, unknown>).clipboard);
+    return { items, texts, calls };
+  }
+
+  async function pngSize(b: Blob): Promise<{ w: number; h: number }> {
+    expect(b.type).toBe('image/png');
+    const head = new Uint8Array(await b.slice(0, 4).arrayBuffer());
+    expect(String.fromCharCode(...head.slice(1, 4))).toBe('PNG');
+    const bmp = await createImageBitmap(b);
+    return { w: bmp.width, h: bmp.height };
+  }
+
+  async function open(saveFile?: (name: string, data: Blob) => Promise<void>) {
+    const saved: { name: string; data: Blob }[] = [];
+    const rig = await openViewer(memoryKV(), {
+      hooks: { saveFile: saveFile ?? (async (name, data) => void saved.push({ name, data })) },
+    });
+    const cmd = await rig.cmd();
+    return { rig, cmd, saved };
+  }
+
+  const head = (n: number) => `${NAME} ink brief: ${n} mark${n === 1 ? '' : 's'} on one page.`;
+
+  test('copies the picture and the brief of every note as one item, and says how many', async () => {
+    setPage(articleHtml());
+    const { rig, cmd, saved } = await open();
+    const [a, b] = await twoNotes(rig);
+    const clip = fakeClipboard();
+    await cmd.copyForAgent();
+    expect(clip.items).toHaveLength(1);
+    expect(clip.items[0]!.types).toEqual(expect.arrayContaining(['text/plain', 'image/png']));
+    const text = await clip.items[0]!.blobs['text/plain']!.text();
+    expect(text.startsWith(head(2))).toBe(true);
+    expect(text).toContain('"scope":{"kind":"all","left_out":0}');
+    expect(text).toContain(`"note":"${a}"`);
+    expect(text).toContain(`"note":"${b}"`);
+    const size = await pngSize(clip.items[0]!.blobs['image/png']!);
+    expect(size.w).toBeGreaterThan(100);
+    expect(Math.max(size.w, size.h)).toBeLessThanOrEqual(1568);
+    expect(clip.calls.text).toBe(0);
+    expect(saved).toEqual([]);
+    expect(rig.viewer.state().tip).toBe(AGENT_SAY.copied(2));
+    // A second copy says it again.
+    await cmd.copyForAgent();
+    expect(clip.items).toHaveLength(2);
+    expect(rig.viewer.state().tip).toBe(AGENT_SAY.copied(2));
+  });
+
+  test('copies only the lasso selection when there is one', async () => {
+    setPage(articleHtml());
+    const { rig, cmd } = await open();
+    const [a, b] = await twoNotes(rig);
+    cmd.setTool('lasso');
+    const r = rig.placed(a)!.bbox;
+    const x0 = r.x - scrollX - 14;
+    const y0 = r.y - scrollY - 14;
+    const x1 = r.x - scrollX + r.w + 14;
+    const y1 = r.y - scrollY + r.h + 14;
+    await stroke([
+      ...line([x0, y0], [x1, y0], 6),
+      ...line([x1, y0], [x1, y1], 6),
+      ...line([x1, y1], [x0, y1], 6),
+      [x0, y0 + 2],
+    ]);
+    await until(() => rig.viewer.state().selected.length === 1, 'selected');
+    const clip = fakeClipboard();
+    await cmd.copyForAgent();
+    const text = await clip.items[0]!.blobs['text/plain']!.text();
+    expect(text.startsWith(head(1))).toBe(true);
+    expect(text).toContain('"scope":{"kind":"selected","left_out":1}');
+    expect(text).toContain(`"note":"${a}"`);
+    expect(text).not.toContain(`"note":"${b}"`);
+    expect(rig.viewer.state().tip).toBe(AGENT_SAY.copied(1));
+  });
+
+  test('a page with no ink copies nothing and says so', async () => {
+    setPage(articleHtml());
+    const { rig, cmd, saved } = await open();
+    const clip = fakeClipboard();
+    await cmd.copyForAgent();
+    expect(clip.calls).toEqual({ write: 0, text: 0 });
+    expect(saved).toEqual([]);
+    expect(rig.viewer.state().tip).toBe(AGENT_SAY.noInk);
+  });
+
+  test('a refused picture leaves the text on the clipboard and saves the picture as a file', async () => {
+    setPage(articleHtml());
+    const { rig, cmd, saved } = await open();
+    await writeLoop(rig, el('w-target').getBoundingClientRect());
+    const clip = fakeClipboard({ write: 'refuse' });
+    await cmd.copyForAgent();
+    expect(clip.calls.write).toBe(1);
+    expect(clip.texts).toHaveLength(1);
+    expect(clip.texts[0]!.startsWith(head(1))).toBe(true);
+    expect(saved.map((s) => s.name)).toEqual([expect.stringMatching(/-agent-\d{4}-\d\d-\d\d\.png$/)]);
+    await pngSize(saved[0]!.data);
+    expect(rig.viewer.state().tip).toBe(AGENT_SAY.textOnly(1));
+  });
+
+  test('a browser with no image clipboard gets the text, and the picture as a file', async () => {
+    setPage(articleHtml());
+    const { rig, cmd, saved } = await open();
+    await writeLoop(rig, el('w-target').getBoundingClientRect());
+    const clip = fakeClipboard({ write: 'absent' });
+    await cmd.copyForAgent();
+    expect(clip.texts).toHaveLength(1);
+    expect(saved).toHaveLength(1);
+    expect(rig.viewer.state().tip).toBe(AGENT_SAY.textOnly(1));
+  });
+
+  test('with no clipboard, or one that refuses both, the brief and the picture are saved as files', async () => {
+    setPage(articleHtml());
+    const { rig, cmd, saved } = await open();
+    await writeLoop(rig, el('w-target').getBoundingClientRect());
+    fakeClipboard({ none: true });
+    await cmd.copyForAgent();
+    expect(saved.map((s) => s.name)).toEqual([
+      expect.stringMatching(/-agent\.md$/),
+      expect.stringMatching(/-agent-.*\.png$/),
+    ]);
+    expect((await saved[0]!.data.text()).startsWith(head(1))).toBe(true);
+    expect(rig.viewer.state().tip).toBe(AGENT_SAY.files(1));
+    const clip = fakeClipboard({ write: 'refuse', text: 'refuse' });
+    await cmd.copyForAgent();
+    expect(clip.calls).toEqual({ write: 1, text: 1 });
+    expect(saved).toHaveLength(4);
+    expect(rig.viewer.state().tip).toBe(AGENT_SAY.files(1));
+  });
+
+  test('when nothing can take the brief, it says nothing was copied', async () => {
+    setPage(articleHtml());
+    const { rig, cmd } = await open(async () => {
+      throw new Error('no downloads');
+    });
+    await writeLoop(rig, el('w-target').getBoundingClientRect());
+    fakeClipboard({ none: true });
+    await cmd.copyForAgent();
+    expect(rig.viewer.state().tip).toBe(AGENT_SAY.failed);
   });
 });
