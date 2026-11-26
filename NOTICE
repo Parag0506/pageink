@@ -85,6 +85,36 @@ Ships as: pdf/wasm/jbig2_nowasm_fallback.js. Licence texts:
 pdf/wasm/LICENSE_JBIG2 and pdf/wasm/LICENSE_PDFJS_JBIG2.
 
 ======================================================================
+The local MCP server (packages/mcp)
+======================================================================
+
+pageink-mcp is a node program and is not published yet. It bundles none of
+the packages below: it loads them from node_modules when it runs. They are
+listed here so its licences are known before it is published. The entries
+use a different layout from the bundle entries above, because
+scripts/check-notice.mjs checks only what the builds bundle.
+
+Runtime dependencies:
+
+- @modelcontextprotocol/server 2.4.0, and @modelcontextprotocol/core 2.4.0
+  which it depends on. Licence: Apache-2.0 (the project is moving from MIT
+  to Apache-2.0; parts not yet relicensed stay MIT, as its LICENSE file says).
+  Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC.
+  Used for: the MCP server and its stdio transport.
+- zod 4.6.7. Licence: MIT. Copyright (c) 2025 Colin McDonnell.
+  Used for: checking tool input, and the schema of the ink brief.
+- playwright-core 1.65.1. Licence: Apache-2.0. Copyright (c) Microsoft
+  Corporation, portions Copyright 2017 Google Inc.
+  Used for: starting Chromium and talking to it over the debugging pipe.
+  It downloads no browser; the Chromium build is installed separately.
+
+Development only, for the server's tests:
+
+- @modelcontextprotocol/client 2.4.0. Licence: Apache-2.0, same terms and
+  copyright as the server package. It brings jose, eventsource,
+  eventsource-parser and pkce-challenge (each MIT) into the lockfile.
+
+======================================================================
 Test fixtures
 ======================================================================
 

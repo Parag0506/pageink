@@ -1,0 +1,52 @@
+{
+  "name": "pageink-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local MCP server that lets a coding agent read what a person drew on a web page with PageInk.",
+  "keywords": [
+    "mcp",
+    "handwriting",
+    "ink",
+    "annotation",
+    "agent"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Parag0506/pageink.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://github.com/Parag0506/pageink/tree/main/packages/mcp#readme",
+  "bugs": "https://github.com/Parag0506/pageink/issues",
+  "mcpName": "io.github.parag0506/pageink",
+  "type": "module",
+  "bin": {
+    "pageink-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "schema",
+    "README.md"
+  ],
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "start": "node dist/cli.js",
+    "demo": "node scripts/demo.mjs",
+    "schema": "tsx scripts/schema.ts",
+    "test": "vite build && vitest run",
+    "test:unit": "vitest run --project unit",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "playwright-core": "^1.65.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "pageink-core": "workspace:*"
+  }
+}

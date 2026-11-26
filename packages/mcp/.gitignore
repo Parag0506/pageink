@@ -1,0 +1,2 @@
+# The agent build of the extension, copied in by a build step. It is made from this repo.
+ext/

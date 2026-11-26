@@ -1,0 +1,127 @@
+/**
+ * Input schemas of the tools. The SDK checks every call against them before a handler runs,
+ * and the handlers check the few rules a schema cannot say. Objects are strict: an unknown
+ * field is an error, not something quietly ignored.
+ */
+import { isAbsolute } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import * as z from 'zod';
+
+/** Schemes open_page accepts. Everything else (javascript:, data:, chrome:, about:, ...) is refused. */
+export const SCHEMES = ['http:', 'https:', 'file:'] as const;
+
+/** Longest address open_page accepts. */
+export const MAX_URL = 2048;
+
+/** Longest wait for the person to draw, in seconds. */
+export const MAX_WAIT_S = 120;
+
+/** A mark id from a brief: "m" and a number from 1. */
+export const MARK_ID = /^m[1-9][0-9]{0,3}$/;
+
+export type UrlCheck = { ok: true; url: string } | { ok: false; why: string };
+
+/**
+ * Turn what the agent passed into an address to open, or say why not. A bare host such as
+ * "localhost:5173" gets http://, and an absolute file path becomes a file: address.
+ */
+export function checkUrl(given: string): UrlCheck {
+  const raw = given.trim();
+  if (!raw) return { ok: false, why: 'The address is empty.' };
+  if (raw.length > MAX_URL) return { ok: false, why: `The address is longer than ${MAX_URL} characters.` };
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses.
+  if (/[\u0000-\u001f\u007f]/.test(raw)) return { ok: false, why: 'The address holds control characters.' };
+  let text = raw;
+  if (isAbsolute(raw) && !raw.startsWith('//')) text = pathToFileURL(raw).href;
+  else if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) || /^[\w.-]+:\d+(\/|$)/.test(raw)) text = `http://${raw}`;
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return { ok: false, why: `"${raw.slice(0, 200)}" is not an address.` };
+  }
+  if (!(SCHEMES as readonly string[]).includes(url.protocol)) {
+    return { ok: false, why: `Only http:, https: and file: addresses can be opened, not ${url.protocol}` };
+  }
+  if (url.protocol !== 'file:' && !url.hostname) return { ok: false, why: 'The address has no host.' };
+  if (url.username || url.password) {
+    return { ok: false, why: 'Addresses with a user name or password in them are not opened.' };
+  }
+  return { ok: true, url: url.href };
+}
+
+const markId = z
+  .string()
+  .regex(MARK_ID, 'A mark id is "m" and a number, such as "m1", as the last brief gave it.')
+  .describe('A mark id from the last brief, such as "m1".');
+
+export const openPageInput = z.strictObject({
+  url: z
+    .string()
+    .min(1)
+    .max(MAX_URL)
+    .describe(
+      'The address to open: http://localhost:5173, http://127.0.0.1:8080/page.html, a file: address, ' +
+        'or any http or https address the person asked for.',
+    ),
+});
+
+export const reloadPageInput = z.strictObject({});
+
+export const getBriefInput = z.strictObject({
+  scope: z
+    .enum(['since', 'selected'])
+    .default('since')
+    .describe(
+      'since: the marks made on this page since the link started (default). ' +
+        'selected: only the marks the person selected with the lasso.',
+    ),
+  images: z
+    .boolean()
+    .default(true)
+    .describe('Send the labelled picture of the page and the ink crops. Default true.'),
+  wait: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_WAIT_S)
+    .default(0)
+    .describe(
+      `Seconds to wait for the person to draw, 0 to ${MAX_WAIT_S}. With a wait, the call returns once ` +
+        'there is at least one mark and the person has stopped drawing for 2 seconds, or when the time is up.',
+    ),
+});
+
+export const getImageInput = z.strictObject({
+  mark: markId.optional().describe('A mark id from the last brief. Without it, the whole visible page.'),
+  kind: z
+    .enum(['view-annotated', 'ink-crop', 'page-crop'])
+    .optional()
+    .describe(
+      'view-annotated: the visible page with numbered marks. page-crop: the page round one mark (the ' +
+        'default with a mark). ink-crop: the ink of one mark alone on white, to read handwriting.',
+    ),
+});
+
+export const resolveInput = z.strictObject({
+  ids: z
+    .array(markId)
+    .min(1)
+    .max(200)
+    .describe('Ids of the marks you handled, from the last brief, such as ["m1", "m2"].'),
+});
+
+export const statusInput = z.strictObject({});
+
+export type OpenPageInput = z.output<typeof openPageInput>;
+export type GetBriefInput = z.output<typeof getBriefInput>;
+export type GetImageInput = z.output<typeof getImageInput>;
+export type ResolveInput = z.output<typeof resolveInput>;
+
+/** Rules for get_ink_image that the schema cannot say. Returns the reason the input is refused, or null. */
+export function checkImageInput(input: GetImageInput): string | null {
+  if (!input.mark && (input.kind === 'ink-crop' || input.kind === 'page-crop')) {
+    return `kind "${input.kind}" needs a mark id.`;
+  }
+  return null;
+}
