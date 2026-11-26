@@ -160,13 +160,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // written in; the limit rose by the same. "Copy for agent" brought the ink brief: targets,
   // selectors, source hints, gestures, the labelled picture and its text. It is brief.js, which the
   // tools ask for the first time "Copy for agent" needs it, and the agent link once the tools are
-  // in. Measured at 61,924 B. The tools grew by 2,330 B to 87,327 B for what has to stay with the
+  // in. Measured at 61,924 B. The tools grew by 2,423 B to 87,420 B for what has to stay with the
   // bar: the menu item, the clipboard write that starts inside the reader's tap (some browsers
   // allow a write only there), the request for the brief, and the agent chip, which only the agent
   // build shows. Their limit rose by the same.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(119_680);
-    expect(Buffer.byteLength(tools)).toBeLessThan(87_430);
+    expect(Buffer.byteLength(tools)).toBeLessThan(87_520);
     expect(Buffer.byteLength(brief)).toBeLessThan(62_030);
   });
 });

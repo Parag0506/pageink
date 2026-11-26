@@ -1016,6 +1016,7 @@ export const attachTools: AttachTools = (v) => {
     uiTheme: v.opts.uiTheme,
     front: v.opts.front,
     ...(v.opts.real ? { real: v.opts.real } : {}),
+    ...(v.opts.agent ? { agent: v.opts.agent } : {}),
   });
 
   win.addEventListener('pointerdown', onTapDown, true);

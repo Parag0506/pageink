@@ -180,6 +180,10 @@ test('the agent build reads, pictures and resolves what the person drew, across 
     await expect
       .poll(() => inLayer(page, (root) => root.querySelector('.pop.note .msg')?.textContent ?? ''))
       .toMatch(/^Agent link on\. Your agent reads ink made on this page since \d\d:\d\d\.$/);
+    // And the agent chip on the bar says it is on and since when.
+    const chip = () =>
+      inLayer(page, (root) => root.querySelector('.iu .ag')?.getAttribute('aria-label') ?? '');
+    await expect.poll(chip).toMatch(/^Agent link on since \d\d:\d\d$/);
 
     // Real pen input: a ring round the button, a cross over the testimonials, and a line far
     // down. Each waits until the one before is a note of its own, apart in time.
@@ -299,6 +303,19 @@ test('the agent build reads, pictures and resolves what the person drew, across 
     await expect
       .poll(() => inLayer(page, (root) => root.querySelector('.pop.note .msg')?.textContent ?? ''))
       .toBe('Agent link off. Your agent cannot read ink on this page.');
+
+    await expect.poll(chip).toBe('Agent link off');
+
+    // The person turns it back on from the chip: it opens the menu, whose item turns the link on.
+    await barClick(page, 'Agent link off');
+    await barClick(page, 'Turn agent link on');
+    await expect.poll(async () => (await call<Status>(page, extId, 'status')).off).toBe(false);
+    await expect.poll(chip).toMatch(/^Agent link on since \d\d:\d\d$/);
+    // And off again, from the chip, which a call cannot undo: only the person turns the link on.
+    await barClick(page, (await chip())!);
+    await barClick(page, 'Turn agent link off');
+    await expect.poll(async () => (await call<Status>(page, extId, 'status')).off).toBe(true);
+    expect(await call(page, extId, 'brief')).toEqual({ off: true });
 
     // Back on, "Start fresh" moves the start of the link, and no older note is in scope.
     await seedStorage(ext, { 'agent:link': { since: s0.since, off: false } });

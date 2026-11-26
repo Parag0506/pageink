@@ -511,6 +511,92 @@ describe('menu', () => {
   });
 });
 
+describe('the agent chip', () => {
+  /** A host with an agent link, as the agent build gives one. The commands change it in place. */
+  function withAgent(since: number) {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const host = fakeHost(mount, { strict: true });
+    const agent = {
+      since,
+      off: false,
+      stop: vi.fn(() => {
+        agent.off = true;
+        host.set({});
+      }),
+      start: vi.fn(() => {
+        agent.off = false;
+        host.set({});
+      }),
+      fresh: vi.fn(() => {
+        agent.since = new Date(2026, 10, 26, 11, 5).getTime();
+        host.set({});
+      }),
+    };
+    host.agent = agent;
+    const ui = createUi(host);
+    cleanup.push(() => {
+      ui.destroy();
+      mount.remove();
+    });
+    const q = <T extends Element = HTMLButtonElement>(sel: string) => mount.querySelector(sel) as T;
+    return { host, agent, q, b: (label: string) => q(`button[aria-label="${label}"]`) };
+  }
+
+  test('a bar with no agent link has no chip and no agent items', () => {
+    const { q, b } = setup();
+    expect(q('.ag')).toBeNull();
+    expect(b('Start fresh')).toBeNull();
+    expect(b('Turn agent link off')).toBeNull();
+    // "Copy for agent" is there in every build.
+    expect(b('Copy for agent')).toBeTruthy();
+  });
+
+  test('says the link is on and since when, turns it off and on, and starts it fresh, by keyboard', async () => {
+    const { agent, q, b } = withAgent(new Date(2026, 10, 26, 9, 7).getTime());
+    const chip = q('.bar > .ag');
+    expect(chip.getAttribute('aria-label')).toBe('Agent link on since 09:07');
+    expect(chip.hasAttribute('data-off')).toBe(false);
+    const menu = q<HTMLElement>('[role=menu]');
+    expect(menu.querySelector('.warn')!.textContent).toBe(
+      'Agent link on since 09:07. Your agent reads only marks made on this page since then.',
+    );
+    // The chip is a stop on the toolbar: arrows reach it, Enter opens the menu on its first item.
+    b('More').focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(chip);
+    await userEvent.keyboard('{Enter}');
+    expect(menu.hidden).toBe(false);
+    expect(document.activeElement).toBe(b('Start fresh'));
+    await userEvent.keyboard('{Enter}');
+    await wait(0);
+    expect(agent.fresh).toHaveBeenCalledOnce();
+    expect(chip.getAttribute('aria-label')).toBe('Agent link on since 11:05');
+    // Turn it off: the chip says so, and the item turns it back on.
+    chip.focus();
+    await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
+    await wait(0);
+    expect(agent.stop).toHaveBeenCalledOnce();
+    expect(chip.getAttribute('aria-label')).toBe('Agent link off');
+    expect(chip.hasAttribute('data-off')).toBe(true);
+    expect(b('Turn agent link on')).toBeTruthy();
+    expect(menu.querySelector('.warn')!.textContent).toBe(
+      'Agent link off. Your agent cannot read ink on this page.',
+    );
+    chip.focus();
+    await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
+    await wait(0);
+    expect(agent.start).toHaveBeenCalledOnce();
+    expect(chip.getAttribute('aria-label')).toBe('Agent link on since 11:05');
+    // Escape closes the menu and puts focus back.
+    chip.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(menu.hidden).toBe(false);
+    await userEvent.keyboard('{Escape}');
+    expect(menu.hidden).toBe(true);
+  });
+});
+
 describe('keyboard', () => {
   test('arrow keys move through the toolbar with one tab stop', () => {
     const { q, b } = setup();

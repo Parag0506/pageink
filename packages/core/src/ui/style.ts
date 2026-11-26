@@ -94,6 +94,8 @@ white-space:normal}
 .iu .menu button{width:100%}
 .iu .menu .warn{padding:6px 10px 4px;font-weight:600}
 .iu .menu .bad{color:var(--bad)}
+.iu .ag .dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#2e7d32}
+.iu .ag[data-off] .dot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mut)}
 .iu .sel{white-space:nowrap;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px)}
 .iu .sel button{padding:0 10px}
 .iu[data-edge=bottom] .pop{bottom:calc(100% + 8px)}

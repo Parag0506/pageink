@@ -827,6 +827,8 @@ export interface UiHost {
   front?: Front;
   /** Test seam, as CaptureHost.real. Without it only events the browser made count. */
   real?(e: Event): boolean;
+  /** ViewerOptions.agent. Set only in the agent build: the bar then shows the agent chip. */
+  agent?: ViewerOptions['agent'];
 }
 
 export interface Ui {

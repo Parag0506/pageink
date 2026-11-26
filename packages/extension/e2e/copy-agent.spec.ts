@@ -118,6 +118,10 @@ test('copy for agent puts the labelled picture and the brief on the clipboard', 
   );
   expect(text?.n ?? 0).toBeGreaterThan(200);
 
+  // A store build has no agent link, so its bar has no agent chip and no agent items.
+  expect(await inLayer(page, (root) => !!root.querySelector('.iu .ag'))).toBe(false);
+  expect(await inLayer(page, (root) => !!root.querySelector('[aria-label="Start fresh"]'))).toBe(false);
+
   // Nothing left the device.
   expect(extensionRequests(context)).toEqual([]);
 });

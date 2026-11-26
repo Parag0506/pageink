@@ -153,6 +153,23 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     return b;
   };
   const clearB = mItem('Clear page', 'trash', () => confirmClear(true), 'bad');
+  // The agent link, in the agent build only: a chip on the bar that says whether it is on and
+  // since when, and opens this menu, whose first items turn it off or on and start it fresh.
+  const ag = host.agent;
+  const agSt = mk('p', 'warn');
+  const agFresh = mItem(
+    'Start fresh',
+    'agent',
+    run(() => ag?.fresh?.()),
+  );
+  const agOn = mItem(
+    'Turn agent link off',
+    'power',
+    run(() => (ag?.off ? ag.start?.() : ag?.stop?.())),
+  );
+  const agB = btn('', '', 'agent', (k) => (menuOpen ? closeMenu(false) : openMenu(k)), 'ag');
+  agB.append(mk('i', 'dot'));
+  agB.setAttribute('aria-haspopup', 'menu');
   const main = [
     mItem(
       'Save as image',
@@ -188,6 +205,11 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   );
   // A host page that owns the on and off choice leaves this entry out.
   if (!host.hideSiteOff) main.push(siteB);
+  if (ag) {
+    main.unshift(agFresh, agOn);
+    menu.append(agSt);
+    bar.insertBefore(agB, moreB);
+  }
   const warn = mk('p', 'warn', 'Remove all ink on this page? This cannot be undone.');
   warn.id = 'iu-warn';
   const yes = mItem(
@@ -314,6 +336,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   const fitRoom = (): void => room.set(edge === 'bottom' && !hidden);
 
   function confirmClear(on: boolean): void {
+    agSt.hidden = on || !ag;
     for (const m of main) m.hidden = on;
     for (const m of ask) m.hidden = !on;
     (on ? no : clearB).focus();
@@ -323,6 +346,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     closeTray(false);
     menuOpen = true;
     menu.hidden = false;
+    agSt.hidden = !ag;
     for (const m of main) m.hidden = false;
     for (const m of ask) m.hidden = true;
     setA(moreB, 'aria-expanded', 'true');
@@ -566,6 +590,21 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     const st = siteB.lastElementChild as HTMLElement;
     if (st.textContent !== site) st.textContent = site;
     sel.hidden = s.selected.length === 0;
+    if (ag) {
+      const t = new Date(ag.since);
+      const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      const on = ag.off ? 'Agent link off' : `Agent link on since ${hm}`;
+      setA(agB, 'aria-label', on);
+      setA(agB, 'title', on);
+      setA(agB, 'data-off', ag.off ? '' : null);
+      agSt.textContent = ag.off
+        ? `${on}. Your agent cannot read ink on this page.`
+        : `${on}. Your agent reads only marks made on this page since then.`;
+      const turn = ag.off ? 'Turn agent link on' : 'Turn agent link off';
+      setA(agOn, 'aria-label', turn);
+      setA(agOn, 'title', turn);
+      (agOn.lastElementChild as HTMLElement).textContent = turn;
+    }
     ban.hidden = !s.placing;
     wn.hidden = !s.warn;
     setA(wn, 'aria-label', s.warn ?? null);

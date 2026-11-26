@@ -48,12 +48,12 @@ export const VIEW_SPLIT_BUDGET = 116_144;
  * wraps into a second column on short screens added 1.9 KB: 80,441 B to 82,370 B. Text marks
  * that leave out a word the stroke only touches at an end, and a shape round the words of one
  * table cell that is anchored to those words, added 2.1 KB: 84,453 B. Asking again for a
- * refused picture of the page: 84,522 B. "Copy for agent" added 2,379 B: 86,901 B. That is the
+ * refused picture of the page: 84,522 B. "Copy for agent" added 2,473 B: 86,995 B. That is the
  * part that stays with the bar: the menu item, the clipboard write that starts inside the reader's
  * tap (some browsers allow a write only there), the request for the brief chunk, and the agent
  * chip, which only the agent build shows. The limit rose by the same.
  */
-export const TOOLS_BUDGET = 87_010;
+export const TOOLS_BUDGET = 87_100;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured
