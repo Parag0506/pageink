@@ -274,17 +274,21 @@ export interface Target {
   why: TargetWhy;
   /**
    * CSS selector that matched exactly this one element when the brief was made. When
-   * `shadow` is set, it is unique inside the innermost shadow root, not the document.
+   * `shadow` is set, it is unique inside the innermost shadow root, not the document. At most
+   * 500 characters: an element with no shorter selector is not given as a target.
    */
   selector: string;
   selector_kind: SelectorKind;
-  /** XPath of the element, in the same root as `selector`. */
-  xpath: string;
+  /**
+   * XPath of the element, in the same root as `selector`. A step names the tag when it is a plain
+   * name of at most 40 characters, else "*". Absent when it would be longer than 500 characters.
+   */
+  xpath?: string;
   /** Lower-case tag name, only a to z, digits and hyphens, at most 40 characters. */
   tag: string;
   /**
-   * The explicit role, or the implied one (button, link, heading). Absent when none. An
-   * explicit role is page content. Summaries use it only when it is a known role word.
+   * The explicit role, or the implied one (button, link, heading), only when it is a known role
+   * word. Absent otherwise: a role the page made up is never given.
    */
   role?: string;
   /** Accessible name, cut to 120 characters. Absent when empty. */
@@ -294,7 +298,10 @@ export interface Target {
   box: BriefBox;
   style: TargetStyle;
   hints: SourceHints;
-  /** Selectors of the shadow hosts on the way down from the document, outermost first. Absent outside shadow roots. */
+  /**
+   * Selectors of the shadow hosts on the way down from the document, outermost first, each at
+   * most 500 characters. Absent outside shadow roots.
+   */
   shadow?: string[];
 }
 
@@ -342,7 +349,10 @@ export interface SourceHints {
   data?: Record<string, string>;
   /** Frameworks the DOM shows traces of, such as data-v-* or ng-version. */
   framework?: Framework[];
-  /** Selectors of the nearest 3 ancestors with a stable id or a landmark role, nearest first. */
+  /**
+   * Selectors of the nearest 3 ancestors with a stable id or a landmark role, nearest first, each
+   * at most 500 characters. An ancestor with no shorter selector is skipped.
+   */
   ancestors?: string[];
   /**
    * Visible text of the nearest heading: the first heading inside the element, else the
@@ -387,8 +397,9 @@ export interface InkIntent {
   labels: string[];
   rule: IntentRule;
   /**
-   * One line for people and models: "ring round button 'Get started' (#cta), with
-   * handwriting m3". It may quote page content, always inside quotes and cut short.
+   * One line for people and models: "ring round button 'Get started', with handwriting m3".
+   * It names elements by known words only, and no selector. It may quote page content, always
+   * inside quotes and cut short.
    */
   summary: string;
 }

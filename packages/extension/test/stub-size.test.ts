@@ -167,11 +167,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // leaves the tray at once: the viewer grew by 109 B to 119,683 B. Taking invisible characters out
   // of page text, naming elements only by known words, a search off screen with no cap on the
   // page's size, the repeating block round an arrow's end and the same:target+time rule grew the
-  // brief by 2,746 B to 64,670 B. Both limits rose by the growth.
+  // brief by 2,746 B to 64,670 B. Both limits rose by the growth. Capping paths and leaving out
+  // made up roles, summaries without selectors, and cutting a long brief in a fixed order that the
+  // text names grew the brief by 1,890 B to 66,560 B. Its limit rose by the same.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(119_789);
     expect(Buffer.byteLength(tools)).toBeLessThan(87_520);
-    expect(Buffer.byteLength(brief)).toBeLessThan(64_776);
+    expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });
 });
 

@@ -23,6 +23,14 @@ export const NAME_ATTRS = [
 const MAX_VALUE = 80;
 /** Longest selector kept from the rules before the path. */
 const MAX_SELECTOR = 240;
+/**
+ * Longest path a brief gives: a path selector, an XPath, a shadow host's selector or an
+ * ancestor's selector. A longer one is left out, so a page cannot fill a brief with its nesting.
+ */
+export const PATH_MAX = 500;
+/** Longest tag name a selector or an XPath step names. A longer one is written as "*". */
+export const TAG_STEP_MAX = 40;
+const TAG_STEP = new RegExp(`^[a-z][a-z0-9-]{0,${TAG_STEP_MAX - 1}}$`);
 /** Classes tried, and the most combined in one selector. */
 const MAX_CLASSES = 6;
 const MAX_COMBINED = 3;
@@ -59,7 +67,7 @@ const quote = (v: string): string =>
 const fitValue = (v: string | null): v is string =>
   !!v && v.trim() === v && v.length > 0 && v.length <= MAX_VALUE && !hasUnsafe(v);
 
-const tagOf = (el: Element): string => (/^[a-z][a-z0-9-]*$/.test(el.localName) ? el.localName : '*');
+const tagOf = (el: Element): string => (TAG_STEP.test(el.localName) ? el.localName : '*');
 
 function* subsets<T>(list: T[], max: number): Generator<T[]> {
   for (let k = 1; k <= Math.min(max, list.length); k++) {
@@ -146,10 +154,28 @@ export function pathSelector(el: Element): string {
   return steps.join(' > ');
 }
 
-/** XPath inside el's own root, as pathOf gives it. */
-export function xpathOf(el: Element): string {
-  return pathOf(el).xpath.split(SHADOW_SEP).pop() ?? '';
+/**
+ * XPath inside el's own root. Each step names the tag when it is a plain short name, else "*"
+ * counted among all elements, so no character of a tag the page chose gets into it. Null when it
+ * is longer than PATH_MAX.
+ */
+export function xpathOf(el: Element): string | null {
+  const steps: string[] = [];
+  for (let e: Element | null = el; e; e = e.parentElement) {
+    const t = TAG_STEP.test(e.localName) ? e.localName : '*';
+    let n = 1;
+    for (let s = e.previousElementSibling; s; s = s.previousElementSibling)
+      if (t === '*' || s.localName === e.localName) n++;
+    steps.push(`/${t}[${n}]`);
+    if (steps.length * 4 > PATH_MAX) return null;
+  }
+  const x = steps.reverse().join('');
+  return x.length <= PATH_MAX ? x : null;
 }
+
+/** True when a path selector names a tag longer than TAG_STEP_MAX. */
+const longTag = (sel: string): boolean =>
+  sel.split(/\s*>\s*/).some((s) => (/^[a-z][a-z0-9-]*/.exec(s)?.[0].length ?? 0) > TAG_STEP_MAX);
 
 /**
  * The best selector for el that matches only el in its root (the document, or the
@@ -162,7 +188,8 @@ export function selectorFor(el: Element): Selected {
     if (matchesOnly(root, c.selector, el)) return c;
   }
   const path = pathSelector(el);
-  if (matchesOnly(root, path, el)) return { selector: path, kind: 'path' };
+  if (path.length <= PATH_MAX && !longTag(path) && matchesOnly(root, path, el))
+    return { selector: path, kind: 'path' };
   // The path rules failed (an odd tag name, a root that is neither). Number every step.
   return { selector: nthPath(el), kind: 'path' };
 }
@@ -177,7 +204,10 @@ function nthPath(el: Element): string {
   return steps.reverse().join(' > ');
 }
 
-/** Selectors of the shadow hosts above el, outermost first. Empty outside shadow roots. */
+/**
+ * Selectors of the shadow hosts above el, outermost first. Empty outside shadow roots. A caller
+ * leaves out the element when an entry is longer than PATH_MAX.
+ */
 export function hostChain(el: Element): string[] {
   const hosts: Element[] = [];
   for (let r = rootOf(el); r.nodeType === 11; r = rootOf((r as ShadowRoot).host))

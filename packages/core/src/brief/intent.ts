@@ -37,8 +37,6 @@ export const INSIDE_SHARE = 0.8;
 export const ARROW_END_PX = 24;
 /** Page text quoted in a summary is cut to this many characters. */
 export const QUOTE_MAX = 40;
-/** A selector in a summary is cut to this many characters. */
-export const SELECTOR_MAX = 60;
 /** A gesture below this confidence is called unsure in the summary. */
 export const UNSURE = 0.5;
 /** Marks of the same gesture on the same element made at most this many ms apart are one request. */
@@ -265,11 +263,14 @@ export function quote(s: string, max = QUOTE_MAX): string {
   return `'${t}'`;
 }
 
-/** "button 'Get started' (#cta)". */
+/**
+ * "button 'Get started'": a known word for the element and its quoted name. Selectors stay in
+ * their own fields, out of the summary.
+ */
 function describeTarget(t: Target): string {
   const what = kindWord(t);
   const words = t.name || t.text;
-  return `${what}${words ? ` ${quote(words)}` : ''} (${quote(t.selector, SELECTOR_MAX).slice(1, -1)})`;
+  return `${what}${words ? ` ${quote(words)}` : ''}`;
 }
 
 /** What a mark points at, for the summary: its first target, else the words under it, else its place. */

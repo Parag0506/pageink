@@ -16,9 +16,10 @@ import { simplify } from '../strokes/simplify';
 import { strokeBBox } from '../strokes/stroke';
 import type { Note, Placed, Point, Rect, Sample, Stroke, StrokeTool, ViewerInternals } from '../types';
 import { classifyNote } from './classify';
-import { cleanText, kindWord } from './hints';
+import { cleanText, KNOWN_ROLES, kindWord } from './hints';
 import { cropImage, rememberParts, viewImage } from './image';
 import { groupIntents } from './intent';
+import { PATH_MAX } from './selector';
 import { briefBox, findTargets, MAX_ARROW_TARGETS, MAX_TARGETS, nearbyBoxes, viewOf } from './targets';
 import {
   BRIEF_FORMAT,
@@ -88,11 +89,11 @@ const WORD: Record<string, string> = {
   sketch: 'near',
 };
 
-/** One line about a target for a summary. Page text in quotes, cut short. */
+/** One line about a target for a summary: a known word and its name in quotes, cut short. */
 function targetWords(t: Target | undefined): string {
   if (!t) return 'empty space';
   const label = cleanText(t.name ?? t.text ?? '', 40).replace(/"/g, "'");
-  return `${kindWord(t)}${label ? ` "${label}"` : ''} (${cleanText(t.selector, 80)})`;
+  return `${kindWord(t)}${label ? ` "${label}"` : ''}`;
 }
 
 /** The summary of one mark on its own. */
@@ -541,14 +542,21 @@ function keys(o: object, must: string[], may: string[], at: string, out: string[
 function targetProblems(t: Target, at: string, out: string[]): void {
   keys(
     t,
-    ['why', 'selector', 'selector_kind', 'xpath', 'tag', 'box', 'style', 'hints'],
-    ['role', 'name', 'text', 'shadow'],
+    ['why', 'selector', 'selector_kind', 'tag', 'box', 'style', 'hints'],
+    ['xpath', 'role', 'name', 'text', 'shadow'],
     at,
     out,
   );
   if (!WHY.includes(t.why)) out.push(`${at}.why is unknown`);
   if (!SEL_KIND.includes(t.selector_kind)) out.push(`${at}.selector_kind is unknown`);
   if (!isStr(t.selector) || !t.selector) out.push(`${at}.selector is empty`);
+  const long = (s: unknown) => !isStr(s) || s.length > PATH_MAX;
+  if (long(t.selector)) out.push(`${at}.selector is too long`);
+  if (t.xpath !== undefined && long(t.xpath)) out.push(`${at}.xpath is too long`);
+  if (t.shadow?.some(long)) out.push(`${at}.shadow has a selector that is too long`);
+  if (t.hints?.ancestors?.some(long)) out.push(`${at}.hints.ancestors has a selector that is too long`);
+  if (!/^[a-z0-9-]{1,40}$/.test(t.tag)) out.push(`${at}.tag is not a plain tag name`);
+  if (t.role !== undefined && !KNOWN_ROLES.has(t.role)) out.push(`${at}.role is not a known role`);
   if (!isBox(t.box)) out.push(`${at}.box is not a box`);
   if (t.name !== undefined && (!isStr(t.name) || t.name.length > 120)) out.push(`${at}.name is too long`);
   if (t.text !== undefined && (!isStr(t.text) || t.text.length > 200)) out.push(`${at}.text is too long`);

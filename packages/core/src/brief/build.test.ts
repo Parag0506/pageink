@@ -44,8 +44,8 @@ test('lone intents hold each mark once, with a summary that quotes the page only
     ['i1', 'm1', ['m1'], 'alone'],
     ['i2', 'm2', ['m2'], 'alone'],
   ]);
-  expect(it[0]!.summary).toBe(`ring round button "Get started" (#cta)`);
-  expect(it[1]!.summary).toBe(`ring round button "Say 'hi'" (#cta)`);
+  expect(it[0]!.summary).toBe(`ring round button "Get started"`);
+  expect(it[1]!.summary).toBe(`ring round button "Say 'hi'"`);
   const arrow = sampleMark(
     3,
     {
@@ -56,7 +56,7 @@ test('lone intents hold each mark once, with a summary that quotes the page only
     },
     { kind: 'arrow', from: { at: { x: 0, y: 0 }, target: 0 }, to: { at: { x: 5, y: 5 }, target: 1 } },
   );
-  expect(markSummary(arrow)).toBe('arrow from button "Get started" (#cta) to link "Docs" (#cta)');
+  expect(markSummary(arrow)).toBe('arrow from button "Get started" to link "Docs"');
 });
 
 test('briefProblems passes a good brief and names what is wrong with a bad one', () => {

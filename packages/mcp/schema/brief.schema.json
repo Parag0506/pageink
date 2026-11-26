@@ -341,21 +341,24 @@
                   ]
                 },
                 "selector": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 500
                 },
                 "selector_kind": {
                   "type": "string",
                   "enum": ["testid", "data", "id", "aria", "class", "path"]
                 },
                 "xpath": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 500
                 },
                 "tag": {
                   "type": "string",
                   "pattern": "^[a-z0-9-]{1,40}$"
                 },
                 "role": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "A known role word only."
                 },
                 "name": {
                   "type": "string",
@@ -501,7 +504,8 @@
                       "maxItems": 3,
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 500
                       }
                     },
                     "heading": {
@@ -513,11 +517,12 @@
                 "shadow": {
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               },
-              "required": ["why", "selector", "selector_kind", "xpath", "tag", "box", "style", "hints"]
+              "required": ["why", "selector", "selector_kind", "tag", "box", "style", "hints"]
             }
           },
           "crop": {

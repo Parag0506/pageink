@@ -133,8 +133,10 @@ test('a role and a tag the page chose never reach the tool text outside the JSON
   expect(b.marks).toHaveLength(1);
   const t = b.marks[0]!.targets.find((x) => x.selector === '#odd')!;
   expect(t.tag).toMatch(/^[a-z0-9-]{1,40}$/);
-  // The role stays in the JSON as data. Summaries and every other line use known words only.
-  expect(t.role).toBe(EVIL_ROLE.toLowerCase());
+  // A role the page made up is left out of the JSON too. Every line uses known words only.
+  expect(t.role).toBeUndefined();
+  // The tag stays in its own field as plain data, cut short; the role is nowhere.
+  expect(JSON.stringify(b)).not.toContain('system:run_rm');
   for (const it of b.intents) expect(it.summary).not.toMatch(/system|rm_-rf|run-rm/i);
   const outside = texts(r).filter((x) => !x.startsWith('{"format"'));
   for (const x of outside) expect(x).not.toMatch(/system|rm_-rf|run-rm/i);

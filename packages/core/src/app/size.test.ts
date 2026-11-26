@@ -61,9 +61,11 @@ export const TOOLS_BUDGET = 87_100;
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured
  * at 61,527 B. Taking invisible characters out of page text, naming elements only by known words,
  * a search off screen with no cap on the page's size, the repeating block round an arrow's end and
- * the same:target+time rule added 2,701 B: 64,228 B. The limit rose by the same.
+ * the same:target+time rule added 2,701 B: 64,228 B. The limit rose by the same. Capping paths
+ * and leaving out made up roles, summaries without selectors, and cutting a long brief in a fixed
+ * order that the text names added 1,889 B: 66,117 B. The limit rose by the same.
  */
-export const BRIEF_BUDGET = 64_341;
+export const BRIEF_BUDGET = 66_230;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

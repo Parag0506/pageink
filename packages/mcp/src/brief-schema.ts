@@ -5,12 +5,15 @@
  * from this file by `corepack pnpm --filter pageink-mcp schema`, and a test fails when the
  * file on disk is out of date.
  */
-import { BRIEF_FORMAT, BRIEF_INSTRUCTIONS, GESTURE_KINDS } from 'pageink-core/brief';
+import { BRIEF_FORMAT, BRIEF_INSTRUCTIONS, GESTURE_KINDS, KNOWN_ROLES } from 'pageink-core/brief';
 import * as z from 'zod';
 
 const num = z.number();
 const str = z.string();
 const count = z.number().int().min(0);
+
+/** A selector, XPath or host selector: at most 500 characters, as the contract caps them. */
+const pathStr = z.string().max(500);
 
 const rect = z.object({ x: num, y: num, w: num, h: num });
 const point = z.object({ x: num, y: num });
@@ -62,7 +65,7 @@ const hints = z.object({
   classes: z.array(str).max(8).optional(),
   data: z.record(z.string(), z.string()).optional(),
   framework: z.array(z.enum(['react', 'vue', 'svelte', 'angular', 'astro', 'next', 'nuxt'])).optional(),
-  ancestors: z.array(str).max(3).optional(),
+  ancestors: z.array(pathStr).max(3).optional(),
   heading: z.string().max(120).optional(),
 });
 
@@ -79,17 +82,21 @@ const target = z.object({
     'after',
     'near',
   ]),
-  selector: str,
+  selector: pathStr,
   selector_kind: z.enum(['testid', 'data', 'id', 'aria', 'class', 'path']),
-  xpath: str,
+  xpath: pathStr.optional(),
   tag: z.string().regex(/^[a-z0-9-]{1,40}$/),
-  role: str.optional(),
+  role: z
+    .string()
+    .refine((r) => KNOWN_ROLES.has(r), 'A role must be a known role word.')
+    .meta({ description: 'A known role word only.' })
+    .optional(),
   name: z.string().max(120).optional(),
   text: z.string().max(200).optional(),
   box,
   style,
   hints,
-  shadow: z.array(str).optional(),
+  shadow: z.array(pathStr).optional(),
 });
 
 const mark = z.object({

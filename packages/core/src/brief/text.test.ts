@@ -98,8 +98,25 @@ test('a brief far too big keeps whole marks that fit and says how many it left o
   const { head, json } = split(t);
   expect(json.marks.length).toBeGreaterThan(5);
   expect(json.marks.length).toBeLessThan(200);
-  expect(head).toContain(`${200 - json.marks.length} more marks are in the brief but left out of this text.`);
+  expect(head).toContain('The brief was too long, so it was cut. Left out: the ink paths, ');
+  expect(head).toContain(`and ${200 - json.marks.length} marks at the end, with their requests.`);
   expect(json.intents.every((it) => json.marks.some((m) => m.id === it.main))).toBe(true);
+});
+
+test('a brief cut only a little says what it left out', () => {
+  const long: [number, number][] = Array.from({ length: 32 }, (_, i) => [i * 1000, i * 1000]);
+  const marks = Array.from({ length: 6 }, (_, i) =>
+    sampleMark(i + 1, { path: Array.from({ length: 12 }, () => long) }),
+  );
+  const t = briefText(sampleBrief(marks));
+  const { head, json } = split(t);
+  expect(t.length).toBeLessThanOrEqual(TEXT_MAX);
+  expect(json.marks).toHaveLength(6);
+  expect(head).toContain('The brief was too long, so it was cut. Left out: the ink paths.');
+});
+
+test('a brief that fits says nothing about a cut', () => {
+  expect(briefText(sampleBrief([sampleMark(1)]))).not.toContain('was cut');
 });
 
 test('an empty brief says so', () => {

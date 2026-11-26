@@ -13,8 +13,8 @@ import { elementAt } from '../anchor/describe';
 import { flatParent, shadowOf } from '../anchor/text';
 import { LAYER_TAG } from '../brand';
 import type { AnchorContext, Point, Rect, Sample } from '../types';
-import { cleanText, humanClasses, nameOf, roleOf, sourceHints, visibleText } from './hints';
-import { hostChain, selectorFor, xpathOf } from './selector';
+import { cleanText, humanClasses, KNOWN_ROLES, nameOf, roleOf, sourceHints, visibleText } from './hints';
+import { hostChain, PATH_MAX, selectorFor, xpathOf } from './selector';
 import type {
   BriefBox,
   FindTargets,
@@ -655,26 +655,40 @@ export function tagOf(el: Element): string {
   );
 }
 
-/** Everything a brief says about one element. */
-export function describeTarget(el: Element, why: TargetWhy, v: View = viewOf(el.ownerDocument)): Target {
+/**
+ * Everything a brief says about one element. Null when its selector or a shadow host's
+ * selector is longer than PATH_MAX: an element no short selector reaches is left out.
+ */
+export function describeTarget(
+  el: Element,
+  why: TargetWhy,
+  v: View = viewOf(el.ownerDocument),
+): Target | null {
   const sel = selectorFor(el);
+  if (sel.selector.length > PATH_MAX) return null;
+  const shadow = hostChain(el);
+  if (shadow.some((s) => s.length > PATH_MAX)) return null;
   const role = roleOf(el);
   const t: Target = {
     why,
     selector: sel.selector,
     selector_kind: sel.kind,
-    xpath: xpathOf(el),
     tag: tagOf(el),
     box: briefBox(pageRect(el, v), v),
     style: styleOf(el),
-    hints: sourceHints(el, (e) => selectorFor(e).selector),
+    hints: sourceHints(el, (e) => {
+      const s = selectorFor(e).selector;
+      return s.length <= PATH_MAX ? s : '';
+    }),
   };
-  if (role) t.role = role;
+  const xpath = xpathOf(el);
+  if (xpath) t.xpath = xpath;
+  // A role the page wrote itself is kept only when it is a known role word.
+  if (role && KNOWN_ROLES.has(role)) t.role = role;
   const name = cleanText(nameOf(el, role), 120);
   if (name) t.name = name;
   const text = cleanText(visibleText(el), 200);
   if (text) t.text = text;
-  const shadow = hostChain(el);
   if (shadow.length) t.shadow = shadow;
   return t;
 }
@@ -730,7 +744,9 @@ export function pickTargets(ctx: AnchorContext, input: TargetInput): { el: Eleme
 /** FindTargets: page elements one mark points at, best first, at most 3 (4 for an arrow). */
 export const findTargets: FindTargets = (ctx, input) => {
   const v = viewOf(ctx.doc);
-  return pickTargets(ctx, input).map((p) => describeTarget(p.el, p.why, v));
+  return pickTargets(ctx, input)
+    .map((p) => describeTarget(p.el, p.why, v))
+    .filter((t): t is Target => t !== null);
 };
 
 /**
