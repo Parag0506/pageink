@@ -33,6 +33,7 @@ import {
   type InkBrief,
   type InkMark,
   toAgentPicture,
+  viewOf,
 } from 'pageink-core/brief';
 import { stripCredentials } from 'pageink-core/hash';
 import { showsInk } from 'pageink-core/store';
@@ -58,19 +59,11 @@ export interface LinkState {
 }
 
 /**
- * What the agent build puts on ViewerOptions.agent, for the bar's agent chip. `since` is the
- * field core knows. The rest is for the chip: whether the link is off, and the person's commands.
+ * What the agent build puts on ViewerOptions.agent, for the bar's agent chip: when the link
+ * began, whether it is off, and the person's commands. Every field is set, and the object
+ * stays on the options while the link is off.
  */
-export interface AgentLinkOptions {
-  since: number;
-  off: boolean;
-  /** Turn the link off. Every call then answers `{ off: true }`. */
-  stop(): void;
-  /** Turn the link back on. */
-  start(): void;
-  /** Start fresh: the link begins now. */
-  fresh(): void;
-}
+export type AgentLinkOptions = Required<NonNullable<ViewerOptions['agent']>>;
 
 const SCOPES: BriefScopeKind[] = ['since', 'selected', 'all'];
 const KINDS: BriefImageKind[] = ['view-annotated', 'ink-crop', 'page-crop'];
@@ -297,14 +290,14 @@ export function createAgent(api: Api, win: Window = window): Agent {
     return Promise.all(pics.map(toAgentPicture));
   };
 
-  /** True when the window scrolled or changed size since the brief was made. */
+  /** True when the window scrolled or changed size since the brief was made. Measured as the build measures. */
   const moved = (b: InkBrief): boolean => {
-    const w = viewWin();
+    const v = viewOf(viewWin().document);
     return (
-      Math.round(w.scrollX) !== b.page.scroll.x ||
-      Math.round(w.scrollY) !== b.page.scroll.y ||
-      Math.round(w.innerWidth) !== b.page.viewport.w ||
-      Math.round(w.innerHeight) !== b.page.viewport.h
+      Math.round(v.sx) !== b.page.scroll.x ||
+      Math.round(v.sy) !== b.page.scroll.y ||
+      Math.round(v.vw) !== b.page.viewport.w ||
+      Math.round(v.vh) !== b.page.viewport.h
     );
   };
   const viewWin = (): Window => live?.vi?.doc.defaultView ?? win;
@@ -312,12 +305,10 @@ export function createAgent(api: Api, win: Window = window): Agent {
   /** Scroll so the mark's box is in view, centred where it fits. */
   function scrollTo(m: InkMark): void {
     const w = viewWin();
+    const v = viewOf(w.document);
     const b = m.box.page;
-    const left =
-      b.w > w.innerWidth || (b.x >= w.scrollX && b.x + b.w <= w.scrollX + w.innerWidth)
-        ? w.scrollX
-        : b.x + b.w / 2 - w.innerWidth / 2;
-    const top = b.y + b.h / 2 - w.innerHeight / 2;
+    const left = b.w > v.vw || (b.x >= v.sx && b.x + b.w <= v.sx + v.vw) ? v.sx : b.x + b.w / 2 - v.vw / 2;
+    const top = b.y + b.h / 2 - v.vh / 2;
     w.scrollTo({ left: Math.max(0, left), top: Math.max(0, top), behavior: 'instant' });
   }
 
