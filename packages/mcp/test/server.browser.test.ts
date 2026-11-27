@@ -146,7 +146,7 @@ test('a SIGTERM closes the browser and removes the profile', async () => {
   }
 });
 
-test('a profile a crash left behind is removed when the next server starts its browser', async () => {
+test('a profile a crash left behind is removed when the next server starts', async () => {
   const first = await start();
   const root = first.profileRoot;
   try {
@@ -166,6 +166,9 @@ test('a profile a crash left behind is removed when the next server starts its b
     expect(readdirSync(join(root, 'pageink-mcp'))).toContain(left[0]);
     const second = await start({ profileRoot: root });
     try {
+      // Removed as the server starts, before any browser.
+      await second.client.listTools();
+      expect(readdirSync(join(root, 'pageink-mcp'))).not.toContain(left[0]);
       await second.call('open_page', { url: site.url });
       const now = readdirSync(join(root, 'pageink-mcp')).filter((d) => d.startsWith('profile-'));
       expect(now).toHaveLength(1);

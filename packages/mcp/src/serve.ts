@@ -16,6 +16,7 @@ export async function serve(
   logLine: (line: string) => void,
   policy: Policy = LOCAL_ONLY,
 ): Promise<void> {
+  for (const d of link.sweepOld()) logLine(`removed a profile a crash left behind: ${d}`);
   const server = createServer(new Session(link, { policy }));
   const transport = new StdioServerTransport();
 

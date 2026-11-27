@@ -42,10 +42,14 @@ describe('checkUrl', () => {
     'view-source:http://localhost/',
     'ftp://example.org/',
     'blob:http://localhost/abc',
+    'javascript:1',
+    'JavaScript:80/x',
+    'data:443',
+    'vbscript:1',
   ])('refuses the scheme of %s', (given) => {
     const r = checkUrl(given);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.why).toMatch(/Only http:, https: and file:|not on this computer/);
+    if (!r.ok) expect(r.why).toMatch(/^Only http:, https: and file: addresses can be opened, not /);
   });
 
   test('refuses empty, overlong, control characters and credentials', () => {

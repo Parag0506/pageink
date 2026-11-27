@@ -2,7 +2,7 @@
 // by default, other hosts only with --allow-remote, local files only inside allowed folders.
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { checkUrl } from '../src/inputs';
@@ -79,6 +79,7 @@ describe('local files', () => {
   test('a folder must exist, and may be neither the root of a disk nor the home folder', () => {
     expect(() => allowedFolder('/')).toThrow(/root of a disk/);
     expect(() => allowedFolder(homedir())).toThrow(/home folder/);
+    expect(() => allowedFolder(dirname(realpathSync(homedir())))).toThrow(/holds the home folder/);
     expect(() => allowedFolder(join(base, 'missing'))).toThrow(/does not exist/);
     expect(() => allowedFolder(outFile)).toThrow(/not a folder/);
     expect(allowedFolder(join(allowed, 'up'))).toBe(base);

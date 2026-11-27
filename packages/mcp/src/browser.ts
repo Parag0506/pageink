@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { type BrowserContext, type CDPSession, chromium, type Page } from 'playwright-core';
 import { type AgentMethod, type Clip, type InkLink, LinkError, type PageInfo, within } from './link';
 import { pngSize } from './png';
-import { dropProfile, makeProfile } from './profile';
+import { dropProfile, makeProfile, SUBFOLDER, sweepStale } from './profile';
 
 /** The command that installs the Chromium this package's Playwright version expects, from the repo. */
 export const INSTALL_CHROMIUM = 'corepack pnpm exec playwright install chromium';
@@ -112,6 +112,8 @@ export class ChromiumLink implements InkLink {
   private starting: Promise<void> | null = null;
   private gone: 'window' | 'tab' | null = null;
   private worlds = 0;
+  /** Navigations of the tab's top frame seen so far, new documents and same document moves. */
+  private navCount = 0;
   /** The extension's id, from its service worker. Empty until known: then any extension world counts. */
   private extId = '';
 
@@ -125,6 +127,18 @@ export class ChromiumLink implements InkLink {
   /** Flags added to the launch. None here. A test kit may add its own in a subclass. */
   protected extraFlags(): string[] {
     return [];
+  }
+
+  /**
+   * Remove profiles of this tool that a crash on this computer left behind in the profile root.
+   * The server does this when it starts, and again before it makes a profile.
+   */
+  sweepOld(): string[] {
+    try {
+      return sweepStale(join(this.opts.profileRoot, SUBFOLDER));
+    } catch {
+      return [];
+    }
   }
 
   /** Remove the profile now, without waiting for the browser. For a process that is about to exit. */
@@ -166,6 +180,10 @@ export class ChromiumLink implements InkLink {
 
   running(): boolean {
     return this.ctx !== null;
+  }
+
+  navigations(): number {
+    return this.navCount;
   }
 
   world(): string {
@@ -425,6 +443,15 @@ export class ChromiumLink implements InkLink {
     });
     const tree = await cdp.send('Page.getFrameTree');
     this.frameId = tree.frameTree.frame.id;
+    // Counted on the same session the pictures and calls go through, so an event of a navigation
+    // that committed before a capture's answer is always counted before that answer arrives.
+    cdp.on('Page.frameNavigated', (e: { frame: { id: string; parentId?: string } }) => {
+      if (!e.frame.parentId) this.navCount++;
+    });
+    cdp.on('Page.navigatedWithinDocument', (e: { frameId: string }) => {
+      if (e.frameId === this.frameId) this.navCount++;
+    });
+    await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
   }
 }

@@ -42,6 +42,12 @@ export interface InkLink {
   shot(clip?: Clip): Promise<string>;
   /** The PNG scaled down so its long side is at most `max` pixels. Returned unchanged when it fits. */
   fit(png: string, max: number): Promise<string>;
+  /**
+   * How many times the tab's top frame has navigated (a new document, or a move within the same
+   * document). A tool that reads page content compares it before and after, and returns nothing
+   * when it changed in between.
+   */
+  navigations(): number;
   /** Changes whenever the tab's extension world is replaced, as on a reload or a navigation. */
   world(): string;
   /** True while a browser is running. */

@@ -49,6 +49,10 @@ class FakeLink implements InkLink {
   world() {
     return this.worldKey;
   }
+  navs = 0;
+  navigations() {
+    return this.navs;
+  }
   running() {
     return this.page !== null;
   }
@@ -557,6 +561,34 @@ describe('a page that left this computer', () => {
     const r = await new Session(link).openPage({ url: 'http://localhost:5173' });
     expect(r.isError).toBe(true);
     expect(texts(r).join('\n')).not.toMatch(/metadata|169\.254/);
+  });
+});
+
+describe('a page that moves during a call', () => {
+  test('a navigation between the checks and the last capture returns nothing from the page', async () => {
+    const { link, s } = await opened();
+    const brief = sampleBrief();
+    link.handlers.brief = () => {
+      link.navs++;
+      return { brief, pictures: pictures(brief) };
+    };
+    link.handlers.images = () => {
+      link.navs++;
+      return pictures(brief);
+    };
+    link.handlers.status = () => {
+      link.navs++;
+      return status(1);
+    };
+    for (const r of [
+      await s.getBrief({ scope: 'since', images: true, wait: 0, quiet: 5 }),
+      await s.getImage({}),
+      await s.status(),
+    ]) {
+      expect(r.isError).toBe(true);
+      expect(images(r)).toHaveLength(0);
+      expect(texts(r)[0]).toMatch(/moved to another address while this call read it/);
+    }
   });
 });
 

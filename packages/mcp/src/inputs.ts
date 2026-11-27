@@ -30,6 +30,26 @@ export const MAX_QUIET_S = NEAR_MS / 1000;
 /** A mark id from a brief: "m" and a number from 1. */
 export const MARK_ID = /^m[1-9][0-9]{0,3}$/;
 
+/** Schemes that are never opened, refused by name before anything else is read from the text. */
+const NEVER_SCHEMES = new Set([
+  'javascript',
+  'vbscript',
+  'data',
+  'blob',
+  'about',
+  'chrome',
+  'chrome-extension',
+  'chrome-untrusted',
+  'devtools',
+  'view-source',
+  'filesystem',
+  'ftp',
+  'ws',
+  'wss',
+  'mailto',
+  'intent',
+]);
+
 export type UrlCheck = { ok: true; url: string } | { ok: false; why: string };
 
 /**
@@ -45,6 +65,12 @@ export function checkUrl(given: string, policy: Policy = LOCAL_ONLY): UrlCheck {
   if (/[\u0000-\u001f\u007f]/.test(raw)) return { ok: false, why: 'The address holds control characters.' };
   if (/^([/\\~]|[a-z]:[/\\])/i.test(raw)) {
     return { ok: false, why: `A file path is not an address. ${FILES_REFUSED}` };
+  }
+  // A scheme that can never be opened is named as such, even when it looks like host:port
+  // ("javascript:1").
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(raw)?.[1]?.toLowerCase();
+  if (scheme && NEVER_SCHEMES.has(scheme)) {
+    return { ok: false, why: `Only http:, https: and file: addresses can be opened, not ${scheme}:` };
   }
   let text = raw;
   if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) || /^[\w.-]+:\d+(\/|$)/.test(raw)) text = `http://${raw}`;

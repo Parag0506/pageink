@@ -19,11 +19,12 @@ but they have not been tried.
 - By default it opens only pages on this computer (`localhost`, `*.localhost`, `127.0.0.0/8`,
   `[::1]`) and no local files. `--allow-remote` and `--allow-files <folder>` allow more (see
   Options). Every tool checks the address the tab shows before it returns anything from the page,
-  so a page that goes elsewhere by itself gives the agent nothing.
+  and returns nothing if the page moved while the tool read it. A picture shows whatever the page
+  shows, including frames and images it embeds from other hosts.
 - On the first `open_page` call it starts one Chromium window with the agent build of the
   PageInk extension, in a fresh profile in a `pageink-mcp` folder in your own cache folder,
   readable only by you. It never uses your everyday browser or its profile. The profile is deleted
-  when the server stops, and a profile a crash left behind is deleted on the next start.
+  when the server stops, and a profile a crash left behind is deleted when the server next starts.
 - The browser keeps its sandbox on. The server leaves out the default automation flags that make
   a browser less safe. On Linux, if the sandbox cannot start, it says so and does not start the
   browser without it.
@@ -36,7 +37,7 @@ but they have not been tried.
 
 | Tool            | What it does                                                                                                                                                                                                                                                                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open_page`     | Opens an address in the window: `http://localhost:5173`, `127.0.0.1`, `file:` or any http or https address you ask for.                                                                                                                                                                                                                                 |
+| `open_page`     | Opens a page on this computer in the window, such as `http://localhost:5173` or `http://127.0.0.1:8080`. Other hosts and `file:` addresses only when you allowed them.                                                                                                                                                                                  |
 | `reload_page`   | Loads the page again, for example after the agent changed its source.                                                                                                                                                                                                                                                                                   |
 | `get_ink_brief` | The marks made or changed since the link started (or only the ones you selected), as JSON, with the labelled picture, a picture of the page round each mark out of view, and the handwriting crops. `wait` gives you up to 120 seconds to draw: it returns once the pen is up and the ink has not changed for `quiet` seconds (5 by default, up to 30). |
 | `get_ink_image` | One picture: the whole visible page, the page round one mark, or one mark's ink alone.                                                                                                                                                                                                                                                                  |
@@ -95,11 +96,12 @@ Not tried with pageink-mcp. In `~/.codex/config.toml`:
 [mcp_servers.pageink]
 command = "node"
 args = ["/path/to/pageink/packages/mcp/dist/cli.js"]
-tool_timeout_sec = 150
+tool_timeout_sec = 200
 ```
 
 Codex stops a tool call after 60 seconds by default. `get_ink_brief` can wait up to 120 seconds
-for you to finish drawing, so the snippet raises the limit to 150 seconds for this server.
+for you to finish drawing, and then makes the brief and its pictures, so the snippet raises the limit
+to 200 seconds for this server.
 
 ### Other clients
 
@@ -136,8 +138,9 @@ It cannot read:
 - anything in your everyday browser: the window has its own empty profile;
 - your marks, or any picture of the page, while the link is off. The page address and title still
   come back when the agent opens or reloads a page, and the address when it asks for the status;
-- local files unless you allowed their folder, and pages on other computers unless you allowed
-  them.
+- local files unless you allowed a folder (then a page in that folder can still show other local
+  files in its pictures, so allow only folders whose pages you trust), and pages on other computers
+  unless you allowed them.
 
 It never navigates by itself: it opens only the addresses the agent asks for. Everything it reads
 goes to your agent over the local pipe. Your agent may send it to its AI provider, as it does

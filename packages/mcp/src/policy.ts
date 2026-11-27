@@ -84,8 +84,8 @@ export function pageAllowed(href: string, policy: Policy): Allowed {
 
 /**
  * A folder the person allows local files from, as its real path. Throws when it is not a
- * folder, or when it is the root of a disk or the home folder itself: those would allow almost
- * every file the person has.
+ * folder, or when it is the root of a disk, the home folder itself or a folder that holds it
+ * (such as /Users): those would allow almost every file the person has.
  */
 export function allowedFolder(given: string): string {
   let real: string;
@@ -103,5 +103,8 @@ export function allowedFolder(given: string): string {
     // No home folder to compare with.
   }
   if (home && real === home) throw new Error('--allow-files: the home folder itself cannot be allowed.');
+  if (home && inside(home, real)) {
+    throw new Error('--allow-files: a folder that holds the home folder cannot be allowed.');
+  }
   return real;
 }
