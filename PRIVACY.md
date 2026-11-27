@@ -45,7 +45,7 @@ The facts below can each be checked in the source.
 | The app's one network type refuses every host not on the pinned list, also on redirects                                                                   | `PinnedNet` in `apple/Shared/CloudNet.swift`; `apple/Tests/NetworkRuleTests.swift`                                              |
 | A test scans the app's Swift sources and fails on any other network call                                                                                  | `testNoOtherNetworkCodeInTheSources` in `apple/Tests/NetworkRuleTests.swift`                                                    |
 | The app leaves App Transport Security strict: https only                                                                                                  | `apple/Config/*.plist`; `testTransportSecurityIsLeftStrict`                                                                     |
-| No store build carries the agent link or its chip; the agent build has the store build's permissions and the same no-network test                         | `packages/extension/test/agent-absent.test.ts`; `test/no-network.test.ts`                                                       |
+| No store build has the agent link or ever shows its chip; the agent build has the store build's permissions and the same no-network test                  | `packages/extension/test/agent-absent.test.ts`; `test/no-network.test.ts`                                                       |
 
 ## When you connect a cloud
 
@@ -171,8 +171,8 @@ Syncing with the place you chose sends your notes there. Exporting an image, Mar
 archive writes a file where you choose. "Copy for chat" puts the text of the part of the page in
 view (its title, address, visible text and the words you marked) and a picture of the visible page
 with your ink on your clipboard; a browser that takes only text gets the text. "Copy for agent"
-puts a picture of the screen and a description of your marks on your clipboard, or saves them as
-files when the browser has no clipboard for them. Opening a link from a note opens it in
+puts a picture of the visible page and a description of your marks on your clipboard, or saves
+them as files when the browser has no clipboard for them. Opening a link from a note opens it in
 your browser like any other link. "Rate PageInk" opens the store's page in a new tab the same way;
 to ask only once, the extension keeps when it first saw ink and your answer in its own storage on
 this device, and sends them nowhere.
@@ -186,12 +186,14 @@ own. Your everyday browser and its notes are not in that window.
 Your agent can read, only when it asks: the marks you made or changed on the page open in that
 window since the agent link started (or the marks you selected), the words under them, the page
 elements they point at, the page address and title, and pictures of the visible page, of the page
-round each mark out of view, and of your ink. It cannot read other tabs, other pages, or notes not
-made or changed since the link started. While the link is off it reads no marks and no pictures;
-it still gets the page address and title when it opens or reloads a page. By default pageink-mcp
-opens only pages on this computer and no local files, unless you allow more in its settings
-(`--allow-remote`, `--allow-files`). The agent chip on the bar says that the link is on and since
-when, and turns it off.
+round each mark out of view, and of your ink. A picture shows whatever the page shows, including
+what it embeds from other places. It cannot read other tabs, other pages, or notes not made or
+changed since the link started. While the link is off it reads no marks and no pictures; it still
+gets the page address and title when it opens or reloads a page. By default pageink-mcp opens only
+pages on this computer and no local files, unless you allow more in its settings (`--allow-remote`,
+`--allow-files`). A page in an allowed folder can show other local files, such as in a frame or an
+image, and they then appear in its pictures, so allow only folders whose pages you trust. The agent
+chip on the bar says that the link is on and since when, and turns it off.
 
 pageink-mcp talks to your agent only over the pipe it was started with (stdio), drives its browser
 over a pipe too, and opens no network port. The agent build has the store build's permissions and

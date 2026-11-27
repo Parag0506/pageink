@@ -90,8 +90,11 @@ arguments after `cli.js`. The agent cannot set them.
   inside that folder. You can give it more than once. The root of a disk and your home folder
   itself are refused. A link inside the folder that leads outside it is refused too.
 
-Each tool also checks the address the tab shows before it returns anything from the page. If a
-page goes by itself to an address that is not allowed, the agent gets nothing from it.
+Each tool also checks the address the tab shows before it returns anything from the page, and
+returns nothing if the page moved to another address while the tool read it. A picture shows
+whatever the open page shows, including frames and images it embeds from other hosts. With
+`--allow-files`, a page in an allowed folder can show other local files in a frame, an image or an
+object, and they appear in its pictures. So allow only folders whose pages you trust.
 
 ### Claude Code
 
@@ -129,11 +132,12 @@ Or in `~/.codex/config.toml`:
 [mcp_servers.pageink]
 command = "node"
 args = ["/path/to/pageink/packages/mcp/dist/cli.js"]
-tool_timeout_sec = 150
+tool_timeout_sec = 200
 ```
 
 Codex stops a tool call after 60 seconds by default. `get_ink_brief` can wait up to 120 seconds
-for you to finish drawing, so the snippet raises the limit to 150 seconds for this server. With
+for you to finish drawing, and then makes the brief and its pictures, so the snippet raises the limit
+to 200 seconds for this server. With
 `codex mcp add`, add the `tool_timeout_sec` line to the config file afterwards.
 
 ### Cursor
@@ -288,7 +292,8 @@ It cannot read:
   out;
 - your marks, or any picture of the page, while the agent link is off. It still gets the page
   address and title when it opens or reloads a page, and the address when it asks for the status;
-- local files, unless you allowed their folder with `--allow-files`, and pages on other computers,
+- local files, unless you allowed a folder with `--allow-files` (then a page in that folder can still
+  show other local files in its pictures), and pages on other computers,
   unless you started pageink-mcp with `--allow-remote`.
 
 The link starts when the agent opens its first page in a session. **Start fresh** on the agent

@@ -500,8 +500,8 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
   40 characters, else `*`, and is left out when it is longer. A path selector that names a longer
   tag falls back to a path of `nth-child` steps. A target whose selector, or one of whose `shadow`
   host selectors, is longer is left out. An ancestor whose selector is longer is skipped.
-- A brief that is too long for the helper's tool text (45,000 characters) or the clipboard
-  (12,000) is cut, least important first: the ink paths, the recorded classifier input, the
+- A brief whose JSON is longer than 45,000 characters in the helper's tool text (the short lines
+  before it come on top), or a clipboard text longer than 12,000 characters, is cut, least important first: the ink paths, the recorded classifier input, the
   target styles, the source hints, every target but the first, the target text, names and XPaths
   and the words under each mark, then marks from the end with their requests. The text says what
   was left out. A brief that does not fit even then is not sent.

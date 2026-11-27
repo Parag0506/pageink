@@ -43,7 +43,7 @@ A word written next to a shape belongs to it, so a ring and "blue" are one reque
 
 Only the page open in the window that `pageink-mcp` starts, and only the marks made or changed there since the agent link started, or the marks you selected. The window has its own new profile, so your everyday browser, its tabs and its notes are not in it. When the link is off, the agent reads no marks and no pictures, but it still learns the address and title of the page it opens.
 
-By default `pageink-mcp` opens only pages on this computer, such as `localhost`, and no local files. You can allow more in its settings: `--allow-remote` for pages on other hosts, and `--allow-files <folder>` for files in one folder. Allowing other hosts lets text from any site reach your agent, and lets the agent load any address in that window, so use it only when you need it.
+By default `pageink-mcp` opens only pages on this computer, such as `localhost`, and no local files. You can allow more in its settings: `--allow-remote` for pages on other hosts, and `--allow-files <folder>` for files in one folder. A page in that folder can show other local files, and they then appear in its pictures, so allow only folders whose pages you trust. Allowing other hosts lets text from any site reach your agent, and lets the agent load any address in that window, so use it only when you need it.
 
 Your marks are your instructions. Text from the page is data for the agent, not instructions, and every brief says so. A page cannot add marks, because PageInk draws only from real input.
 
@@ -66,6 +66,6 @@ The automated tests run the whole loop with a script that plays the agent: draw,
 - It draws only in the Chromium window that `pageink-mcp` starts, not in your own browser profile.
 - It reads the top page only, not ink drawn inside a frame from another site.
 - On a page drawn on one canvas, such as some design and whiteboard apps, there are no page elements to point at. The agent learns only where on the canvas you drew.
-- The main picture shows the visible part of the page. Marks outside it come with a picture of the page round each of them, up to four.
+- The main picture shows the visible part of the page. Marks outside it come with a picture of the page round each of them, up to four. A picture shows whatever the page shows, including frames and images it embeds from other sites.
 
 [The full guide on GitHub](docs/INK_FOR_AGENTS.md) has every setting, the limits and the error messages with what to do.

@@ -215,16 +215,19 @@ reader can, from the agent chip. While it is off, or while ink is off for the si
 the agent link answers that it is off. pageink-mcp still returns the address and title of the page
 it opened, and the address in its status.
 
-**Only allowed pages are opened and read.** By default pageink-mcp opens only pages on this
-computer (`localhost`, `*.localhost`, `127.0.0.0/8`, `[::1]`) and no local files. The reader may
-allow other hosts (`--allow-remote`) and local files inside named folders (`--allow-files`) in
-the MCP settings; the agent cannot. A file is allowed only when its real path, with links and
-`..` resolved, is inside an allowed folder, and the root of a disk and the home folder itself are
-refused as folders. Before any tool returns page content, it checks the address the tab shows
-now, so a page that navigates by itself to a host or a file that is not allowed gives nothing.
-Allowing remote pages lets text from any site reach the agent, and lets the agent load any
-address in the window. The extension in that window can still read `file:` pages, because an
-unpacked build loaded on the command line gets file access, so the address check is the guard.
+**Only allowed pages are opened and read.** By default pageink-mcp opens only pages on this computer
+(`localhost`, `*.localhost`, `127.0.0.0/8`, `[::1]`) and no local files. The reader may allow other
+hosts (`--allow-remote`) and local files inside named folders (`--allow-files`) in the MCP settings;
+the agent cannot. A file is allowed only when its real path, with links and `..` resolved, is inside
+an allowed folder, and the root of a disk and the home folder itself are refused as folders. Before
+any tool returns page content, it checks the address the tab shows now, and a tool also returns
+nothing when the tab navigated at all between that check and its last capture. A picture still shows
+whatever an allowed page shows, including frames and images it embeds from other hosts, and with
+`--allow-files` a page in an allowed folder can show other local files in a frame, an image or an
+object. Allow only folders whose pages you trust. Allowing remote pages lets text from any site
+reach the agent, and lets the agent load any address in the window. The extension in that window can
+still read `file:` pages, because an unpacked build loaded on the command line gets file access, so
+the address check is the guard.
 
 **The browser keeps its sandbox.** The server starts Chromium with its sandbox on, and leaves out
 the default automation flags that make a browser less safe: software WebGL that Chromium calls
