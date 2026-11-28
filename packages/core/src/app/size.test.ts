@@ -58,9 +58,11 @@ export const VIEW_SPLIT_BUDGET = 117_433;
  * chip, which only the agent build shows. The limit rose by the same. A live stroke that stays
  * under the pen on a pinch zoomed page, on a canvas placed over the visual viewport and measured
  * where it really is, added 1,197 B: 88,192 B. The limit rose by the same. A grip drag that
- * follows the pointer on that page added 196 B: 88,388 B. The limit rose by the same.
+ * follows the pointer on that page added 196 B: 88,388 B. The limit rose by the same. Letting go
+ * of a gesture, the fingers and the pan guard when the page is hidden or put away: 88,672 B. The
+ * limit rose by the growth, 284 B.
  */
-export const TOOLS_BUDGET = 88_493;
+export const TOOLS_BUDGET = 88_777;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured

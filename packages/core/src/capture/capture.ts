@@ -550,6 +550,24 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     if (g && e.pointerId === g.id) cancel();
   }
 
+  /**
+   * The page was put away: the back-forward cache, another app, another tab. A pointer still
+   * down then may never send its lift, so nothing is kept for it: the gesture is cancelled and
+   * the fingers, the script pan and the pan guard are let go. The next finger starts afresh.
+   */
+  function putAway(): void {
+    cancel();
+    fingers.clear();
+    multi = false;
+    pan = null;
+    swallowUntil = 0;
+    disarm();
+  }
+
+  function visibility(): void {
+    if (doc.visibilityState === 'hidden') putAway();
+  }
+
   function over(e: PointerEvent): void {
     if (e.pointerType === 'pen' && e.buttons === 0) near(e.timeStamp, e);
   }
@@ -670,6 +688,10 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   ];
   for (const l of listeners) l[1] = once(l[1]);
   for (const [type, fn, opts] of listeners) win.addEventListener(type, fn, opts);
+  const onPageHide = once(putAway);
+  const onVisibility = once(visibility);
+  win.addEventListener('pagehide', onPageHide, cap);
+  doc.addEventListener('visibilitychange', onVisibility, cap);
   // Pages that stop events at the window block the listeners above. The front sees them first.
   const FRONT: FrontType[] = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click'];
   const offFront = host.front
@@ -720,6 +742,8 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     },
     destroy() {
       for (const [type, fn, opts] of listeners) win.removeEventListener(type, fn, opts);
+      win.removeEventListener('pagehide', onPageHide, cap);
+      doc.removeEventListener('visibilitychange', onVisibility, cap);
       for (const f of offFront) f();
       if (raf) win.cancelAnimationFrame(raf);
       raf = 0;

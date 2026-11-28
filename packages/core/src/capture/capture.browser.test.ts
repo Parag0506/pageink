@@ -962,6 +962,100 @@ describe('lifecycle', () => {
     expect(rig.ends.length).toBe(before);
     expect(document.adoptedStyleSheets.length).toBe(0);
   });
+
+  // A page put in the back-forward cache, or a tab sent to the background, can stop with a
+  // finger still down and never hear its lift. These are the events Safari would have sent up to
+  // that point, made by hand.
+  const touchAt = (type: string, id: number, x: number, y: number, o: PointerEventInit = {}) =>
+    (document.getElementById('text') as HTMLElement).dispatchEvent(
+      new PointerEvent(type, {
+        pointerType: 'touch',
+        pointerId: id,
+        isPrimary: true,
+        button: type === 'pointermove' ? -1 : 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX: x,
+        clientY: y,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        ...o,
+      }),
+    );
+  const fingerMoveBlocked = (): boolean => {
+    const text = document.getElementById('text') as HTMLElement;
+    const e = touchEventOf('touchmove', [
+      { identifier: 40, target: text, clientX: 100, clientY: 400, touchType: 'direct' },
+    ]);
+    text.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+
+  async function putAwayMidStroke(away: () => void): Promise<void> {
+    // WebKit moves its own mouse pointer over a page whose layout changed, and a mouse takes the
+    // pan guard down. Only the pen and touch events made here count.
+    rig.cap.destroy();
+    rig.cap = createCapture({ ...rig.host, real: (e) => (e as PointerEvent).pointerType !== 'mouse' });
+    rig.state.draw = true;
+    touchAt('pointerdown', 21, 100, 120);
+    touchAt('pointermove', 21, 160, 120);
+    expect(rig.starts).toHaveLength(1);
+    away();
+    // The stroke that could never end is gone, and nothing is held for it.
+    expect(rig.cancels).toBe(1);
+    expect(rig.ends).toHaveLength(0);
+    expect(fingerMoveBlocked()).toBe(false);
+
+    // Back on the page with draw off. The pen hovers, which puts the pan guard up, then one
+    // finger drags: it is the only finger down, so it scrolls the page.
+    rig.state.draw = false;
+    await pointer('mouseMoved', 100, 500, { pen: true });
+    expect(getComputedStyle(document.body).touchAction).toBe('none');
+    touchAt('pointerdown', 23, 100, 600);
+    touchAt('pointermove', 23, 100, 380);
+    touchAt('pointerup', 23, 100, 380);
+    expect(window.scrollY).toBeGreaterThan(150);
+    expect(rig.starts).toHaveLength(1);
+    expect(rig.ends).toHaveLength(0);
+  }
+
+  // A pinch zoom as iPad Safari sends it: one finger, a second one, then a pointercancel for each
+  // when the browser takes the gesture over to zoom. The lifts that follow are touch events only.
+  for (const draw of [false, true]) {
+    test(`after a pinch zoom with draw ${draw ? 'on' : 'off'}, the next one finger drag ${draw ? 'writes' : 'scrolls and writes nothing'}`, () => {
+      rig.state.draw = draw;
+      touchAt('pointerdown', 31, 100, 200);
+      touchAt('pointerdown', 32, 220, 260, { isPrimary: false });
+      touchAt('pointermove', 31, 90, 180);
+      touchAt('pointercancel', 31, 90, 180, { buttons: 0 });
+      touchAt('pointercancel', 32, 230, 280, { buttons: 0, isPrimary: false });
+      expect(rig.ends).toHaveLength(0);
+      expect(fingerMoveBlocked()).toBe(false);
+
+      // The page is zoomed now. One finger drags.
+      touchAt('pointerdown', 33, 100, 200);
+      touchAt('pointermove', 33, 100, 150);
+      touchAt('pointermove', 33, 100, 100);
+      expect(fingerMoveBlocked()).toBe(draw);
+      touchAt('pointerup', 33, 100, 100, { buttons: 0 });
+      expect(rig.ends).toHaveLength(draw ? 1 : 0);
+    });
+  }
+
+  test('a page left with a finger down drops that gesture, and the next finger drag scrolls', async () => {
+    await putAwayMidStroke(() => window.dispatchEvent(new Event('pagehide')));
+  });
+
+  test('a tab hidden with a finger down does the same', async () => {
+    await putAwayMidStroke(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      try {
+        document.dispatchEvent(new Event('visibilitychange'));
+      } finally {
+        delete (document as unknown as Record<string, unknown>).visibilityState;
+      }
+    });
+  });
 });
 
 describe('probe', () => {

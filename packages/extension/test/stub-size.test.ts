@@ -175,10 +175,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // the same. On that page the badge and the bar now stay on the screen at their own size and
   // notes pinned to fixed elements are drawn on them: the viewer grew by 1,046 B to 120,729 B, and
   // the tools by 192 B to 88,812 B for a grip drag that follows the pointer there. Both limits rose
-  // by the growth.
+  // by the growth. Letting go of a gesture, the fingers and the pan guard when the page is hidden
+  // or put away grew the tools by 282 B to 89,094 B. Their limit rose by the same.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(120_835);
-    expect(Buffer.byteLength(tools)).toBeLessThan(88_912);
+    expect(Buffer.byteLength(tools)).toBeLessThan(89_194);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });
 });
