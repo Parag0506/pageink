@@ -260,6 +260,30 @@ describe('live ink sits under the pen', () => {
     await penUp(pts[pts.length - 1]!);
   });
 
+  test('after the page moves <html> by its style, with no scroll or zoom', async () => {
+    await open();
+    await writeAndCheck(rig, path(200, 360), 'before the transform');
+    document.documentElement.style.transform = 'translate(0px, 40px)';
+    await frame();
+    await writeAndCheck(rig, path(200, 460), 'after a transform in the style');
+  });
+
+  test('after the page moves <html> by a class, with no scroll or zoom', async () => {
+    const sheet = document.createElement('style');
+    sheet.textContent = 'html.moved{transform:translate(30px, 50px)}';
+    document.head.append(sheet);
+    try {
+      await open();
+      await writeAndCheck(rig, path(200, 360), 'before the class');
+      document.documentElement.classList.add('moved');
+      await frame();
+      await writeAndCheck(rig, path(200, 460), 'after the class');
+    } finally {
+      document.documentElement.classList.remove('moved');
+      sheet.remove();
+    }
+  });
+
   test('after the viewport is resized, as by a rotation', async () => {
     await open();
     await writeAndCheck(rig, path(200, 360), 'before the resize');

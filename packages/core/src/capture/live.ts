@@ -66,6 +66,11 @@ export class LiveCanvas {
   private readonly onView = (): void => {
     if (this.view() !== this.seen) this.fit();
   };
+  /**
+   * A page that changes the style or the class of <html> may move fixed boxes with no scroll or
+   * zoom, by a transform, a filter or containment. The next fit then places the canvas again.
+   */
+  private readonly root: MutationObserver | null;
 
   constructor(
     private readonly win: Window,
@@ -78,6 +83,13 @@ export class LiveCanvas {
       'position:fixed;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;pointer-events:none;z-index:2147483647;touch-action:none;';
     mount.append(el);
     this.el = el;
+    const MO = (doc.defaultView as (Window & typeof globalThis) | null)?.MutationObserver;
+    this.root = MO
+      ? new MO(() => {
+          this.seen = '';
+        })
+      : null;
+    this.root?.observe(doc.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
   }
 
   /** The visual viewport and the scroll offset, as one string. Reads no layout. */
@@ -98,8 +110,8 @@ export class LiveCanvas {
   /**
    * Cover the visual viewport at the device pixel ratio and read back where the canvas is.
    * Called at the start of a gesture and when the view changes. Paints again what is shown.
-   * When the view is the same as at the last fit, the canvas is still where it was placed, so a
-   * pen-down then sets no style and reads no layout.
+   * When the view is the same as at the last fit and <html> kept its style and class, the canvas
+   * is still where it was placed, so a pen-down then sets no style and reads no layout.
    */
   fit(): void {
     const win = this.win;
@@ -220,6 +232,7 @@ export class LiveCanvas {
 
   remove(): void {
     this.clear();
+    this.root?.disconnect();
     this.el.remove();
   }
 
