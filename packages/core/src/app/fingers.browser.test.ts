@@ -178,6 +178,21 @@ describe('the tip as Draw turns on', () => {
     (await rig.cmd()).setDraw(true);
     expect(rig.viewer.state().tip).toBe(FINGER_TIP);
   });
+
+  test('a pen that lands on the tip writes on the page under it, and the tip goes', async () => {
+    // The one-time hint after the first ink was shown before, so no other line takes its place.
+    const rig = await open({ penSeen: true, hinted: true });
+    (await rig.cmd()).setDraw(true);
+    expect(rig.viewer.state().tip).toBe(PEN_TIP);
+    const note = q(rig, '.note');
+    await until(() => !note.hidden && note.getBoundingClientRect().width > 0, 'the tip on screen');
+    const r = note.getBoundingClientRect();
+    const y = r.top + r.height / 2;
+    expect(document.elementFromPoint(r.left + 20, y)?.localName).not.toBe('ink-layer');
+    await stroke(line([r.left + 20, y], [r.left + 120, y + 10], 12), 'pen');
+    await until(() => rig.notes().length === 1, 'a pen note started on the tip');
+    expect(rig.viewer.state().tip).toBeUndefined();
+  });
 });
 
 describe('the reader chooses', () => {

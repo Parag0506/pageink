@@ -265,7 +265,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   sel.hidden = true;
   bar.append(sel);
 
-  // A one-line note beside the bar: a problem, or a hint until the reader does anything.
+  // A one-line note beside the bar: a problem, or a hint until the reader does anything, a stroke
+  // included. It takes no pointer events, so a pen that lands on it writes on the page under it.
   // A quiet second line says when nothing is saved, in a private window.
   const note = mk('div', 'pop note');
   const noteMsg = mk('p', 'msg');

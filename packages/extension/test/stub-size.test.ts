@@ -186,10 +186,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // the same. The tips about fingers kept for a reader who uses a finger or a pen grew the tools by
   // 85 B to 90,839 B. Their limit rose by the same. A live canvas that is placed again only when
   // the view moved, and keeps the full device pixel ratio at zoom 1, grew the tools by 88 B to
-  // 90,927 B. Their limit rose by the same.
+  // 90,927 B. Their limit rose by the same. A tip that lets the pen write through it grew the
+  // tools by 20 B to 90,947 B. Their limit rose by the same.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_658);
-    expect(Buffer.byteLength(tools)).toBeLessThan(91_027);
+    expect(Buffer.byteLength(tools)).toBeLessThan(91_047);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });
 });

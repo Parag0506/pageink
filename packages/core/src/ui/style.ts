@@ -87,7 +87,7 @@ background:var(--acc);color:var(--on);font-size:10px;font-weight:600;line-height
 border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh)}
 .iu .menu{flex-direction:column;min-width:228px}
 .iu .note{flex-direction:column;gap:2px;padding:8px 12px;width:max-content;max-width:min(300px,calc(100vw - 24px));
-white-space:normal}
+white-space:normal;pointer-events:none}
 .iu .note .pv{color:var(--mut);font-size:12px}
 .iu[data-edge=bottom] .note,.iu[data-edge=top] .note{left:0}
 .iu[data-edge=left] .note,.iu[data-edge=right] .note{top:0}
