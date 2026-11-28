@@ -164,21 +164,100 @@ describe('draw mode remembered per site', () => {
     expect(rig.viewer.state().tip).toBe(DRAW_TIP);
   });
 
-  test('what decides it: the main pointer, not whether the screen takes touch', () => {
-    const win = (media: string[], points: number) =>
+  test('what decides it: a phone or a tablet, by its main pointer or its platform', () => {
+    const win = (o: { media: string[]; points: number; ua: string; platform: string; mobile?: boolean }) =>
       ({
-        navigator: { maxTouchPoints: points },
-        matchMedia: (q: string) => ({ matches: media.includes(q) }),
+        navigator: {
+          maxTouchPoints: o.points,
+          userAgent: o.ua,
+          platform: o.platform,
+          ...(o.mobile === undefined ? {} : { userAgentData: { mobile: o.mobile, platform: 'Android' } }),
+        },
+        matchMedia: (q: string) => ({ matches: o.media.includes(q) }),
       }) as unknown as Window;
-    // An iPad or a phone: the main pointer is a finger.
-    const pad = win(['(pointer: coarse)', '(any-pointer: coarse)'], 5);
-    expect([hasTouchScreen(pad), touchFirst(pad)]).toEqual([true, true]);
-    // A laptop with a touch screen: a trackpad is the main pointer.
-    const laptop = win(['(pointer: fine)', '(any-pointer: coarse)', '(any-pointer: fine)'], 10);
-    expect([hasTouchScreen(laptop), touchFirst(laptop)]).toEqual([true, false]);
-    // A desktop with a mouse.
-    const desk = win(['(pointer: fine)', '(any-pointer: fine)'], 0);
-    expect([hasTouchScreen(desk), touchFirst(desk)]).toEqual([false, false]);
+    const coarse = ['(pointer: coarse)', '(any-pointer: coarse)'];
+    const fineAndTouch = ['(pointer: fine)', '(any-pointer: fine)', '(any-pointer: coarse)'];
+    const mac =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+    const devices: [string, Window, boolean, boolean][] = [
+      // Safari on an iPad names itself a Mac, with five touch points.
+      [
+        'iPad with nothing attached',
+        win({ media: coarse, points: 5, ua: mac, platform: 'MacIntel' }),
+        true,
+        true,
+      ],
+      [
+        'iPad with a trackpad, fine main pointer',
+        win({ media: fineAndTouch, points: 5, ua: mac, platform: 'MacIntel' }),
+        true,
+        true,
+      ],
+      [
+        'iPhone',
+        win({
+          media: coarse,
+          points: 5,
+          ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
+          platform: 'iPhone',
+        }),
+        true,
+        true,
+      ],
+      [
+        'Android tablet with a mouse, fine main pointer',
+        win({
+          media: fineAndTouch,
+          points: 10,
+          ua: 'Mozilla/5.0 (Linux; Android 15; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+          platform: 'Linux armv8l',
+          mobile: false,
+        }),
+        true,
+        true,
+      ],
+      [
+        'Windows touch laptop',
+        win({
+          media: fineAndTouch,
+          points: 10,
+          ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+          platform: 'Win32',
+        }),
+        true,
+        false,
+      ],
+      [
+        'Chromebook with a touch screen',
+        win({
+          media: fineAndTouch,
+          points: 10,
+          ua: 'Mozilla/5.0 (X11; CrOS x86_64 16002.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+          platform: 'Linux x86_64',
+        }),
+        true,
+        false,
+      ],
+      [
+        'desktop with a mouse',
+        win({
+          media: ['(pointer: fine)', '(any-pointer: fine)'],
+          points: 0,
+          ua: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+          platform: 'Linux x86_64',
+        }),
+        false,
+        false,
+      ],
+      [
+        'Mac',
+        win({ media: ['(pointer: fine)', '(any-pointer: fine)'], points: 0, ua: mac, platform: 'MacIntel' }),
+        false,
+        false,
+      ],
+    ];
+    for (const [name, w, touch, first] of devices)
+      expect([name, hasTouchScreen(w), touchFirst(w)]).toEqual([name, touch, first]);
   });
 
   test('the browser here reports a fine main pointer, and a coarse one under touch emulation', async () => {

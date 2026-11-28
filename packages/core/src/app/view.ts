@@ -45,11 +45,11 @@ export const RECORD_WARN =
 /** Shown when draw mode comes back on by itself at a site where the reader left it on. */
 export const DRAW_TIP = 'Draw mode is on for this site. Press Esc or Draw to stop.';
 /**
- * Shown instead on a touch screen. There draw mode makes one finger write, not scroll, so it
- * comes back only when the reader taps Draw on the page.
+ * Shown instead on a phone or a tablet where one finger would write. There draw mode makes that
+ * finger write, not scroll, so it comes back only when the reader taps Draw on the page.
  */
 export const DRAW_OFFER = 'You left Draw on at this site. Tap Draw to write with a finger.';
-/** Shown where a finger is the main pointer when draw mode comes back on and fingers scroll. */
+/** Shown on a phone or a tablet when draw mode comes back on and fingers scroll. */
 export const DRAW_TIP_PEN = 'Draw is on for this site. The pen writes and fingers scroll.';
 
 /**
@@ -77,12 +77,27 @@ export function hasTouchScreen(win: Window): boolean {
 }
 
 /**
- * True when the main pointer is a finger: an iPad or a phone, where a finger is how the page is
- * scrolled. A laptop with a touch screen has a mouse or a trackpad as its main pointer.
+ * True on a phone or a tablet, where a finger is how the page is scrolled: the main pointer is
+ * coarse, or the platform is one, whatever pointer is attached. An iPad with a trackpad or a mouse
+ * may report a fine main pointer, and it is still a tablet. Read from the browser alone, with no
+ * network and no permission:
+ * - iPhone, iPad or iPod in the platform or the user agent;
+ * - Safari on an iPad, which names itself a Mac but has more than one touch point, as no Mac has;
+ * - Android, in userAgentData or the user agent.
+ * A laptop with a touch screen, Windows or ChromeOS, has a mouse or a trackpad as its main pointer
+ * and is none of these.
  */
 export function touchFirst(win: Window): boolean {
   try {
-    return !!win.matchMedia?.('(pointer: coarse)').matches;
+    if (win.matchMedia?.('(pointer: coarse)').matches) return true;
+    const nav = win.navigator as Navigator & { userAgentData?: { mobile?: boolean; platform?: string } };
+    const ua = nav.userAgent ?? '';
+    const platform = nav.platform ?? '';
+    if (/iPhone|iPad|iPod/.test(platform) || /iPhone|iPad|iPod/.test(ua)) return true;
+    if (/^Mac/.test(platform) && (nav.maxTouchPoints ?? 0) > 1) return true;
+    const data = nav.userAgentData;
+    if (data?.mobile || data?.platform === 'Android' || /Android/.test(ua)) return true;
+    return false;
   } catch {
     return false;
   }
@@ -684,10 +699,10 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     firstPass = null;
   }
   showHandleSoon();
-  // Draw mode left on at this site comes back on, with the bar up and saying so. Where a finger
-  // is the main pointer and one finger would write, it would take that finger from scrolling on
-  // every visit, so the bar only offers it. Where fingers scroll, or a mouse or a trackpad is the
-  // main pointer, it comes back as before.
+  // Draw mode left on at this site comes back on, with the bar up and saying so. On a phone or a
+  // tablet (touchFirst) where one finger would write, it would take that finger from scrolling on
+  // every visit, so the bar only offers it. Where fingers scroll, or on a computer, a touch laptop
+  // among them, it comes back as before.
   if (config.rememberDraw !== false && config.drawOn?.includes(id.host)) {
     void loadTools()
       .then((t) => {

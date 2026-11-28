@@ -187,9 +187,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // 85 B to 90,839 B. Their limit rose by the same. A live canvas that is placed again only when
   // the view moved, and keeps the full device pixel ratio at zoom 1, grew the tools by 88 B to
   // 90,927 B. Their limit rose by the same. A tip that lets the pen write through it grew the
-  // tools by 20 B to 90,947 B. Their limit rose by the same.
+  // tools by 20 B to 90,947 B. Their limit rose by the same. A phone or a tablet known by its
+  // platform too, whatever pointer is attached, grew the viewer by 251 B to 121,803 B. Its limit
+  // rose by the same.
   test('the viewer, the tools and the brief fit their budgets', () => {
-    expect(Buffer.byteLength(loader)).toBeLessThan(121_658);
+    expect(Buffer.byteLength(loader)).toBeLessThan(121_909);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_047);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });

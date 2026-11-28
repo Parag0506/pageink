@@ -47,11 +47,13 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * state, and Draw left on coming back where only the pen writes: view 113,256 B, split view
  * 118,044 B. The limits rose by the growth, 486 B and 511 B. Draw left on coming back on a touch
  * laptop used with a mouse, since only a finger as the main pointer gets the offer: view 113,394 B,
- * split view 118,171 B. The limits rose by the growth, 138 B and 127 B.
+ * split view 118,171 B. The limits rose by the growth, 138 B and 127 B. A phone or a tablet known
+ * by its platform too, whatever pointer is attached: view 113,645 B, split view 118,422 B. The
+ * limits rose by the growth, 251 B and 251 B.
  */
-export const VIEW_BUDGET = 113_558;
+export const VIEW_BUDGET = 113_809;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
-export const VIEW_SPLIT_BUDGET = 118_350;
+export const VIEW_SPLIT_BUDGET = 118_601;
 /**
  * Measured at 79,969 B once capture gained its optional stroke probe calls. Room at the end of
  * the page for a bar at the bottom edge, a grip drag held inside the screen, and a bar that

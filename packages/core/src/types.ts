@@ -654,7 +654,7 @@ export interface InkConfig {
   pdf?: boolean;
   /**
    * Keep draw mode on for a site once the reader has switched it on there. Default true. Where a
-   * finger is the main pointer and one finger would write, the bar offers it instead, so one
+   * finger is how the page is scrolled and one finger would write, the bar offers it instead, so one
    * finger scrolls until the reader taps Draw.
    */
   rememberDraw?: boolean;
@@ -929,9 +929,10 @@ export interface ViewerOptions {
    */
   touchScreen?: boolean;
   /**
-   * A finger is the main pointer, as on an iPad or a phone. There draw mode left on at a site
-   * where one finger would write is offered on the bar, not turned back on, so one finger still
-   * scrolls. Default: read from the browser (pointer: coarse).
+   * A phone or a tablet, where a finger is how the page is scrolled. There draw mode left on at a
+   * site where one finger would write is offered on the bar, not turned back on, so one finger
+   * still scrolls. Default: read from the browser, a coarse main pointer or a phone or tablet
+   * platform, whatever pointer is attached (touchFirst in app/view.ts).
    */
   touchFirst?: boolean;
   /**
@@ -995,7 +996,7 @@ export interface ViewerInternals {
   config: InkConfig;
   /** The screen takes touch (ViewerOptions.touchScreen, or read from the browser). */
   touch: boolean;
-  /** A finger is the main pointer (ViewerOptions.touchFirst, or read from the browser). */
+  /** A phone or a tablet (ViewerOptions.touchFirst, or read from the browser). */
   touchFirst: boolean;
   identity(): PageIdentity;
   record(): PageRecord;

@@ -629,7 +629,7 @@ export const attachTools: AttachTools = (v) => {
   let lastKind = '';
   /**
    * Tips about fingers are for a reader on a touch screen who uses a finger or a pen now, or
-   * before any input where a finger is the main pointer. Never for one who clicked with a mouse.
+   * before any input on a phone or a tablet. Never for one who clicked with a mouse.
    */
   const touchNow = (): boolean => v.touch && (lastKind ? lastKind !== 'mouse' : v.touchFirst);
 
