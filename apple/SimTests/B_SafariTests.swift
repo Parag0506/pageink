@@ -209,15 +209,15 @@ final class B_SafariTests: XCTestCase {
     return true
   }
 
-  func test05c_PenOnlyFingerScrollsAndThePagePinchZooms() throws {
+  func test05c_FingersAlwaysScrollAndThePagePinchZooms() throws {
     // The simulator has no Pencil, so no pen is ever seen here and the automatic choice lets one
-    // finger write. Pen only, chosen on the bar, gives the rule a used pen gives: Draw on, the pen
-    // writes, fingers scroll and zoom.
+    // finger write. Fingers always scroll, chosen on the bar, gives the rule a used pen gives: Draw
+    // on, the pen writes, fingers scroll and zoom.
     _ = open("sim.html")
     Page.showWords()
     let notes0 = Popup.notes()
     XCTAssertTrue(Popup.setDraw(true))
-    let chosen = barMenu("Pen only")
+    let chosen = barMenu("Fingers always scroll")
     let before = Page.report()?.int("sy") ?? -1
     Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
     let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
@@ -231,15 +231,15 @@ final class B_SafariTests: XCTestCase {
     _ = Page.report(within: 5) { $0.int("zoom") <= 102 }
     // Back to the automatic choice, under which one finger writes here, for the tests that follow.
     // It is put back before anything is checked, so a failure here leaves the next tests alone.
-    let restored = barMenu("Pen only, once a pen is used")
-    XCTAssertTrue(chosen, "The bar's menu has no Pen only entry")
+    let restored = barMenu("Fingers scroll once a pen is used")
+    XCTAssertTrue(chosen, "The bar's menu has no Fingers always scroll entry")
     XCTAssertTrue(restored, "The bar's menu has no automatic entry")
-    XCTAssertNotNil(after, "One finger did not scroll with Draw on and Pen only")
-    XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and Pen only")
+    XCTAssertNotNil(after, "One finger did not scroll with Draw on and Fingers always scroll")
+    XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and Fingers always scroll")
     XCTAssertNil(pinchError, "XCTest could not pinch: \(String(describing: pinchError))")
     XCTAssertNotNil(zoomed, "Two fingers did not zoom the page with Draw on (zoom \(Page.report()?.int("zoom") ?? -1))")
     XCTAssertEqual(notes2, notes0, "The pinch made ink")
-    note("penonly", "Draw on, Pen only: one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink; a pinch zoomed to \(zoomed?.int("zoom") ?? -1)%; notes stay \(notes0)")
+    note("penonly", "Draw on, Fingers always scroll: one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink; a pinch zoomed to \(zoomed?.int("zoom") ?? -1)%; notes stay \(notes0)")
   }
 
   func test06_DrawOffFingerScrollsAndLinksWork() throws {

@@ -16,6 +16,8 @@ import {
   setPage,
   settle,
   stroke,
+  tap,
+  tapUntil,
   textRect,
   until,
 } from './testkit';
@@ -98,7 +100,7 @@ describe('automatic', () => {
     await until(() => rig.notes().length === 1, 'a pen note');
     expect(rig.viewer.state().fingers).toBe(false);
     expect(q(rig, 'button.draw').hasAttribute('data-fingers')).toBe(false);
-    expect(q(rig, 'button.draw').title).toContain('the pen writes, fingers scroll');
+    expect(q(rig, 'button.draw').title).toContain('fingers scroll');
     await waitFor(async () => (await cfgOf(kv)).penSeen === true, 'penSeen saved');
     const y = scrollY;
     await fingerScroll();
@@ -131,6 +133,53 @@ describe('automatic', () => {
   });
 });
 
+describe('the tip as Draw turns on', () => {
+  const drawAt = (rig: Rig): [number, number] => {
+    const r = q(rig, 'button.draw').getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+
+  test('a mouse click on Draw on a touch laptop shows no tip about fingers', async () => {
+    setPage(articleHtml(24));
+    const rig = await openViewer(memoryKV({ cfg: { v: 1, device: 'd' } }), {
+      touchScreen: true,
+      touchFirst: false,
+    });
+    await rig.cmd();
+    await tapUntil(
+      () => drawAt(rig),
+      () => rig.viewer.state().draw,
+      'the Draw button',
+    );
+    expect(rig.viewer.state().fingers).toBe(true);
+    expect([FINGER_TIP, PEN_TIP]).not.toContain(rig.viewer.state().tip);
+  });
+
+  test('a pen tap on Draw on the same laptop says what fingers do', async () => {
+    // A pen tap reaches the bar inside its closed shadow root only as real input. NEEDS_CDP.
+    if (!isChromium) return;
+    setPage(articleHtml(24));
+    const rig = await openViewer(memoryKV({ cfg: { v: 1, device: 'd' } }), {
+      touchScreen: true,
+      touchFirst: false,
+    });
+    await rig.cmd();
+    const [x, y] = drawAt(rig);
+    await until(() => document.elementFromPoint(x, y)?.localName === 'ink-layer', 'the Draw button');
+    await tap(x, y, 'pen');
+    await until(() => rig.viewer.state().draw, 'Draw on');
+    // The pen tap was the first pen seen here, so fingers now scroll.
+    await until(() => rig.viewer.state().fingers === false, 'fingers scroll');
+    expect(rig.viewer.state().tip).toBe(PEN_TIP);
+  });
+
+  test('where a finger is the main pointer, Draw turned on from outside the page says so too', async () => {
+    const rig = await open();
+    (await rig.cmd()).setDraw(true);
+    expect(rig.viewer.state().tip).toBe(FINGER_TIP);
+  });
+});
+
 describe('the reader chooses', () => {
   test('pen only: a finger never writes, even with no pen ever used', async () => {
     const rig = await open({ touchDraw: 'pen' });
@@ -155,9 +204,9 @@ describe('the reader chooses', () => {
     const cmd = await rig.cmd();
     const items = [...rig.v!.layer.root.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
     expect(items.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Pen only, once a pen is used',
-      'Pen only',
-      'Pen and finger',
+      'Fingers scroll once a pen is used',
+      'Fingers always scroll',
+      'One finger writes',
     ]);
     expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
     cmd.setDraw(true);
@@ -185,7 +234,7 @@ describe('the reader chooses', () => {
 });
 
 describe('draw mode left on at a site', () => {
-  test('where only the pen writes, it comes back on, and a finger still scrolls', async () => {
+  test('where fingers scroll, it comes back on, and a finger still scrolls', async () => {
     const kv = memoryKV({ cfg: { v: 1, device: 'd', penSeen: true, drawOn: [host] } });
     setPage(articleHtml(24));
     const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });

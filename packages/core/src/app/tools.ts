@@ -48,7 +48,10 @@ const RECENT_MS = 3000;
 const CHAT_TEXT_MAX = 6000;
 /** The one-line hint after the reader's first ink. Shown once, ever. */
 export const FIRST_HINT = 'Your ink stays on this page. Tap the tray to see moved notes.';
-/** On a touch screen, what Draw does now, shown as it turns on or the choice changes. */
+/**
+ * On a touch screen, what fingers do with Draw on, shown as it turns on or the choice changes, to
+ * a reader who uses a finger or a pen.
+ */
 export const PEN_TIP = 'Draw is on. The pen writes and fingers scroll.';
 export const FINGER_TIP = 'Draw is on. One finger writes and two fingers scroll.';
 
@@ -622,6 +625,14 @@ export const attachTools: AttachTools = (v) => {
     commit(patch, added ? { [added.id]: { origin: to.origin, scale: 1 } } : undefined);
   };
 
+  /** The kind of pointer the reader last put down, on the page or on the bar. Empty before any. */
+  let lastKind = '';
+  /**
+   * Tips about fingers are for a reader on a touch screen who uses a finger or a pen now, or
+   * before any input where a finger is the main pointer. Never for one who clicked with a mouse.
+   */
+  const touchNow = (): boolean => v.touch && (lastKind ? lastKind !== 'mouse' : v.touchFirst);
+
   // Taps that capture does not take (a mouse or finger with drawing off) still place a note.
   let tapFrom: { id: number; x: number; y: number } | null = null;
   let eatClickUntil = 0;
@@ -629,6 +640,7 @@ export const attachTools: AttachTools = (v) => {
   const real = v.opts.real ?? ((e: Event) => e.isTrusted);
   const onTapDown = (e: PointerEvent): void => {
     if (!real(e)) return;
+    lastKind = e.pointerType;
     tapFrom = v.state().placing && !isUi(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
   };
   const onTapUp = (e: PointerEvent): void => {
@@ -674,6 +686,7 @@ export const attachTools: AttachTools = (v) => {
     ...(v.opts.hooks?.probe ? { probe: v.opts.hooks.probe } : {}),
     ...(ignore ? { ignore: (el: Element) => ignore(el) } : {}),
     onStart(g) {
+      lastKind = g.pointerType;
       ui.wake();
       dismissTip();
       if (v.state().placing) return;
@@ -894,7 +907,7 @@ export const attachTools: AttachTools = (v) => {
     return fingersDraw(config, !!(v.opts.penNeedsToggle ?? config.penNeedsToggle));
   }
 
-  /** The tip that says who writes, on a touch screen. */
+  /** The tip that says what fingers do, on a touch screen. */
   const whoTip = (): string => (fingersNow() ? FINGER_TIP : PEN_TIP);
 
   /**
@@ -931,7 +944,7 @@ export const attachTools: AttachTools = (v) => {
   const cmd: InkCommands = {
     setDraw(on) {
       const was = v.state().draw;
-      v.setState({ draw: on, ...(on && !was && v.touch ? { tip: whoTip() } : {}) });
+      v.setState({ draw: on, ...(on && !was && touchNow() ? { tip: whoTip() } : {}) });
       if (on) ui.wake();
       if (on !== was) rememberDraw(on);
     },
@@ -940,7 +953,7 @@ export const attachTools: AttachTools = (v) => {
       v.setState({
         touchDraw: mode,
         fingers: fingersNow(),
-        ...(v.state().draw ? { tip: whoTip() } : {}),
+        ...(v.state().draw && touchNow() ? { tip: whoTip() } : {}),
       });
       void saveConfig({ touchDraw: mode }).catch(() => {});
     },

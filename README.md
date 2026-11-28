@@ -177,11 +177,12 @@ nobody until you connect a cloud, and then only to that provider.
 - **Draw toggle.** With a mouse, a trackpad or a finger, turn on **Draw** first: from the toolbar button,
   from the bar on the page, or with **Alt+Shift+D**. While it is on, the mouse or one finger draws and two
   fingers scroll. Press **Esc** to stop. You can also draw with the mouse while you hold **Alt**.
-- **Pen and fingers on a touch screen.** Once a pen has been used on the device, only the pen writes,
-  also with **Draw** on, and fingers scroll and zoom. No pen yet: one finger writes with **Draw** on.
-  The bar's **More** menu and the settings let you choose: pen only once a pen is used (the default),
-  pen only, or pen and finger. When **Draw** turns on, the bar says who writes. With the setting
-  that makes the pen wait for **Draw**, the default lets one finger write too.
+- **Fingers on a touch screen.** Once a pen has been used on the device, fingers scroll and zoom, also
+  with **Draw** on. The pen writes, and so does a mouse or a trackpad with **Draw** on. No pen yet: one
+  finger writes with **Draw** on. The bar's **More** menu and the settings let you choose: **Fingers
+  scroll once a pen is used** (the default), **Fingers always scroll**, or **One finger writes**. When
+  you turn **Draw** on with a finger or a pen, the bar says what fingers do. With the setting that
+  makes the pen wait for **Draw**, the default lets one finger write too.
 - **Tools.** The bar on the page has two pen colours (**P**), a highlighter (**H**), an eraser (**E**), a
   lasso to move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
   letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.

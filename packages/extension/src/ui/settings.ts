@@ -160,21 +160,21 @@ export function mountSettings(root: HTMLElement, d: SettingsDeps): () => Promise
         ),
       ),
       field(
-        'With Draw on, who writes on a touch screen',
+        'Fingers with Draw on, on a touch screen',
         'touch-draw',
         select(
           'touch-draw',
           cfg.touchDraw ?? 'auto',
           [
-            ['auto', 'Pen only, once a pen is used'],
-            ['pen', 'Pen only'],
-            ['finger', 'Pen and finger'],
+            ['auto', 'Fingers scroll once a pen is used'],
+            ['pen', 'Fingers always scroll'],
+            ['finger', 'One finger writes'],
           ],
           (v) => set({ touchDraw: v as InkConfig['touchDraw'] }),
         ),
         cfg.penSeen
-          ? 'A pen has been used here, so in the first choice only the pen writes. Fingers that do not write scroll and zoom.'
-          : 'No pen has been used here yet, so in the first choice one finger writes too. Fingers that do not write scroll and zoom.',
+          ? 'A pen has been used on this device, so with the first choice fingers scroll. Two fingers always scroll and zoom.'
+          : 'No pen has been used on this device yet, so with the first choice one finger writes. Two fingers always scroll and zoom.',
       ),
       check(
         'Keep Draw on for a site',

@@ -183,10 +183,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // the viewer by 471 B to 121,441 B and the tools by 1,660 B to 90,754 B. Both limits rose by
   // the growth. Draw left on coming back on a touch laptop used with a mouse, since only a finger
   // as the main pointer gets the offer, grew the viewer by 111 B to 121,552 B. Its limit rose by
-  // the same.
+  // the same. The tips about fingers kept for a reader who uses a finger or a pen grew the tools by
+  // 85 B to 90,839 B. Their limit rose by the same.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_658);
-    expect(Buffer.byteLength(tools)).toBeLessThan(90_854);
+    expect(Buffer.byteLength(tools)).toBeLessThan(90_939);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });
 });

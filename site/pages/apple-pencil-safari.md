@@ -31,11 +31,11 @@ A common cause is that **All Websites** is still on **Ask**. Safari then does no
 
 ## Can I write with a finger?
 
-Yes. Open PageInk from Safari's address bar. It may sit inside the page menu there. Tap **Draw on this page**, and the button then reads **Drawing on**. One finger now writes and two fingers scroll. Tap the button again to scroll with one finger. The **Draw** button on the bar on the page does the same.
+Yes. Before you have used the Pencil, open PageInk from Safari's address bar. It may sit inside the page menu there. Tap **Draw on this page**, and the button then reads **Drawing on**. One finger now writes and two fingers scroll. Tap the button again to scroll with one finger. The **Draw** button on the bar on the page does the same.
 
-Once you have used the Pencil, only the Pencil writes, also with Draw on, and your fingers scroll and zoom the page. To write with a finger as well, open **More** on the bar and choose **Pen and finger**, or set **With Draw on, who writes on a touch screen** in the PageInk settings. **Pen only** keeps fingers off the ink even before the Pencil is used.
+Once you have used the Pencil, your fingers scroll and zoom the page, also with Draw on, and the Pencil writes. The bar says so when Draw turns on. To write with one finger again, open **More** on the bar and choose **One finger writes**, or choose it under **Fingers with Draw on, on a touch screen** in the PageInk settings. **Fingers always scroll** keeps fingers off the ink even before the Pencil is used.
 
-If you leave Draw on at a site where a finger would write, it does not come back on by itself when you open a page there again, so a finger scrolls as usual. The bar offers **Draw** instead, and one tap lets a finger write again. Where only the Pencil writes, Draw comes back on, since your fingers still scroll.
+If you leave Draw on at a site where a finger would write, it does not come back on by itself when you open a page there again, so a finger scrolls as usual. The bar offers **Draw** instead, and one tap lets a finger write. Where fingers scroll, Draw comes back on.
 
 ## Where did the PageInk button go?
 

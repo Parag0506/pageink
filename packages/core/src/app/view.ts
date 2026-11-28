@@ -49,7 +49,7 @@ export const DRAW_TIP = 'Draw mode is on for this site. Press Esc or Draw to sto
  * comes back only when the reader taps Draw on the page.
  */
 export const DRAW_OFFER = 'You left Draw on at this site. Tap Draw to write with a finger.';
-/** Shown on a touch screen when draw mode comes back on and only the pen writes. */
+/** Shown where a finger is the main pointer when draw mode comes back on and fingers scroll. */
 export const DRAW_TIP_PEN = 'Draw is on for this site. The pen writes and fingers scroll.';
 
 /**
