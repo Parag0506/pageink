@@ -152,12 +152,11 @@ describe('the tip as Draw turns on', () => {
       'the Draw button',
     );
     expect(rig.viewer.state().fingers).toBe(true);
-    expect([FINGER_TIP, PEN_TIP]).not.toContain(rig.viewer.state().tip);
+    expect([FINGER_TIP, PEN_TIP, SCROLL_TIP]).not.toContain(rig.viewer.state().tip);
   });
 
-  test('a pen tap on Draw on the same laptop says what fingers do', async () => {
-    // A pen tap reaches the bar inside its closed shadow root only as real input. NEEDS_CDP.
-    if (!isChromium) return;
+  // A pen tap reaches the bar inside its closed shadow root only as real input. NEEDS_CDP.
+  test.runIf(isChromium)('a pen tap on Draw on the same laptop says what fingers do', async () => {
     setPage(articleHtml(24));
     const rig = await openViewer(memoryKV({ cfg: { v: 1, device: 'd' } }), {
       touchScreen: true,
