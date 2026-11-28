@@ -217,6 +217,15 @@ final class B_SafariTests: XCTestCase {
     Page.showWords()
     let notes0 = Popup.notes()
     XCTAssertTrue(Popup.setDraw(true))
+    // The choice is kept for every site, and the later tests need the automatic one, under which
+    // one finger writes here. A teardown block puts it back, so it runs even when a check below
+    // fails and stops the test.
+    addTeardownBlock { [unowned self] in
+      if self.barMenu("Fingers scroll once a pen is used") { return }
+      _ = self.open("sim.html")
+      _ = Popup.setDraw(true)
+      XCTAssertTrue(self.barMenu("Fingers scroll once a pen is used"), "The automatic choice could not be put back")
+    }
     let chosen = barMenu("Fingers always scroll")
     let before = Page.report()?.int("sy") ?? -1
     Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
@@ -229,11 +238,7 @@ final class B_SafariTests: XCTestCase {
     let notes2 = Popup.notes()
     try? Touch.pinch(at: CGPoint(x: 420, y: 700), spread: -160)
     _ = Page.report(within: 5) { $0.int("zoom") <= 102 }
-    // Back to the automatic choice, under which one finger writes here, for the tests that follow.
-    // It is put back before anything is checked, so a failure here leaves the next tests alone.
-    let restored = barMenu("Fingers scroll once a pen is used")
     XCTAssertTrue(chosen, "The bar's menu has no Fingers always scroll entry")
-    XCTAssertTrue(restored, "The bar's menu has no automatic entry")
     XCTAssertNotNil(after, "One finger did not scroll with Draw on and Fingers always scroll")
     XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and Fingers always scroll")
     XCTAssertNil(pinchError, "XCTest could not pinch: \(String(describing: pinchError))")
