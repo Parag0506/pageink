@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { frame, shown } from '../testkit';
+import { frame, shown, unzoom, zoomModel, zoomTo } from '../testkit';
 import type { Note, Stroke } from '../types';
 import type { InkLayer } from './layer';
 import { createLayer, svgToPng } from './layer';
@@ -750,5 +750,57 @@ describe('page edge markers', () => {
       (r) => r instanceof CSSMediaRule && r.media.mediaText === 'print',
     );
     expect(print?.cssText).toMatch(/\.mks/);
+  });
+});
+
+// The stand-in for a pinch zoomed page in iPad Safari, in src/testkit.ts: fixed boxes follow
+// the layout viewport, client coordinates the visual one.
+describe('on a pinch zoomed page', () => {
+  const ZOOMS: [number, number, number][] = [
+    [2, 0, 300],
+    [3, 150, 520],
+  ];
+  const zoomed = (): InkLayer => {
+    zoomModel();
+    cleanups.push(unzoom);
+    return mkLayer();
+  };
+
+  test('a note pinned to a fixed element is drawn on that element', () => {
+    addEl('div', 'height:4000px');
+    const bar = addEl('div', 'position:fixed;left:40px;top:330px;width:200px;height:30px;background:#dde');
+    const l = zoomed();
+    for (const [s, x, y] of ZOOMS) {
+      zoomTo(s, x, y);
+      const r = bar.getBoundingClientRect();
+      l.measure();
+      l.flush();
+      l.drawNote(note('n1', [boxStroke('s1')]), {
+        origin: { x: r.left + scrollX, y: r.top + scrollY },
+        scale: 1,
+        pinned: true,
+      });
+      const p = pathRect(l, 's1');
+      expect(p.left, `scale ${s}`).toBeCloseTo(r.left, 0);
+      expect(p.top, `scale ${s}`).toBeCloseTo(r.top, 0);
+    }
+  });
+
+  test('the badge stays on the screen at its own size, and a tap at its middle finds it', () => {
+    const l = zoomed();
+    l.setBadge(3, () => {});
+    const b = l.ui.querySelector('button')!;
+    const a = b.getBoundingClientRect();
+    const html = document.documentElement;
+    const gap = { r: html.clientWidth - a.right, b: html.clientHeight - a.bottom };
+    for (const [s, x, y] of ZOOMS) {
+      zoomTo(s, x, y);
+      const r = b.getBoundingClientRect();
+      const v = visualViewport!;
+      expect(r.height * s, `scale ${s}`).toBeCloseTo(a.height, 0);
+      expect((v.width - r.right) * s, `scale ${s}`).toBeCloseTo(gap.r, 0);
+      expect((v.height - r.bottom) * s, `scale ${s}`).toBeCloseTo(gap.b, 0);
+      expect(l.root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), `scale ${s}`).toBe(b);
+    }
   });
 });

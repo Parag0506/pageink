@@ -794,13 +794,27 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   let dragMoved = false;
   let start = { x: 0, y: 0 };
   let lim = { l: 0, r: 0, t: 0, b: 0 };
+  /**
+   * The screen in client coordinates, and bar px per client px. On a pinch zoomed page the layer
+   * keeps the mount over the screen at its unzoomed size and scales it back (render/screen.ts).
+   */
+  const screen = () => {
+    const m = host.mount;
+    const r = m.getBoundingClientRect();
+    return m.style.transform && r.width
+      ? { l: r.left, t: r.top, r: r.right, b: r.bottom, k: m.offsetWidth / r.width }
+      : { l: 0, t: 0, r: win.innerWidth, b: win.innerHeight, k: 1 };
+  };
+  let k = 1;
   const onGripDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
     dragging = true;
     dragMoved = false;
     start = { x: e.clientX, y: e.clientY };
     const r = bar.getBoundingClientRect();
-    lim = { l: -r.left, r: win.innerWidth - r.right, t: -r.top, b: win.innerHeight - r.bottom };
+    const sc = screen();
+    k = sc.k;
+    lim = { l: sc.l - r.left, r: sc.r - r.right, t: sc.t - r.top, b: sc.b - r.bottom };
     try {
       grip.setPointerCapture(e.pointerId);
     } catch {
@@ -814,8 +828,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     if (!dragMoved && Math.hypot(dx, dy) < 6) return;
     dragMoved = true;
     bar.classList.add('drag');
-    const x = Math.max(lim.l, Math.min(lim.r, dx));
-    const y = Math.max(lim.t, Math.min(lim.b, dy));
+    const x = Math.max(lim.l, Math.min(lim.r, dx)) * k;
+    const y = Math.max(lim.t, Math.min(lim.b, dy)) * k;
     bar.style.transform = `translate(${x}px,${y}px)`;
   };
   const onGripUp = (e: PointerEvent) => {
@@ -834,13 +848,12 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       }
       return;
     }
-    const w = win.innerWidth;
-    const h = win.innerHeight;
+    const sc = screen();
     const d: [Edge, number][] = [
-      ['left', e.clientX],
-      ['right', w - e.clientX],
-      ['top', e.clientY],
-      ['bottom', h - e.clientY],
+      ['left', e.clientX - sc.l],
+      ['right', sc.r - e.clientX],
+      ['top', e.clientY - sc.t],
+      ['bottom', sc.b - e.clientY],
     ];
     d.sort((a, b) => a[1] - b[1]);
     moveTo((d[0] as [Edge, number])[0]);

@@ -3,6 +3,7 @@ import { addSheet, setDecls } from '../css';
 import type { CreateLayer, InkColor, Layer, Note, NotePose, Point, Rect, StrokeTool, Theme } from '../types';
 import { inkBox, intersects, n1, unionRects } from './geom';
 import { markPath, seedOf } from './marks';
+import { keepOnScreen } from './screen';
 import { detectTheme, realColor, themeVars, varColor } from './theme';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -129,6 +130,12 @@ interface Plane {
   view: { set(css: string): void; remove(): void };
   /** Offset of the document surfaces in document space, from measure(). */
   off: Point;
+  /**
+   * Where the fixed surfaces start, in client coordinates, from measure(). Zero unless the page
+   * is pinch zoomed in iPad Safari, where fixed boxes follow the layout viewport and client
+   * coordinates the visual one, or an ancestor moves fixed boxes.
+   */
+  fix: Point;
   top: boolean;
   /** The top layer keeps its highlighter in a host of its own, shown under this one. */
   hi?: Plane;
@@ -218,7 +225,19 @@ export const createLayer: CreateLayer = (doc, opts) => {
     // Clip paths for notes cut to the content they sit on. Ids are scoped to this shadow root.
     const defs = svgEl(doc, 'defs');
     penDoc.svg.prepend(defs);
-    return { host: h, root: r, hiDoc, hiFix, penDoc, penFix, defs, view, off: { x: 0, y: 0 }, top };
+    return {
+      host: h,
+      root: r,
+      hiDoc,
+      hiFix,
+      penDoc,
+      penFix,
+      defs,
+      view,
+      off: { x: 0, y: 0 },
+      fix: { x: 0, y: 0 },
+      top,
+    };
   };
   const main = makePlane(false);
   const host = main.host;
@@ -261,6 +280,8 @@ export const createLayer: CreateLayer = (doc, opts) => {
   root.append(pop);
 
   doc.documentElement.append(host);
+  // The badge, the handle and the tools' bar stay on the screen on a pinch zoomed page.
+  const stopScreen = keepOnScreen(win, ui);
 
   // View state, filled by measure(). Draw calls only use it.
   const hostOff: Point = main.off;
@@ -390,6 +411,12 @@ export const createLayer: CreateLayer = (doc, opts) => {
     if (hx !== hostOff.x || hy !== hostOff.y || !measured) viewDirty = true;
     hostOff.x = hx;
     hostOff.y = hy;
+    for (const pl of [main, ...tops()]) {
+      if (!pl.host.isConnected) continue;
+      const f = pl.penFix.svg.getBoundingClientRect();
+      if (f.left !== pl.fix.x || f.top !== pl.fix.y) viewDirty = true;
+      pl.fix = { x: f.left, y: f.top };
+    }
     for (const t of tops()) {
       if (!t.host.isConnected) continue;
       const tr = t.host.getBoundingClientRect();
@@ -430,6 +457,10 @@ export const createLayer: CreateLayer = (doc, opts) => {
         const t = `translate(${n1(-pl.off.x)} ${n1(-pl.off.y)})`;
         pl.hiDoc.g.setAttribute('transform', t);
         pl.penDoc.g.setAttribute('transform', t);
+        // Pinned surfaces draw in client coordinates from where they really start.
+        const f = `translate(${n1(-pl.fix.x)} ${n1(-pl.fix.y)})`;
+        pl.hiFix.g.setAttribute('transform', f);
+        pl.penFix.g.setAttribute('transform', f);
       }
       viewDirty = false;
     }
@@ -1109,6 +1140,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       pop.removeEventListener('pointerleave', hideSoon);
       mq?.removeEventListener?.('change', onScheme);
       badge.removeEventListener('click', onBadge);
+      stopScreen();
       clear();
       for (const sv of scrollers.values()) {
         sv.hiSvg.remove();

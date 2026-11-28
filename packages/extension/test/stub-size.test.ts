@@ -172,10 +172,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // text names grew the brief by 1,890 B to 66,560 B. Its limit rose by the same. The tools grew
   // by 1,200 B to 88,620 B for a live stroke that stays under the pen on a pinch zoomed page: the
   // canvas is placed over the visual viewport and measured where it really is. Their limit rose by
-  // the same.
+  // the same. On that page the badge and the bar now stay on the screen at their own size and
+  // notes pinned to fixed elements are drawn on them: the viewer grew by 1,046 B to 120,729 B, and
+  // the tools by 192 B to 88,812 B for a grip drag that follows the pointer there. Both limits rose
+  // by the growth.
   test('the viewer, the tools and the brief fit their budgets', () => {
-    expect(Buffer.byteLength(loader)).toBeLessThan(119_789);
-    expect(Buffer.byteLength(tools)).toBeLessThan(88_720);
+    expect(Buffer.byteLength(loader)).toBeLessThan(120_835);
+    expect(Buffer.byteLength(tools)).toBeLessThan(88_912);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });
 });

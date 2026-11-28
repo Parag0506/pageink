@@ -39,11 +39,13 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * content, and leaving a note alone in the layout it was written in: view 111,372 B, split view
  * 115,965 B. The limits rose by the growth, 478 B and 484 B. A note deleted while it waits in the
  * tray leaving the tray at once: view 111,450 B, split view 116,197 B. The limits rose by the
- * growth, 78 B and 232 B.
+ * growth, 78 B and 232 B. On a pinch zoomed page, the badge and the bar kept on the screen at
+ * their own size, and notes pinned to fixed elements drawn on them: view 112,491 B, split view
+ * 117,254 B. The limits rose by the growth, 1,041 B and 1,057 B.
  */
-export const VIEW_BUDGET = 111_614;
+export const VIEW_BUDGET = 112_655;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
-export const VIEW_SPLIT_BUDGET = 116_376;
+export const VIEW_SPLIT_BUDGET = 117_433;
 /**
  * Measured at 79,969 B once capture gained its optional stroke probe calls. Room at the end of
  * the page for a bar at the bottom edge, a grip drag held inside the screen, and a bar that
@@ -55,9 +57,10 @@ export const VIEW_SPLIT_BUDGET = 116_376;
  * tap (some browsers allow a write only there), the request for the brief chunk, and the agent
  * chip, which only the agent build shows. The limit rose by the same. A live stroke that stays
  * under the pen on a pinch zoomed page, on a canvas placed over the visual viewport and measured
- * where it really is, added 1,197 B: 88,192 B. The limit rose by the same.
+ * where it really is, added 1,197 B: 88,192 B. The limit rose by the same. A grip drag that
+ * follows the pointer on that page added 196 B: 88,388 B. The limit rose by the same.
  */
-export const TOOLS_BUDGET = 88_297;
+export const TOOLS_BUDGET = 88_493;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured

@@ -48,7 +48,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   used to show above and to the left of the pen by as far as the page was zoomed and scrolled, and
   jumped into place on the lift. The live stroke is now drawn from the same points as the finished
   one, on a layer placed over the visual viewport and measured where it really is, also on pages
-  that transform `<html>`, and it follows the view when it changes during a stroke.
+  that transform `<html>`, and it follows the view when it changes during a stroke. On such a page
+  the bar, its menu, the tray and the badge now stay on the screen at their usual size, a tap lands
+  on the button under it, the grip drags the bar to another edge, and a note on a fixed part of the
+  page, such as a header, is drawn on it rather than off by the zoom.
 
 ## 0.1.3 (2026-11-26)
 
