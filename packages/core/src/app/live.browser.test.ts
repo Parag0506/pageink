@@ -4,6 +4,7 @@
 // coordinates that iPad Safari has at that zoom.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
+import { swipeAlong, touchEmulation } from '../capture/testkit';
 import { memoryKV } from '../store/memory';
 import { unzoom, zoomModel, zoomTo } from '../testkit';
 import {
@@ -11,6 +12,7 @@ import {
   closeAll,
   frame,
   isChromium,
+  line,
   mouseInput,
   openViewer,
   type Rig,
@@ -299,5 +301,77 @@ describe('live ink sits under the pen on a pinch zoomed page', () => {
     expect(near(live, want, 3), `live ink at ${fmt(live)}, pen at ${fmt(want)}`).toBe(true);
     await penUp(pts[pts.length - 1]!);
     await until(() => rig.notes().length === before + 1, 'the note');
+  });
+});
+
+// What a reader on an iPad met with both at once: a pinch zoomed page, Draw on, and a pen already
+// used on the device. On an iPad that pen is a Pencil, which also sends stylus touches, so the
+// device is known for both. The pen writes, a finger scrolls with no ink, and the pen right after
+// the finger writes under its tip again.
+describe('the pen, a finger and the pen again on a pinch zoomed page, once a pen has been used', () => {
+  // Every finger event and the touch-action under it as it comes. This listener is on the window
+  // before capture's, so it sees the events capture would stop. Each event is looked at again once
+  // the gesture is over, when capture has done with it.
+  const seen: { e: Event; action: string }[] = [];
+  let watching = false;
+  const watch = (e: Event): void => {
+    if (!watching) return;
+    if (!e.type.startsWith('touch') && (e as PointerEvent).pointerType !== 'touch') return;
+    const t = e.target instanceof Element ? e.target : document.body;
+    seen.push({ e, action: getComputedStyle(t).touchAction });
+  };
+  const types = ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend'];
+
+  beforeEach(async () => {
+    seen.length = 0;
+    for (const t of types) window.addEventListener(t, watch, true);
+    await touchEmulation(true);
+  });
+  afterEach(async () => {
+    watching = false;
+    for (const t of types) window.removeEventListener(t, watch, true);
+    // Emulated touch makes the pointer coarse for the tests after this one.
+    await touchEmulation(false);
+  });
+
+  test('the finger scrolls with no ink and is not held, and the pen after it paints under the pen', async () => {
+    zoomModel();
+    zoomTo(2, 0, 300);
+    const cfg = { v: 1, device: 'd', penSeen: true, stylusSeen: true };
+    rig = await openViewer(memoryKV({ cfg }), { touchScreen: true });
+    (await rig.cmd()).setDraw(true);
+    await settle();
+    expect(rig.viewer.state().draw).toBe(true);
+    expect(rig.viewer.state().fingers).toBe(false);
+    if (!pad) await calibrate(rig);
+    await settle();
+    await writeAndCheck(rig, inside(), 'the pen before the finger');
+    await until(() => !liveBox(rig), 'a clear live canvas');
+    const notes = rig.notes().length;
+    const strokes = strokeCount(rig);
+
+    const y = scrollY;
+    watching = true;
+    // One finger up the screen, on the page and not on the bar, inside the visual viewport (450
+    // by 400 px at scale 2).
+    const from: [number, number] = [300, 290];
+    expect(document.elementFromPoint(...from)?.closest('ink-layer')).toBeNull();
+    await swipeAlong([line(from, [300, 40], 12)]);
+    watching = false;
+    await settle();
+
+    // Not held: no finger event is cancelled, and no pan guard is under the finger.
+    expect(seen.some((s) => s.e.type === 'pointermove')).toBe(true);
+    expect(seen.filter((s) => s.e.defaultPrevented).map((s) => s.e.type)).toEqual([]);
+    expect(seen.filter((s) => s.action === 'none').map((s) => s.e.type)).toEqual([]);
+    expect(liveBox(rig), 'live ink from the finger').toBeNull();
+    expect(rig.notes()).toHaveLength(notes);
+    expect(strokeCount(rig)).toBe(strokes);
+    // Only trusted touches scroll natively. NEEDS_CDP.
+    if (isChromium) expect(scrollY).toBeGreaterThan(y + 100);
+
+    // The pen right after it: its live ink under the pen, and the committed stroke where the live one was.
+    await writeAndCheck(rig, inside(), 'the pen after the finger');
+    expect(strokeCount(rig)).toBe(strokes + 1);
   });
 });
