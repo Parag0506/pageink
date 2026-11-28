@@ -22,7 +22,10 @@ interface Shown {
 /** Radius of the eraser ring, CSS px. */
 const ERASER_RING = 8;
 
-/** Most backing pixels one canvas may have. Safari refuses a canvas of more than about 16.7 million. */
+/**
+ * Most backing pixels the zoom may add to one canvas. Safari refuses a canvas of more than about
+ * 16.7 million. A canvas at the device pixel ratio is never made smaller than that ratio by this.
+ */
 const MAX_PIXELS = 16_000_000;
 
 /**
@@ -95,16 +98,25 @@ export class LiveCanvas {
   /**
    * Cover the visual viewport at the device pixel ratio and read back where the canvas is.
    * Called at the start of a gesture and when the view changes. Paints again what is shown.
+   * When the view is the same as at the last fit, the canvas is still where it was placed, so a
+   * pen-down then sets no style and reads no layout.
    */
   fit(): void {
     const win = this.win;
     const vv = win.visualViewport;
-    this.seen = this.view();
+    const view = this.view();
     this.listen(true);
+    if (view === this.seen && this.ctx) {
+      if (this.shown) this.paint(this.shown);
+      return;
+    }
+    this.seen = view;
     const w = Math.ceil(vv ? vv.width : win.innerWidth) || 1;
     const h = Math.ceil(vv ? vv.height : win.innerHeight) || 1;
     // Sharp on a zoomed page too: a backing pixel per device pixel, as far as a canvas may hold.
-    const px = Math.min((win.devicePixelRatio || 1) * (vv?.scale || 1), Math.sqrt(MAX_PIXELS / (w * h)));
+    // The cap only limits what the zoom adds: at zoom 1 the canvas keeps the full ratio.
+    const dpr = win.devicePixelRatio || 1;
+    const px = Math.min(dpr * (vv?.scale || 1), Math.max(dpr, Math.sqrt(MAX_PIXELS / (w * h))));
     const st = this.el.style;
     if (w !== this.w || h !== this.h || px !== this.px || !this.ctx) {
       this.w = w;

@@ -69,9 +69,11 @@ export const VIEW_SPLIT_BUDGET = 118_350;
  * limit rose by the growth, 284 B. Fingers that scroll once a pen has been used, the pen kept in
  * the settings, the choice of who writes in the bar's menu and the tips that say so: 90,341 B. The
  * limit rose by the growth, 1,669 B. The tips about fingers kept for a reader who uses a finger
- * or a pen: 90,428 B. The limit rose by the growth, 87 B.
+ * or a pen: 90,428 B. The limit rose by the growth, 87 B. A live canvas that is placed again only
+ * when the view moved, and keeps the full device pixel ratio at zoom 1: 90,516 B. The limit rose
+ * by the growth, 88 B.
  */
-export const TOOLS_BUDGET = 90_533;
+export const TOOLS_BUDGET = 90_621;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured

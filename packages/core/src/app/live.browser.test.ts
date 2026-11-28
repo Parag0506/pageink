@@ -234,6 +234,32 @@ describe('live ink sits under the pen', () => {
     await writeAndCheck(rig, path(200, 360), 'translated html');
   });
 
+  test('a stroke after another with nothing moved places nothing and reads no layout', async () => {
+    await open();
+    await writeAndCheck(rig, path(200, 360), 'the first stroke');
+    await until(() => !liveBox(rig), 'a clear live canvas');
+    const c = canvasOf(rig)!;
+    const place = `${c.style.left},${c.style.top}`;
+    let reads = 0;
+    const read = c.getBoundingClientRect.bind(c);
+    c.getBoundingClientRect = () => {
+      reads++;
+      return read();
+    };
+    const pts = path(200, 460);
+    try {
+      await penDown(pts);
+    } finally {
+      delete (c as { getBoundingClientRect?: unknown }).getBoundingClientRect;
+    }
+    expect(reads).toBe(0);
+    expect(`${c.style.left},${c.style.top}`).toBe(place);
+    const live = liveBox(rig);
+    const want = pathBox(pts, pad);
+    expect(near(live, want, 3), `live ink at ${fmt(live)}, pen at ${fmt(want)}`).toBe(true);
+    await penUp(pts[pts.length - 1]!);
+  });
+
   test('after the viewport is resized, as by a rotation', async () => {
     await open();
     await writeAndCheck(rig, path(200, 360), 'before the resize');
