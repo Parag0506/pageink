@@ -189,10 +189,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // 90,927 B. Their limit rose by the same. A tip that lets the pen write through it grew the
   // tools by 20 B to 90,947 B. Their limit rose by the same. A phone or a tablet known by its
   // platform too, whatever pointer is attached, grew the viewer by 251 B to 121,803 B. Its limit
-  // rose by the same.
+  // rose by the same. Tips that name no pen where none was used grew the viewer by 60 B to
+  // 121,863 B and the tools by 78 B to 91,025 B. Both limits rose by the growth.
   test('the viewer, the tools and the brief fit their budgets', () => {
-    expect(Buffer.byteLength(loader)).toBeLessThan(121_909);
-    expect(Buffer.byteLength(tools)).toBeLessThan(91_047);
+    expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
+    expect(Buffer.byteLength(tools)).toBeLessThan(91_125);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });
 });

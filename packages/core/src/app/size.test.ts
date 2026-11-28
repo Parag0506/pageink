@@ -49,11 +49,12 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * laptop used with a mouse, since only a finger as the main pointer gets the offer: view 113,394 B,
  * split view 118,171 B. The limits rose by the growth, 138 B and 127 B. A phone or a tablet known
  * by its platform too, whatever pointer is attached: view 113,645 B, split view 118,422 B. The
- * limits rose by the growth, 251 B and 251 B.
+ * limits rose by the growth, 251 B and 251 B. Tips that name no pen where none was used: view
+ * 113,727 B, split view 118,504 B. The limits rose by the growth, 82 B and 82 B.
  */
-export const VIEW_BUDGET = 113_809;
+export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
-export const VIEW_SPLIT_BUDGET = 118_601;
+export const VIEW_SPLIT_BUDGET = 118_683;
 /**
  * Measured at 79,969 B once capture gained its optional stroke probe calls. Room at the end of
  * the page for a bar at the bottom edge, a grip drag held inside the screen, and a bar that
@@ -74,9 +75,10 @@ export const VIEW_SPLIT_BUDGET = 118_601;
  * or a pen: 90,428 B. The limit rose by the growth, 87 B. A live canvas that is placed again only
  * when the view moved, and keeps the full device pixel ratio at zoom 1: 90,516 B. The limit rose
  * by the growth, 88 B. A tip that lets the pen write through it: 90,536 B. The limit rose by the
- * growth, 20 B.
+ * growth, 20 B. Tips that name no pen where none was used: 90,617 B. The limit rose by the
+ * growth, 81 B.
  */
-export const TOOLS_BUDGET = 90_641;
+export const TOOLS_BUDGET = 90_722;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured

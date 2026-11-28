@@ -53,6 +53,8 @@ export const FIRST_HINT = 'Your ink stays on this page. Tap the tray to see move
  * a reader who uses a finger or a pen.
  */
 export const PEN_TIP = 'Draw is on. The pen writes and fingers scroll.';
+/** The same where no pen has been used yet, as with "Fingers always scroll" on a phone. */
+export const SCROLL_TIP = 'Draw is on. Fingers scroll.';
 export const FINGER_TIP = 'Draw is on. One finger writes and two fingers scroll.';
 
 /**
@@ -908,7 +910,7 @@ export const attachTools: AttachTools = (v) => {
   }
 
   /** The tip that says what fingers do, on a touch screen. */
-  const whoTip = (): string => (fingersNow() ? FINGER_TIP : PEN_TIP);
+  const whoTip = (): string => (fingersNow() ? FINGER_TIP : config.penSeen ? PEN_TIP : SCROLL_TIP);
 
   /**
    * A pen was seen on this device. It is kept in the settings, so in automatic mode a finger

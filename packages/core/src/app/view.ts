@@ -49,8 +49,10 @@ export const DRAW_TIP = 'Draw mode is on for this site. Press Esc or Draw to sto
  * finger write, not scroll, so it comes back only when the reader taps Draw on the page.
  */
 export const DRAW_OFFER = 'You left Draw on at this site. Tap Draw to write with a finger.';
-/** Shown on a phone or a tablet when draw mode comes back on and fingers scroll. */
+/** Shown on a phone or a tablet when draw mode comes back on and fingers scroll, once a pen is used. */
 export const DRAW_TIP_PEN = 'Draw is on for this site. The pen writes and fingers scroll.';
+/** The same where no pen has been used yet, as with "Fingers always scroll" on a phone. */
+export const DRAW_TIP_SCROLL = 'Draw is on for this site. Fingers scroll.';
 
 /**
  * True when the browser has translated the page. Chromium marks <html> with a class.
@@ -712,7 +714,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
           return;
         }
         t.cmd.setDraw(true);
-        setState({ tip: fingerFirst ? DRAW_TIP_PEN : DRAW_TIP });
+        setState({ tip: !fingerFirst ? DRAW_TIP : config.penSeen ? DRAW_TIP_PEN : DRAW_TIP_SCROLL });
       })
       .catch(() => {});
   }

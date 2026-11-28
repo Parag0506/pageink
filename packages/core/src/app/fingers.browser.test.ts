@@ -21,8 +21,8 @@ import {
   textRect,
   until,
 } from './testkit';
-import { FINGER_TIP, PEN_TIP } from './tools';
-import { DRAW_OFFER, DRAW_TIP_PEN } from './view';
+import { FINGER_TIP, PEN_TIP, SCROLL_TIP } from './tools';
+import { DRAW_OFFER, DRAW_TIP_PEN, DRAW_TIP_SCROLL } from './view';
 
 beforeAll(async () => {
   await page.viewport(900, 800);
@@ -232,10 +232,12 @@ describe('events a page script makes', () => {
 });
 
 describe('the reader chooses', () => {
-  test('pen only: a finger never writes, even with no pen ever used', async () => {
+  test('fingers always scroll: a finger never writes, even with no pen ever used', async () => {
     const rig = await open({ touchDraw: 'pen' });
     (await rig.cmd()).setDraw(true);
     expect(rig.viewer.state().fingers).toBe(false);
+    // No pen has been used here, so the tip does not speak of one.
+    expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
     await fingerStroke();
     await fingerScroll();
     expect(rig.notes()).toHaveLength(0);
@@ -294,6 +296,14 @@ describe('draw mode left on at a site', () => {
     await fingerStroke();
     await fingerScroll();
     expect(rig.notes()).toHaveLength(0);
+  });
+
+  test('where fingers always scroll and no pen was used, it comes back and the tip names no pen', async () => {
+    const kv = memoryKV({ cfg: { v: 1, device: 'd', touchDraw: 'pen', drawOn: [host] } });
+    setPage(articleHtml(24));
+    const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
+    await until(() => rig.viewer.state().draw, 'draw back on');
+    expect(rig.viewer.state().tip).toBe(DRAW_TIP_SCROLL);
   });
 
   test('where a finger would write, the bar offers it instead', async () => {
