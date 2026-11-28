@@ -52,6 +52,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   the bar, its menu, the tray and the badge now stay on the screen at their usual size, a tap lands
   on the button under it, the grip drags the bar to another edge, and a note on a fixed part of the
   page, such as a header, is drawn on it rather than off by the zoom.
+- On an iPad or another touch screen, Draw left on at a site no longer comes back on by itself
+  when a page there opens, reloads or returns from the background, so one finger scrolls instead
+  of writing. The bar offers Draw instead, and one tap on it lets a finger write again. A finger
+  still down when a page is put away, or a tab is hidden, no longer keeps the next finger from
+  scrolling.
 
 ## 0.1.3 (2026-11-26)
 

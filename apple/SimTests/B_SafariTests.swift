@@ -176,6 +176,27 @@ final class B_SafariTests: XCTestCase {
     note("twofinger", "scrollY \(before) to \(after?.int("sy") ?? -1), notes stay \(notes1)")
   }
 
+  func test05b_DrawLeftOnAtTheSiteDoesNotTakeTheFinger() throws {
+    // Draw is still on from test 05, so the site is remembered. Another page there opens, as a
+    // tab does when Safari loads it again from the background.
+    let r = open("off.html")
+    let offer = Sim.safari.webViews.staticTexts.matching(
+      NSPredicate(format: "label BEGINSWITH 'You left Draw on at this site'")
+    ).firstMatch
+    let offered = offer.waitForExistence(timeout: 10)
+    let before = Page.report()?.int("sy") ?? r.int("sy")
+    Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
+    let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
+    XCTAssertNotNil(after, "One finger did not scroll on a page of a site where Draw was left on")
+    XCTAssertEqual(Popup.notes(), "No notes on this page", "One finger made ink on a page of a site where Draw was left on")
+    XCTAssertTrue(Popup.open(), "The popup did not open")
+    let drawing = (Popup.drawSwitch.value as? String) == "1"
+    Popup.close()
+    XCTAssertFalse(drawing, "Draw came back on by itself on a touch screen")
+    XCTAssertTrue(offered, "The bar did not offer Draw")
+    note("drawleft", "Draw left on at the site: the next page opens with Draw off and the bar offering it; one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink")
+  }
+
   func test06_DrawOffFingerScrollsAndLinksWork() throws {
     let r = open("off.html")
     XCTAssertTrue(Popup.setDraw(false))

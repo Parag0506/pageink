@@ -2,17 +2,21 @@
 // of blank areas, the one-time hint and the pen that needs the toggle.
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { swipeAlong, touchEmulation } from '../capture/testkit';
 import { memoryKV } from '../store/memory';
 import type { InkConfig, KV } from '../types';
 import {
   articleHtml,
   closeAll,
   frame,
+  isChromium,
+  line,
   loop,
   openViewer,
   quiet,
   type Rig,
   setPage,
+  settle,
   stroke,
   tap,
   textRect,
@@ -20,7 +24,7 @@ import {
   wait,
 } from './testkit';
 import { FIRST_HINT } from './tools';
-import { DRAW_TIP } from './view';
+import { DRAW_OFFER, DRAW_TIP } from './view';
 
 beforeAll(async () => {
   await page.viewport(900, 800);
@@ -100,6 +104,53 @@ describe('draw mode remembered per site', () => {
     await userEvent.click(el('go'));
     expect(clicked).toHaveBeenCalledTimes(1);
     expect(rig.notes()).toHaveLength(0);
+  });
+
+  test('on a touch screen it does not come back by itself: a finger scrolls, and the bar offers Draw', async () => {
+    setPage(articleHtml(24));
+    const kv = memoryKV();
+    const rig = await openViewer(kv, { touchScreen: true });
+    (await rig.cmd()).setDraw(true);
+    await waitFor(async () => !!(await cfgOf(kv)).drawOn?.includes(host), 'drawOn saved');
+    closeAll();
+
+    // The page opens again, as after a reload or a tab Safari brought back from the background.
+    const again = await openViewer(kv, { touchScreen: true });
+    await until(() => again.viewer.state().tip === DRAW_OFFER, 'the offer');
+    expect(again.viewer.state().draw).toBe(false);
+    expect(q(again, '.iu').classList.contains('hid')).toBe(false);
+    expect(q(again, 'button.draw').getAttribute('aria-pressed')).toBe('false');
+    expect(q(again, '.note .msg').textContent).toBe(DRAW_OFFER);
+    // The site is still remembered, so the offer comes again next time.
+    expect((await cfgOf(kv)).drawOn).toEqual([host]);
+
+    await touchEmulation(true);
+    try {
+      const x = innerWidth / 2;
+      const y0 = innerHeight - 120;
+      await swipeAlong([line([x, y0], [x, y0 - 300], 12)]);
+      await settle();
+      expect(again.notes()).toHaveLength(0);
+      // Only trusted touches scroll natively. NEEDS_CDP.
+      if (isChromium) expect(scrollY).toBeGreaterThan(100);
+
+      // Draw, tapped on this page, is the clear choice: now one finger writes.
+      (await again.cmd()).setDraw(true);
+      expect(q(again, 'button.draw').getAttribute('aria-pressed')).toBe('true');
+      const w = textRect(el('p1'), 'Paragraph 1');
+      await swipeAlong([line([w.left, w.top + w.height / 2], [w.right, w.top + w.height / 2], 12)]);
+      await until(() => again.notes().length === 1, 'a finger note in draw mode');
+    } finally {
+      await touchEmulation(false);
+    }
+  });
+
+  test('on a screen with no touch it comes back on as before', async () => {
+    setPage(articleHtml());
+    const kv = memoryKV({ cfg: { v: 1, device: 'd', drawOn: [host] } });
+    const rig = await openViewer(kv, { touchScreen: false });
+    await until(() => rig.viewer.state().draw, 'draw back on');
+    expect(rig.viewer.state().tip).toBe(DRAW_TIP);
   });
 });
 

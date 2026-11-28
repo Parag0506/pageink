@@ -43,6 +43,11 @@ export const RECORD_WARN =
   'Not saved: this page has ink from a newer version. Update the extension to save here.';
 /** Shown when draw mode comes back on by itself at a site where the reader left it on. */
 export const DRAW_TIP = 'Draw mode is on for this site. Press Esc or Draw to stop.';
+/**
+ * Shown instead on a touch screen. There draw mode makes one finger write, not scroll, so it
+ * comes back only when the reader taps Draw on the page.
+ */
+export const DRAW_OFFER = 'You left Draw on at this site. Tap Draw to write with a finger.';
 
 /**
  * True when the browser has translated the page. Chromium marks <html> with a class.
@@ -57,6 +62,15 @@ export function isTranslated(doc: Document, lang0: string): boolean {
   const lang = html.getAttribute('lang') ?? '';
   if (lang0 && lang && lang.toLowerCase() !== lang0.toLowerCase()) return true;
   return !!doc.querySelector('[_msttexthash]');
+}
+
+/** True when the screen takes touch: an iPad, a phone, a laptop with a touch screen. */
+export function hasTouchScreen(win: Window): boolean {
+  try {
+    return (win.navigator.maxTouchPoints ?? 0) > 0 || !!win.matchMedia?.('(any-pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
 }
 
 /** True for a write that failed because storage is full. Browsers word this differently. */
@@ -640,11 +654,17 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     firstPass = null;
   }
   showHandleSoon();
-  // Draw mode left on at this site comes back on, with the bar up and saying so.
+  // Draw mode left on at this site comes back on, with the bar up and saying so. On a touch
+  // screen it would take one finger from scrolling on every visit, so the bar only offers it.
   if (config.rememberDraw !== false && config.drawOn?.includes(id.host)) {
+    const touch = opts.touchScreen ?? hasTouchScreen(win);
     void loadTools()
       .then((t) => {
         if (destroyed || st.draw) return;
+        if (touch) {
+          setState({ tip: DRAW_OFFER });
+          return;
+        }
         t.cmd.setDraw(true);
         setState({ tip: DRAW_TIP });
       })

@@ -640,7 +640,10 @@ export interface InkConfig {
   lastSync?: number;
   /** Open PDFs in the bundled viewer so they can take ink. Default true. */
   pdf?: boolean;
-  /** Keep draw mode on for a site once the reader has switched it on there. Default true. */
+  /**
+   * Keep draw mode on for a site once the reader has switched it on there. Default true. On a
+   * touch screen the bar offers it instead, so one finger scrolls until the reader taps Draw.
+   */
   rememberDraw?: boolean;
   /** Hosts where draw mode was left on. */
   drawOn?: string[];
@@ -887,6 +890,11 @@ export interface ViewerOptions {
   config?: Partial<InkConfig>;
   /** Show a small draw handle once the page is idle, before the tools load. Default false. */
   showHandle?: boolean;
+  /**
+   * The screen takes touch. There draw mode left on at a site is offered on the bar, not turned
+   * back on, so one finger still scrolls. Default: read from the browser.
+   */
+  touchScreen?: boolean;
   /**
    * Colours of the bar and tray, apart from the ink. Default: the ink's theme.
    * auto follows the reader's light or dark setting, for a host whose own

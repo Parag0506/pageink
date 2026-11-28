@@ -200,7 +200,9 @@ nobody until you connect a cloud, and then only to that provider.
   shows a dot and the popup asks once, quietly, to set one up. On Firefox it suggests exporting an archive
   instead, at most once a month.
 - **Draw mode is remembered per site.** Turn on **Draw** at a site and it is on again the next time you
-  open a page there, with a short note on how to stop. You can turn this off in the settings. Another
+  open a page there, with a short note on how to stop. On a touch screen, such as an iPad, it does not
+  come back by itself, since one finger would then write instead of scroll: the bar offers **Draw**,
+  and one tap turns it on. You can turn this off in the settings. Another
   setting makes the pen wait for **Draw** too, so it scrolls like a finger until you turn Draw on.
 - **Clear page is permanent.** The **More** menu removes all ink on the page for good, after you
   confirm. It cannot be undone, and synced copies on other devices lose that ink too.

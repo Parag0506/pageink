@@ -176,9 +176,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // notes pinned to fixed elements are drawn on them: the viewer grew by 1,046 B to 120,729 B, and
   // the tools by 192 B to 88,812 B for a grip drag that follows the pointer there. Both limits rose
   // by the growth. Letting go of a gesture, the fingers and the pan guard when the page is hidden
-  // or put away grew the tools by 282 B to 89,094 B. Their limit rose by the same.
+  // or put away grew the tools by 282 B to 89,094 B. Their limit rose by the same. On a touch
+  // screen, draw mode left on at a site is offered on the bar instead of turned back on: the
+  // viewer grew by 241 B to 120,970 B. Its limit rose by the same.
   test('the viewer, the tools and the brief fit their budgets', () => {
-    expect(Buffer.byteLength(loader)).toBeLessThan(120_835);
+    expect(Buffer.byteLength(loader)).toBeLessThan(121_076);
     expect(Buffer.byteLength(tools)).toBeLessThan(89_194);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });
