@@ -236,13 +236,12 @@ the re-anchoring.
   to the page.
 - **Only the reader's own input counts.** Events a page script makes are never trusted, so a page
   cannot write, erase, undo, place a note or press the bar.
-- **Draw mode is kept per site.** Switched on at a site, it comes back on there on the next visit,
-  with a one-line note that says how to stop. On a phone or a tablet where one finger would draw, it
-  is offered on the bar instead, so a finger still scrolls. A device counts as one when its main
-  pointer is coarse, or when it is an iPhone, an iPad or an Android device whatever pointer is
-  attached. A laptop with a touch screen and a mouse or a trackpad gets draw mode back as usual. A
-  setting turns this off. Another setting makes the pen
-  need draw mode too, so it scrolls like a finger until draw mode is on.
+- **Draw mode is kept per site.** Switched on at a site, it comes back on there on the next visit, with
+  a one-line note that says how to stop. On a phone or a tablet where one finger would draw, it is
+  offered on the bar instead, so a finger still scrolls. A device counts as one when its main pointer is
+  coarse, or when it is an iPhone, an iPad or an Android device whatever pointer is attached. A laptop
+  with a touch screen and a mouse or a trackpad gets draw mode back as usual. A setting turns this off.
+  Another setting makes the pen need draw mode too, so it scrolls like a finger until draw mode is on.
 - **Clear page** in the bar's menu removes all ink on the page for good, after a confirm step. It
   writes a tombstone for every note and stroke, so no synced copy brings the ink back, and it cannot
   be undone.

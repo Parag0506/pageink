@@ -174,9 +174,10 @@ nobody until you connect a cloud, and then only to that provider.
 
 - **Pen.** On a device with a pen (Apple Pencil, Windows and Android pens), touch the page and write.
   No switch is needed. A finger still scrolls and taps links.
-- **Draw toggle.** With a mouse, a trackpad or a finger, turn on **Draw** first: from the toolbar button,
-  from the bar on the page, or with **Alt+Shift+D**. While it is on, the mouse and the trackpad draw, one
-  finger draws until a pen is used on the device (see below), and two fingers scroll. Press **Esc** to stop. You can also draw with the mouse while you hold **Alt**.
+- **Draw toggle.** With a mouse, a trackpad or a finger, turn on **Draw** first: from the toolbar
+  button, from the bar on the page, or with **Alt+Shift+D**. While it is on, the mouse and the trackpad
+  draw, one finger draws until a pen is used on the device (see below), and two fingers scroll. Press
+  **Esc** to stop. You can also draw with the mouse while you hold **Alt**.
 - **Fingers on a touch screen.** Once a pen has been used on the device, fingers scroll and zoom, also
   with **Draw** on. The pen writes, and so does a mouse or a trackpad with **Draw** on. No pen yet: one
   finger writes with **Draw** on. The bar's **More** menu and the settings let you choose: **Fingers
