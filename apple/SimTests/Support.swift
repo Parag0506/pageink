@@ -355,7 +355,9 @@ enum Page {
   /// Scrolls the page to the top with the page's own button when the marker words are out
   /// of view. The button is a control, so a tap on it reaches the page even in draw mode.
   static func showWords() {
-    guard let r = report(), let w = r.word else { return }
+    // Right after a reload the report can be there before its place on the screen is, so this
+    // waits for the words rather than giving up on the first read.
+    guard let r = report(within: 5, where: { $0.word != nil }), let w = r.word else { return }
     let view = web.frame
     if w.minY > view.minY + 140 && w.maxY < view.maxY - 140 { return }
     let top = Sim.safari.webViews.buttons["Scroll to top"].firstMatch
