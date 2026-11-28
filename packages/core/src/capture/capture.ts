@@ -41,7 +41,7 @@ const HANDLE_PX = 20;
 const GUARD_CSS = '*,*::before,*::after{touch-action:none!important}';
 
 interface Live extends Sample {
-  /** Client coordinates for the live canvas. */
+  /** Client coordinates, for telling a tap from a stroke. */
   cx: number;
   cy: number;
 }
@@ -53,9 +53,8 @@ interface G {
   /** pending: began on a link or control; it is left to the page until it moves. */
   mode: 'pending' | 'ink';
   style: LiveStyle;
+  /** Document space. The live canvas paints these, and the committed stroke is made of them. */
   pts: Live[];
-  /** The same samples in client coordinates, kept beside pts so a paint maps nothing. */
-  cpts: Sample[];
   /** The live stroke has been painted once. */
   painted?: boolean;
   x0: number;
@@ -296,13 +295,9 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       const last = gs.pts[gs.pts.length - 1];
       if (last && last.cx === s.cx && last.cy === s.cy && last.p === s.p) continue;
       gs.pts.push(s);
-      gs.cpts.push({ x: s.cx, y: s.cy, p: s.p, t: s.t });
       if (!gs.moved && Math.hypot(s.cx - gs.x0, s.cy - gs.y0) >= TAP_PX) gs.moved = true;
     }
   }
-
-  const NO_PTS: Sample[] = [];
-  const clientPts = (pts: Live[]): Sample[] => pts.map((s) => ({ x: s.cx, y: s.cy, p: s.p, t: s.t }));
 
   function gesture(gs: G): Gesture {
     const samples = gs.pts.map((s) => ({ x: s.x, y: s.y, p: s.p, t: s.t }));
@@ -320,7 +315,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
 
   function paint(gs: G, predicted: Live[]): void {
     if (replaying) return;
-    canvas().draw(gs.tool, gs.style, gs.cpts, predicted.length ? clientPts(predicted) : NO_PTS);
+    canvas().draw(gs.tool, gs.style, gs.pts, predicted);
     pr?.paint(predicted.length);
     if (gs.painted) return;
     gs.painted = true;
@@ -461,7 +456,6 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       mode: 'pending',
       style: host.liveStyle(),
       pts: [],
-      cpts: [],
       x0: e.clientX,
       y0: e.clientY,
       t0: e.timeStamp,
@@ -540,7 +534,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     const isTap = !gs.moved && e.timeStamp - gs.t0 < TAP_MS;
     // A stroke that moved must not click whatever it ended on. A tap still clicks.
     if (!isTap) swallowUntil = e.timeStamp + SWALLOW_MS;
-    canvas().finish(gs.tool, gs.style, gs.cpts);
+    canvas().finish(gs.tool, gs.style, gs.pts);
     if (gs.tool === 'eraser') live?.clear();
     host.onEnd(gesture(gs));
     pr?.end('ink', e.timeStamp, gs.pts);

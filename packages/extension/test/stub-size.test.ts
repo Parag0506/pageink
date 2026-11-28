@@ -169,10 +169,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // page's size, the repeating block round an arrow's end and the same:target+time rule grew the
   // brief by 2,746 B to 64,670 B. Both limits rose by the growth. Capping paths and leaving out
   // made up roles, summaries without selectors, and cutting a long brief in a fixed order that the
-  // text names grew the brief by 1,890 B to 66,560 B. Its limit rose by the same.
+  // text names grew the brief by 1,890 B to 66,560 B. Its limit rose by the same. The tools grew
+  // by 1,200 B to 88,620 B for a live stroke that stays under the pen on a pinch zoomed page: the
+  // canvas is placed over the visual viewport and measured where it really is. Their limit rose by
+  // the same.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(119_789);
-    expect(Buffer.byteLength(tools)).toBeLessThan(87_520);
+    expect(Buffer.byteLength(tools)).toBeLessThan(88_720);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });
 });

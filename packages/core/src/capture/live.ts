@@ -12,21 +12,57 @@ interface Done {
   style: LiveStyle;
 }
 
+interface Shown {
+  tool: Tool;
+  style: LiveStyle;
+  pts: Sample[];
+  predicted: Sample[];
+}
+
 /** Radius of the eraser ring, CSS px. */
 const ERASER_RING = 8;
 
+/** Most backing pixels one canvas may have. Safari refuses a canvas of more than about 16.7 million. */
+const MAX_PIXELS = 16_000_000;
+
 /**
- * The live stroke canvas. Viewport sized, fixed, never takes pointer events.
- * Samples here are client coordinates. Finished strokes stay painted until
- * clear(), so a stroke does not blink out before its SVG is on screen.
+ * The live stroke canvas. Fixed, never takes pointer events. Samples here are in document
+ * space: the same samples the committed stroke is made from, so the two cannot disagree.
+ *
+ * The canvas covers the visual viewport, and where it really is on screen is read back with
+ * getBoundingClientRect, in the client coordinates the pointer events use too. So it does not
+ * matter which box `position: fixed` is laid out against. iPad Safari lays it out against the
+ * layout viewport while its client coordinates follow the visual viewport: on a pinch zoomed
+ * page the two differ by visualViewport.offsetLeft and offsetTop. A page that transforms
+ * <html> moves fixed boxes as well. The canvas fits again when the visual viewport changes,
+ * during a stroke too, and before a paint when the view or the scroll offset moved. No window
+ * scroll listener: the visual viewport is followed only while something is painted. Finished
+ * strokes stay painted until clear(), so a stroke does not blink out before its SVG is on screen.
  */
 export class LiveCanvas {
   readonly el: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D | null = null;
   private done: Done[] = [];
+  /** The gesture in progress, painted again when the view changes under it. */
+  private shown: Shown | null = null;
+  /** CSS size of the canvas, and backing pixels per CSS px. */
   private w = 0;
   private h = 0;
-  private dpr = 1;
+  private px = 1;
+  /** How far a transformed ancestor puts the canvas from where fixed boxes usually go. */
+  private sx = 0;
+  private sy = 0;
+  /** Document position of the canvas corner, and canvas CSS px per client px. */
+  private ox = 0;
+  private oy = 0;
+  private k = 1;
+  /** The view the last fit was made for. */
+  private seen = '';
+  /** Listening to the visual viewport: only while something is painted. */
+  private vv: VisualViewport | null = null;
+  private readonly onView = (): void => {
+    if (this.view() !== this.seen) this.fit();
+  };
 
   constructor(
     private readonly win: Window,
@@ -41,27 +77,82 @@ export class LiveCanvas {
     this.el = el;
   }
 
-  /** Match the viewport and device pixel ratio. Called at the start of a gesture. */
+  /** The visual viewport and the scroll offset, as one string. Reads no layout. */
+  private view(): string {
+    const w = this.win;
+    const v = w.visualViewport;
+    return `${v ? [v.offsetLeft, v.offsetTop, v.width, v.height, v.scale] : [w.innerWidth, w.innerHeight]},${w.scrollX},${w.scrollY},${w.devicePixelRatio}`;
+  }
+
+  /** Put the canvas corner at a point in the coordinates of fixed boxes and read where it is. */
+  private place(x: number, y: number): DOMRect {
+    const st = this.el.style;
+    st.left = `${x}px`;
+    st.top = `${y}px`;
+    return this.el.getBoundingClientRect();
+  }
+
+  /**
+   * Cover the visual viewport at the device pixel ratio and read back where the canvas is.
+   * Called at the start of a gesture and when the view changes. Paints again what is shown.
+   */
   fit(): void {
-    const w = this.win.innerWidth;
-    const h = this.win.innerHeight;
-    const dpr = this.win.devicePixelRatio || 1;
-    if (w === this.w && h === this.h && dpr === this.dpr && this.ctx) return;
-    this.w = w;
-    this.h = h;
-    this.dpr = dpr;
-    this.el.width = Math.max(1, Math.round(w * dpr));
-    this.el.height = Math.max(1, Math.round(h * dpr));
-    this.el.style.width = `${w}px`;
-    this.el.style.height = `${h}px`;
-    // desynchronized lets the browser show pixels without waiting for the page compositor.
-    this.ctx = this.el.getContext('2d', { desynchronized: true }) ?? this.el.getContext('2d');
-    this.wipe();
-    this.redrawDone();
+    const win = this.win;
+    const vv = win.visualViewport;
+    this.seen = this.view();
+    this.listen(true);
+    const w = Math.ceil(vv ? vv.width : win.innerWidth) || 1;
+    const h = Math.ceil(vv ? vv.height : win.innerHeight) || 1;
+    // Sharp on a zoomed page too: a backing pixel per device pixel, as far as a canvas may hold.
+    const px = Math.min((win.devicePixelRatio || 1) * (vv?.scale || 1), Math.sqrt(MAX_PIXELS / (w * h)));
+    const st = this.el.style;
+    if (w !== this.w || h !== this.h || px !== this.px || !this.ctx) {
+      this.w = w;
+      this.h = h;
+      this.px = px;
+      this.el.width = Math.max(1, Math.round(w * px));
+      this.el.height = Math.max(1, Math.round(h * px));
+      st.width = `${w}px`;
+      st.height = `${h}px`;
+      // desynchronized lets the browser show pixels without waiting for the page compositor.
+      this.ctx = this.el.getContext('2d', { desynchronized: true }) ?? this.el.getContext('2d');
+    }
+    // The canvas in client coordinates, the space of the pointer, turned into document space
+    // with the same scroll offset the samples carry.
+    const x = (vv?.offsetLeft ?? 0) + this.sx;
+    const y = (vv?.offsetTop ?? 0) + this.sy;
+    let r = this.place(x, y);
+    this.k = r.width ? w / r.width : 1;
+    if (vv) {
+      // Where the visual viewport is in client coordinates, whichever viewport they follow.
+      // A canvas somewhere else has a transformed ancestor, so it is moved there.
+      const dx = (vv.pageLeft - win.scrollX - r.left) * this.k;
+      const dy = (vv.pageTop - win.scrollY - r.top) * this.k;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+        this.sx += dx;
+        this.sy += dy;
+        r = this.place(x + dx, y + dy);
+      }
+    }
+    this.ox = r.left + win.scrollX;
+    this.oy = r.top + win.scrollY;
+    if (this.shown) this.paint(this.shown);
+    else {
+      this.wipe();
+      this.redrawDone();
+    }
   }
 
   /** Paint the gesture in progress. predicted samples are drawn but never kept. */
   draw(tool: Tool, style: LiveStyle, pts: Sample[], predicted: Sample[]): void {
+    this.shown = { tool, style, pts, predicted };
+    this.listen(true);
+    // The view moved since the last fit, by a scroll or before its event came.
+    if (this.view() !== this.seen) this.fit();
+    else this.paint(this.shown);
+  }
+
+  private paint({ tool, style, pts, predicted }: Shown): void {
     const ctx = this.ctx;
     if (!ctx) return;
     this.wipe();
@@ -99,6 +190,7 @@ export class LiveCanvas {
 
   /** Keep the finished stroke painted until clear(). */
   finish(tool: Tool, style: LiveStyle, pts: Sample[]): void {
+    this.shown = null;
     if (tool === 'pen' || tool === 'hi') {
       if (pts.length) this.done.push({ path: new Path2D(outline(pts, style)), style });
     }
@@ -109,12 +201,25 @@ export class LiveCanvas {
   /** Drop everything. */
   clear(): void {
     this.done = [];
+    this.shown = null;
     this.wipe();
+    this.listen(false);
   }
 
   remove(): void {
     this.clear();
     this.el.remove();
+  }
+
+  /** Follow the visual viewport while something is painted. A scroll shows in view() as well. */
+  private listen(on: boolean): void {
+    const vv = on ? this.win.visualViewport : this.vv;
+    if (!vv || on === !!this.vv) return;
+    this.vv = on ? vv : null;
+    for (const t of ['resize', 'scroll']) {
+      if (on) vv.addEventListener(t, this.onView);
+      else vv.removeEventListener(t, this.onView);
+    }
   }
 
   private fill(path: Path2D, style: LiveStyle): void {
@@ -133,7 +238,9 @@ export class LiveCanvas {
     if (!ctx) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.el.width, this.el.height);
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // Document space to backing pixels.
+    const m = this.px * this.k;
+    ctx.setTransform(m, 0, 0, m, -this.ox * m, -this.oy * m);
   }
 
   private redrawDone(): void {

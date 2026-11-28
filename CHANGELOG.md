@@ -44,6 +44,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - Three new guides on the web site: drawing on your page for a coding agent, Safari Markup
   compared with PageInk, and web annotation with no account. The home page lists them, and says
   what installing PageInk changes and how to remove it.
+- On a pinch zoomed page in iPad Safari, the stroke being written sits under the pen again. It
+  used to show above and to the left of the pen by as far as the page was zoomed and scrolled, and
+  jumped into place on the lift. The live stroke is now drawn from the same points as the finished
+  one, on a layer placed over the visual viewport and measured where it really is, also on pages
+  that transform `<html>`, and it follows the view when it changes during a stroke.
 
 ## 0.1.3 (2026-11-26)
 

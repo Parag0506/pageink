@@ -53,9 +53,11 @@ export const VIEW_SPLIT_BUDGET = 116_376;
  * refused picture of the page: 84,522 B. "Copy for agent" added 2,473 B: 86,995 B. That is the
  * part that stays with the bar: the menu item, the clipboard write that starts inside the reader's
  * tap (some browsers allow a write only there), the request for the brief chunk, and the agent
- * chip, which only the agent build shows. The limit rose by the same.
+ * chip, which only the agent build shows. The limit rose by the same. A live stroke that stays
+ * under the pen on a pinch zoomed page, on a canvas placed over the visual viewport and measured
+ * where it really is, added 1,197 B: 88,192 B. The limit rose by the same.
  */
-export const TOOLS_BUDGET = 87_100;
+export const TOOLS_BUDGET = 88_297;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured
