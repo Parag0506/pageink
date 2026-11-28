@@ -180,6 +180,75 @@ export async function shown(): Promise<(x: number, y: number) => [number, number
   }
 }
 
+// ---- a pinch zoomed page -------------------------------------------------------------
+//
+// iPad Safari lays out `position: fixed` against the layout viewport, while client coordinates
+// (clientX, getBoundingClientRect) are relative to the visual viewport. On a pinch zoomed page
+// the two differ by visualViewport.offsetLeft and offsetTop. The test page is a frame, which no
+// engine pinch zooms, so the same mismatch is made: a translated <html> puts the origin of fixed
+// boxes at (-L, -T) in client coordinates, and window.visualViewport reports offsets (L, T), a
+// scale and a size as Safari does at that zoom. Input stays inside that visual viewport, as it
+// does on the screen.
+
+/**
+ * A visual viewport that reports a pinch zoom: offsets inside the layout viewport and a scale.
+ * Its page position is the window's scroll offset, as in Safari, where the window scrolls with
+ * the visual viewport and client coordinates start at its corner.
+ */
+export class Zoom extends EventTarget {
+  offsetLeft = 0;
+  offsetTop = 0;
+  scale = 1;
+  onresize = null;
+  onscroll = null;
+  onscrollend = null;
+  get width(): number {
+    return document.documentElement.clientWidth / this.scale;
+  }
+  get height(): number {
+    return document.documentElement.clientHeight / this.scale;
+  }
+  get pageLeft(): number {
+    return scrollX;
+  }
+  get pageTop(): number {
+    return scrollY;
+  }
+}
+
+let zoom: Zoom | null = null;
+const realViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+
+/** Put the zoom stand-in in place. Call before the code under test starts, so it sees the same viewport. */
+export function zoomModel(): Zoom {
+  const z = new Zoom();
+  Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => z });
+  zoom = z;
+  return z;
+}
+
+/** Zoom to `scale` with the visual viewport at (left, top) in the layout viewport. */
+export function zoomTo(scale: number, left: number, top: number, events = true): void {
+  const z = zoom as Zoom;
+  z.scale = scale;
+  z.offsetLeft = left;
+  z.offsetTop = top;
+  document.documentElement.style.transform = left || top ? `translate(${-left}px, ${-top}px)` : '';
+  if (events) {
+    z.dispatchEvent(new Event('resize'));
+    z.dispatchEvent(new Event('scroll'));
+  }
+}
+
+/** Take the zoom stand-in away. */
+export function unzoom(): void {
+  if (!zoom) return;
+  if (realViewport) Object.defineProperty(window, 'visualViewport', realViewport);
+  else delete (window as { visualViewport?: unknown }).visualViewport;
+  zoom = null;
+  document.documentElement.style.removeProperty('transform');
+}
+
 /** A clock the test moves by hand, for the `now` option of the placer, the viewer and the resolver. */
 export function manualClock(start = 1000): { now: () => number; advance(ms: number): void } {
   let t = start;

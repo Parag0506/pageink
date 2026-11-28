@@ -1,16 +1,11 @@
 // Where the stroke in progress is painted, measured while the pen is still down, against where
-// the pen is and against where the finished stroke lands after the lift.
-//
-// iPad Safari lays out `position: fixed` against the layout viewport, while client
-// coordinates (clientX, getBoundingClientRect) are relative to the visual viewport. When the
-// page is pinch zoomed the two differ by visualViewport.offsetLeft and offsetTop. The test page
-// is a frame, which no engine pinch zooms, so the same mismatch is made here: a translated
-// <html> puts the origin of fixed boxes at (-L, -T) in client coordinates, and
-// window.visualViewport reports offsets (L, T), a scale and a size as Safari does at that zoom.
-// The pen stays inside that visual viewport, as it does on the screen.
+// the pen is and against where the finished stroke lands after the lift. The pinch zoomed page
+// is the stand-in in src/testkit.ts: the same mismatch between fixed boxes and client
+// coordinates that iPad Safari has at that zoom.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { memoryKV } from '../store/memory';
+import { unzoom, zoomModel, zoomTo } from '../testkit';
 import {
   articleHtml,
   closeAll,
@@ -25,63 +20,6 @@ import {
 } from './testkit';
 
 const STEP = 4;
-
-/**
- * A visual viewport that reports a pinch zoom: offsets inside the layout viewport and a scale.
- * Its page position is the window's scroll offset, as in Safari, where the window scrolls with
- * the visual viewport and client coordinates start at its corner.
- */
-class Zoom extends EventTarget {
-  offsetLeft = 0;
-  offsetTop = 0;
-  scale = 1;
-  onresize = null;
-  onscroll = null;
-  onscrollend = null;
-  get width(): number {
-    return document.documentElement.clientWidth / this.scale;
-  }
-  get height(): number {
-    return document.documentElement.clientHeight / this.scale;
-  }
-  get pageLeft(): number {
-    return scrollX;
-  }
-  get pageTop(): number {
-    return scrollY;
-  }
-}
-
-let zoom: Zoom | null = null;
-const realViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');
-
-/** Install the zoom model. Call before the viewer opens, so everything sees the same viewport. */
-function zoomModel(): Zoom {
-  const z = new Zoom();
-  Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => z });
-  zoom = z;
-  return z;
-}
-
-/** Zoom to `scale` with the visual viewport at (left, top) in the layout viewport. */
-function zoomTo(scale: number, left: number, top: number, events = true): void {
-  const z = zoom as Zoom;
-  z.scale = scale;
-  z.offsetLeft = left;
-  z.offsetTop = top;
-  document.documentElement.style.transform = left || top ? `translate(${-left}px, ${-top}px)` : '';
-  if (events) {
-    z.dispatchEvent(new Event('resize'));
-    z.dispatchEvent(new Event('scroll'));
-  }
-}
-
-function unzoom(): void {
-  if (!zoom) return;
-  if (realViewport) Object.defineProperty(window, 'visualViewport', realViewport);
-  else delete (window as { visualViewport?: unknown }).visualViewport;
-  zoom = null;
-}
 
 interface Box {
   left: number;
