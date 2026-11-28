@@ -195,6 +195,42 @@ describe('the tip as Draw turns on', () => {
   });
 });
 
+describe('events a page script makes', () => {
+  test('a made pen or stylus event does not count as a pen and changes nothing about fingers', async () => {
+    const kv = memoryKV({ cfg: { v: 1, device: 'd' } });
+    setPage(articleHtml(24));
+    // No test seam: only events the browser made count, as in the extension.
+    const rig = await openViewer(kv, { touchScreen: true, touchFirst: true, real: undefined });
+    (await rig.cmd()).setDraw(true);
+    expect(rig.viewer.state().fingers).toBe(true);
+    const p = el('p2');
+    const r = p.getBoundingClientRect();
+    const at = { clientX: r.left + 10, clientY: r.top + 5, bubbles: true, composed: true, cancelable: true };
+    for (const type of ['pointerover', 'pointermove', 'pointerdown', 'pointerup'])
+      p.dispatchEvent(
+        new PointerEvent(type, {
+          ...at,
+          pointerType: 'pen',
+          pointerId: 9,
+          buttons: type === 'pointerdown' ? 1 : 0,
+        }),
+      );
+    // A stylus touch as iPad Safari sends it, but made by the page.
+    const t = new Event('touchstart', { bubbles: true, cancelable: true, composed: true });
+    const touch = { identifier: 3, target: p, clientX: at.clientX, clientY: at.clientY, touchType: 'stylus' };
+    for (const k of ['changedTouches', 'touches', 'targetTouches'])
+      Object.defineProperty(t, k, { value: [touch] });
+    p.dispatchEvent(t);
+    await settle();
+    expect(rig.viewer.state().fingers).toBe(true);
+    expect(q(rig, 'button.draw').hasAttribute('data-fingers')).toBe(true);
+    expect(rig.notes()).toHaveLength(0);
+    const cfg = await cfgOf(kv);
+    expect(cfg.penSeen).toBeUndefined();
+    expect(cfg.stylusSeen).toBeUndefined();
+  });
+});
+
 describe('the reader chooses', () => {
   test('pen only: a finger never writes, even with no pen ever used', async () => {
     const rig = await open({ touchDraw: 'pen' });
