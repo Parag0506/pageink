@@ -1,9 +1,10 @@
 # pageink-core
 
-Handwriting on any web page, as a library. A reader writes with a pen, or with a finger or mouse once
-the draw toggle is on. The ink is saved with an anchor in the page's text, so it comes back on the same
-words after a reload, a reflow or an edit to the page. It has no framework, no server and makes no
-network requests. The browser extension and the embed script are both built on it.
+Handwriting on any web page, as a library. A reader writes with a pen, or with a mouse once the draw
+toggle is on, and with one finger too until a pen is used on the device. The ink is saved with an anchor
+in the page's text, so it comes back on the same words after a reload, a reflow or an edit to the page.
+It has no framework, no server and makes no network requests. The browser extension and the embed script
+are both built on it.
 
 Not on npm yet. In this repository, depend on it as `"pageink-core": "workspace:*"`.
 

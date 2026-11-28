@@ -385,7 +385,7 @@ const PAGES = (n) => [
     description: `Free, open source browser extension. Write and draw by hand on any web page with Apple Pencil, a finger or a mouse. Your notes come back on the same words.`,
     h1: `${n} lets you write and draw by hand on any web page, with Apple Pencil, a finger or a mouse.`,
     body: { html: home },
-    lastmod: '2026-11-26',
+    lastmod: '2026-11-28',
     applies: true,
     jsonld: homeData,
   },
@@ -413,7 +413,7 @@ const PAGES = (n) => [
     title: 'Write on web pages in Safari on iPad with Apple Pencil',
     description: `Write on a live web page in Safari on iPad with Apple Pencil or a finger. How to turn on the extension, fixes when the page scrolls, and limits.`,
     body: { md: 'site/pages/apple-pencil-safari.md' },
-    lastmod: '2026-11-25',
+    lastmod: '2026-11-28',
     guide: 'How to write on a web page in Safari on iPad with Apple Pencil',
   },
   {
@@ -422,7 +422,7 @@ const PAGES = (n) => [
     title: `Write on web pages in Edge after Web Notes: ${n}`,
     description: `Microsoft Edge no longer supports Web Notes. ${n} is a free extension for writing and drawing on the live page with a mouse, a pen or a finger.`,
     body: { md: 'site/pages/edge-web-notes-alternative.md' },
-    lastmod: '2026-11-25',
+    lastmod: '2026-11-28',
     guide: 'What to use in Microsoft Edge now that Web Notes is gone',
   },
   {
@@ -778,7 +778,7 @@ function home(f, p, href, all) {
       .join(' or ') || 'its store'
   }. Chrome or Edge 119 or later is needed.</li>
 <li>Open any web page. Click the ${n} button in the toolbar, then <strong>Draw on this page</strong>. The button then reads <strong>Drawing on</strong>. You can also press Alt+Shift+D, the suggested shortcut.</li>
-<li>Write with the mouse, the trackpad or a finger. A bar with the tools shows on the page.</li>
+<li>Write with the mouse, the trackpad or a finger. A bar with the tools shows on the page. Once a pen is used on the device, fingers scroll and the pen writes.</li>
 <li>Press Esc to stop. Open the page another day, and the ink loads with it.</li>
 </ol>
 <p>For a quick mark, hold Alt and drag with the mouse, with no need to turn on Draw. With a pen, touch the page and write. No switch is needed, and a finger still scrolls.</p>
@@ -804,7 +804,7 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 <h2>What you can do with it</h2>
 <ul>
 <li>Write and draw by hand on any web page. On an iPad, Apple Pencil writes and a finger still scrolls. A pen on a Windows touch screen writes the same way.</li>
-<li>With a mouse, a trackpad or a finger, switch on Draw and write.</li>
+<li>With a mouse, a trackpad or a finger, switch on Draw and write. Once a pen is used on the device, fingers scroll and the pen writes.</li>
 <li>Highlight and underline words. A straight highlighter or pen line over text becomes a mark on those words, and it is redrawn on them at any width.</li>
 <li>Annotate PDFs in the extension's own viewer. In Chrome and Edge a PDF opens there by itself. In Safari, you pick the file.</li>
 <li>Come back later and your notes are on the same words. If a passage is gone, its note waits in a tray with its words.</li>
