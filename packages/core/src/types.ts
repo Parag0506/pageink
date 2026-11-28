@@ -653,8 +653,9 @@ export interface InkConfig {
   /** Open PDFs in the bundled viewer so they can take ink. Default true. */
   pdf?: boolean;
   /**
-   * Keep draw mode on for a site once the reader has switched it on there. Default true. On a
-   * touch screen the bar offers it instead, so one finger scrolls until the reader taps Draw.
+   * Keep draw mode on for a site once the reader has switched it on there. Default true. Where a
+   * finger is the main pointer and one finger would write, the bar offers it instead, so one
+   * finger scrolls until the reader taps Draw.
    */
   rememberDraw?: boolean;
   /** Hosts where draw mode was left on. */
@@ -923,10 +924,16 @@ export interface ViewerOptions {
   /** Show a small draw handle once the page is idle, before the tools load. Default false. */
   showHandle?: boolean;
   /**
-   * The screen takes touch. There draw mode left on at a site is offered on the bar, not turned
-   * back on, so one finger still scrolls. Default: read from the browser.
+   * The screen takes touch. The bar's menu then offers what fingers do with Draw on. Default:
+   * read from the browser (maxTouchPoints, any-pointer: coarse).
    */
   touchScreen?: boolean;
+  /**
+   * A finger is the main pointer, as on an iPad or a phone. There draw mode left on at a site
+   * where one finger would write is offered on the bar, not turned back on, so one finger still
+   * scrolls. Default: read from the browser (pointer: coarse).
+   */
+  touchFirst?: boolean;
   /**
    * Colours of the bar and tray, apart from the ink. Default: the ink's theme.
    * auto follows the reader's light or dark setting, for a host whose own
@@ -988,6 +995,8 @@ export interface ViewerInternals {
   config: InkConfig;
   /** The screen takes touch (ViewerOptions.touchScreen, or read from the browser). */
   touch: boolean;
+  /** A finger is the main pointer (ViewerOptions.touchFirst, or read from the browser). */
+  touchFirst: boolean;
   identity(): PageIdentity;
   record(): PageRecord;
   /** Apply a change, persist it, update placement. */

@@ -338,7 +338,7 @@ describe('the pen, a finger and the pen again on a pinch zoomed page, once a pen
     zoomModel();
     zoomTo(2, 0, 300);
     const cfg = { v: 1, device: 'd', penSeen: true, stylusSeen: true };
-    rig = await openViewer(memoryKV({ cfg }), { touchScreen: true });
+    rig = await openViewer(memoryKV({ cfg }), { touchScreen: true, touchFirst: true });
     (await rig.cmd()).setDraw(true);
     await settle();
     expect(rig.viewer.state().draw).toBe(true);

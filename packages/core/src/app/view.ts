@@ -76,6 +76,18 @@ export function hasTouchScreen(win: Window): boolean {
   }
 }
 
+/**
+ * True when the main pointer is a finger: an iPad or a phone, where a finger is how the page is
+ * scrolled. A laptop with a touch screen has a mouse or a trackpad as its main pointer.
+ */
+export function touchFirst(win: Window): boolean {
+  try {
+    return !!win.matchMedia?.('(pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
+}
+
 /** True for a write that failed because storage is full. Browsers word this differently. */
 export const isQuotaError = (err: unknown): boolean => {
   const e = err as { name?: string; message?: string } | null;
@@ -198,6 +210,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // ---- state ---------------------------------------------------------------
 
   const touch = opts.touchScreen ?? hasTouchScreen(win);
+  const fingerFirst = opts.touchFirst ?? touchFirst(win);
   const fingersNow = (): boolean => fingersDraw(config, !!(opts.penNeedsToggle ?? config.penNeedsToggle));
   const who = (): Partial<InkState> => ({
     touch,
@@ -539,6 +552,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
       ctx,
       config,
       touch,
+      touchFirst: fingerFirst,
       identity: () => id,
       record: () => rec,
       commit,
@@ -670,19 +684,20 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     firstPass = null;
   }
   showHandleSoon();
-  // Draw mode left on at this site comes back on, with the bar up and saying so. On a touch
-  // screen where one finger would write, it would take that finger from scrolling on every
-  // visit, so the bar only offers it. Where only the pen writes, it comes back as elsewhere.
+  // Draw mode left on at this site comes back on, with the bar up and saying so. Where a finger
+  // is the main pointer and one finger would write, it would take that finger from scrolling on
+  // every visit, so the bar only offers it. Where fingers scroll, or a mouse or a trackpad is the
+  // main pointer, it comes back as before.
   if (config.rememberDraw !== false && config.drawOn?.includes(id.host)) {
     void loadTools()
       .then((t) => {
         if (destroyed || st.draw) return;
-        if (touch && fingersNow()) {
+        if (fingerFirst && fingersNow()) {
           setState({ tip: DRAW_OFFER });
           return;
         }
         t.cmd.setDraw(true);
-        setState({ tip: touch ? DRAW_TIP_PEN : DRAW_TIP });
+        setState({ tip: fingerFirst ? DRAW_TIP_PEN : DRAW_TIP });
       })
       .catch(() => {});
   }

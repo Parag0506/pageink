@@ -24,7 +24,7 @@ import {
   wait,
 } from './testkit';
 import { FIRST_HINT } from './tools';
-import { DRAW_OFFER, DRAW_TIP } from './view';
+import { DRAW_OFFER, DRAW_TIP, hasTouchScreen, touchFirst } from './view';
 
 beforeAll(async () => {
   await page.viewport(900, 800);
@@ -106,16 +106,16 @@ describe('draw mode remembered per site', () => {
     expect(rig.notes()).toHaveLength(0);
   });
 
-  test('on a touch screen it does not come back by itself: a finger scrolls, and the bar offers Draw', async () => {
+  test('where a finger is the main pointer it does not come back by itself: a finger scrolls, and the bar offers Draw', async () => {
     setPage(articleHtml(24));
     const kv = memoryKV();
-    const rig = await openViewer(kv, { touchScreen: true });
+    const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
     (await rig.cmd()).setDraw(true);
     await waitFor(async () => !!(await cfgOf(kv)).drawOn?.includes(host), 'drawOn saved');
     closeAll();
 
     // The page opens again, as after a reload or a tab Safari brought back from the background.
-    const again = await openViewer(kv, { touchScreen: true });
+    const again = await openViewer(kv, { touchScreen: true, touchFirst: true });
     await until(() => again.viewer.state().tip === DRAW_OFFER, 'the offer');
     expect(again.viewer.state().draw).toBe(false);
     expect(q(again, '.iu').classList.contains('hid')).toBe(false);
@@ -148,9 +148,51 @@ describe('draw mode remembered per site', () => {
   test('on a screen with no touch it comes back on as before', async () => {
     setPage(articleHtml());
     const kv = memoryKV({ cfg: { v: 1, device: 'd', drawOn: [host] } });
-    const rig = await openViewer(kv, { touchScreen: false });
+    const rig = await openViewer(kv, { touchScreen: false, touchFirst: false });
     await until(() => rig.viewer.state().draw, 'draw back on');
     expect(rig.viewer.state().tip).toBe(DRAW_TIP);
+  });
+
+  test('on a touch laptop used with a mouse or a trackpad it comes back on as before', async () => {
+    // The screen takes touch, but the main pointer is fine, and no pen was ever used, so one
+    // finger would write. A finger is not how this page is scrolled, so Draw comes back.
+    setPage(articleHtml());
+    const kv = memoryKV({ cfg: { v: 1, device: 'd', drawOn: [host] } });
+    const rig = await openViewer(kv, { touchScreen: true, touchFirst: false });
+    await until(() => rig.viewer.state().draw, 'draw back on');
+    expect(rig.viewer.state().fingers).toBe(true);
+    expect(rig.viewer.state().tip).toBe(DRAW_TIP);
+  });
+
+  test('what decides it: the main pointer, not whether the screen takes touch', () => {
+    const win = (media: string[], points: number) =>
+      ({
+        navigator: { maxTouchPoints: points },
+        matchMedia: (q: string) => ({ matches: media.includes(q) }),
+      }) as unknown as Window;
+    // An iPad or a phone: the main pointer is a finger.
+    const pad = win(['(pointer: coarse)', '(any-pointer: coarse)'], 5);
+    expect([hasTouchScreen(pad), touchFirst(pad)]).toEqual([true, true]);
+    // A laptop with a touch screen: a trackpad is the main pointer.
+    const laptop = win(['(pointer: fine)', '(any-pointer: coarse)', '(any-pointer: fine)'], 10);
+    expect([hasTouchScreen(laptop), touchFirst(laptop)]).toEqual([true, false]);
+    // A desktop with a mouse.
+    const desk = win(['(pointer: fine)', '(any-pointer: fine)'], 0);
+    expect([hasTouchScreen(desk), touchFirst(desk)]).toEqual([false, false]);
+  });
+
+  test('the browser here reports a fine main pointer, and a coarse one under touch emulation', async () => {
+    expect(touchFirst(window)).toBe(false);
+    // Only Chromium can emulate a touch screen. NEEDS_CDP.
+    if (!isChromium) return;
+    await touchEmulation(true);
+    try {
+      expect(touchFirst(window)).toBe(true);
+      expect(hasTouchScreen(window)).toBe(true);
+    } finally {
+      await touchEmulation(false);
+    }
+    expect(touchFirst(window)).toBe(false);
   });
 });
 

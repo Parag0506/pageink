@@ -56,9 +56,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   Draw on, and fingers scroll and zoom the page. The device keeps this across pages, reloads and
   restarts. With no pen used yet, one finger writes with Draw on as before. The bar's More menu
   and the settings offer the choice: pen only once a pen is used, pen only, or pen and finger, and
-  the bar says who writes when Draw turns on. Draw left on at a site comes back on by itself only
-  where a finger would not write; elsewhere the bar offers it. A finger still down when a page is
-  put away, or a tab is hidden, no longer keeps the next finger from scrolling.
+  the bar says who writes when Draw turns on. Draw left on at a site comes back on by itself, as
+  before. On an iPad or a phone where a finger would write, the bar offers it instead. A finger
+  still down when a page is put away, or a tab is hidden, no longer keeps the next finger from
+  scrolling.
 
 ## 0.1.3 (2026-11-26)
 

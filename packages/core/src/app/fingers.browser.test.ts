@@ -53,7 +53,7 @@ async function waitFor(f: () => Promise<boolean>, label: string): Promise<void> 
 
 async function open(cfg: Partial<InkConfig> = {}, kv: KV = memoryKV({ cfg: { v: 1, device: 'd', ...cfg } })) {
   setPage(articleHtml(24));
-  const rig = await openViewer(kv, { touchScreen: true });
+  const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
   await rig.cmd();
   return rig;
 }
@@ -175,7 +175,7 @@ describe('the reader chooses', () => {
 
   test('on a screen with no touch the menu leaves the choice out', async () => {
     setPage(articleHtml());
-    const rig = await openViewer(memoryKV(), { touchScreen: false });
+    const rig = await openViewer(memoryKV(), { touchScreen: false, touchFirst: false });
     await rig.cmd();
     q(rig, 'button[aria-label=More]').click();
     const items = [...rig.v!.layer.root.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
@@ -188,7 +188,7 @@ describe('draw mode left on at a site', () => {
   test('where only the pen writes, it comes back on, and a finger still scrolls', async () => {
     const kv = memoryKV({ cfg: { v: 1, device: 'd', penSeen: true, drawOn: [host] } });
     setPage(articleHtml(24));
-    const rig = await openViewer(kv, { touchScreen: true });
+    const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
     await until(() => rig.viewer.state().draw, 'draw back on');
     expect(rig.viewer.state().tip).toBe(DRAW_TIP_PEN);
     await fingerStroke();
@@ -199,7 +199,7 @@ describe('draw mode left on at a site', () => {
   test('where a finger would write, the bar offers it instead', async () => {
     const kv = memoryKV({ cfg: { v: 1, device: 'd', drawOn: [host] } });
     setPage(articleHtml(24));
-    const rig = await openViewer(kv, { touchScreen: true });
+    const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
     await until(() => rig.viewer.state().tip === DRAW_OFFER, 'the offer');
     expect(rig.viewer.state().draw).toBe(false);
   });

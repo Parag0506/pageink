@@ -231,10 +231,11 @@ They arrive with `tools.ts` through a dynamic import. This split is the lazy loa
   touches (`touchType` `stylus`) until the tools load, so a Pencil does not scroll or start Scribble.
   If the host has an index entry, the stub starts the viewer with the record the index maps the page
   address to. If the host is in `cfg.drawOn` (and `rememberDraw` is not off), it starts the viewer,
-  which turns draw mode back on. On a touch screen (`ViewerOptions.touchScreen`, read from
-  `maxTouchPoints` and `any-pointer: coarse` by default) where one finger would write, the viewer
-  leaves draw mode off and the bar offers it, so one finger still scrolls. Where only the pen writes,
-  draw mode comes back on. The stub reads settings raw, so a field of the wrong type counts as
+  which turns draw mode back on. Where a finger is the main pointer (`ViewerOptions.touchFirst`,
+  read from `pointer: coarse` by default, as on an iPad or a phone) and one finger would write, the
+  viewer leaves draw mode off and the bar offers it, so one finger still scrolls. Where fingers
+  scroll, or a mouse or a trackpad is the main pointer, as on a laptop with a touch screen, draw
+  mode comes back on. The stub reads settings raw, so a field of the wrong type counts as
   absent. The loader hands the record it read to the viewer only as the clean copy `acceptRecord`
   returns for this page; anything else is left out and read again through the store. The viewer's
   first reads of the settings, the site index and the record are answered from what the stub and the
