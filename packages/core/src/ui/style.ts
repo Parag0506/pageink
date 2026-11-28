@@ -48,6 +48,7 @@ backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) satu
 max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);
 transition:opacity var(--t) ease,visibility 0s linear 0s}
 .iu .bar>.draw[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.iu .bar>.draw[data-fingers]{box-shadow:inset 0 -4px 0 var(--on)}
 .iu .grip{cursor:grab;touch-action:none;color:var(--mut);min-width:20px;width:20px}
 .iu .grip .ic{stroke-width:2.6}
 .iu .sep{flex:none;width:1px;height:18px;margin:0 3px;background:var(--line)}
@@ -92,8 +93,9 @@ white-space:normal}
 .iu[data-edge=left] .note,.iu[data-edge=right] .note{top:0}
 .iu .menu button,.iu .tray .acts button,.iu .ban button{justify-content:flex-start;padding:0 10px;white-space:nowrap}
 .iu .menu button{width:100%}
-.iu .menu .warn{padding:6px 10px 4px;font-weight:600}
+.iu .menu .warn,.iu .menu .hd{padding:6px 10px 4px;font-weight:600}
 .iu .menu .bad{color:var(--bad)}
+.iu .menu [aria-checked=true]{font-weight:600}.iu .menu [aria-checked=true]::after{content:"\\2713";margin-left:auto;padding-left:8px}
 .iu .ag .dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#2e7d32}
 .iu .ag[data-off] .dot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mut)}
 .iu .sel{white-space:nowrap;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px)}

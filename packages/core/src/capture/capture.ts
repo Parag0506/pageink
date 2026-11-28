@@ -94,8 +94,11 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   let multi = false;
   let swallowUntil = 0;
   let lastNear = Number.NEGATIVE_INFINITY;
-  /** Seen a stylus touch event: this is iPad Safari, the touch trick works. */
-  let stylusTouch = false;
+  /** Seen a stylus touch event: this is iPad Safari, the touch trick works. The host may know it already. */
+  let stylusTouch = !!host.stylusKnown;
+  /** The host has been told of a pen, and of a stylus touch. */
+  let penTold = false;
+  let stylusTold = false;
   let guard: { sheet?: CSSStyleSheet; style?: HTMLStyleElement } | null = null;
   /** The pan guard was up when this finger landed, so the browser will not pan it. */
   let pan: Pan | null = null;
@@ -225,8 +228,19 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
 
   /** A pen writes now: always, or with the toggle on when the host asks for it. */
   const penWrites = (): boolean => !host.penNeedsToggle || host.draw();
+  /** One finger writes now: the toggle is on and the host lets fingers draw. */
+  const fingerInks = (): boolean => host.draw() && (host.fingerDraws?.() ?? true);
+
+  /** A real pen was seen. The host hears of it once per kind. */
+  function penSeen(stylus: boolean): void {
+    if (stylus ? stylusTold : penTold) return;
+    if (stylus) stylusTold = true;
+    else penTold = true;
+    host.onPen?.(stylus);
+  }
 
   function near(t: number, e: Event): void {
+    penSeen(false);
     // Where the pen cannot write, it acts like a finger, so the page may pan under it.
     if (!penWrites() || ignored(e, true)) disarm();
     else arm();
@@ -386,7 +400,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     else if (g?.kind !== 'pen') {
       // A finger or a mouse means the pen is gone. A finger that lands while the
       // guard is up will not pan natively, so it is panned by script.
-      if (guard && kind === 'touch' && !host.draw() && fingers.size === 1) {
+      if (guard && kind === 'touch' && !fingerInks() && fingers.size === 1) {
         pan = { id: e.pointerId, x: e.clientX, y: e.clientY, el: elementOf(e) };
       }
       disarm();
@@ -442,7 +456,8 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
         return;
       }
     } else if (kind === 'touch') {
-      if (!host.draw()) return;
+      // A finger that does not write scrolls and zooms the page natively.
+      if (!fingerInks()) return;
     } else {
       if (e.button !== 0) return;
       if (!host.draw() && !modifierHeld(e)) return;
@@ -581,6 +596,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     }
     if (stylus) {
       stylusTouch = true;
+      penSeen(true);
       disarm();
       if (host.enabled() && !host.isUi(e.target) && penWrites() && !ignored(e)) {
         // Stops Safari panning and Scribble under the pen. Links and controls keep their tap.

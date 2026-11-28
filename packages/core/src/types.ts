@@ -281,6 +281,18 @@ export interface CaptureHost {
   ignore?(target: Element): boolean;
   /** True: a pen writes only with the draw toggle, like touch and mouse. Default false. */
   penNeedsToggle?: boolean;
+  /**
+   * With the draw toggle on, one finger draws. False: fingers always scroll and zoom, and only
+   * the pen and the mouse draw. Default true.
+   */
+  fingerDraws?(): boolean;
+  /**
+   * A pen was seen: a hover, a pen contact, or a stylus touch (stylus true, iPad Safari). Called
+   * once per kind for each capture.
+   */
+  onPen?(stylus: boolean): void;
+  /** Stylus touches were seen on this device before: the touch trick works and no pan guard is needed. */
+  stylusKnown?: boolean;
   onStart?(g: { tool: Tool; pointerType: PointerKind; at: Point }): void;
   /** Called at most once per frame while a gesture is in progress. */
   onMove?(g: Gesture): void;
@@ -649,6 +661,12 @@ export interface InkConfig {
   drawOn?: string[];
   /** The pen writes only while draw mode is on. Default false. */
   penNeedsToggle?: boolean;
+  /** Who draws with Draw on, on a touch screen. Default auto. */
+  touchDraw?: TouchDraw;
+  /** A pen has been used on this device. Set by capture the first time it sees one. */
+  penSeen?: boolean;
+  /** iPad Safari has sent a stylus touch on this device. */
+  stylusSeen?: boolean;
   /** Save a small picture with notes written on blank areas. Default true. */
   thumbs?: boolean;
   /** Keep ink written in private windows. Default false. */
@@ -764,7 +782,19 @@ export interface InkState {
   memoryOnly?: boolean;
   /** Notes held out of place while the browser shows a translation. Not counted in `tray`. */
   held?: number;
+  /** The screen takes touch. The bar then says who draws and offers the choice. */
+  touch?: boolean;
+  /** Who draws with Draw on, on a touch screen. Absent means auto. */
+  touchDraw?: TouchDraw;
+  /** With Draw on, one finger writes now. False: the pen writes and fingers scroll. */
+  fingers?: boolean;
 }
+
+/**
+ * Who draws with Draw on, on a touch screen. auto: the pen only, once a pen has been used on
+ * this device, else one finger too. pen: the pen only. finger: one finger too.
+ */
+export type TouchDraw = 'auto' | 'pen' | 'finger';
 
 export interface TrayItem {
   note: Note;
@@ -783,6 +813,8 @@ export interface TrayItem {
 
 export interface InkCommands {
   setDraw(on: boolean): void;
+  /** Who draws with Draw on, on a touch screen. Saved for every site. */
+  setTouchDraw?(mode: TouchDraw): void;
   setTool(tool: Tool): void;
   setColor(color: InkColor): void;
   undo(): void;
@@ -954,6 +986,8 @@ export interface ViewerInternals {
   resolver: Resolver;
   ctx: AnchorContext;
   config: InkConfig;
+  /** The screen takes touch (ViewerOptions.touchScreen, or read from the browser). */
+  touch: boolean;
   identity(): PageIdentity;
   record(): PageRecord;
   /** Apply a change, persist it, update placement. */

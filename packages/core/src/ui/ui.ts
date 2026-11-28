@@ -1,6 +1,6 @@
 import { NAME } from '../brand';
 import { addSheet, rootOf } from '../css';
-import type { CreateUi, InkColor, InkState, Tool, TrayItem, Ui, UiHost } from '../types';
+import type { CreateUi, InkColor, InkState, Tool, TouchDraw, TrayItem, Ui, UiHost } from '../types';
 import { iconNode } from './icons';
 import { createRoom } from './room';
 import { CSS } from './style';
@@ -210,6 +210,25 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     menu.append(agSt);
     bar.insertBefore(agB, moreB);
   }
+  // On a touch screen: who writes with Draw on. The choice in effect is checked.
+  const whoHead = mk('p', 'hd', 'With Draw on, who writes');
+  const whoItems = (
+    [
+      ['Pen only, once a pen is used', 'auto'],
+      ['Pen only', 'pen'],
+      ['Pen and finger', 'finger'],
+    ] as [string, TouchDraw][]
+  ).map(([t, m]): [HTMLButtonElement, TouchDraw] => {
+    const b = mItem(
+      t,
+      'draw',
+      run(() => host.cmd.setTouchDraw?.(m)),
+    );
+    b.setAttribute('role', 'menuitemradio');
+    return [b, m];
+  });
+  const who: HTMLElement[] = [whoHead, ...whoItems.map(([b]) => b)];
+  for (const m of who) m.hidden = true;
   const warn = mk('p', 'warn', 'Remove all ink on this page? This cannot be undone.');
   warn.id = 'iu-warn';
   const yes = mItem(
@@ -221,7 +240,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   yes.setAttribute('aria-describedby', warn.id);
   const no = mItem('Cancel', 'close', () => confirmClear(false));
   const ask = [warn, yes, no];
-  menu.append(...main, ...ask);
+  menu.append(...main, ...who, ...ask);
   menu.hidden = true;
   bar.append(menu);
 
@@ -338,6 +357,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   function confirmClear(on: boolean): void {
     agSt.hidden = on || !ag;
     for (const m of main) m.hidden = on;
+    for (const m of who) m.hidden = on || !host.state().touch;
     for (const m of ask) m.hidden = !on;
     (on ? no : clearB).focus();
   }
@@ -348,6 +368,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     menu.hidden = false;
     agSt.hidden = !ag;
     for (const m of main) m.hidden = false;
+    for (const m of who) m.hidden = !host.state().touch;
     for (const m of ask) m.hidden = true;
     setA(moreB, 'aria-expanded', 'true');
     // Focus moves into the menu only for keyboard users, so a tap never takes
@@ -574,6 +595,13 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       if (trayOpen && prev) fillTray();
     }
     setA(drawB, 'aria-pressed', String(s.draw));
+    // On a touch screen the Draw button says who writes, and so does the tip as it turns on.
+    if (s.touch)
+      drawB.title = s.fingers
+        ? 'Draw: one finger writes (Esc to stop)'
+        : 'Draw: the pen writes, fingers scroll (Esc to stop)';
+    setA(drawB, 'data-fingers', s.touch && s.draw && s.fingers ? '' : null);
+    for (const [b, m] of whoItems) setA(b, 'aria-checked', String((s.touchDraw ?? 'auto') === m));
     for (const [b, on] of toolBtns) setA(b, 'aria-pressed', String(on(s)));
     setA(undoB, 'aria-disabled', String(!s.canUndo));
     setA(redoB, 'aria-disabled', String(!s.canRedo));

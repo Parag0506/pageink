@@ -244,6 +244,9 @@ const CONFIG: Record<string, Check> = {
   rememberDraw: bool,
   drawOn: hosts,
   penNeedsToggle: bool,
+  touchDraw: oneOf('auto', 'pen', 'finger'),
+  penSeen: bool,
+  stylusSeen: bool,
   thumbs: bool,
   privateKeep: bool,
 };

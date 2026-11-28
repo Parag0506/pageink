@@ -43,11 +43,13 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * their own size, and notes pinned to fixed elements drawn on them: view 112,491 B, split view
  * 117,254 B. The limits rose by the growth, 1,041 B and 1,057 B. On a touch screen, draw mode
  * left on at a site offered on the bar instead of turned back on: view 112,770 B, split view
- * 117,533 B. The limits rose by the growth, 279 B and 279 B.
+ * 117,533 B. The limits rose by the growth, 279 B and 279 B. Who writes on a touch screen, in the
+ * state, and Draw left on coming back where only the pen writes: view 113,256 B, split view
+ * 118,044 B. The limits rose by the growth, 486 B and 511 B.
  */
-export const VIEW_BUDGET = 112_934;
+export const VIEW_BUDGET = 113_420;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
-export const VIEW_SPLIT_BUDGET = 117_712;
+export const VIEW_SPLIT_BUDGET = 118_223;
 /**
  * Measured at 79,969 B once capture gained its optional stroke probe calls. Room at the end of
  * the page for a bar at the bottom edge, a grip drag held inside the screen, and a bar that
@@ -62,9 +64,11 @@ export const VIEW_SPLIT_BUDGET = 117_712;
  * where it really is, added 1,197 B: 88,192 B. The limit rose by the same. A grip drag that
  * follows the pointer on that page added 196 B: 88,388 B. The limit rose by the same. Letting go
  * of a gesture, the fingers and the pan guard when the page is hidden or put away: 88,672 B. The
- * limit rose by the growth, 284 B.
+ * limit rose by the growth, 284 B. Fingers that scroll once a pen has been used, the pen kept in
+ * the settings, the choice of who writes in the bar's menu and the tips that say so: 90,341 B. The
+ * limit rose by the growth, 1,669 B.
  */
-export const TOOLS_BUDGET = 88_777;
+export const TOOLS_BUDGET = 90_446;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured

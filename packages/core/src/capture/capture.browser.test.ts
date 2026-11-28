@@ -110,7 +110,9 @@ interface Rig {
   host: CaptureHost;
   cap: Capture;
   /** fake: events the test makes count too, through the test seam. False: only real input counts. */
-  state: { draw: boolean; enabled: boolean; tool: Tool; fake: boolean };
+  state: { draw: boolean; enabled: boolean; tool: Tool; fake: boolean; fingers: boolean };
+  /** onPen calls: true for a stylus touch. */
+  pens: boolean[];
   starts: unknown[];
   moves: Gesture[];
   ends: Gesture[];
@@ -135,7 +137,8 @@ function makeRig(): Rig {
     'position:fixed;right:0;top:0;width:60px;height:60px;pointer-events:auto;background:#eee';
   mount.append(ui);
   const r: Rig = {
-    state: { draw: false, enabled: true, tool: 'pen', fake: true },
+    state: { draw: false, enabled: true, tool: 'pen', fake: true, fingers: true },
+    pens: [],
     starts: [],
     moves: [],
     ends: [],
@@ -163,6 +166,8 @@ function makeRig(): Rig {
     onPenNear: () => {
       r.near++;
     },
+    fingerDraws: () => r.state.fingers,
+    onPen: (stylus) => r.pens.push(stylus),
     real: (e) => r.state.fake || fromTest(e),
   };
   r.cap = createCapture(r.host);
@@ -587,6 +592,135 @@ describe('touch', () => {
 
 const TWO_FINGER_WAIT = 350;
 
+// Pointer and touch events made by hand, as Safari would send them.
+const touchAt = (type: string, id: number, x: number, y: number, o: PointerEventInit = {}) =>
+  (document.getElementById('text') as HTMLElement).dispatchEvent(
+    new PointerEvent(type, {
+      pointerType: 'touch',
+      pointerId: id,
+      isPrimary: true,
+      button: type === 'pointermove' ? -1 : 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+      clientX: x,
+      clientY: y,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      ...o,
+    }),
+  );
+const fingerMoveBlocked = (): boolean => {
+  const text = document.getElementById('text') as HTMLElement;
+  const e = touchEventOf('touchmove', [
+    { identifier: 40, target: text, clientX: 100, clientY: 400, touchType: 'direct' },
+  ]);
+  text.dispatchEvent(e);
+  return e.defaultPrevented;
+};
+
+// The pen writes and fingers scroll: the host says fingers do not draw, as it does once a pen
+// has been used on the device. Pen events are made the way capture/testkit makes them: CDP pen
+// input in Chromium, PointerEvents with pointerType pen elsewhere. A Pencil on iPad Safari sends
+// those same pointer events, and touch events with touchType stylus beside them.
+describe('pen only', () => {
+  beforeEach(() => {
+    rig.state.draw = true;
+    rig.state.fingers = false;
+  });
+
+  test('with Draw on, one finger scrolls and makes no ink, and its moves are not held', async () => {
+    await swipe(1, 300);
+    expect(rig.starts).toHaveLength(0);
+    expect(rig.ends).toHaveLength(0);
+    expect(inked(rig)).toBe(0);
+    // Only trusted touches scroll natively. NEEDS_CDP.
+    if (isChromium) expect(window.scrollY).toBeGreaterThan(150);
+    // A finger touch is never cancelled, so the browser keeps its own scroll and zoom.
+    touchAt('pointerdown', 51, 100, 200);
+    expect(fingerMoveBlocked()).toBe(false);
+    touchAt('pointerup', 51, 100, 200, { buttons: 0 });
+  });
+
+  test('the eraser and the lasso follow the same rule', async () => {
+    for (const tool of ['eraser', 'lasso', 'hi'] as const) {
+      rig.state.tool = tool;
+      await swipe(1, 120);
+    }
+    expect(rig.starts).toHaveLength(0);
+    expect(rig.ends).toHaveLength(0);
+  });
+
+  test('a pen stroke right after a finger scroll starts on its first point', async () => {
+    await swipe(1, 200);
+    await settle();
+    await drag([60, 500], [200, 540], { pen: true });
+    expect(rig.ends).toHaveLength(1);
+    const first = rig.ends[0]!.samples[0]!;
+    expect(first.x - window.scrollX).toBeCloseTo(60, 0);
+    expect(first.y - window.scrollY).toBeCloseTo(500, 0);
+    expect(rig.ends[0]!.pointerType).toBe('pen');
+  });
+
+  test('a palm that lands while the pen writes does nothing, and the stroke goes on', async () => {
+    await pointer('mouseMoved', 60, 500, { pen: true });
+    await pointer('mousePressed', 60, 500, { pen: true, force: 0.5 });
+    await touch('touchStart', [{ x: 300, y: 700, id: 1 }]);
+    for (let i = 1; i <= 6; i++) {
+      await touch('touchMove', [{ x: 300 + i * 4, y: 700 - i * 20, id: 1 }]);
+      await pointer('mouseMoved', 60 + i * 12, 500, { pen: true, down: true, force: 0.5 });
+    }
+    await pointer('mouseReleased', 132, 500, { pen: true });
+    await touch('touchEnd', []);
+    await quiet();
+    expect(rig.ends).toHaveLength(1);
+    expect(rig.ends[0]?.pointerType).toBe('pen');
+    expect(rig.cancels).toBe(0);
+    expect(window.scrollY).toBe(0);
+  });
+
+  test('two fingers pinch and scroll: nothing is ink and nothing is held', async () => {
+    await swipe(2, 300);
+    expect(rig.starts).toHaveLength(0);
+    expect(rig.cancels).toBe(0);
+    expect(inked(rig)).toBe(0);
+    // Only trusted touches scroll natively. NEEDS_CDP.
+    if (isChromium) expect(window.scrollY).toBeGreaterThan(150);
+    touchAt('pointerdown', 61, 100, 200);
+    touchAt('pointerdown', 62, 220, 260, { isPrimary: false });
+    expect(fingerMoveBlocked()).toBe(false);
+    touchAt('pointercancel', 61, 100, 200, { buttons: 0 });
+    touchAt('pointercancel', 62, 220, 260, { buttons: 0, isPrimary: false });
+  });
+
+  test('with fingers allowed again, one finger writes', async () => {
+    rig.state.fingers = true;
+    await swipe(1, 300);
+    expect(rig.ends).toHaveLength(1);
+    expect(rig.ends[0]?.pointerType).toBe('touch');
+  });
+
+  test('the host hears of a pen once, and of a stylus touch once', () => {
+    window.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'pen' }));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'pen', buttons: 0 }));
+    const text = document.getElementById('text') as HTMLElement;
+    for (let i = 0; i < 2; i++)
+      text.dispatchEvent(
+        touchEventOf('touchstart', [
+          { identifier: 7, target: text, clientX: 30, clientY: 120, touchType: 'stylus' },
+        ]),
+      );
+    expect(rig.pens).toEqual([false, true]);
+  });
+
+  test('a device known to send stylus touches never puts the pan guard up', () => {
+    rig.cap.destroy();
+    rig.cap = createCapture({ ...rig.host, stylusKnown: true });
+    window.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'pen' }));
+    expect(getComputedStyle(document.body).touchAction).toBe('auto');
+    expect(document.adoptedStyleSheets.length).toBe(0);
+  });
+});
+
 describe('mouse', () => {
   test('draws only with the toggle or the modifier', async () => {
     await drag([60, 500], [200, 560]);
@@ -966,31 +1100,6 @@ describe('lifecycle', () => {
   // A page put in the back-forward cache, or a tab sent to the background, can stop with a
   // finger still down and never hear its lift. These are the events Safari would have sent up to
   // that point, made by hand.
-  const touchAt = (type: string, id: number, x: number, y: number, o: PointerEventInit = {}) =>
-    (document.getElementById('text') as HTMLElement).dispatchEvent(
-      new PointerEvent(type, {
-        pointerType: 'touch',
-        pointerId: id,
-        isPrimary: true,
-        button: type === 'pointermove' ? -1 : 0,
-        buttons: type === 'pointerup' ? 0 : 1,
-        clientX: x,
-        clientY: y,
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-        ...o,
-      }),
-    );
-  const fingerMoveBlocked = (): boolean => {
-    const text = document.getElementById('text') as HTMLElement;
-    const e = touchEventOf('touchmove', [
-      { identifier: 40, target: text, clientX: 100, clientY: 400, touchType: 'direct' },
-    ]);
-    text.dispatchEvent(e);
-    return e.defaultPrevented;
-  };
-
   async function putAwayMidStroke(away: () => void): Promise<void> {
     // WebKit moves its own mouse pointer over a page whose layout changed, and a mouse takes the
     // pan guard down. Only the pen and touch events made here count.

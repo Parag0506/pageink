@@ -221,6 +221,9 @@ describe('deep checks', () => {
       rememberDraw: false,
       drawOn: ['b.com'],
       penNeedsToggle: true,
+      touchDraw: 'pen',
+      penSeen: true,
+      stylusSeen: true,
       thumbs: false,
       privateKeep: true,
     };

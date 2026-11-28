@@ -34,6 +34,7 @@ import type {
   Tool,
 } from '../types';
 import { createUi } from '../ui/ui';
+import { fingersDraw } from './fingers';
 
 /** Eraser reach around the pointer, CSS px. Matches the ring drawn by capture. */
 const ERASER_R = 8;
@@ -47,6 +48,9 @@ const RECENT_MS = 3000;
 const CHAT_TEXT_MAX = 6000;
 /** The one-line hint after the reader's first ink. Shown once, ever. */
 export const FIRST_HINT = 'Your ink stays on this page. Tap the tray to see moved notes.';
+/** On a touch screen, what Draw does now, shown as it turns on or the choice changes. */
+export const PEN_TIP = 'Draw is on. The pen writes and fingers scroll.';
+export const FINGER_TIP = 'Draw is on. One finger writes and two fingers scroll.';
 
 /**
  * The brief code (targets, gestures, pictures, text) is a chunk of its own. It loads the first
@@ -662,6 +666,9 @@ export const attachTools: AttachTools = (v) => {
     modifier: config.modifier,
     isUi,
     penNeedsToggle: !!(v.opts.penNeedsToggle ?? config.penNeedsToggle),
+    fingerDraws: () => fingersNow(),
+    stylusKnown: !!config.stylusSeen,
+    onPen: penSeen,
     ...(v.opts.front ? { front: v.opts.front } : {}),
     ...(v.opts.real ? { real: v.opts.real } : {}),
     ...(v.opts.hooks?.probe ? { probe: v.opts.hooks.probe } : {}),
@@ -882,6 +889,30 @@ export const attachTools: AttachTools = (v) => {
     if (off) v.destroy?.();
   };
 
+  /** With Draw on, one finger writes now. */
+  function fingersNow(): boolean {
+    return fingersDraw(config, !!(v.opts.penNeedsToggle ?? config.penNeedsToggle));
+  }
+
+  /** The tip that says who writes, on a touch screen. */
+  const whoTip = (): string => (fingersNow() ? FINGER_TIP : PEN_TIP);
+
+  /**
+   * A pen was seen on this device. It is kept in the settings, so in automatic mode a finger
+   * scrolls from the first touch of every later page, reload and restart.
+   */
+  function penSeen(stylus: boolean): void {
+    const patch: Partial<InkConfig> = {};
+    if (!config.penSeen) patch.penSeen = true;
+    if (stylus && !config.stylusSeen) patch.stylusSeen = true;
+    if (!patch.penSeen && !patch.stylusSeen) return;
+    Object.assign(config, patch);
+    // The Draw button's title and mark change with it. No tip: a hovering pen is about to write
+    // right where the tip line would appear.
+    v.setState({ fingers: fingersNow() });
+    void saveConfig(patch).catch(() => {});
+  }
+
   /** Keep draw mode for this site, or forget it, as the reader leaves it. */
   const rememberDraw = (on: boolean): void => {
     const host = v.identity().host;
@@ -900,9 +931,18 @@ export const attachTools: AttachTools = (v) => {
   const cmd: InkCommands = {
     setDraw(on) {
       const was = v.state().draw;
-      v.setState({ draw: on });
+      v.setState({ draw: on, ...(on && !was && v.touch ? { tip: whoTip() } : {}) });
       if (on) ui.wake();
       if (on !== was) rememberDraw(on);
+    },
+    setTouchDraw(mode) {
+      config.touchDraw = mode;
+      v.setState({
+        touchDraw: mode,
+        fingers: fingersNow(),
+        ...(v.state().draw ? { tip: whoTip() } : {}),
+      });
+      void saveConfig({ touchDraw: mode }).catch(() => {});
     },
     setTool(tool) {
       session.tool = tool;

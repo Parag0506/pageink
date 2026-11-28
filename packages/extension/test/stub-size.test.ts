@@ -178,10 +178,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // by the growth. Letting go of a gesture, the fingers and the pan guard when the page is hidden
   // or put away grew the tools by 282 B to 89,094 B. Their limit rose by the same. On a touch
   // screen, draw mode left on at a site is offered on the bar instead of turned back on: the
-  // viewer grew by 241 B to 120,970 B. Its limit rose by the same.
+  // viewer grew by 241 B to 120,970 B. Its limit rose by the same. Fingers that scroll once a
+  // pen has been used, the pen kept in the settings, and the choice of who writes on the bar grew
+  // the viewer by 471 B to 121,441 B and the tools by 1,660 B to 90,754 B. Both limits rose by
+  // the growth.
   test('the viewer, the tools and the brief fit their budgets', () => {
-    expect(Buffer.byteLength(loader)).toBeLessThan(121_076);
-    expect(Buffer.byteLength(tools)).toBeLessThan(89_194);
+    expect(Buffer.byteLength(loader)).toBeLessThan(121_547);
+    expect(Buffer.byteLength(tools)).toBeLessThan(90_854);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
   });
 });

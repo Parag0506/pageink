@@ -64,6 +64,10 @@ async function drawing(html: string): Promise<Rig> {
   const rig = await openViewer();
   (await rig.cmd()).setDraw(true);
   await settle();
+  // On a touch screen the tip line says who writes as Draw turns on. It sits over the page right
+  // above the bar until the reader does anything, so these tests let it go first.
+  rig.v!.setState({ tip: undefined });
+  await settle();
   return rig;
 }
 

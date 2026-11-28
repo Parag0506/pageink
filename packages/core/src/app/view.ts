@@ -33,6 +33,7 @@ import type {
   ViewerInternals,
   ViewerOptions,
 } from '../types';
+import { fingersDraw } from './fingers';
 import { memoryOverKV } from './memkv';
 
 /** Shown in the bar while ink is kept in memory only. */
@@ -48,6 +49,8 @@ export const DRAW_TIP = 'Draw mode is on for this site. Press Esc or Draw to sto
  * comes back only when the reader taps Draw on the page.
  */
 export const DRAW_OFFER = 'You left Draw on at this site. Tap Draw to write with a finger.';
+/** Shown on a touch screen when draw mode comes back on and only the pen writes. */
+export const DRAW_TIP_PEN = 'Draw is on for this site. The pen writes and fingers scroll.';
 
 /**
  * True when the browser has translated the page. Chromium marks <html> with a class.
@@ -157,10 +160,15 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   if (!opts.hideSiteOff && isOff(config, id)) return offViewer(store, id, opts);
   // A new device id is stored behind this load, and another tab may store its own first. The
   // stored one is kept, and this viewer writes with it from then on. Nothing waits for this.
+  // Who draws on a touch screen follows the stored settings too, as another tab or the settings
+  // page changes them, or as a pen is first seen.
   const adopt = (): void =>
     void store.config().then(
       (c) => {
         if (!opts.config?.device) config.device = c.device;
+        for (const k of ['touchDraw', 'penSeen', 'stylusSeen'] as const)
+          if (!opts.config || !(k in opts.config)) (config as unknown as Record<string, unknown>)[k] = c[k];
+        if (!destroyed) setState(who());
       },
       () => {},
     );
@@ -189,7 +197,14 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
 
   // ---- state ---------------------------------------------------------------
 
-  let st: InkState = { ...BASE_STATE, ...(memoryOnly ? { memoryOnly: true } : {}) };
+  const touch = opts.touchScreen ?? hasTouchScreen(win);
+  const fingersNow = (): boolean => fingersDraw(config, !!(opts.penNeedsToggle ?? config.penNeedsToggle));
+  const who = (): Partial<InkState> => ({
+    touch,
+    touchDraw: config.touchDraw ?? 'auto',
+    fingers: fingersNow(),
+  });
+  let st: InkState = { ...BASE_STATE, ...who(), ...(memoryOnly ? { memoryOnly: true } : {}) };
   const subs = new Set<(s: InkState) => void>();
   const emit = (): void => {
     for (const cb of [...subs]) cb(st);
@@ -523,6 +538,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
       resolver,
       ctx,
       config,
+      touch,
       identity: () => id,
       record: () => rec,
       commit,
@@ -655,18 +671,18 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   }
   showHandleSoon();
   // Draw mode left on at this site comes back on, with the bar up and saying so. On a touch
-  // screen it would take one finger from scrolling on every visit, so the bar only offers it.
+  // screen where one finger would write, it would take that finger from scrolling on every
+  // visit, so the bar only offers it. Where only the pen writes, it comes back as elsewhere.
   if (config.rememberDraw !== false && config.drawOn?.includes(id.host)) {
-    const touch = opts.touchScreen ?? hasTouchScreen(win);
     void loadTools()
       .then((t) => {
         if (destroyed || st.draw) return;
-        if (touch) {
+        if (touch && fingersNow()) {
           setState({ tip: DRAW_OFFER });
           return;
         }
         t.cmd.setDraw(true);
-        setState({ tip: DRAW_TIP });
+        setState({ tip: touch ? DRAW_TIP_PEN : DRAW_TIP });
       })
       .catch(() => {});
   }
