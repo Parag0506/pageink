@@ -86,6 +86,11 @@
       `ck=${ck}`,
       // The page's zoom, in percent: a pinch makes it larger than 100.
       `zoom=${Math.round((window.visualViewport?.scale ?? 1) * 100)}`,
+      // 1 when the main pointer is coarse, a finger, and when any pointer is. The viewer offers
+      // Draw left on at a site, instead of turning it back on, only where the main one is.
+      `coarse=${matchMedia('(pointer: coarse)').matches ? 1 : 0}`,
+      `anycoarse=${matchMedia('(any-pointer: coarse)').matches ? 1 : 0}`,
+      `touchpts=${navigator.maxTouchPoints ?? 0}`,
       ...timing(),
       'end',
     ].join(' ');

@@ -180,6 +180,8 @@ final class B_SafariTests: XCTestCase {
     // Draw is still on from test 05, so the site is remembered. Another page there opens, as a
     // tab does when Safari loads it again from the background.
     let r = open("off.html")
+    // An iPad's main pointer is a finger, which is what makes the viewer offer Draw here.
+    XCTAssertEqual(r.int("coarse"), 1, "The iPad does not report a coarse main pointer")
     let offer = Sim.safari.webViews.staticTexts.matching(
       NSPredicate(format: "label BEGINSWITH 'You left Draw on at this site'")
     ).firstMatch
@@ -194,7 +196,7 @@ final class B_SafariTests: XCTestCase {
     Popup.close()
     XCTAssertFalse(drawing, "Draw came back on by itself on a touch screen")
     XCTAssertTrue(offered, "The bar did not offer Draw")
-    note("drawleft", "Draw left on at the site: the next page opens with Draw off and the bar offering it; one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink")
+    note("drawleft", "Draw left on at the site (pointer coarse \(r.int("coarse")), any coarse \(r.int("anycoarse")), touch points \(r.int("touchpts"))): the next page opens with Draw off and the bar offering it; one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink")
   }
 
   /// Taps an entry of the bar's More menu by its label.
