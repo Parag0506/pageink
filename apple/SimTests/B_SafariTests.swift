@@ -197,6 +197,45 @@ final class B_SafariTests: XCTestCase {
     note("drawleft", "Draw left on at the site: the next page opens with Draw off and the bar offering it; one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink")
   }
 
+  /// Taps an entry of the bar's More menu by its label.
+  func barMenu(_ label: String) -> Bool {
+    let web = Sim.safari.webViews.firstMatch
+    let more = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'More'")).firstMatch
+    guard more.waitForExistence(timeout: 10) else { return false }
+    more.tap()
+    let item = web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    guard item.waitForExistence(timeout: 5) else { return false }
+    item.tap()
+    return true
+  }
+
+  func test05c_PenOnlyFingerScrollsAndThePagePinchZooms() throws {
+    // The simulator has no Pencil, so no pen is ever seen here and the automatic choice lets one
+    // finger write. Pen only, chosen on the bar, gives the rule a used pen gives: Draw on, the pen
+    // writes, fingers scroll and zoom.
+    _ = open("sim.html")
+    Page.showWords()
+    let notes0 = Popup.notes()
+    XCTAssertTrue(Popup.setDraw(true))
+    XCTAssertTrue(barMenu("Pen only"), "The bar's menu has no Pen only entry")
+    let before = Page.report()?.int("sy") ?? -1
+    Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
+    let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
+    XCTAssertNotNil(after, "One finger did not scroll with Draw on and Pen only")
+    XCTAssertEqual(Popup.notes(), notes0, "One finger made ink with Draw on and Pen only")
+    // A pinch zooms the page in, and back out.
+    let web = Sim.safari.webViews.firstMatch
+    web.pinch(withScale: 2.0, velocity: 1.0)
+    let zoomed = Page.report(within: 5) { $0.int("zoom") > 120 }
+    XCTAssertNotNil(zoomed, "Two fingers did not zoom the page with Draw on (zoom \(Page.report()?.int("zoom") ?? -1))")
+    XCTAssertEqual(Popup.notes(), notes0, "The pinch made ink")
+    web.pinch(withScale: 0.4, velocity: -1.0)
+    _ = Page.report(within: 5) { $0.int("zoom") <= 102 }
+    // Back to the automatic choice, under which one finger writes here, for the tests that follow.
+    XCTAssertTrue(barMenu("Pen only, once a pen is used"), "The bar's menu has no automatic entry")
+    note("penonly", "Draw on, Pen only: one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink; a pinch zoomed to \(zoomed?.int("zoom") ?? -1)%; notes stay \(notes0)")
+  }
+
   func test06_DrawOffFingerScrollsAndLinksWork() throws {
     let r = open("off.html")
     XCTAssertTrue(Popup.setDraw(false))

@@ -159,11 +159,28 @@ export function mountSettings(root: HTMLElement, d: SettingsDeps): () => Promise
           (v) => set({ theme: v as InkConfig['theme'] }),
         ),
       ),
+      field(
+        'With Draw on, who writes on a touch screen',
+        'touch-draw',
+        select(
+          'touch-draw',
+          cfg.touchDraw ?? 'auto',
+          [
+            ['auto', 'Pen only, once a pen is used'],
+            ['pen', 'Pen only'],
+            ['finger', 'Pen and finger'],
+          ],
+          (v) => set({ touchDraw: v as InkConfig['touchDraw'] }),
+        ),
+        cfg.penSeen
+          ? 'A pen has been used here, so in the first choice only the pen writes. Fingers that do not write scroll and zoom.'
+          : 'No pen has been used here yet, so in the first choice one finger writes too. Fingers that do not write scroll and zoom.',
+      ),
       check(
         'Keep Draw on for a site',
         'remember-draw',
         cfg.rememberDraw !== false,
-        'When you leave Draw on, it is on again the next time you open that site. On a touch screen the bar offers it instead, so a finger still scrolls.',
+        'When you leave Draw on, it is on again the next time you open that site. On a touch screen where a finger would write, the bar offers it instead, so a finger still scrolls.',
         (on) => set({ rememberDraw: on }),
       ),
       check(

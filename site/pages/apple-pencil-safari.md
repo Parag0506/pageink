@@ -31,7 +31,11 @@ A common cause is that **All Websites** is still on **Ask**. Safari then does no
 
 ## Can I write with a finger?
 
-Yes. Open PageInk from Safari's address bar. It may sit inside the page menu there. Tap **Draw on this page**, and the button then reads **Drawing on**. One finger now writes and two fingers scroll. Tap the button again to scroll with one finger. The **Draw** button on the bar on the page does the same. If you leave Draw on at a site, it does not come back on by itself when you open a page there again, so a finger scrolls as usual. The bar offers **Draw** instead, and one tap lets a finger write again.
+Yes. Open PageInk from Safari's address bar. It may sit inside the page menu there. Tap **Draw on this page**, and the button then reads **Drawing on**. One finger now writes and two fingers scroll. Tap the button again to scroll with one finger. The **Draw** button on the bar on the page does the same.
+
+Once you have used the Pencil, only the Pencil writes, also with Draw on, and your fingers scroll and zoom the page. To write with a finger as well, open **More** on the bar and choose **Pen and finger**, or set **With Draw on, who writes on a touch screen** in the PageInk settings. **Pen only** keeps fingers off the ink even before the Pencil is used.
+
+If you leave Draw on at a site where a finger would write, it does not come back on by itself when you open a page there again, so a finger scrolls as usual. The bar offers **Draw** instead, and one tap lets a finger write again. Where only the Pencil writes, Draw comes back on, since your fingers still scroll.
 
 ## Where did the PageInk button go?
 

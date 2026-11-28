@@ -177,6 +177,11 @@ nobody until you connect a cloud, and then only to that provider.
 - **Draw toggle.** With a mouse, a trackpad or a finger, turn on **Draw** first: from the toolbar button,
   from the bar on the page, or with **Alt+Shift+D**. While it is on, the mouse or one finger draws and two
   fingers scroll. Press **Esc** to stop. You can also draw with the mouse while you hold **Alt**.
+- **Pen and fingers on a touch screen.** Once a pen has been used on the device, only the pen writes,
+  also with **Draw** on, and fingers scroll and zoom. No pen yet: one finger writes with **Draw** on.
+  The bar's **More** menu and the settings let you choose: pen only once a pen is used (the default),
+  pen only, or pen and finger. When **Draw** turns on, the bar says who writes. With the setting
+  that makes the pen wait for **Draw**, the default lets one finger write too.
 - **Tools.** The bar on the page has two pen colours (**P**), a highlighter (**H**), an eraser (**E**), a
   lasso to move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
   letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.
@@ -200,9 +205,9 @@ nobody until you connect a cloud, and then only to that provider.
   shows a dot and the popup asks once, quietly, to set one up. On Firefox it suggests exporting an archive
   instead, at most once a month.
 - **Draw mode is remembered per site.** Turn on **Draw** at a site and it is on again the next time you
-  open a page there, with a short note on how to stop. On a touch screen, such as an iPad, it does not
-  come back by itself, since one finger would then write instead of scroll: the bar offers **Draw**,
-  and one tap turns it on. You can turn this off in the settings. Another
+  open a page there, with a short note on how to stop. On a touch screen where one finger would write,
+  such as an iPad with no pen used yet, it does not come back by itself, since the finger would then
+  write instead of scroll: the bar offers **Draw**, and one tap turns it on. You can turn this off in the settings. Another
   setting makes the pen wait for **Draw** too, so it scrolls like a finger until you turn Draw on.
 - **Clear page is permanent.** The **More** menu removes all ink on the page for good, after you
   confirm. It cannot be undone, and synced copies on other devices lose that ink too.

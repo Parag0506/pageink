@@ -84,6 +84,8 @@
       `hash=${location.hash || '-'}`,
       `ls=${ls}`,
       `ck=${ck}`,
+      // The page's zoom, in percent: a pinch makes it larger than 100.
+      `zoom=${Math.round((window.visualViewport?.scale ?? 1) * 100)}`,
       ...timing(),
       'end',
     ].join(' ');

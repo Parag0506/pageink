@@ -88,8 +88,10 @@ createCapture: CreateCapture
 ```
 Input rules are DESIGN 8. Listens on `window` in the capture phase. The layer never takes pointer events.
 Draws the live stroke on a small canvas inside `host.mount` from raw samples, with coalesced and
-predicted samples where the browser has them. Pen: always ink. Touch: ink only while `host.draw()`,
-one finger draws, two fingers scroll and zoom. Mouse: ink while `host.draw()` or while the modifier is
+predicted samples where the browser has them. Pen: always ink. Touch: ink only while `host.draw()`
+and `host.fingerDraws()`, one finger draws, two fingers scroll and zoom. A finger that does not draw is
+never held, so the browser scrolls and zooms natively. The first pen hover, pen contact or stylus touch
+is told to `host.onPen`, and `host.stylusKnown` keeps the pan guard down where stylus touches work. Mouse: ink while `host.draw()` or while the modifier is
 held. A pen tap that does not move is left to the page. A stroke that did move swallows the click that
 follows it. Palm touches are ignored while a pen is down.
 
@@ -230,8 +232,9 @@ They arrive with `tools.ts` through a dynamic import. This split is the lazy loa
   If the host has an index entry, the stub starts the viewer with the record the index maps the page
   address to. If the host is in `cfg.drawOn` (and `rememberDraw` is not off), it starts the viewer,
   which turns draw mode back on. On a touch screen (`ViewerOptions.touchScreen`, read from
-  `maxTouchPoints` and `any-pointer: coarse` by default) the viewer leaves draw mode off and the
-  bar offers it, so one finger still scrolls. The stub reads settings raw, so a field of the wrong type counts as
+  `maxTouchPoints` and `any-pointer: coarse` by default) where one finger would write, the viewer
+  leaves draw mode off and the bar offers it, so one finger still scrolls. Where only the pen writes,
+  draw mode comes back on. The stub reads settings raw, so a field of the wrong type counts as
   absent. The loader hands the record it read to the viewer only as the clean copy `acceptRecord`
   returns for this page; anything else is left out and read again through the store. The viewer's
   first reads of the settings, the site index and the record are answered from what the stub and the
@@ -292,24 +295,27 @@ They arrive with `tools.ts` through a dynamic import. This split is the lazy loa
 
 `cfg` holds `InkConfig` (`types.ts`). Only fields that differ from the defaults are stored.
 
-| Field            | Default | Meaning                                                            |
-| ---------------- | ------- | ------------------------------------------------------------------ |
-| `device`         | random  | Id of this install, made on the first read                         |
-| `off`            | `[]`    | Hosts where ink is switched off                                    |
-| `modifier`       | `Alt`   | Key that makes a mouse draw: `Alt`, `Control`, `Meta` or `none`    |
-| `penReady`       | build   | Hold stylus touches back before the tools load. On for iPad Safari |
-| `penNeedsToggle` | false   | The pen writes only while draw mode is on                          |
-| `rememberDraw`   | true    | Keep draw mode on for a site once the reader switched it on there  |
-| `drawOn`         | `[]`    | Hosts where draw mode was left on                                  |
-| `barHideMs`      | 4000    | The bar hides after this long without ink input                    |
-| `penW`, `hiW`    | 2, 14   | Pen and highlighter widths                                         |
-| `theme`          | `auto`  | `auto`, `light` or `dark`                                          |
-| `thumbs`         | true    | Save a small picture with notes written on blank areas             |
-| `privateKeep`    | false   | Keep ink written in private windows                                |
-| `hinted`         | unset   | The one-time hint after the first ink was shown                    |
-| `pdf`            | true    | Open PDFs in the bundled viewer (extension only)                   |
-| `folder`         | unset   | Name of the connected backup folder (the place itself is `dest`)   |
-| `lastSync`       | unset   | Time of the last folder sync                                       |
+| Field            | Default | Meaning                                                                        |
+| ---------------- | ------- | ------------------------------------------------------------------------------ |
+| `device`         | random  | Id of this install, made on the first read                                     |
+| `off`            | `[]`    | Hosts where ink is switched off                                                |
+| `modifier`       | `Alt`   | Key that makes a mouse draw: `Alt`, `Control`, `Meta` or `none`                |
+| `penReady`       | build   | Hold stylus touches back before the tools load. On for iPad Safari             |
+| `penNeedsToggle` | false   | The pen writes only while draw mode is on                                      |
+| `rememberDraw`   | true    | Keep draw mode on for a site once the reader switched it on there              |
+| `drawOn`         | `[]`    | Hosts where draw mode was left on                                              |
+| `touchDraw`      | `auto`  | Who writes with Draw on: `auto` (pen only once a pen is used), `pen`, `finger` |
+| `penSeen`        | unset   | A pen has been used on this device. Set by the tools                           |
+| `stylusSeen`     | unset   | iPad Safari has sent a stylus touch on this device                             |
+| `barHideMs`      | 4000    | The bar hides after this long without ink input                                |
+| `penW`, `hiW`    | 2, 14   | Pen and highlighter widths                                                     |
+| `theme`          | `auto`  | `auto`, `light` or `dark`                                                      |
+| `thumbs`         | true    | Save a small picture with notes written on blank areas                         |
+| `privateKeep`    | false   | Keep ink written in private windows                                            |
+| `hinted`         | unset   | The one-time hint after the first ink was shown                                |
+| `pdf`            | true    | Open PDFs in the bundled viewer (extension only)                               |
+| `folder`         | unset   | Name of the connected backup folder (the place itself is `dest`)               |
+| `lastSync`       | unset   | Time of the last folder sync                                                   |
 
 Every field is checked on read (`cleanConfig`). A field that fails is left out and its default applies.
 
