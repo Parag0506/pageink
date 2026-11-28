@@ -217,22 +217,28 @@ final class B_SafariTests: XCTestCase {
     Page.showWords()
     let notes0 = Popup.notes()
     XCTAssertTrue(Popup.setDraw(true))
-    XCTAssertTrue(barMenu("Pen only"), "The bar's menu has no Pen only entry")
+    let chosen = barMenu("Pen only")
     let before = Page.report()?.int("sy") ?? -1
     Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
     let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
-    XCTAssertNotNil(after, "One finger did not scroll with Draw on and Pen only")
-    XCTAssertEqual(Popup.notes(), notes0, "One finger made ink with Draw on and Pen only")
+    let notes1 = Popup.notes()
     // A pinch zooms the page in, and back out.
-    let web = Sim.safari.webViews.firstMatch
-    web.pinch(withScale: 2.0, velocity: 1.0)
+    var pinchError: Error?
+    do { try Touch.pinch(at: CGPoint(x: 420, y: 700), spread: 160) } catch { pinchError = error }
     let zoomed = Page.report(within: 5) { $0.int("zoom") > 120 }
-    XCTAssertNotNil(zoomed, "Two fingers did not zoom the page with Draw on (zoom \(Page.report()?.int("zoom") ?? -1))")
-    XCTAssertEqual(Popup.notes(), notes0, "The pinch made ink")
-    web.pinch(withScale: 0.4, velocity: -1.0)
+    let notes2 = Popup.notes()
+    try? Touch.pinch(at: CGPoint(x: 420, y: 700), spread: -160)
     _ = Page.report(within: 5) { $0.int("zoom") <= 102 }
     // Back to the automatic choice, under which one finger writes here, for the tests that follow.
-    XCTAssertTrue(barMenu("Pen only, once a pen is used"), "The bar's menu has no automatic entry")
+    // It is put back before anything is checked, so a failure here leaves the next tests alone.
+    let restored = barMenu("Pen only, once a pen is used")
+    XCTAssertTrue(chosen, "The bar's menu has no Pen only entry")
+    XCTAssertTrue(restored, "The bar's menu has no automatic entry")
+    XCTAssertNotNil(after, "One finger did not scroll with Draw on and Pen only")
+    XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and Pen only")
+    XCTAssertNil(pinchError, "XCTest could not pinch: \(String(describing: pinchError))")
+    XCTAssertNotNil(zoomed, "Two fingers did not zoom the page with Draw on (zoom \(Page.report()?.int("zoom") ?? -1))")
+    XCTAssertEqual(notes2, notes0, "The pinch made ink")
     note("penonly", "Draw on, Pen only: one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink; a pinch zoomed to \(zoomed?.int("zoom") ?? -1)%; notes stay \(notes0)")
   }
 

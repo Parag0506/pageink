@@ -387,6 +387,23 @@ enum Touch {
     }
   }
 
+  /// Two fingers that move apart from p along a line, by `spread` points each: a pinch that zooms
+  /// in. A negative spread brings them together from that far apart: a pinch that zooms out.
+  static func pinch(at p: CGPoint, spread: CGFloat, duration: TimeInterval = 0.6) throws {
+    let from: CGFloat = spread > 0 ? 40 : 40 - spread
+    let to: CGFloat = spread > 0 ? 40 + spread : 40
+    let paths: [[NSValue]] = [CGFloat(-1), CGFloat(1)].map { side in
+      (0...12).map { i in
+        let d = from + (to - from) * CGFloat(i) / 12
+        return NSValue(cgPoint: CGPoint(x: p.x + side * d, y: p.y + side * d * 0.4))
+      }
+    }
+    var error: NSError?
+    if !SynthTouches(paths, duration, orientation, &error) {
+      throw error ?? NSError(domain: "SimTests", code: 3, userInfo: [NSLocalizedDescriptionKey: "The pinch failed."])
+    }
+  }
+
   /// Two fingers side by side, moved together by dy. Throws when XCTest cannot do it.
   static func twoFingers(at p: CGPoint, dy: CGFloat, duration: TimeInterval = 0.6) throws {
     let paths: [[NSValue]] = [-30, 30].map { dx in
