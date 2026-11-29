@@ -64,6 +64,8 @@ export interface LineState {
 export interface DiagLine {
   state(s: InkState): void;
   record(r: DiagRecord): void;
+  /** The line as shown now. */
+  text(): string;
 }
 
 interface Open {
@@ -85,8 +87,8 @@ const yes = (b: boolean | null) => (b === null ? '?' : b ? 'on' : 'off');
  * Starts the line in the top frame. Hooks attachShadow first, so it can find the live canvas in
  * the viewer's closed shadow root when the viewer makes it.
  */
-export function startLine(win: Window, api: Api, build: string): DiagLine | undefined {
-  if (win !== win.top) return undefined;
+export function startLine(win: Window, api: Api, build: string, topOnly = true): DiagLine | undefined {
+  if (topOnly && win !== win.top) return undefined;
   const doc = win.document;
   let layer: ShadowRoot | null = null;
   const El = (win as Window & typeof globalThis).Element;
@@ -127,7 +129,7 @@ export function startLine(win: Window, api: Api, build: string): DiagLine | unde
   const host = doc.createElement('ink-diag-line');
   const root = host.attachShadow({ mode: 'closed' });
   const box = doc.createElement('div');
-  box.setAttribute('aria-hidden', 'true');
+  // Not hidden from accessibility: the simulator test reads it the way it reads the test pages.
   box.style.cssText =
     'position:fixed;left:0;right:0;top:env(safe-area-inset-top,0);z-index:2147483647;pointer-events:none;' +
     'font:11px/14px ui-monospace,Menlo,monospace;color:#111;background:rgba(255,246,200,.94);' +
@@ -352,6 +354,7 @@ export function startLine(win: Window, api: Api, build: string): DiagLine | unde
       records.push(r);
       if (records.length > 50) records.shift();
     },
+    text: () => box.textContent ?? '',
   };
   diagOf().line = line;
   return line;

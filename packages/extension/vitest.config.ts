@@ -1,6 +1,7 @@
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 import { ciOptions } from '../core/vitest.ci';
+import { commands } from '../core/vitest.commands';
 import { defines } from './build/targets.ts';
 
 // Pure logic runs in node. DOM and IndexedDB tests are *.browser.test.ts and
@@ -39,6 +40,8 @@ export default defineConfig({
             provider: playwright(),
             instances: [{ browser: 'chromium' }, { browser: 'webkit' }, { browser: 'firefox' }],
             screenshotFailures: false,
+            // pageink-core's input commands, for tests that touch the page as a finger does.
+            commands,
           },
         },
       },
