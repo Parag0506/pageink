@@ -57,7 +57,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * A finger that writes with Draw on only where the reader chose "One finger writes", with nothing
  * kept about a pen but a stylus touch: view 113,479 B, split view 118,264 B. The limits did not
  * change. The tip that says fingers scroll naming the bar's Finger button: view 113,492 B, split
- * view 118,277 B. The limits did not change.
+ * view 118,277 B. The limits did not change. The tip pointing at the finger icon on the bar: view
+ * 113,507 B, split view 118,292 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -91,7 +92,8 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * in the bar's menu, and nothing kept about a pen but a stylus touch: 90,531 B. The limit did not
  * change. Where fingers scroll, a Write with a finger button in the tip: 90,834 B. The limit did
  * not change. A Finger button on the bar in its place, with the choice out of the menu, and the
- * tip that says fingers scroll kept up: 90,518 B. The limit did not change.
+ * tip that says fingers scroll kept up: 90,518 B. The limit did not change. The finger as an icon
+ * after the pen tools, with a title that says what a tap does: 90,768 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**

@@ -201,7 +201,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // the tools to 90,938 B. The limits did not change. Where fingers scroll, a Write with a finger
   // button in the tip took the tools to 91,249 B. The limit did not change. A Finger button on the
   // bar in its place, with the choice out of the menu, and the tip that says fingers scroll kept
-  // up took the viewer to 121,656 B and the tools to 90,936 B. The limits did not change.
+  // up took the viewer to 121,656 B and the tools to 90,936 B. The limits did not change. The finger
+  // as an icon after the pen tools took the viewer to 121,671 B and the tools to 91,186 B. The
+  // limits did not change.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
