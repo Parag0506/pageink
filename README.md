@@ -179,11 +179,10 @@ nobody until you connect a cloud, and then only to that provider.
   draw, and fingers still scroll (see below). Press **Esc** to stop. You can also draw with the mouse
   while you hold **Alt**.
 - **Fingers on a touch screen.** With **Draw** on, a pen writes and fingers scroll and zoom, as with
-  **Draw** off. To write with one finger, tap **Write with a finger** in the note the bar shows as
-  **Draw** turns on, or choose **One finger writes** in the bar's **More** menu or in the settings. Then
-  one finger writes and two fingers scroll. **Fingers scroll** puts it back. The choice is kept. When
-  you turn **Draw** on with a finger or a pen, the bar says what fingers do. The setting that makes the
-  pen wait for **Draw** changes only the pen.
+  **Draw** off. No pen? Tap **Finger** on the bar, next to **Draw**: one finger writes and two
+  fingers scroll. Tap it again and fingers scroll. The choice is kept, so the next time **Draw** turns
+  on a finger writes at once. The settings have the same choice. When you turn **Draw** on, the bar
+  says what fingers do. The setting that makes the pen wait for **Draw** changes only the pen.
 - **Tools.** The bar on the page has two pen colours (**P**), a highlighter (**H**), an eraser (**E**), a
   lasso to move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
   letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.

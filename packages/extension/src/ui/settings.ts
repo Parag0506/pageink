@@ -178,7 +178,7 @@ export function mountSettings(root: HTMLElement, d: SettingsDeps): () => Promise
         'Keep Draw on for a site',
         'remember-draw',
         cfg.rememberDraw !== false,
-        'When you leave Draw on, it is on again the next time you open that site. On an iPad or a phone with One finger writes chosen, the bar offers it instead, so a finger still scrolls.',
+        'When you leave Draw on, it is on again the next time you open that site. On an iPad or a phone where one finger writes, the bar offers it instead, so a finger still scrolls.',
         (on) => set({ rememberDraw: on }),
       ),
       check(

@@ -780,7 +780,7 @@ function home(f, p, href, all) {
       .join(' or ') || 'its store'
   }. Chrome or Edge 119 or later is needed.</li>
 <li>Open any web page. Click the ${n} button in the toolbar, then <strong>Draw on this page</strong>. The button then reads <strong>Drawing on</strong>. You can also press Alt+Shift+D, the suggested shortcut.</li>
-<li>Write with the mouse or the trackpad. A bar with the tools shows on the page. On a touch screen, fingers still scroll. Tap Write with a finger on the bar to write with one.</li>
+<li>Write with the mouse or the trackpad. A bar with the tools shows on the page. On a touch screen with no pen, tap Finger on the bar to write with one finger.</li>
 <li>Press Esc to stop. Open the page another day, and the ink loads with it.</li>
 </ol>
 <p>For a quick mark, hold Alt and drag with the mouse, with no need to turn on Draw. With a pen, touch the page and write. No switch is needed, and a finger still scrolls.</p>
@@ -806,7 +806,7 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 <h2>What you can do with it</h2>
 <ul>
 <li>Write and draw by hand on any web page. On an iPad, Apple Pencil writes and a finger still scrolls. A pen on a Windows touch screen writes the same way.</li>
-<li>With a mouse or a trackpad, switch on Draw and write. On a touch screen, fingers still scroll. Tap Write with a finger on the bar to write with one.</li>
+<li>With a mouse or a trackpad, switch on Draw and write. On a touch screen with no pen, tap Finger on the bar to write with one finger.</li>
 <li>Highlight and underline words. A straight highlighter or pen line over text becomes a mark on those words, and it is redrawn on them at any width.</li>
 <li>Annotate PDFs in the extension's own viewer. In Chrome and Edge a PDF opens there by itself. In Safari, you pick the file.</li>
 <li>Come back later and your notes are on the same words. If a passage is gone, its note waits in a tray with its words.</li>

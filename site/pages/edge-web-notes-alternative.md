@@ -47,6 +47,6 @@ Removing the extension removes the notes on that device, so keep a copy if they 
 
 **The mouse scrolls the page and does not draw.** Draw is off. Click the PageInk button and check that it reads **Drawing on**.
 
-**A finger scrolls instead of writing.** That is by design. A finger scrolls, also with Draw on, and a pen or the mouse writes. To write with a finger, turn on Draw and tap **Write with a finger** on the bar, or open **More** on the bar and choose **One finger writes**.
+**A finger scrolls instead of writing.** That is by design. A finger scrolls, also with Draw on, and a pen or the mouse writes. To write with a finger, turn on Draw and tap **Finger** on the bar.
 
 **My notes are missing from a page.** Open the **Moved notes** tray on the bar. Ink written in a private window is not saved unless you turn on **Keep ink written in private windows** in the settings.

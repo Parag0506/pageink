@@ -66,7 +66,7 @@ export async function mountWelcome(root: HTMLElement, d: WelcomeDeps): Promise<v
           step.key
             ? h('p', {}, step.text, h('kbd', { id: 'welcome-key' }, step.key), '.')
             : h('p', {}, step.text),
-          'Then the mouse and the trackpad draw. Press it again to stop. Fingers still scroll. On a touch screen, the bar offers Write with a finger.',
+          'Then the mouse and the trackpad draw. Press it again to stop. No pen on a touch screen? Tap Finger on the bar to write with one finger.',
         ),
         item(
           'Moved notes',

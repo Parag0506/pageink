@@ -10,10 +10,13 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   no pen had been noticed on the device. Now each touch decides for itself. A pen writes, a finger
   scrolls, and one finger writes only when you choose One finger writes. Nothing about a pen is
   remembered for this any more.
-- Where fingers scroll, the tip that shows as Draw turns on has a Write with a finger button. One
-  tap chooses One finger writes, and the choice is kept. The bar's More menu and the settings have
-  two choices: Fingers scroll and One finger writes. Fingers always scroll and the automatic
-  choice, as 0.2.0 saved them, both read as Fingers scroll.
+- No pen? On a touch screen the bar has a Finger button next to Draw. One tap and one finger
+  writes, two fingers still scroll. One more tap and fingers scroll. The choice is kept, so the
+  next time Draw turns on a finger writes at once. Where fingers scroll, the tip that shows as Draw
+  turns on says so and names Finger, and it stays up until a pen writes, Finger is tapped or Draw
+  goes off. The choice moved out of the bar's More menu. The settings have the same two choices:
+  Fingers scroll and One finger writes. Fingers always scroll and the automatic choice, as 0.2.0
+  saved them, both read as Fingers scroll.
 - "Pen writes only in Draw mode" changes only the pen, and the settings say so.
 - Draw left on at a site comes back on with fingers scrolling. On an iPad or a phone with One
   finger writes chosen, the bar offers Draw instead, as before.
