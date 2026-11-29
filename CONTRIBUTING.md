@@ -128,7 +128,31 @@ has the details.
   bench judges fixed time budgets only on a machine fit to judge them (at least 4 cores, and at most
   1.25 times slower than the reference machine at the calibration work) and compares the extension
   with a do-nothing control extension everywhere; [bench/README.md](bench/README.md) says how.
-- By contributing you agree that your work is released under the MIT licence of this repository.
+- A pull request is accepted on the terms in [Licence of contributions](#licence-of-contributions).
+
+## Licence of contributions
+
+PageInk is under the GNU Affero General Public License version 3 only (AGPL-3.0-only). The maintainer
+also keeps the right to offer PageInk under other terms: to sell commercial licences and paid features,
+and to publish the apps in stores whose terms do not fit the AGPL. So contributions are accepted on the
+terms below. Opening a pull request means you agree to them for everything in it.
+
+1. You license your contribution to everyone under AGPL-3.0-only, like the rest of PageInk.
+2. You also grant the maintainer of PageInk (the owner of the `Parag0506/pageink` repository on GitHub)
+   and whoever takes over the project from them a perpetual, worldwide, non-exclusive, no-charge,
+   royalty-free, irrevocable licence to use, copy, change, publicly show, sublicense and distribute your
+   contribution and works based on it, under any terms, including closed source and commercial terms.
+3. If you hold a patent that your contribution uses, you grant the same people a perpetual, worldwide,
+   non-exclusive, no-charge, royalty-free, irrevocable licence under that patent to make, use, sell and
+   distribute your contribution as part of PageInk.
+4. You keep the copyright in your contribution. You may use it in any other way you like.
+5. You certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/): you wrote
+   the contribution, or you have the right to submit it on these terms, and you understand that it and
+   your sign-off are public and kept for good. Sign off each commit with `git commit -s`. Your GitHub
+   noreply address is fine for this.
+
+Code you did not write keeps its own licence. Say where it comes from in the pull request. The rule on
+dependency licences above still applies.
 
 ## Security
 
