@@ -555,13 +555,16 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   function dropRow(id: string): void {
     const r = rows.get(id);
     if (!r) return;
+    // A row that goes with focus in it, such as after Delete from the keyboard, leaves focus in the tray.
+    if (r.li.contains(activeIn())) trayClose.focus();
     for (const b of r.li.querySelectorAll('button')) actions.delete(b);
     r.li.remove();
     rows.delete(id);
   }
 
   function startPlace(id: string): void {
-    closeTray(false);
+    // From the keyboard, focus goes back to the tray button rather than to the page.
+    closeTray(true);
     host.cmd.place(id);
   }
 

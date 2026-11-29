@@ -145,6 +145,28 @@ describe('tray', () => {
     expect(ban.hidden).toBe(true);
   });
 
+  test('Place from the keyboard leaves focus on the tray button, not on the page', () => {
+    const { ui, mount, q } = setup(items());
+    ui.openTray(undefined, true);
+    const place = mount.querySelectorAll<HTMLButtonElement>('button[aria-label="Place this note"]')[1]!;
+    place.focus();
+    place.click();
+    expect(q<HTMLElement>('[role=dialog]').hidden).toBe(true);
+    expect(document.activeElement).toBe(q('button[aria-label="Moved notes, 2"]'));
+  });
+
+  test('Delete from the keyboard leaves focus in the tray, on its Close button', () => {
+    const { ui, host, mount, q } = setup(items());
+    ui.openTray(undefined, true);
+    const del = mount.querySelectorAll<HTMLButtonElement>('button[aria-label="Delete this note"]')[1]!;
+    del.focus();
+    del.click();
+    host.items = host.items.slice(0, 1);
+    host.set({ tray: 1 });
+    expect(mount.querySelectorAll('li').length).toBe(1);
+    expect(document.activeElement).toBe(q('[role=dialog] button[aria-label="Close"]'));
+  });
+
   test('Escape cancels placing', () => {
     const { host } = setup(items());
     host.set({ placing: 'a' });
