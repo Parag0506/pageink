@@ -192,7 +192,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // rose by the same. Tips that name no pen where none was used grew the viewer by 60 B to
   // 121,863 B and the tools by 78 B to 91,025 B. Both limits rose by the growth. The live canvas
   // placed again after the page changes the style or the class of <html> grew the tools by 202 B
-  // to 91,227 B. Their limit rose by the same.
+  // to 91,227 B. Their limit rose by the same. The accessibility fixes (markers no longer faded,
+  // forced colours on the bar, focus kept in the tray) took the viewer to 121,791 B and the tools
+  // to 91,284 B. The limits did not change.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);

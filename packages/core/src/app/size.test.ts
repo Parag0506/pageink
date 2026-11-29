@@ -50,7 +50,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * split view 118,171 B. The limits rose by the growth, 138 B and 127 B. A phone or a tablet known
  * by its platform too, whatever pointer is attached: view 113,645 B, split view 118,422 B. The
  * limits rose by the growth, 251 B and 251 B. Tips that name no pen where none was used: view
- * 113,727 B, split view 118,504 B. The limits rose by the growth, 82 B and 82 B.
+ * 113,727 B, split view 118,504 B. The limits rose by the growth, 82 B and 82 B. Moved note
+ * markers and the Draw handle no longer faded, so they stand out at 3:1: view 113,655 B, split
+ * view 118,432 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -77,7 +79,9 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * by the growth, 88 B. A tip that lets the pen write through it: 90,536 B. The limit rose by the
  * growth, 20 B. Tips that name no pen where none was used: 90,617 B. The limit rose by the
  * growth, 81 B. The live canvas placed again after the page changes the style or the class of
- * <html>: 90,819 B. The limit rose by the growth, 202 B.
+ * <html>: 90,819 B. The limit rose by the growth, 202 B. A border on pressed tools and ink
+ * coloured swatches in forced colours, and focus kept in the tray after Place or Delete from the
+ * keyboard, less the button rules all:unset already sets: 90,876 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**
