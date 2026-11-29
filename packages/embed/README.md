@@ -50,7 +50,7 @@ Options:
   page address, with tracking parameters and the fragment dropped.
 - `penNeedsToggle`: `false` (default) means a pen writes with no toggle, and a mouse writes only
   while the draw toggle is on. `true` means the pen needs the toggle too. A finger scrolls either
-  way, until the reader taps **Finger** on the bar. The older `penOnly: false` still works and means
+  way, until the reader taps the finger on the bar. The older `penOnly: false` still works and means
   `penNeedsToggle: true`.
 - `theme`, `modifier`, `barHideMs`: as the tag attributes. They apply without being saved, so removing
   an option undoes it.
