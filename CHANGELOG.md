@@ -3,7 +3,7 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
-## Unreleased
+## 0.2.1 (2026-11-29)
 
 - On an iPad or another touch screen, a finger scrolls and zooms with Draw on, whatever else is
   set. In 0.2.0 one finger could write instead: with "Pen writes only in Draw mode" on, or while
@@ -14,13 +14,25 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   pen tools. One tap and one finger writes, two fingers still scroll. One more tap and fingers
   scroll. It looks pressed while one finger writes. The choice is kept, so the next time Draw turns
   on a finger writes at once. Where fingers scroll, the tip that shows as Draw turns on says so and
-  points at the finger, and it stays up until a pen writes, the finger is tapped or Draw goes off. The choice moved out of the bar's More menu. The settings have the same two choices:
+  points at the finger, and it stays up until a pen or a mouse writes, the finger is tapped or Draw
+  goes off. The choice moved out of the bar's More menu. The settings have the same two choices:
   Fingers scroll and One finger writes. Fingers always scroll and the automatic choice, as 0.2.0
   saved them, both read as Fingers scroll.
 - "Pen writes only in Draw mode" changes only the pen, and the settings say so.
 - Draw left on at a site comes back on with fingers scrolling. On an iPad or a phone with One
   finger writes chosen, the bar offers Draw instead, as before.
-- From this point PageInk is under the GNU Affero General Public License version 3 only
+- Accessibility: every control of the bar and the extension pages has a name, and every tab stop
+  shows. Place and Delete in the moved notes tray leave keyboard focus on the bar or in the tray.
+  The hidden file input behind Import archive takes no focus, and the Remove button of a site
+  turned off is named by its own word. Text field edges, moved note markers and the Draw handle
+  stand out at 3:1, the warning mark reads at 4.5:1, and in forced colours a pressed tool shows a
+  border and the pens keep their colours.
+- A moved note marker turns the selection colour when pointed at or focused.
+- In the Library, ticking a page for Markdown export keeps keyboard focus on its checkbox. Thanks
+  to faizan8684 (#3).
+- Agent link: a brief asked for right after Undo has the notes Undo brought back, and on a hidden
+  page a call answers at once instead of waiting for a frame that does not come.
+- From this version PageInk is under the GNU Affero General Public License version 3 only
   (AGPL-3.0-only), in place of the MIT licence. Versions 0.1.0 to 0.2.0, and every commit up to and
   including ee5d19af1c407f2422d723c477cddc53bb55b940, were published under the MIT licence and
   remain available under it. Its text is kept in `LICENSES/MIT-up-to-ee5d19a.txt`. NOTICE now
