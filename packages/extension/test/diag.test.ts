@@ -5,7 +5,7 @@
  * of the builds that ship carries any of its code.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
@@ -99,6 +99,19 @@ describe('a diagnostics build, when one has been made', () => {
 
   test.skipIf(!d)('shows the line that says who writes in the stub, which runs on every page', () => {
     expect(read(d!.dir, 'stub.js')).toContain('saved touchDraw=');
+  });
+});
+
+describe('the stub entry', () => {
+  // Capture stops an inked stroke at the stub's window listeners, so a line that listens after
+  // them never hears one (src/content/diag-order.browser.test.ts shows it with the real stub).
+  test('starts the line before the stub', () => {
+    const src = readFileSync(resolve(pkg, 'src/content/stub.main.ts'), 'utf8');
+    const line = src.indexOf('startLine(window');
+    const stub = src.indexOf('startStub({');
+    expect(line).toBeGreaterThan(0);
+    expect(stub).toBeGreaterThan(0);
+    expect(line).toBeLessThan(stub);
   });
 });
 

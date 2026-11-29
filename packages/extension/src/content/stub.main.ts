@@ -9,11 +9,12 @@ import { lazyLoad } from './modules';
 import { startStub } from './stub';
 
 const api = pickApi();
-startStub({ win: window, api, load: lazyLoad(api), penReady: __INK_PEN_READY__ });
 // The device check page hears from a diagnostics build, and every page shows its line. Other
-// builds leave this out.
+// builds leave this out. The line starts before the stub: a stroke that capture turns into ink
+// is stopped at the stub's window listeners, so a line listening after them never hears it.
+if (__INK_DIAG__) startLine(window, api, __INK_DIAG_BUILD__);
+startStub({ win: window, api, load: lazyLoad(api), penReady: __INK_PEN_READY__ });
 if (__INK_DIAG__) {
-  startLine(window, api, __INK_DIAG_BUILD__);
   startRelay(window, api, {
     target: __INK_TARGET__,
     penReady: __INK_PEN_READY__,
