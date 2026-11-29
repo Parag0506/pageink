@@ -36,8 +36,8 @@ white-space:normal;visibility:visible;pointer-events:none;-webkit-font-smoothing
 .iu *,.iu *::before,.iu *::after{box-sizing:border-box;margin:0;font:inherit;color:inherit;letter-spacing:inherit}
 .iu [hidden]{display:none!important}
 .iu button{all:unset;box-sizing:border-box;position:relative;display:inline-flex;flex:none;align-items:center;
-justify-content:center;gap:8px;min-width:var(--b);height:var(--b);padding:0;border-radius:9px;cursor:pointer;
-font:inherit;color:inherit;background:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+justify-content:center;gap:8px;min-width:var(--b);height:var(--b);border-radius:9px;cursor:pointer;
+touch-action:manipulation;user-select:none;-webkit-user-select:none;
 -webkit-tap-highlight-color:transparent;transition:background-color var(--t),color var(--t),opacity var(--t)}
 @media (hover:hover){.iu button:hover{background:var(--hov)}}
 .iu button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
