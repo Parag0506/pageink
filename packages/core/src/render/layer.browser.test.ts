@@ -738,6 +738,30 @@ describe('page edge markers', () => {
     expect(opened).toEqual([['b', true]]);
   });
 
+  test('they and the Draw handle stand out at 3:1 on a white page (WCAG 1.4.11)', () => {
+    addStyle('html,body{background:#fff}');
+    const l = mkLayer();
+    l.setMarkers([{ id: 'a', relY: 0.2, label: 'x' }]);
+    l.setHandle(() => {});
+    const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    const lum = (c: number[]) => {
+      const [r = 0, g = 0, b = 0] = c.map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const sel of ['.mks .mk', '.ui .hdl']) {
+      const b = l.root.querySelector<HTMLElement>(sel)!;
+      const a = Number(getComputedStyle(b).opacity);
+      // The mark is the button's <i>, painted with the button's opacity over the white page.
+      const seen = lum(
+        rgb(getComputedStyle(b.querySelector('i')!).backgroundColor).map((v) => v * a + 255 * (1 - a)),
+      );
+      expect(1.05 / (seen + 0.05), sel).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   test('an empty list hides them, and they do not print', () => {
     const l = mkLayer();
     l.setMarkers([{ id: 'a', relY: 0.2, label: 'x' }]);

@@ -93,16 +93,15 @@ const SHADOW_CSS = `
 .ui>*{pointer-events:auto}
 .badge{position:fixed;right:16px;bottom:16px;min-width:32px;height:32px;padding:0 10px;border-radius:16px;border:0;box-sizing:border-box;cursor:pointer;background:var(--c-badge-bg);color:var(--c-badge-fg);font:600 13px/32px system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .badge[hidden]{display:none}
-.hdl{position:fixed;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;width:56px;height:44px;left:50%;margin:0 0 0 -28px;bottom:max(4px,env(safe-area-inset-bottom));padding:0 0 6px;border:0;background:none;cursor:pointer;color:var(--c-lead);opacity:.75;-webkit-tap-highlight-color:transparent}
+.hdl{position:fixed;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;width:56px;height:44px;left:50%;margin:0 0 0 -28px;bottom:max(4px,env(safe-area-inset-bottom));padding:0 0 6px;border:0;background:none;cursor:pointer;color:var(--c-lead);-webkit-tap-highlight-color:transparent}
 .hdl i{display:block;width:30px;height:5px;border-radius:3px;background:currentColor;box-shadow:0 0 0 1px var(--c-badge-fg)}
 .hdl.v{flex-direction:row;align-items:center;justify-content:flex-end;width:44px;height:56px;left:auto;right:max(4px,env(safe-area-inset-right));bottom:auto;top:50%;margin:-28px 0 0;padding:0 6px 0 0}
 .hdl.v i{width:5px;height:30px}
 .mks,.dks{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;z-index:${Z_MAX};pointer-events:none}
-.mk,.dk{position:absolute;display:block;box-sizing:border-box;width:${MARK_W}px;height:${MARK_H}px;margin:0;padding:2px 3px;border:0;background:none;cursor:pointer;pointer-events:auto;opacity:.6;-webkit-tap-highlight-color:transparent}
+.mk,.dk{position:absolute;display:block;box-sizing:border-box;width:${MARK_W}px;height:${MARK_H}px;margin:0;padding:2px 3px;border:0;background:none;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent}
 .mk i,.dk i{display:block;width:100%;height:100%;border-radius:3px;background:var(--c-lead);box-shadow:0 0 0 1px var(--c-badge-fg)}
-.mk:hover,.mk:focus-visible{opacity:1}
 .mk:focus-visible,.dk:focus-visible{outline:2px solid var(--c-lead);outline-offset:1px;border-radius:4px}
-.dk{display:flex;align-items:center;justify-content:center;padding:0;opacity:1}
+.dk{display:flex;align-items:center;justify-content:center;padding:0}
 .dk i{width:10px;height:10px;flex:none;border-radius:50%;background:var(--c-ink-1);box-shadow:0 0 0 2px var(--c-badge-fg),0 0 0 3px var(--c-lead)}
 .dk:hover i,.dk[aria-expanded=true] i{background:var(--c-sel)}
 .pop{position:absolute;padding:8px;border-radius:8px;background:var(--c-badge-fg);box-shadow:0 2px 12px rgba(0,0,0,.3);z-index:${Z_MAX};pointer-events:auto}
