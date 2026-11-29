@@ -96,9 +96,6 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   let lastNear = Number.NEGATIVE_INFINITY;
   /** Seen a stylus touch event: this is iPad Safari, the touch trick works. The host may know it already. */
   let stylusTouch = !!host.stylusKnown;
-  /** The host has been told of a pen, and of a stylus touch. */
-  let penTold = false;
-  let stylusTold = false;
   let guard: { sheet?: CSSStyleSheet; style?: HTMLStyleElement } | null = null;
   /** The pan guard was up when this finger landed, so the browser will not pan it. */
   let pan: Pan | null = null;
@@ -231,16 +228,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   /** One finger writes now: the toggle is on and the host lets fingers draw. */
   const fingerInks = (): boolean => host.draw() && (host.fingerDraws?.() ?? true);
 
-  /** A real pen was seen. The host hears of it once per kind. */
-  function penSeen(stylus: boolean): void {
-    if (stylus ? stylusTold : penTold) return;
-    if (stylus) stylusTold = true;
-    else penTold = true;
-    host.onPen?.(stylus);
-  }
-
   function near(t: number, e: Event): void {
-    penSeen(false);
     // Where the pen cannot write, it acts like a finger, so the page may pan under it.
     if (!penWrites() || ignored(e, true)) disarm();
     else arm();
@@ -595,8 +583,9 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       if ((t as Touch & { touchType?: string }).touchType === 'stylus') stylus = true;
     }
     if (stylus) {
+      // The host hears of the first one, to keep the pan guard down on this device from then on.
+      if (!stylusTouch) host.onStylus?.();
       stylusTouch = true;
-      penSeen(true);
       disarm();
       if (host.enabled() && !host.isUi(e.target) && penWrites() && !ignored(e)) {
         // Stops Safari panning and Scribble under the pen. Links and controls keep their tap.

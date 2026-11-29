@@ -282,15 +282,12 @@ export interface CaptureHost {
   /** True: a pen writes only with the draw toggle, like touch and mouse. Default false. */
   penNeedsToggle?: boolean;
   /**
-   * With the draw toggle on, one finger draws. False: fingers always scroll and zoom, and only
-   * the pen and the mouse draw. Default true.
+   * With the draw toggle on, one finger draws. False: fingers scroll and zoom, and only the pen
+   * and the mouse draw. Default true.
    */
   fingerDraws?(): boolean;
-  /**
-   * A pen was seen: a hover, a pen contact, or a stylus touch (stylus true, iPad Safari). Called
-   * once per kind for each capture.
-   */
-  onPen?(stylus: boolean): void;
+  /** iPad Safari sent a stylus touch. Called once for each capture. */
+  onStylus?(): void;
   /** Stylus touches were seen on this device before: the touch trick works and no pan guard is needed. */
   stylusKnown?: boolean;
   onStart?(g: { tool: Tool; pointerType: PointerKind; at: Point }): void;
@@ -662,11 +659,9 @@ export interface InkConfig {
   drawOn?: string[];
   /** The pen writes only while draw mode is on. Default false. */
   penNeedsToggle?: boolean;
-  /** Who draws with Draw on, on a touch screen. Default auto. */
+  /** Who draws with Draw on, on a touch screen. Default auto: fingers scroll. */
   touchDraw?: TouchDraw;
-  /** A pen has been used on this device. Set by capture the first time it sees one. */
-  penSeen?: boolean;
-  /** iPad Safari has sent a stylus touch on this device. */
+  /** iPad Safari has sent a stylus touch on this device. It keeps the pan guard down, nothing more. */
   stylusSeen?: boolean;
   /** Save a small picture with notes written on blank areas. Default true. */
   thumbs?: boolean;
@@ -792,8 +787,8 @@ export interface InkState {
 }
 
 /**
- * Who draws with Draw on, on a touch screen. auto: the pen only, once a pen has been used on
- * this device, else one finger too. pen: the pen only. finger: one finger too.
+ * Who draws with Draw on, on a touch screen. finger: one finger too, and two fingers scroll. auto,
+ * the default, and pen, kept from older versions: the pen only, and fingers scroll and zoom.
  */
 export type TouchDraw = 'auto' | 'pen' | 'finger';
 

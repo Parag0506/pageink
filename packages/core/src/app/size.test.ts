@@ -54,6 +54,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * markers and the Draw handle no longer faded, so they stand out at 3:1: view 113,655 B, split
  * view 118,432 B. The limits did not change. Moved note markers that turn the selection colour
  * when pointed at or focused: view 113,687 B, split view 118,464 B. The limits did not change.
+ * A finger that writes with Draw on only where the reader chose "One finger writes", with nothing
+ * kept about a pen but a stylus touch: view 113,479 B, split view 118,264 B. The limits did not
+ * change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -83,6 +86,9 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * <html>: 90,819 B. The limit rose by the growth, 202 B. A border on pressed tools and ink
  * coloured swatches in forced colours, and focus kept in the tray after Place or Delete from the
  * keyboard, less the button rules all:unset already sets: 90,876 B. The limit did not change.
+ * A finger that writes with Draw on only where the reader chose "One finger writes", two choices
+ * in the bar's menu, and nothing kept about a pen but a stylus touch: 90,531 B. The limit did not
+ * change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**

@@ -111,8 +111,8 @@ interface Rig {
   cap: Capture;
   /** fake: events the test makes count too, through the test seam. False: only real input counts. */
   state: { draw: boolean; enabled: boolean; tool: Tool; fake: boolean; fingers: boolean };
-  /** onPen calls: true for a stylus touch. */
-  pens: boolean[];
+  /** onStylus calls. */
+  stylus: number;
   starts: unknown[];
   moves: Gesture[];
   ends: Gesture[];
@@ -138,7 +138,7 @@ function makeRig(): Rig {
   mount.append(ui);
   const r: Rig = {
     state: { draw: false, enabled: true, tool: 'pen', fake: true, fingers: true },
-    pens: [],
+    stylus: 0,
     starts: [],
     moves: [],
     ends: [],
@@ -167,7 +167,9 @@ function makeRig(): Rig {
       r.near++;
     },
     fingerDraws: () => r.state.fingers,
-    onPen: (stylus) => r.pens.push(stylus),
+    onStylus: () => {
+      r.stylus++;
+    },
     real: (e) => r.state.fake || fromTest(e),
   };
   r.cap = createCapture(r.host);
@@ -618,8 +620,8 @@ const fingerMoveBlocked = (): boolean => {
   return e.defaultPrevented;
 };
 
-// The pen writes and fingers scroll: the host says fingers do not draw, as it does once a pen
-// has been used on the device. Pen events are made the way capture/testkit makes them: CDP pen
+// The pen writes and fingers scroll: the host says fingers do not draw, as it does unless the
+// reader chose "One finger writes". Pen events are made the way capture/testkit makes them: CDP pen
 // input in Chromium, PointerEvents with pointerType pen elsewhere. A Pencil on iPad Safari sends
 // those same pointer events, and touch events with touchType stylus beside them.
 describe('pen only', () => {
@@ -699,7 +701,7 @@ describe('pen only', () => {
     expect(rig.ends[0]?.pointerType).toBe('touch');
   });
 
-  test('the host hears of a pen once, and of a stylus touch once', () => {
+  test('the host hears of a stylus touch once, and of a pen hover not at all', () => {
     window.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'pen' }));
     window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'pen', buttons: 0 }));
     const text = document.getElementById('text') as HTMLElement;
@@ -709,7 +711,7 @@ describe('pen only', () => {
           { identifier: 7, target: text, clientX: 30, clientY: 120, touchType: 'stylus' },
         ]),
       );
-    expect(rig.pens).toEqual([false, true]);
+    expect(rig.stylus).toBe(1);
   });
 
   test('a device known to send stylus touches never puts the pan guard up', () => {

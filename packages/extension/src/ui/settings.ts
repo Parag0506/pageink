@@ -164,30 +164,28 @@ export function mountSettings(root: HTMLElement, d: SettingsDeps): () => Promise
         'touch-draw',
         select(
           'touch-draw',
-          cfg.touchDraw ?? 'auto',
+          // Only "One finger writes" lets a finger write. Any other saved value reads as fingers scroll.
+          cfg.touchDraw === 'finger' ? 'finger' : 'auto',
           [
-            ['auto', 'Fingers scroll once a pen is used'],
-            ['pen', 'Fingers always scroll'],
+            ['auto', 'Fingers scroll'],
             ['finger', 'One finger writes'],
           ],
           (v) => set({ touchDraw: v as InkConfig['touchDraw'] }),
         ),
-        cfg.penSeen
-          ? 'A pen has been used on this device, so with the first choice fingers scroll. Two fingers always scroll and zoom.'
-          : 'No pen has been used on this device yet, so with the first choice one finger writes. Two fingers always scroll and zoom.',
+        'A pen, a mouse and a trackpad write with Draw on either way. Two fingers always scroll and zoom.',
       ),
       check(
         'Keep Draw on for a site',
         'remember-draw',
         cfg.rememberDraw !== false,
-        'When you leave Draw on, it is on again the next time you open that site. On an iPad or a phone where a finger would write, the bar offers it instead, so a finger still scrolls.',
+        'When you leave Draw on, it is on again the next time you open that site. On an iPad or a phone with One finger writes chosen, the bar offers it instead, so a finger still scrolls.',
         (on) => set({ rememberDraw: on }),
       ),
       check(
         'Pen writes only in Draw mode',
         'pen-needs-toggle',
         cfg.penNeedsToggle === true,
-        'Off: a pen writes at any time. On: a pen writes only while Draw is on, like a mouse.',
+        'Off: a pen writes at any time. On: a pen writes only while Draw is on, like a mouse. Fingers are not changed.',
         (on) => set({ penNeedsToggle: on }),
       ),
       check(

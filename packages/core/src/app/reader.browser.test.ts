@@ -106,9 +106,9 @@ describe('draw mode remembered per site', () => {
     expect(rig.notes()).toHaveLength(0);
   });
 
-  test('where a finger is the main pointer it does not come back by itself: a finger scrolls, and the bar offers Draw', async () => {
+  test('where a finger is the main pointer and One finger writes is chosen, it does not come back by itself: a finger scrolls, and the bar offers Draw', async () => {
     setPage(articleHtml(24));
-    const kv = memoryKV();
+    const kv = memoryKV({ cfg: { v: 1, device: 'd', touchDraw: 'finger' } });
     const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
     (await rig.cmd()).setDraw(true);
     await waitFor(async () => !!(await cfgOf(kv)).drawOn?.includes(host), 'drawOn saved');
@@ -154,10 +154,10 @@ describe('draw mode remembered per site', () => {
   });
 
   test('on a touch laptop used with a mouse or a trackpad it comes back on as before', async () => {
-    // The screen takes touch, but the main pointer is fine, and no pen was ever used, so one
-    // finger would write. A finger is not how this page is scrolled, so Draw comes back.
+    // The screen takes touch, but the main pointer is fine, and One finger writes is chosen, so
+    // one finger would write. A finger is not how this page is scrolled, so Draw comes back.
     setPage(articleHtml());
-    const kv = memoryKV({ cfg: { v: 1, device: 'd', drawOn: [host] } });
+    const kv = memoryKV({ cfg: { v: 1, device: 'd', touchDraw: 'finger', drawOn: [host] } });
     const rig = await openViewer(kv, { touchScreen: true, touchFirst: false });
     await until(() => rig.viewer.state().draw, 'draw back on');
     expect(rig.viewer.state().fingers).toBe(true);

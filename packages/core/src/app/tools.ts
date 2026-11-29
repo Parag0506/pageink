@@ -50,11 +50,9 @@ const CHAT_TEXT_MAX = 6000;
 export const FIRST_HINT = 'Your ink stays on this page. Tap the tray to see moved notes.';
 /**
  * On a touch screen, what fingers do with Draw on, shown as it turns on or the choice changes, to
- * a reader who uses a finger or a pen.
+ * a reader who uses a finger or a pen. Where fingers scroll, the bar offers one finger writing.
  */
-export const PEN_TIP = 'Draw is on. The pen writes and fingers scroll.';
-/** The same where no pen has been used yet, as with "Fingers always scroll" on a phone. */
-export const SCROLL_TIP = 'Draw is on. Fingers scroll.';
+export const SCROLL_TIP = 'Draw is on. A pen writes and fingers scroll.';
 export const FINGER_TIP = 'Draw is on. One finger writes and two fingers scroll.';
 
 /**
@@ -680,9 +678,9 @@ export const attachTools: AttachTools = (v) => {
     modifier: config.modifier,
     isUi,
     penNeedsToggle: !!(v.opts.penNeedsToggle ?? config.penNeedsToggle),
-    fingerDraws: () => fingersNow(),
+    fingerDraws: () => fingersDraw(config),
     stylusKnown: !!config.stylusSeen,
-    onPen: penSeen,
+    onStylus,
     ...(v.opts.front ? { front: v.opts.front } : {}),
     ...(v.opts.real ? { real: v.opts.real } : {}),
     ...(v.opts.hooks?.probe ? { probe: v.opts.hooks.probe } : {}),
@@ -904,28 +902,17 @@ export const attachTools: AttachTools = (v) => {
     if (off) v.destroy?.();
   };
 
-  /** With Draw on, one finger writes now. */
-  function fingersNow(): boolean {
-    return fingersDraw(config, !!(v.opts.penNeedsToggle ?? config.penNeedsToggle));
-  }
-
   /** The tip that says what fingers do, on a touch screen. */
-  const whoTip = (): string => (fingersNow() ? FINGER_TIP : config.penSeen ? PEN_TIP : SCROLL_TIP);
+  const whoTip = (): string => (fingersDraw(config) ? FINGER_TIP : SCROLL_TIP);
 
   /**
-   * A pen was seen on this device. It is kept in the settings, so in automatic mode a finger
-   * scrolls from the first touch of every later page, reload and restart.
+   * iPad Safari sent a stylus touch. It is kept in the settings, so later pages need no pan
+   * guard. It has no say in who writes.
    */
-  function penSeen(stylus: boolean): void {
-    const patch: Partial<InkConfig> = {};
-    if (!config.penSeen) patch.penSeen = true;
-    if (stylus && !config.stylusSeen) patch.stylusSeen = true;
-    if (!patch.penSeen && !patch.stylusSeen) return;
-    Object.assign(config, patch);
-    // The Draw button's title and mark change with it. No tip: a hovering pen is about to write
-    // right where the tip line would appear.
-    v.setState({ fingers: fingersNow() });
-    void saveConfig(patch).catch(() => {});
+  function onStylus(): void {
+    if (config.stylusSeen) return;
+    config.stylusSeen = true;
+    void saveConfig({ stylusSeen: true }).catch(() => {});
   }
 
   /** Keep draw mode for this site, or forget it, as the reader leaves it. */
@@ -954,7 +941,7 @@ export const attachTools: AttachTools = (v) => {
       config.touchDraw = mode;
       v.setState({
         touchDraw: mode,
-        fingers: fingersNow(),
+        fingers: fingersDraw(config),
         ...(v.state().draw && touchNow() ? { tip: whoTip() } : {}),
       });
       void saveConfig({ touchDraw: mode }).catch(() => {});

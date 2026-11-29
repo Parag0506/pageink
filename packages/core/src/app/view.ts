@@ -45,14 +45,12 @@ export const RECORD_WARN =
 /** Shown when draw mode comes back on by itself at a site where the reader left it on. */
 export const DRAW_TIP = 'Draw mode is on for this site. Press Esc or Draw to stop.';
 /**
- * Shown instead on a phone or a tablet where one finger would write. There draw mode makes that
- * finger write, not scroll, so it comes back only when the reader taps Draw on the page.
+ * Shown instead on a phone or a tablet where the reader chose "One finger writes". There draw
+ * mode makes that finger write, not scroll, so it comes back only when the reader taps Draw.
  */
 export const DRAW_OFFER = 'You left Draw on at this site. Tap Draw to write with a finger.';
-/** Shown on a phone or a tablet when draw mode comes back on and fingers scroll, once a pen is used. */
-export const DRAW_TIP_PEN = 'Draw is on for this site. The pen writes and fingers scroll.';
-/** The same where no pen has been used yet, as with "Fingers always scroll" on a phone. */
-export const DRAW_TIP_SCROLL = 'Draw is on for this site. Fingers scroll.';
+/** Shown on a phone or a tablet when draw mode comes back on and fingers scroll. */
+export const DRAW_TIP_SCROLL = 'Draw is on for this site. A pen writes and fingers scroll.';
 
 /**
  * True when the browser has translated the page. Chromium marks <html> with a class.
@@ -190,12 +188,12 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // A new device id is stored behind this load, and another tab may store its own first. The
   // stored one is kept, and this viewer writes with it from then on. Nothing waits for this.
   // Who draws on a touch screen follows the stored settings too, as another tab or the settings
-  // page changes them, or as a pen is first seen.
+  // page changes them. So does whether a stylus touch was seen.
   const adopt = (): void =>
     void store.config().then(
       (c) => {
         if (!opts.config?.device) config.device = c.device;
-        for (const k of ['touchDraw', 'penSeen', 'stylusSeen'] as const)
+        for (const k of ['touchDraw', 'stylusSeen'] as const)
           if (!opts.config || !(k in opts.config)) (config as unknown as Record<string, unknown>)[k] = c[k];
         if (!destroyed) setState(who());
       },
@@ -228,11 +226,10 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
 
   const touch = opts.touchScreen ?? hasTouchScreen(win);
   const fingerFirst = opts.touchFirst ?? touchFirst(win);
-  const fingersNow = (): boolean => fingersDraw(config, !!(opts.penNeedsToggle ?? config.penNeedsToggle));
   const who = (): Partial<InkState> => ({
     touch,
     touchDraw: config.touchDraw ?? 'auto',
-    fingers: fingersNow(),
+    fingers: fingersDraw(config),
   });
   let st: InkState = { ...BASE_STATE, ...who(), ...(memoryOnly ? { memoryOnly: true } : {}) };
   const subs = new Set<(s: InkState) => void>();
@@ -701,20 +698,20 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     firstPass = null;
   }
   showHandleSoon();
-  // Draw mode left on at this site comes back on, with the bar up and saying so. On a phone or a
-  // tablet (touchFirst) where one finger would write, it would take that finger from scrolling on
-  // every visit, so the bar only offers it. Where fingers scroll, or on a computer, a touch laptop
-  // among them, it comes back as before.
+  // Draw mode left on at this site comes back on, with the bar up and saying so. A finger writes
+  // with Draw on only where the reader chose "One finger writes". On a phone or a tablet
+  // (touchFirst) that would take the finger from scrolling on every visit, so there the bar only
+  // offers it. Everywhere else, fingers scroll with Draw on, so it comes back on.
   if (config.rememberDraw !== false && config.drawOn?.includes(id.host)) {
     void loadTools()
       .then((t) => {
         if (destroyed || st.draw) return;
-        if (fingerFirst && fingersNow()) {
+        if (fingerFirst && fingersDraw(config)) {
           setState({ tip: DRAW_OFFER });
           return;
         }
         t.cmd.setDraw(true);
-        setState({ tip: !fingerFirst ? DRAW_TIP : config.penSeen ? DRAW_TIP_PEN : DRAW_TIP_SCROLL });
+        setState({ tip: fingerFirst ? DRAW_TIP_SCROLL : DRAW_TIP });
       })
       .catch(() => {});
   }

@@ -211,12 +211,11 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     bar.insertBefore(agB, moreB);
   }
   // On a touch screen: what fingers do with Draw on. The choice in effect is checked. The words
-  // name what fingers do, since a mouse or a trackpad writes with Draw on whichever is chosen.
+  // name what fingers do, since a pen, a mouse and a trackpad write with Draw on either way.
   const whoHead = mk('p', 'hd', 'With Draw on');
   const whoItems = (
     [
-      ['Fingers scroll once a pen is used', 'auto'],
-      ['Fingers always scroll', 'pen'],
+      ['Fingers scroll', 'auto'],
       ['One finger writes', 'finger'],
     ] as [string, TouchDraw][]
   ).map(([t, m]): [HTMLButtonElement, TouchDraw] => {
@@ -606,7 +605,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
         ? 'Draw: one finger writes (Esc to stop)'
         : 'Draw: fingers scroll (Esc to stop)';
     setA(drawB, 'data-fingers', s.touch && s.draw && s.fingers ? '' : null);
-    for (const [b, m] of whoItems) setA(b, 'aria-checked', String((s.touchDraw ?? 'auto') === m));
+    for (const [b, m] of whoItems)
+      setA(b, 'aria-checked', String((s.touchDraw === 'finger') === (m === 'finger')));
     for (const [b, on] of toolBtns) setA(b, 'aria-pressed', String(on(s)));
     setA(undoB, 'aria-disabled', String(!s.canUndo));
     setA(redoB, 'aria-disabled', String(!s.canRedo));

@@ -358,7 +358,7 @@ describe('live ink sits under the pen on a pinch zoomed page', () => {
 // used on the device. On an iPad that pen is a Pencil, which also sends stylus touches, so the
 // device is known for both. The pen writes, a finger scrolls with no ink, and the pen right after
 // the finger writes under its tip again.
-describe('the pen, a finger and the pen again on a pinch zoomed page, once a pen has been used', () => {
+describe('the pen, a finger and the pen again on a pinch zoomed page, with Draw on', () => {
   // Every finger event and the touch-action under it as it comes. This listener is on the window
   // before capture's, so it sees the events capture would stop. Each event is looked at again once
   // the gesture is over, when capture has done with it.
@@ -387,7 +387,7 @@ describe('the pen, a finger and the pen again on a pinch zoomed page, once a pen
   test('the finger scrolls with no ink and is not held, and the pen after it paints under the pen', async () => {
     zoomModel();
     zoomTo(2, 0, 300);
-    const cfg = { v: 1, device: 'd', penSeen: true, stylusSeen: true };
+    const cfg = { v: 1, device: 'd', stylusSeen: true };
     rig = await openViewer(memoryKV({ cfg }), { touchScreen: true, touchFirst: true });
     (await rig.cmd()).setDraw(true);
     await settle();

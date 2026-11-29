@@ -1,11 +1,13 @@
-// Who writes on a touch screen with Draw on: the pen, and one finger only until a pen has been
-// used on the device, or as the reader chose. The pen memory is kept in the settings, so it holds
-// for a fresh viewer, as after a reload, a restore or a restart.
+// Who writes on a touch screen with Draw on. Each touch decides for itself: a pen writes, a finger
+// scrolls and zooms, and one finger writes only where the reader chose "One finger writes". No
+// remembered pen and no other setting changes that. A mouse and a trackpad write as before.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { swipeAlong, touchEmulation } from '../capture/testkit';
+import { createProbe } from '../capture/probe';
+import { swipeAlong, touchEmulation, touchEventOf } from '../capture/testkit';
 import { memoryKV } from '../store/memory';
-import type { InkConfig, KV } from '../types';
+import type { InkConfig, KV, StrokeProbe } from '../types';
+import { fingersDraw } from './fingers';
 import {
   articleHtml,
   closeAll,
@@ -21,8 +23,8 @@ import {
   textRect,
   until,
 } from './testkit';
-import { FINGER_TIP, PEN_TIP, SCROLL_TIP } from './tools';
-import { DRAW_OFFER, DRAW_TIP_PEN, DRAW_TIP_SCROLL } from './view';
+import { FINGER_TIP, SCROLL_TIP } from './tools';
+import { DRAW_OFFER, DRAW_TIP_SCROLL } from './view';
 
 beforeAll(async () => {
   await page.viewport(900, 800);
@@ -53,9 +55,19 @@ async function waitFor(f: () => Promise<boolean>, label: string): Promise<void> 
   }
 }
 
-async function open(cfg: Partial<InkConfig> = {}, kv: KV = memoryKV({ cfg: { v: 1, device: 'd', ...cfg } })) {
+/** Stored settings, with fields older versions saved too, such as penSeen from 0.2.0. */
+type Stored = Partial<InkConfig> & { penSeen?: boolean };
+const kvOf = (cfg: Stored = {}): KV => memoryKV({ cfg: { v: 1, device: 'd', ...cfg } });
+/** What capture decided for each gesture, from its probe: the kind of pointer and whether it became ink. */
+let seen: StrokeProbe[] = [];
+const inkBy = (kind: StrokeProbe['pointerType']): number =>
+  seen.filter((p) => p.outcome === 'ink' && p.pointerType === kind).length;
+
+async function open(cfg: Stored = {}, kv: KV = kvOf(cfg)) {
   setPage(articleHtml(24));
-  const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
+  seen = [];
+  const probe = createProbe(window, (p) => seen.push(p));
+  const rig = await openViewer(kv, { touchScreen: true, touchFirst: true, hooks: { probe } });
   await rig.cmd();
   return rig;
 }
@@ -81,55 +93,115 @@ async function penStroke(): Promise<void> {
   await settle();
 }
 
-describe('automatic', () => {
-  test('with no pen ever used, one finger writes with Draw on, and the bar says so', async () => {
-    const rig = await open();
-    (await rig.cmd()).setDraw(true);
-    expect(rig.viewer.state().fingers).toBe(true);
-    expect(rig.viewer.state().tip).toBe(FINGER_TIP);
-    expect(q(rig, 'button.draw').hasAttribute('data-fingers')).toBe(true);
-    await fingerStroke();
-    await until(() => rig.notes().length === 1, 'a finger note');
+/** Two fingers side by side along a line of words. They scroll and zoom, never write. */
+async function twoFingers(): Promise<void> {
+  const w = textRect(el('p3'), 'Paragraph 3');
+  const y = w.top + w.height / 2;
+  await swipeAlong([line([w.left, y], [w.right, y], 12), line([w.left, y + 40], [w.right, y + 40], 12)]);
+  await settle();
+}
+
+async function mouseStroke(): Promise<void> {
+  const w = textRect(el('p4'), 'Paragraph 4');
+  await stroke(line([w.left, w.top + w.height / 2], [w.right, w.top + w.height / 2], 12), 'mouse');
+  await settle();
+}
+
+describe('the rule, in every combination', () => {
+  // The choice as saved, "Pen writes only in Draw mode", and whether 0.2.0 remembered a pen.
+  const choices: (InkConfig['touchDraw'] | undefined)[] = [undefined, 'auto', 'pen', 'finger'];
+  const cases = choices.flatMap((touchDraw) =>
+    [false, true].flatMap((penNeedsToggle) =>
+      [false, true].map((penSeen) => ({ touchDraw, penNeedsToggle, penSeen })),
+    ),
+  );
+
+  test('fingersDraw is true for "One finger writes" only', () => {
+    for (const c of cases)
+      expect(fingersDraw(c as unknown as InkConfig), JSON.stringify(c)).toBe(c.touchDraw === 'finger');
   });
 
-  test('once the pen writes, a finger scrolls and makes no ink, and the pen is remembered', async () => {
-    const kv = memoryKV({ cfg: { v: 1, device: 'd' } });
-    const rig = await open({}, kv);
+  test.each(cases.map((c) => [JSON.stringify(c), c] as const))(
+    'Draw on, %s: a pen and a mouse write, two fingers never, one finger only with One finger writes',
+    async (_name, c) => {
+      const cfg: Stored = { penNeedsToggle: c.penNeedsToggle };
+      if (c.touchDraw) cfg.touchDraw = c.touchDraw;
+      if (c.penSeen) cfg.penSeen = true;
+      const rig = await open(cfg);
+      (await rig.cmd()).setDraw(true);
+      const writes = c.touchDraw === 'finger';
+      expect(rig.viewer.state().fingers).toBe(writes);
+      expect(rig.viewer.state().tip).toBe(writes ? FINGER_TIP : SCROLL_TIP);
+      expect(q(rig, 'button.draw').hasAttribute('data-fingers')).toBe(writes);
+      expect(q(rig, 'button.draw').title).toBe(
+        writes ? 'Draw: one finger writes (Esc to stop)' : 'Draw: fingers scroll (Esc to stop)',
+      );
+      const f = writes ? 1 : 0;
+      // A finger before any pen was seen in this page.
+      await fingerStroke();
+      await until(() => inkBy('touch') === f, `finger: ${f} ink`);
+      await twoFingers();
+      await mouseStroke();
+      await until(() => inkBy('mouse') === 1, 'a mouse stroke');
+      await penStroke();
+      await until(() => inkBy('pen') === 1, 'a pen stroke');
+      // A finger after the pen: the pen changes nothing about fingers.
+      await fingerStroke();
+      await until(() => inkBy('touch') === 2 * f, `finger after the pen: ${2 * f} ink`);
+      await settle();
+      expect([inkBy('touch'), inkBy('mouse'), inkBy('pen')]).toEqual([2 * f, 1, 1]);
+      expect(rig.notes().length).toBeGreaterThan(0);
+      expect(rig.viewer.state().fingers).toBe(writes);
+    },
+  );
+
+  test('0.2.0 with "Pen writes only in Draw mode" on and the default choice: one finger drag scrolls, not writes', async () => {
+    // The case that wrote under a scrolling finger on an iPad in 0.2.0.
+    const rig = await open({ penNeedsToggle: true, touchDraw: 'auto', penSeen: true });
     (await rig.cmd()).setDraw(true);
-    await penStroke();
-    await until(() => rig.notes().length === 1, 'a pen note');
-    expect(rig.viewer.state().fingers).toBe(false);
-    expect(q(rig, 'button.draw').hasAttribute('data-fingers')).toBe(false);
-    expect(q(rig, 'button.draw').title).toContain('fingers scroll');
-    await waitFor(async () => (await cfgOf(kv)).penSeen === true, 'penSeen saved');
     const y = scrollY;
+    await fingerStroke();
     await fingerScroll();
-    expect(rig.notes()).toHaveLength(1);
+    expect(inkBy('touch')).toBe(0);
+    expect(rig.notes()).toHaveLength(0);
     // Only trusted touches scroll natively. NEEDS_CDP.
     if (isChromium) expect(scrollY).toBeGreaterThan(y + 100);
   });
 
-  test('a fresh viewer after a reload: the first finger drag with Draw on scrolls', async () => {
-    const kv = memoryKV({ cfg: { v: 1, device: 'd' } });
-    const first = await open({}, kv);
-    (await first.cmd()).setDraw(true);
-    await penStroke();
-    await waitFor(async () => (await cfgOf(kv)).penSeen === true, 'penSeen saved');
-    closeAll();
+  test('with Draw off, no finger writes whatever is chosen, and the pen waits for Draw where asked', async () => {
+    for (const touchDraw of choices)
+      for (const penNeedsToggle of [false, true]) {
+        await open({ penNeedsToggle, ...(touchDraw ? { touchDraw } : {}) });
+        await fingerStroke();
+        await penStroke();
+        // The pen either writes or is skipped for want of Draw. Either way capture says so.
+        await until(() => seen.some((p) => p.pointerType === 'pen'), 'the pen stroke');
+        await settle();
+        const label = `${touchDraw} ${penNeedsToggle}`;
+        expect(inkBy('touch'), label).toBe(0);
+        expect(inkBy('pen'), label).toBe(penNeedsToggle ? 0 : 1);
+        closeAll();
+      }
+  });
 
-    // The page again, its first input a finger. Draw was left on at the site, and since only
-    // the pen writes now, it is back on by itself.
-    const again = await open({}, kv);
-    expect(again.viewer.state().fingers).toBe(false);
-    await until(() => again.viewer.state().draw, 'draw back on');
-    expect(again.viewer.state().tip).toBe(DRAW_TIP_PEN);
-    const before = again.notes().length;
-    await fingerScroll();
-    await fingerStroke();
-    expect(again.notes()).toHaveLength(before);
-    // The pen still writes, from its first point.
-    await penStroke();
-    await until(() => again.notes().length === before + 1, 'a pen note');
+  test('a stylus touch is kept for the pan guard and has no say in who writes', async () => {
+    const kv = kvOf();
+    const rig = await open({}, kv);
+    (await rig.cmd()).setDraw(true);
+    const p = el('p2');
+    const r = p.getBoundingClientRect();
+    const t = {
+      identifier: 1,
+      target: p,
+      clientX: r.left + 10,
+      clientY: r.top + 5,
+      touchType: 'stylus' as const,
+    };
+    p.dispatchEvent(touchEventOf('touchstart', [t]));
+    p.dispatchEvent(touchEventOf('touchend', [t], []));
+    await waitFor(async () => (await cfgOf(kv)).stylusSeen === true, 'stylusSeen saved');
+    expect(rig.viewer.state().fingers).toBe(false);
+    expect('penSeen' in (await cfgOf(kv))).toBe(false);
   });
 });
 
@@ -141,51 +213,44 @@ describe('the tip as Draw turns on', () => {
 
   test('a mouse click on Draw on a touch laptop shows no tip about fingers', async () => {
     setPage(articleHtml(24));
-    const rig = await openViewer(memoryKV({ cfg: { v: 1, device: 'd' } }), {
-      touchScreen: true,
-      touchFirst: false,
-    });
+    const rig = await openViewer(kvOf(), { touchScreen: true, touchFirst: false });
     await rig.cmd();
     await tapUntil(
       () => drawAt(rig),
       () => rig.viewer.state().draw,
       'the Draw button',
     );
-    expect(rig.viewer.state().fingers).toBe(true);
-    expect([FINGER_TIP, PEN_TIP, SCROLL_TIP]).not.toContain(rig.viewer.state().tip);
+    expect(rig.viewer.state().fingers).toBe(false);
+    expect([FINGER_TIP, SCROLL_TIP]).not.toContain(rig.viewer.state().tip);
   });
 
   // A pen tap reaches the bar inside its closed shadow root only as real input. NEEDS_CDP.
   test.runIf(isChromium)('a pen tap on Draw on the same laptop says what fingers do', async () => {
     setPage(articleHtml(24));
-    const rig = await openViewer(memoryKV({ cfg: { v: 1, device: 'd' } }), {
-      touchScreen: true,
-      touchFirst: false,
-    });
+    const rig = await openViewer(kvOf(), { touchScreen: true, touchFirst: false });
     await rig.cmd();
     const [x, y] = drawAt(rig);
     await until(() => document.elementFromPoint(x, y)?.localName === 'ink-layer', 'the Draw button');
     await tap(x, y, 'pen');
     await until(() => rig.viewer.state().draw, 'Draw on');
-    // The pen tap was the first pen seen here, so fingers now scroll.
-    await until(() => rig.viewer.state().fingers === false, 'fingers scroll');
-    expect(rig.viewer.state().tip).toBe(PEN_TIP);
+    expect(rig.viewer.state().fingers).toBe(false);
+    expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
   });
 
   test('where a finger is the main pointer, Draw turned on from outside the page says so too', async () => {
     const rig = await open();
     (await rig.cmd()).setDraw(true);
-    expect(rig.viewer.state().tip).toBe(FINGER_TIP);
+    expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
   });
 
   test('a pen that lands on the tip writes on the page under it, and the tip goes', async () => {
     // The one-time hint after the first ink was shown before, so no other line takes its place.
-    const rig = await open({ penSeen: true, hinted: true });
+    const rig = await open({ hinted: true });
     (await rig.cmd()).setDraw(true);
-    expect(rig.viewer.state().tip).toBe(PEN_TIP);
-    const note = q(rig, '.note');
-    await until(() => !note.hidden && note.getBoundingClientRect().width > 0, 'the tip on screen');
-    const r = note.getBoundingClientRect();
+    expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
+    const msg = q(rig, '.note .msg');
+    await until(() => !msg.hidden && msg.getBoundingClientRect().width > 0, 'the tip on screen');
+    const r = msg.getBoundingClientRect();
     const y = r.top + r.height / 2;
     expect(document.elementFromPoint(r.left + 20, y)?.localName).not.toBe('ink-layer');
     await stroke(line([r.left + 20, y], [r.left + 120, y + 10], 12), 'pen');
@@ -195,13 +260,13 @@ describe('the tip as Draw turns on', () => {
 });
 
 describe('events a page script makes', () => {
-  test('a made pen or stylus event does not count as a pen and changes nothing about fingers', async () => {
-    const kv = memoryKV({ cfg: { v: 1, device: 'd' } });
+  test('a made pen or stylus event changes nothing and is not kept', async () => {
+    const kv = kvOf();
     setPage(articleHtml(24));
     // No test seam: only events the browser made count, as in the extension.
     const rig = await openViewer(kv, { touchScreen: true, touchFirst: true, real: undefined });
     (await rig.cmd()).setDraw(true);
-    expect(rig.viewer.state().fingers).toBe(true);
+    expect(rig.viewer.state().fingers).toBe(false);
     const p = el('p2');
     const r = p.getBoundingClientRect();
     const at = { clientX: r.left + 10, clientY: r.top + 5, bubbles: true, composed: true, cancelable: true };
@@ -221,57 +286,33 @@ describe('events a page script makes', () => {
       Object.defineProperty(t, k, { value: [touch] });
     p.dispatchEvent(t);
     await settle();
-    expect(rig.viewer.state().fingers).toBe(true);
-    expect(q(rig, 'button.draw').hasAttribute('data-fingers')).toBe(true);
+    expect(rig.viewer.state().fingers).toBe(false);
     expect(rig.notes()).toHaveLength(0);
-    const cfg = await cfgOf(kv);
-    expect(cfg.penSeen).toBeUndefined();
-    expect(cfg.stylusSeen).toBeUndefined();
+    expect((await cfgOf(kv)).stylusSeen).toBeUndefined();
   });
 });
 
 describe('the reader chooses', () => {
-  test('fingers always scroll: a finger never writes, even with no pen ever used', async () => {
-    const rig = await open({ touchDraw: 'pen' });
-    (await rig.cmd()).setDraw(true);
-    expect(rig.viewer.state().fingers).toBe(false);
-    // No pen has been used here, so the tip does not speak of one.
-    expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
-    await fingerStroke();
-    await fingerScroll();
-    expect(rig.notes()).toHaveLength(0);
-  });
-
-  test('pen and finger: one finger writes, even after a pen was used', async () => {
-    const rig = await open({ touchDraw: 'finger', penSeen: true });
-    (await rig.cmd()).setDraw(true);
-    expect(rig.viewer.state().fingers).toBe(true);
-    await fingerStroke();
-    await until(() => rig.notes().length === 1, 'a finger note');
-  });
-
-  test('the bar menu offers the three choices, checks the one in effect, and keeps the choice', async () => {
-    const kv = memoryKV({ cfg: { v: 1, device: 'd', penSeen: true } });
+  test('the bar menu offers two choices, checks the one in effect, and keeps the choice', async () => {
+    const kv = kvOf({ touchDraw: 'pen' });
     const rig = await open({}, kv);
     const cmd = await rig.cmd();
     const items = [...rig.v!.layer.root.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
-    expect(items.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Fingers scroll once a pen is used',
-      'Fingers always scroll',
-      'One finger writes',
-    ]);
-    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+    expect(items.map((b) => b.getAttribute('aria-label'))).toEqual(['Fingers scroll', 'One finger writes']);
+    // "Fingers always scroll", saved by 0.2.0, reads as fingers scroll.
+    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     cmd.setDraw(true);
     cmd.setTouchDraw?.('finger');
     expect(rig.viewer.state().fingers).toBe(true);
     expect(rig.viewer.state().tip).toBe(FINGER_TIP);
-    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
+    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     await waitFor(async () => (await cfgOf(kv)).touchDraw === 'finger', 'choice saved');
     await fingerStroke();
     await until(() => rig.notes().length === 1, 'a finger note');
     cmd.setTouchDraw?.('auto');
     expect(rig.viewer.state().fingers).toBe(false);
-    expect(rig.viewer.state().tip).toBe(PEN_TIP);
+    expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
+    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
   });
 
   test('on a screen with no touch the menu leaves the choice out', async () => {
@@ -280,33 +321,29 @@ describe('the reader chooses', () => {
     await rig.cmd();
     q(rig, 'button[aria-label=More]').click();
     const items = [...rig.v!.layer.root.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
-    expect(items.length).toBe(3);
+    expect(items.length).toBe(2);
     expect(items.every((b) => b.hidden)).toBe(true);
   });
 });
 
 describe('draw mode left on at a site', () => {
-  test('where fingers scroll, it comes back on, and a finger still scrolls', async () => {
-    const kv = memoryKV({ cfg: { v: 1, device: 'd', penSeen: true, drawOn: [host] } });
+  test.each([
+    ['the default choice', {}],
+    ['"Pen writes only in Draw mode" on', { penNeedsToggle: true }],
+    ['"Fingers always scroll" saved by 0.2.0', { touchDraw: 'pen' as const }],
+  ])('with %s, it comes back on, says fingers scroll, and a finger still scrolls', async (_n, cfg) => {
+    const kv = kvOf({ ...cfg, drawOn: [host] });
     setPage(articleHtml(24));
     const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
     await until(() => rig.viewer.state().draw, 'draw back on');
-    expect(rig.viewer.state().tip).toBe(DRAW_TIP_PEN);
+    expect(rig.viewer.state().tip).toBe(DRAW_TIP_SCROLL);
     await fingerStroke();
     await fingerScroll();
     expect(rig.notes()).toHaveLength(0);
   });
 
-  test('where fingers always scroll and no pen was used, it comes back and the tip names no pen', async () => {
-    const kv = memoryKV({ cfg: { v: 1, device: 'd', touchDraw: 'pen', drawOn: [host] } });
-    setPage(articleHtml(24));
-    const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
-    await until(() => rig.viewer.state().draw, 'draw back on');
-    expect(rig.viewer.state().tip).toBe(DRAW_TIP_SCROLL);
-  });
-
-  test('where a finger would write, the bar offers it instead', async () => {
-    const kv = memoryKV({ cfg: { v: 1, device: 'd', drawOn: [host] } });
+  test('where One finger writes is chosen, the bar offers it instead', async () => {
+    const kv = kvOf({ touchDraw: 'finger', drawOn: [host] });
     setPage(articleHtml(24));
     const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
     await until(() => rig.viewer.state().tip === DRAW_OFFER, 'the offer');
