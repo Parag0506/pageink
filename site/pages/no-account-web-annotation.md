@@ -1,10 +1,10 @@
 # Do you need an account to annotate a web page?
 
-Not with PageInk. It is a free, open source (MIT) browser extension. You install it, write on a page, and your notes stay on your device. There is no account with PageInk and no server of ours.
+Not with PageInk. It is a free, open source (AGPL-3.0) browser extension. You install it, write on a page, and your notes stay on your device. There is no account with PageInk and no server of ours.
 
 ## Is it really free?
 
-Yes. The code is released under the MIT licence, which lets anyone use, copy and change it. The [LICENSE](LICENSE) file has the text, and the [NOTICE](NOTICE) file lists the third party code inside PageInk.
+Yes. The code is released under the GNU Affero General Public License version 3 (AGPL-3.0), an open source licence. It lets anyone use, copy and change the code. Anyone who shares a changed copy, or runs one for other people over a network, must share its source under the same licence. The [LICENSE](LICENSE) file has the text, and the [NOTICE](NOTICE) file lists the third party code inside PageInk.
 
 ## Where are my notes kept?
 

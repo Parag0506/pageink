@@ -205,5 +205,5 @@ node --import tsx packages/mcp/test/port-server.ts --profile-root /path/to/throw
 
 ## Licence
 
-MIT, like the rest of PageInk. The dependencies and their licences are listed in the repo's
-`NOTICE` file.
+AGPL-3.0-only, the GNU Affero General Public License version 3, like the rest of PageInk. The
+dependencies keep their own licences, listed in the repo's `NOTICE` file.

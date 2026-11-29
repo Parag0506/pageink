@@ -3,6 +3,18 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
+## Unreleased
+
+- From this point PageInk is under the GNU Affero General Public License version 3 only
+  (AGPL-3.0-only), in place of the MIT licence. Versions 0.1.0 to 0.2.0, and every commit up to and
+  including ee5d19af1c407f2422d723c477cddc53bb55b940, were published under the MIT licence and
+  remain available under it. Its text is kept in `LICENSES/MIT-up-to-ee5d19a.txt`. NOTICE now
+  starts with the copyright notice, and the bundled third-party software keeps its own licences.
+- If the AGPL terms do not fit a use, a commercial licence can be arranged. Ask in an issue on GitHub.
+- Contributions are licensed under AGPL-3.0-only and also to the maintainer under other terms, as
+  CONTRIBUTING.md says. Each commit of a pull request is signed off under the Developer Certificate
+  of Origin 1.1.
+
 ## 0.2.0 (2026-11-26)
 
 - "Copy for agent" in the bar's More menu puts a labelled picture of the page and an ink brief on

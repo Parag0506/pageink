@@ -14,7 +14,7 @@ Firefox or Safari.
 
 Website: https://parag0506.github.io/pageink/
 
-PageInk is free and open source under the MIT licence. There is no account with us and no server of ours. Apart from
+PageInk is free and open source under the GNU Affero General Public License version 3 (AGPL-3.0). There is no account with us and no server of ours. Apart from
 reading an open PDF once more for its viewer, the extension talks to nobody unless you connect your own
 cloud, and then only to that cloud. [PRIVACY.md](PRIVACY.md) lists each privacy fact and the test or
 check behind it.
@@ -287,6 +287,7 @@ backup. Neither package is on npm yet.
 | `docs/`               | Design, record format, architecture and module contract, results.                           |
 | `site/`               | The project's web site, as plain files made by `site/build.mjs`.                            |
 | `scripts/`            | Results pages, the NOTICE check, the network scan, the CI test summary, a typecheck helper. |
+| `LICENSES/`           | The MIT text that still covers versions up to 0.2.0 and commits up to ee5d19a.              |
 
 Start with [docs/DESIGN.md](docs/DESIGN.md) for what the product does and why,
 [docs/FORMAT.md](docs/FORMAT.md) for the record format, and [docs/CONTRACT.md](docs/CONTRACT.md) for the
@@ -397,5 +398,18 @@ on an iPad simulator. Some things still need checking or doing:
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). Third-party software and the licences of the test fixtures are listed in
-[NOTICE](NOTICE). Security reports: [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+PageInk is under the GNU Affero General Public License version 3 only (AGPL-3.0-only). See
+[LICENSE](LICENSE) for the text and [NOTICE](NOTICE) for the copyright notice. Third-party software
+keeps its own licence. NOTICE lists it, with the licences of the test fixtures.
+
+Versions 0.1.0 to 0.2.0, and every commit up to and including
+`ee5d19af1c407f2422d723c477cddc53bb55b940`, were published under the MIT licence and remain available
+under it. The MIT text is in [LICENSES/MIT-up-to-ee5d19a.txt](LICENSES/MIT-up-to-ee5d19a.txt).
+
+Contributions are accepted on the terms in [CONTRIBUTING.md](CONTRIBUTING.md#licence-of-contributions).
+Security reports: [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+
+### Commercial licence
+
+If the AGPL terms do not fit your use, a commercial licence can be arranged. To ask, open an issue on
+[the GitHub repository](https://github.com/Parag0506/pageink/issues).

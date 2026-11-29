@@ -154,3 +154,18 @@ lazy tools; backup chunk 19 KB (9 KB), loaded on the first export, import or syn
 - `corepack pnpm --filter pageink-embed example` serves `example/` at `http://127.0.0.1:5190/example/`.
 - `corepack pnpm --filter pageink-embed shots [dir]` takes screenshots of it.
 - `corepack pnpm --filter pageink-embed test` builds, then runs the tests in Node, Chromium, WebKit and Firefox.
+
+## Licence
+
+pageink-embed is under the GNU Affero General Public License version 3 only (AGPL-3.0-only), like the
+rest of PageInk. See [LICENSE](https://github.com/Parag0506/pageink/blob/main/LICENSE) and [NOTICE](https://github.com/Parag0506/pageink/blob/main/NOTICE) in the
+repository. Versions up to 0.2.0 were published under the MIT licence and remain available under it.
+
+The script runs in your visitors' browsers, so a site that serves it passes a copy of it to each
+visitor. The AGPL then asks the site to offer the script's source, with any changes made to it, under
+the same licence. Read the licence for the exact terms.
+
+### Commercial licence
+
+If the AGPL terms do not fit your site, a commercial licence can be arranged. To ask, open an issue on
+[the GitHub repository](https://github.com/Parag0506/pageink/issues).
