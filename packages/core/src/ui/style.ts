@@ -60,7 +60,7 @@ transition:opacity var(--t) ease,visibility 0s linear 0s}
 .iu .swb[aria-pressed=true]{background:transparent}
 .iu [aria-pressed=true]>.sw{box-shadow:0 0 0 2px var(--solid),0 0 0 4px var(--acc)}
 .iu .hib{position:absolute;left:50%;bottom:5px;width:14px;height:3px;margin-left:-7px;border-radius:2px}
-.iu .wn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;margin:auto 4px;border-radius:9px;background:#b7791f;color:#fff;font:700 12px/1 system-ui,sans-serif;cursor:help}
+.iu .wn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;margin:auto 4px;border-radius:9px;background:#a46a14;color:#fff;font:700 12px/1 system-ui,sans-serif;cursor:help}
 .iu .cnt{position:absolute;top:2px;right:1px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;
 background:var(--acc);color:var(--on);font-size:10px;font-weight:600;line-height:15px;text-align:center}
 .iu[data-edge=bottom] .bar,.iu[data-edge=top] .bar{left:8px;right:8px;width:fit-content;margin:0 auto}

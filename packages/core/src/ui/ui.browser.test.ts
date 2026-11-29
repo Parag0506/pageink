@@ -134,6 +134,22 @@ describe('bar theme', () => {
     }
   });
 
+  test('the ! of the warning mark keeps 4.5:1 against its circle (WCAG 1.4.3)', () => {
+    const { q } = setup({ state: { warn: 'Could not save' } });
+    const wn = q<HTMLElement>('.wn');
+    expect(wn.hidden).toBe(false);
+    const lum = (c: string) => {
+      const [r = 0, g = 0, b = 0] = (c.match(/[\d.]+/g) ?? []).map((v) => {
+        const s = Number(v) / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const s = getComputedStyle(wn);
+    const [hi, lo] = [lum(s.color), lum(s.backgroundColor)].sort((x, y) => y - x) as [number, number];
+    expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
+
   test('auto follows the reader colour scheme', () => {
     const a = document.createElement('div');
     document.body.append(a);
