@@ -137,6 +137,9 @@ export function mountLibrary(
   );
 
   const mdButton = h('button', { type: 'button', id: 'export-md', onclick: exportMd }, 'Export Markdown');
+  const updateExportLabel = () => {
+    mdButton.textContent = selected.size ? `Export Markdown (${selected.size})` : 'Export Markdown';
+  };
   root.replaceChildren(
     h('div', { class: 'bar' }, search),
     h(
@@ -158,7 +161,7 @@ export function mountLibrary(
     const shown = pages.filter((p) => matches(p, search.value));
     // An empty table is only a header. The message below says why it is empty.
     table.hidden = shown.length === 0;
-    mdButton.textContent = selected.size ? `Export Markdown (${selected.size})` : 'Export Markdown';
+    updateExportLabel();
     body.replaceChildren(
       ...shown.map((p) =>
         h(
@@ -174,7 +177,7 @@ export function mountLibrary(
               onchange: (e) => {
                 if ((e.target as HTMLInputElement).checked) selected.add(p.key);
                 else selected.delete(p.key);
-                draw();
+                updateExportLabel();
               },
             }),
           ),
