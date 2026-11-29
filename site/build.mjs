@@ -87,8 +87,10 @@ function facts() {
   if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(repoUrl))
     throw new Error('package.json has no GitHub repository address');
 
-  const owner = /^Copyright \(c\) (.+)$/m.exec(readFileSync(join(repo, 'LICENSE'), 'utf8'))?.[1];
-  if (!owner) throw new Error('No copyright line in LICENSE');
+  // The project's copyright line heads NOTICE. LICENSE is the plain AGPL text.
+  const head = new RegExp(`^${name}\\nCopyright \\(C\\) (.+)$`, 'm');
+  const owner = head.exec(readFileSync(join(repo, 'NOTICE'), 'utf8'))?.[1];
+  if (!owner) throw new Error('No copyright line at the top of NOTICE');
 
   // The version people install is the extension's.
   const version = JSON.parse(readFileSync(join(repo, 'packages/extension/package.json'), 'utf8')).version;
@@ -578,7 +580,7 @@ function homeData(f, p) {
       downloadUrl: STORES[0].url,
       installUrl: STORES[0].url,
       isAccessibleForFree: true,
-      license: 'https://opensource.org/licenses/MIT',
+      license: 'https://www.gnu.org/licenses/agpl-3.0.html',
       inLanguage: 'en',
       image: `${SITE}assets/${SHARE.file}`,
       screenshot: [`${SITE}assets/1-writing.webp`, `${SITE}assets/3-reload.webp`],
@@ -601,7 +603,7 @@ function render(f, p, all, meta) {
     ...toPage,
     ...repoLinks,
     [`${f.repoUrl}/blob/main/CHANGELOG.md`, 'Changelog'],
-    [`${f.repoUrl}/blob/main/LICENSE`, 'MIT licence'],
+    [`${f.repoUrl}/blob/main/LICENSE`, 'AGPL-3.0 licence'],
   ];
   const list = (links) =>
     links
@@ -794,7 +796,7 @@ function home(f, p, href, all) {
 </figure>
 </div>
 ${FILM ? `<p><a href="${esc(FILM)}">Watch the one-minute film</a> of it in use. The link opens YouTube.</p>` : ''}
-<p>${n} is free and open source under the MIT licence. There is no account with us and no server of ours. Apart from reading an open PDF once more for its viewer, the extension talks to nobody unless you connect your own cloud, and then only to that cloud.</p>
+<p>${n} is free and open source under the GNU Affero General Public License version 3 (AGPL-3.0). There is no account with us and no server of ours. Apart from reading an open PDF once more for its viewer, the extension talks to nobody unless you connect your own cloud, and then only to that cloud.</p>
 <section>
 <h2>Get ${n}</h2>
 ${getIt(f)}
@@ -831,7 +833,7 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 </section>
 <section>
 <h2>Installing and removing</h2>
-<p>${n} is a browser extension. It is free and open source under the <a href="${esc(f.repoUrl)}/blob/main/LICENSE">MIT licence</a>. It comes with no other software. It shows no ads and has no analytics. There is no account with us.</p>
+<p>${n} is a browser extension. It is free and open source under the <a href="${esc(f.repoUrl)}/blob/main/LICENSE">AGPL-3.0 licence</a>. It comes with no other software. It shows no ads and has no analytics. There is no account with us.</p>
 <h3>What installing changes</h3>
 <p>The extension asks for these permissions:</p>
 <ul>

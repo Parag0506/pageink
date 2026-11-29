@@ -457,7 +457,7 @@ budget in `packages/core/src/app/size.test.ts`.
 - **Pen dots.** A quick pen tap on plain content leaves a dot, so the dots on letters work. A tap on a
   link, a control or anything with a pointer cursor leaves no ink and goes to the page.
 - **Fonts in the PDF viewer.** Only the permissively licensed fonts that PDF.js ships are bundled.
-  Other fonts fall back to the system's. A test checks that no GPL file is in a build.
+  Other fonts fall back to the system's. A test checks that no third-party GPL file is in a build.
 - **Deleting a page in the Safari app** records its note and stroke ids as deleted, each with a time
   never older than the newest stroke of its note, and keeps the later time when an id is already
   there. Removing only the file would not last, because the next sync would write it back.

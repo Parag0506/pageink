@@ -2,7 +2,7 @@
   "name": "pageink-workspace",
   "private": true,
   "description": "PageInk: handwriting on web pages. The workspace root.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Parag0506/pageink.git"

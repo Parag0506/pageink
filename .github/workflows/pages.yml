@@ -13,9 +13,9 @@ on:
       - "docs/media/**"
       - "packages/extension/package.json"
       - ".github/workflows/pages.yml"
-      # The build also reads the product name and the copyright line.
+      # The build also reads the product name and the copyright line at the top of NOTICE.
       - "packages/core/src/brand.ts"
-      - "LICENSE"
+      - "NOTICE"
   workflow_dispatch:
 
 permissions:

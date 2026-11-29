@@ -127,7 +127,7 @@ test('the home page says what installing changes and how to remove it in each br
   expect(section).not.toBe('');
   const pkg = JSON.parse(read(repo, 'package.json')) as { repository: { url: string } };
   const source = pkg.repository.url.replace(/^git\+/, '').replace(/\.git$/, '');
-  expect(section).toContain(`<a href="${source}/blob/main/LICENSE">MIT licence</a>`);
+  expect(section).toContain(`<a href="${source}/blob/main/LICENSE">AGPL-3.0 licence</a>`);
   expect(section).toContain('<a href="privacy/">');
   expect(section).toContain(`<a href="${source}">`);
   const text = seen(`<body>${section}`);

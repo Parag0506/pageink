@@ -1,6 +1,24 @@
 PageInk
-Copyright (c) 2026 The PageInk authors
-Licensed under the MIT licence. See LICENSE.
+Copyright (C) 2026 The PageInk authors
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License version 3 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+SPDX-License-Identifier: AGPL-3.0-only. The full licence text is in LICENSE.
+
+PageInk versions 0.1.0 to 0.2.0, and every commit of the source repository
+up to and including commit ee5d19af1c407f2422d723c477cddc53bb55b940, were
+published under the MIT licence and remain available under it. The MIT
+text is kept in the source repository as LICENSES/MIT-up-to-ee5d19a.txt.
 
 This file lists the third-party software that is, or will be, part of what PageInk ships:
 the browser extension builds, the Safari app, and the embed script. Each entry gives the
@@ -119,7 +137,7 @@ Test fixtures
 ======================================================================
 
 testset/fixtures/ holds frozen copies of public web pages. They are not
-covered by the MIT licence of this repository. Each pair keeps its own
+covered by the licence of this repository. Each pair keeps its own
 licence: Wikipedia text under CC BY-SA 4.0, MDN prose under CC BY-SA 2.5,
 Python documentation under the PSF License Version 2, the Rust book under
 MIT or Apache-2.0, Django documentation under BSD 3-Clause, Node.js

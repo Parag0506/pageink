@@ -75,11 +75,12 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s PDF files', (_n, b) => 
       expect(read(b.dir, f), f).not.toMatch(/\bFunction\(\s*['"`]return this/);
   });
 
-  test('no GPL file ships: no Liberation font, no GPL licence text', () => {
+  test('no third-party GPL file ships: no Liberation font, no GPL licence text', () => {
     const all = files(b.dir, ['']);
     expect(all.filter((f) => /liberation/i.test(f))).toEqual([]);
-    // NOTICE names the fonts that are left out, so it is the one file allowed to mention them.
-    for (const f of all.filter((x) => x !== 'NOTICE' && /\.(txt|js|html|json|css|md)$|LICENSE/.test(x))) {
+    // NOTICE names the fonts that are left out. LICENSE is PageInk's own AGPL text, which names the GPL.
+    const own = ['NOTICE', 'LICENSE'];
+    for (const f of all.filter((x) => !own.includes(x) && /\.(txt|js|html|json|css|md)$|LICENSE/.test(x))) {
       expect(read(b.dir, f), f).not.toMatch(/GNU (?:Lesser )?General Public License|LICENSE_LIBERATION/);
     }
   });

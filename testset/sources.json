@@ -1394,7 +1394,7 @@
       "kind": "synthetic",
       "change": "syn-same",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1412,7 +1412,7 @@
       "kind": "synthetic",
       "change": "syn-para-inserted",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1430,7 +1430,7 @@
       "kind": "synthetic",
       "change": "syn-sentence-edited",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1448,7 +1448,7 @@
       "kind": "synthetic",
       "change": "syn-quote-repeated",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1466,7 +1466,7 @@
       "kind": "synthetic",
       "change": "syn-section-moved",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1484,7 +1484,7 @@
       "kind": "synthetic",
       "change": "syn-section-deleted",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1502,7 +1502,7 @@
       "kind": "synthetic",
       "change": "syn-ids-classes-renamed",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1520,7 +1520,7 @@
       "kind": "synthetic",
       "change": "syn-list-reordered",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1538,7 +1538,7 @@
       "kind": "synthetic",
       "change": "syn-sticky-sidebar",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1556,7 +1556,7 @@
       "kind": "synthetic",
       "change": "syn-twin-notes",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1574,7 +1574,7 @@
       "kind": "synthetic",
       "change": "syn-heading-renamed",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1592,7 +1592,7 @@
       "kind": "synthetic",
       "change": "syn-footnotes-renumbered",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1610,7 +1610,7 @@
       "kind": "synthetic",
       "change": "syn-table-column-removed",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1628,7 +1628,7 @@
       "kind": "synthetic",
       "change": "syn-opening-rewritten",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1646,7 +1646,7 @@
       "kind": "synthetic",
       "change": "syn-image-replaced",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1664,7 +1664,7 @@
       "kind": "synthetic",
       "change": "syn-collapse-details",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1682,7 +1682,7 @@
       "kind": "synthetic",
       "change": "syn-reopen-details",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1700,7 +1700,7 @@
       "kind": "synthetic",
       "change": "syn-collapse-accordion",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1718,7 +1718,7 @@
       "kind": "synthetic",
       "change": "syn-reopen-accordion",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1736,7 +1736,7 @@
       "kind": "synthetic",
       "change": "syn-collapse-tabs",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1754,7 +1754,7 @@
       "kind": "synthetic",
       "change": "syn-reopen-tabs",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1772,7 +1772,7 @@
       "kind": "synthetic",
       "change": "syn-collapse-menu",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1790,7 +1790,7 @@
       "kind": "synthetic",
       "change": "syn-reopen-menu",
       "shape": "article",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1808,7 +1808,7 @@
       "kind": "dynamic",
       "change": "dyn-lazy-article",
       "shape": "app",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1826,7 +1826,7 @@
       "kind": "dynamic",
       "change": "dyn-infinite-list",
       "shape": "app",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {
@@ -1844,7 +1844,7 @@
       "kind": "dynamic",
       "change": "dyn-spa-route",
       "shape": "app",
-      "license": "MIT (original text written for this test set)",
+      "license": "AGPL-3.0-only (original text written for this test set)",
       "attribution": "Ink test set authors",
       "commit": true,
       "a": {

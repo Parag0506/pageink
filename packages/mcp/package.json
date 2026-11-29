@@ -10,7 +10,7 @@
     "annotation",
     "agent"
   ],
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Parag0506/pageink.git",

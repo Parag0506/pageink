@@ -1,6 +1,6 @@
 // Hand-written synthetic pairs. Each one isolates a single change to the same article.
 // Also writes the dynamic fixtures: a lazy article, an infinite list and a page app with recycled nodes.
-// All text here is original and released with the repo under its MIT licence.
+// All text here is original and released with the repo under its licence, AGPL-3.0-only.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FIXTURES, loadSources, type Pair, saveSources } from './sources.ts';
@@ -713,7 +713,7 @@ const DYNAMIC: Record<string, { note: string; a: () => string; b: () => string }
   },
 };
 
-const LICENSE = 'MIT (original text written for this test set)';
+const LICENSE = 'AGPL-3.0-only (original text written for this test set)';
 
 /** Writes every synthetic and dynamic fixture and keeps sources.json in step. Returns the number of pairs. */
 export function writeSynthetic(): number {

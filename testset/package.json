@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "The anchoring test set for PageInk: saved pages and their scores.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Parag0506/pageink.git",
