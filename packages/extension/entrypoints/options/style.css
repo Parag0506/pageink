@@ -75,7 +75,7 @@ input[type="number"],
 input[type="password"],
 select {
   padding: 6px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 8px;
   background: var(--card);
 }
