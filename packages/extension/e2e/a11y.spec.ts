@@ -95,3 +95,84 @@ test('in forced colours the pressed tools show a border and the pen swatches kee
   // Draw and the first pen are pressed; the eraser is not.
   expect(look).toEqual({ draw: 'solid 2px', pen: 'solid 2px', eraser: 'none 0px', swatches: 2 });
 });
+
+const CONTROLS = new Set([
+  'button',
+  'checkbox',
+  'combobox',
+  'link',
+  'menuitem',
+  'menuitemradio',
+  'radio',
+  'spinbutton',
+  'switch',
+  'tab',
+  'textbox',
+]);
+
+/** Controls in the accessibility tree of the page, closed shadow roots included, that have no name. */
+async function unnamed(page: Page): Promise<string[]> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as {
+      nodes: { ignored: boolean; role?: { value: string }; name?: { value: string } }[];
+    };
+    const controls = nodes.filter((n) => !n.ignored && CONTROLS.has(n.role?.value ?? ''));
+    expect(controls.length).toBeGreaterThan(0);
+    return controls.filter((n) => !n.name?.value.trim()).map((n) => n.role?.value ?? '');
+  } finally {
+    await cdp.detach();
+  }
+}
+
+/** Tab through the page and list each stop that has no visible box, so focus cannot be seen there. */
+async function unseenStops(page: Page, stops: number): Promise<string[]> {
+  const out: string[] = [];
+  for (let i = 0; i < stops; i++) {
+    await page.keyboard.press('Tab');
+    const r = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      if (!a || a === document.body) return null;
+      const b = a.getBoundingClientRect();
+      return b.width > 2 && b.height > 2 ? null : `${a.tagName.toLowerCase()}#${a.id}`;
+    });
+    if (r) out.push(r);
+  }
+  return out;
+}
+
+test('every control on the bar, its menu and the extension pages has a name, and each tab stop can be seen', async ({
+  context,
+  origin,
+  ext,
+  extId,
+}) => {
+  const page = await context.newPage();
+  // A page with no controls of its own, so every control in the tree is the extension's.
+  await page.goto(`${origin.a}/plain.html`);
+  const tab = await tabId(ext, `${origin.a}/*`);
+  await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }), tab);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await inLayer(page, (root) => root.querySelector<HTMLElement>('.iu button[aria-label="More"]')!.focus());
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(() => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .menu')!.hidden))
+    .toBe(false);
+  expect(await unnamed(page)).toEqual([]);
+
+  const p = await context.newPage();
+  await p.goto(`chrome-extension://${extId}/popup.html?tab=${tab}`);
+  await expect(p.locator('#host')).toHaveText('localhost');
+  expect(await unnamed(p)).toEqual([]);
+  for (const h of ['welcome', 'library', 'settings']) {
+    await p.goto(`chrome-extension://${extId}/options.html#${h}`);
+    await expect(
+      p.locator(`#${h === 'welcome' ? 'welcome-done' : h === 'library' ? 'import' : 'site-add'}`),
+    ).toBeVisible();
+    expect(await unnamed(p), h).toEqual([]);
+    expect(await unseenStops(p, 30), h).toEqual([]);
+  }
+  await p.goto(`chrome-extension://${extId}/pdf.html`);
+  await expect(p.locator('#empty')).toBeVisible();
+  expect(await unnamed(p)).toEqual([]);
+});
