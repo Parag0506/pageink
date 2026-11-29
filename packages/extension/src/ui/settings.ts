@@ -242,7 +242,8 @@ export function mountSettings(root: HTMLElement, d: SettingsDeps): () => Promise
             'button',
             {
               type: 'button',
-              'aria-label': `Switch ink on for ${s}`,
+              // The name starts with the word on the button, so speech input finds it by that word.
+              'aria-label': `Remove ${s}`,
               onclick: () => save(withSite(cfg.off, s, true)),
             },
             'Remove',

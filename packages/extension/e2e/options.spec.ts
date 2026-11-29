@@ -151,7 +151,8 @@ test('settings: written to cfg, sites off listed, and shown in screenshots', asy
   await expect(opt.locator('#connect')).toBeEnabled();
   await expect(opt.locator('#connect')).toContainText('iCloud Drive, Dropbox');
   await opt.screenshot({ path: shotPath('options-settings'), fullPage: true });
-  await opt.getByRole('button', { name: 'Switch ink on for news.test' }).click();
+  // The button's name starts with its visible word (WCAG 2.5.3).
+  await opt.getByRole('button', { name: 'Remove news.test', exact: true }).click();
   await expect(opt.locator('#sites li')).toHaveText([`${NAME} is on everywhere.`]);
 });
 
