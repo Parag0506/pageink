@@ -4,7 +4,7 @@ Not with PageInk. It is a free, open source (AGPL-3.0) browser extension. You in
 
 ## Is it really free?
 
-Yes. The code is released under the GNU Affero General Public License version 3 (AGPL-3.0), an open source licence. It lets anyone use, copy and change the code. Anyone who shares a changed copy, or runs one for other people over a network, must share its source under the same licence. The [LICENSE](LICENSE) file has the text, and the [NOTICE](NOTICE) file lists the third party code inside PageInk.
+Yes. The code is released under the GNU Affero General Public License version 3 (AGPL-3.0), an open source licence. It lets anyone use, copy and change the code. Anyone who shares a copy, changed or not, or runs a changed copy for other people over a network, must make its source available under the same licence. The [LICENSE](LICENSE) file has the text, and the [NOTICE](NOTICE) file lists the third party code inside PageInk.
 
 ## Where are my notes kept?
 

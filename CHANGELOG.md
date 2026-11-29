@@ -10,7 +10,7 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   including ee5d19af1c407f2422d723c477cddc53bb55b940, were published under the MIT licence and
   remain available under it. Its text is kept in `LICENSES/MIT-up-to-ee5d19a.txt`. NOTICE now
   starts with the copyright notice, and the bundled third-party software keeps its own licences.
-- If the AGPL terms do not fit a use, a commercial licence can be arranged. Ask in an issue on GitHub.
+- If the AGPL terms do not fit a use, a commercial licence may be available. Ask in an issue on GitHub.
 - Contributions are licensed under AGPL-3.0-only and also to the maintainer under other terms, as
   CONTRIBUTING.md says. Each commit of a pull request is signed off under the Developer Certificate
   of Origin 1.1.

@@ -167,5 +167,5 @@ the same licence. Read the licence for the exact terms.
 
 ### Commercial licence
 
-If the AGPL terms do not fit your site, a commercial licence can be arranged. To ask, open an issue on
+If the AGPL terms do not fit your site, a commercial licence may be available. To ask, open an issue on
 [the GitHub repository](https://github.com/Parag0506/pageink/issues).

@@ -13,7 +13,8 @@ License for more details.
 You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-SPDX-License-Identifier: AGPL-3.0-only. The full licence text is in LICENSE.
+SPDX-License-Identifier: AGPL-3.0-only
+The full licence text is in LICENSE.
 
 PageInk versions 0.1.0 to 0.2.0, and every commit of the source repository
 up to and including commit ee5d19af1c407f2422d723c477cddc53bb55b940, were

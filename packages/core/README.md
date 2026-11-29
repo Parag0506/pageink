@@ -103,5 +103,5 @@ AGPL-3.0-only, the GNU Affero General Public License version 3. See `LICENSE` in
 `NOTICE` for the copyright notice and the packages it includes. Versions up to 0.2.0 were published
 under the MIT licence and remain available under it.
 
-If the AGPL terms do not fit your use, a commercial licence can be arranged. To ask, open an issue on
+If the AGPL terms do not fit your use, a commercial licence may be available. To ask, open an issue on
 [the GitHub repository](https://github.com/Parag0506/pageink/issues).
