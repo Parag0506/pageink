@@ -3,7 +3,7 @@
 // emulation is not used: it lays out every cross-origin frame, on any page, at the window size
 // divided by the scale, so it cannot show how a real screen lays out the viewer frame.
 import { chromium, expect, test } from '@playwright/test';
-import { centre, dropProfile, extDir, newProfile, ring, stroke } from './fixtures';
+import { centre, dropProfile, extDir, newProfile, OFFLINE, ring, stroke } from './fixtures';
 import { inkCount, notePoint, pdfServer, ready, showPage, viewerOf, wordBox, wordPoint } from './pdf-kit';
 
 let srv: Awaited<ReturnType<typeof pdfServer>>;
@@ -24,6 +24,7 @@ for (const scale of [1, 2, 3, 4]) {
         `--load-extension=${extDir}`,
         '--window-size=1000,800',
         `--force-device-scale-factor=${scale}`,
+        OFFLINE,
       ],
     });
     try {

@@ -1,8 +1,9 @@
 /**
  * The rating line in the real popup: it shows only after real use (ink on five pages, three
  * days), waits while the backup prompt asks, and each button settles it for good. The plain
- * "Rate PageInk" link is always there. Rate opens this browser's store page in a new tab. The
- * store host is answered locally, so nothing leaves the machine.
+ * "Rate PageInk" link is always there. Rate opens this browser's store page in a new tab. No
+ * outside host resolves in the suite (OFFLINE in fixtures.ts), so that tab fails on this machine
+ * and keeps the address it was opened with, which is what these tests read.
  */
 import type { BrowserContext, Page } from '@playwright/test';
 import { idxKey, pageKeyOf } from 'pageink-core/hash';
@@ -42,13 +43,19 @@ async function openPopup(context: BrowserContext, ext: Page, extId: string, orig
   return popup;
 }
 
-/** Answer the store's host here, so a click opens a tab without going online. */
-async function fakeStore(context: BrowserContext): Promise<void> {
-  const host = new URL(STORE).host;
-  await context.route(
-    (u) => u.host === host,
-    (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>Store</title>' }),
-  );
+/** Ids of the tabs open now. */
+const tabIds = async (ext: Page): Promise<Set<number | undefined>> =>
+  new Set(await ext.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.id)));
+
+/** Waits until exactly one tab not in `before` is open, at the address it was opened with. */
+async function storeOpened(ext: Page, before: Set<number | undefined>): Promise<void> {
+  await expect
+    .poll(async () =>
+      (await ext.evaluate(() => chrome.tabs.query({})))
+        .filter((t) => !before.has(t.id))
+        .map((t) => t.pendingUrl || t.url),
+    )
+    .toEqual([STORE]);
 }
 
 test('the build links to its own store', () => {
@@ -110,29 +117,25 @@ test('Rate opens the store page in a new tab and hides the line for good', async
   extId,
   ext,
 }) => {
-  await fakeStore(context);
   await seedStorage(ext, { ...pages(origin.a, 5, 4), ...NUDGE_DONE });
   let popup = await openPopup(context, ext, extId, origin.a);
   await expect(popup.locator('#rate')).toBeVisible();
-  const opened = context.waitForEvent('page');
+  const before = await tabIds(ext);
   await popup.click('#rate-go');
-  const store = await opened;
-  await store.waitForURL(STORE);
+  await storeOpened(ext, before);
   await expect
     .poll(async () => ((await readStorage(ext, [RATE_KEY]))[RATE_KEY] as { done?: string }).done)
     .toBe('rated');
-  await store.close();
   popup = await openPopup(context, ext, extId, origin.a);
   await expect(popup.locator('#rate')).toBeHidden();
 });
 
 test('the plain link opens the same store page', async ({ context, origin, extId, ext }) => {
-  await fakeStore(context);
   const popup = await openPopup(context, ext, extId, origin.a);
   await expect(popup.locator('#rate')).toBeHidden();
-  const opened = context.waitForEvent('page');
+  const before = await tabIds(ext);
   await popup.click('#rate-link');
-  await (await opened).waitForURL(STORE);
+  await storeOpened(ext, before);
   await expect
     .poll(async () => ((await readStorage(ext, [RATE_KEY]))[RATE_KEY] as { done?: string }).done)
     .toBe('rated');

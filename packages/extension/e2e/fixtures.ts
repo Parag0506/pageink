@@ -30,6 +30,12 @@ export const extDir = resolve(import.meta.dirname, `../.output/${process.env.INK
  * performance marks that the timing tests read. Release builds have none.
  */
 export const benchDir = `${extDir}-bench`;
+/**
+ * No outside host resolves, so no test can load a live site. A test answers an outside address
+ * itself with context.route. The Chrome Web Store is the one host Chromium lets no route answer:
+ * a tab opened there fails at once, on this machine, and keeps the address it was opened with.
+ */
+export const OFFLINE = '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1';
 const pagesDir = resolve(import.meta.dirname, 'pages');
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -214,7 +220,7 @@ export async function launch(given?: string, more: string[] = [], dir = extDir):
       channel: 'chromium',
       headless: true,
       viewport: { width: 1000, height: 800 },
-      args: [`--disable-extensions-except=${list}`, `--load-extension=${list}`],
+      args: [`--disable-extensions-except=${list}`, `--load-extension=${list}`, OFFLINE],
     });
   } catch (e) {
     if (!given) dropProfile(profile);
