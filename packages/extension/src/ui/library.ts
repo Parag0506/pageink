@@ -61,13 +61,18 @@ export async function importFile(store: Store, file: File): Promise<SyncReport> 
   return importArchive(store, new Uint8Array(await file.arrayBuffer()));
 }
 
-/** Hidden file input behind a button. */
+/**
+ * Hidden file input behind a button. The button is the one control: the input is out of the tab
+ * order and out of the accessibility tree, so the keyboard never lands on an invisible control.
+ */
 export function importButton(store: Store, done: () => void): HTMLElement {
   const input = h('input', {
     type: 'file',
     accept: '.zip,application/zip',
     id: 'import-file',
     class: 'visually-hidden',
+    tabIndex: -1,
+    'aria-hidden': 'true',
     onchange: async () => {
       const f = input.files?.[0];
       if (!f) return;
