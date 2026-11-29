@@ -294,11 +294,18 @@ pages set their text in grey, so dark blue pixels on the words are the first pen
 - The first start of Safari with the extension on opens the guide once, as a tab behind the page
   in front. After Safari was quit and opened again and every tab was closed, it does not come back.
 - The stub runs in Mobile Safari and adds nothing to a page without ink.
-- With draw mode on, one finger writes on the words, and the ink shows.
+- With draw mode on and the default choice, one finger scrolls and makes no ink, and the bar's tip
+  says fingers scroll and offers **Write with a finger**. With **One finger writes** chosen, one
+  finger writes on the words, and the ink shows.
 - The bar's buttons are at least 44 points and do not cover the page's link, button or field.
 - Scrolled to its end, the page's last line is clear of the bar at the bottom edge.
 - A note whose words are gone shows a count on the bar, and the tray opens with it.
 - Two fingers scroll in draw mode and make no ink.
+- Draw left on at the site, with **One finger writes** chosen: the next page opens with Draw off,
+  the bar offers it, and one finger scrolls.
+- With **Fingers scroll** chosen again, one finger scrolls in draw mode and a pinch zooms the page,
+  with no ink. With **Pen writes only in Draw mode** on in the settings, the same: one finger
+  scrolls in draw mode and makes no ink.
 - With draw mode off a finger scrolls, makes no ink, and a link works.
 - Reload, landscape and back, quitting Safari, and rebooting the simulator: the ink is on the
   same words each time.
@@ -333,8 +340,8 @@ XCTest's own event classes (`XCSynthesizedEventRecord`, `XCPointerEventPath`).
 XCTest in Xcode 26 synthesizes touch, mouse, key, text and pressure events only: the event
 path classes have no stylus kind, azimuth or altitude. Replaying a recorded HID event stream
 is refused on the simulator ("Remote interface does not support HID event recording"). The
-Simulator app and `simctl io` have no Pencil input either. So every touch in these tests is a
-finger with draw mode on. The stylus code path is covered as far as a machine can by
+Simulator app and `simctl io` have no Pencil input either. So every stroke in these tests is a
+finger with draw mode on and **One finger writes** chosen. The stylus code path is covered as far as a machine can by
 `packages/extension/src/content/stylus.browser.test.ts`, which sends pen pointer events and
 stylus touches through the real stub and capture in WebKit.
 
@@ -488,9 +495,9 @@ apple/device/walk.sh sim    # on a new iPad simulator, to try it first
 ```
 
 It builds and installs the app, then runs the UI test `SimTests/J_WalkThrough` with the screen
-recorded: open the app, turn the extension on in Settings and set All Websites to Allow, write
-on a web page in Safari with one finger and Draw on, reload, and find the page in the app's
-Notes. The film is `apple/build/walk/<date and time>/walk.mp4`. XCTest has no pen, so the
+recorded: open the app, turn the extension on in Settings and set All Websites to Allow, turn
+Draw on and tap **Write with a finger**, write on a web page in Safari with one finger, reload,
+and find the page in the app's Notes. The film is `apple/build/walk/<date and time>/walk.mp4`. XCTest has no pen, so the
 strokes are a finger's.
 
 - The film shows whatever is on the iPad's screen, the list of apps in Settings included.

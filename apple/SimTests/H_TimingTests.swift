@@ -81,6 +81,8 @@ final class H_TimingTests: XCTestCase {
     // goes off, so only the viewer loads.
     if Marks.onWord(5).hits < 3 {
       XCTAssertTrue(Popup.setDraw(true))
+      // With Draw on a finger scrolls unless One finger writes is chosen. XCTest has no pen.
+      XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
       Marks.strokeWord(Page.report() ?? Report())
       XCTAssertGreaterThanOrEqual(Marks.onWord().hits, 3, "No ink on the words to time")
       Thread.sleep(forTimeInterval: 1.5)

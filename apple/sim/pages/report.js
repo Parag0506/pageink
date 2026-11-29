@@ -9,7 +9,7 @@
     'pointer-events:none;z-index:1;white-space:nowrap;padding:0';
   document.documentElement.append(out);
   // The page's own way back to the top, so tests can bring the marker words into view
-  // without a finger stroke, which would write in draw mode.
+  // without a finger stroke, which writes in draw mode once One finger writes is chosen.
   const top = document.createElement('button');
   top.type = 'button';
   top.textContent = 'Top';
@@ -87,7 +87,8 @@
       // The page's zoom, in percent: a pinch makes it larger than 100.
       `zoom=${Math.round((window.visualViewport?.scale ?? 1) * 100)}`,
       // 1 when the main pointer is coarse, a finger, and when any pointer is. The viewer offers
-      // Draw left on at a site, instead of turning it back on, only where the main one is.
+      // Draw left on at a site, instead of turning it back on, only where the main one is and
+      // One finger writes is chosen.
       `coarse=${matchMedia('(pointer: coarse)').matches ? 1 : 0}`,
       `anycoarse=${matchMedia('(any-pointer: coarse)').matches ? 1 : 0}`,
       `touchpts=${navigator.maxTouchPoints ?? 0}`,

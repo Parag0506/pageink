@@ -583,8 +583,17 @@ enum Popup {
     let want = on ? "1" : "0"
     // The switch is enabled once the popup has heard from the page.
     _ = waitFor(5) { drawSwitch.isEnabled }
-    if (drawSwitch.value as? String) != want { drawSwitch.tap() }
-    let ok = waitFor(8) { (drawSwitch.value as? String) == want }
+    // With more than one tab open, XCTest can take the switch for one it cannot tap. Then the tap
+    // goes to the place of its knob, as a reader's finger would.
+    for _ in 0..<3 where (drawSwitch.value as? String) != want {
+      if drawSwitch.isHittable {
+        drawSwitch.tap()
+      } else {
+        drawSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+      }
+      _ = waitFor(4) { (drawSwitch.value as? String) == want }
+    }
+    let ok = waitFor(4) { (drawSwitch.value as? String) == want }
     close()
     return ok
   }
@@ -597,6 +606,78 @@ enum Popup {
     let s = t.exists ? t.label : "no count"
     close()
     return s
+  }
+}
+
+// MARK: - Who writes with Draw on
+
+/// With Draw on, a finger scrolls unless "One finger writes" is chosen. The bar's tip offers it
+/// with a button where fingers scroll, and the bar's More menu has both choices.
+enum Fingers {
+  /// The button in the tip that shows as Draw turns on, where fingers scroll.
+  static var offer: XCUIElement {
+    Sim.safari.webViews.buttons.matching(NSPredicate(format: "label == 'Write with a finger'")).firstMatch
+  }
+
+  /// Taps an entry of the bar's More menu by its label. The bar is shown while Draw is on.
+  @discardableResult
+  static func menu(_ label: String) -> Bool {
+    let web = Sim.safari.webViews.firstMatch
+    let more = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'More'")).firstMatch
+    guard more.waitForExistence(timeout: 10) else { return false }
+    more.tap()
+    let item = web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    guard item.waitForExistence(timeout: 5) else { return false }
+    item.tap()
+    return true
+  }
+
+  /// Lets one finger write: the tip's button when it is there, else the bar's menu.
+  @discardableResult
+  static func write() -> Bool {
+    if offer.waitForExistence(timeout: 3), offer.isHittable {
+      offer.tap()
+      return waitFor(5) { !offer.exists || !offer.isHittable }
+    }
+    return menu("One finger writes")
+  }
+}
+
+// MARK: - The extension's settings page
+
+/// The settings page, reached from the popup's Settings link. It opens in a tab of its own.
+enum ExtSettings {
+  /// Sets a checkbox of the settings page by its label. True when it then reads as wanted. The
+  /// caller opens its test page again afterwards.
+  @discardableResult
+  static func check(_ label: String, _ on: Bool) -> Bool {
+    guard Popup.open() else { return false }
+    let link = Sim.safari.webViews.links["Settings"].firstMatch
+    guard link.waitForExistence(timeout: 5) else {
+      Popup.close()
+      return false
+    }
+    // With more than one tab open, XCTest can take the link for one it cannot tap. Then the tap
+    // goes to its place on the screen.
+    if link.isHittable { link.tap() } else { link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    let web = Sim.safari.webViews
+    let named = NSPredicate(format: "label == %@", label)
+    // A checkbox in a web view reads as a switch or as a check box, depending on the iOS version.
+    let asSwitch = web.switches.matching(named).firstMatch
+    let asBox = web.checkBoxes.matching(named).firstMatch
+    guard waitFor(15, { asSwitch.exists || asBox.exists }) else { return false }
+    let el = asSwitch.exists ? asSwitch : asBox
+    _ = el.bringIntoView(in: Sim.safari)
+    let isOn = { () -> Bool in
+      let v = el.value
+      let text = (v as? String) ?? (v as? NSNumber)?.stringValue ?? ""
+      return ["1", "true", "checked", "on"].contains(text.lowercased())
+    }
+    for _ in 0..<3 where isOn() != on {
+      if el.isHittable { el.tap() } else { el.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+      _ = waitFor(3) { isOn() == on }
+    }
+    return isOn() == on
   }
 }
 

@@ -59,14 +59,44 @@ final class B_SafariTests: XCTestCase {
     note("stub", "stub measured \(r.int("stub")) time(s), no ink-layer on a page without ink")
   }
 
-  func test02_OneFingerWritesInDrawMode() throws {
+  func test02_DrawOnAFingerScrollsWithTheDefaultChoice() throws {
+    // A new simulator has the default choice and no pen. With Draw on, a finger scrolls, and the
+    // tip says so and offers one finger writing.
     let r = open("sim.html")
+    let notes0 = Popup.notes()
     XCTAssertTrue(Popup.setDraw(true), "Draw on this page did not turn on in the popup")
+    let tip = Sim.safari.webViews.staticTexts.matching(
+      NSPredicate(format: "label == 'Draw is on. A pen writes and fingers scroll.'")
+    ).firstMatch
+    let said = tip.waitForExistence(timeout: 10)
+    let offered = Fingers.offer.waitForExistence(timeout: 5)
+    let before = Page.report()?.int("sy") ?? r.int("sy")
+    Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
+    let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
+    // Across the marker words too, as a stroke would go.
+    Page.showWords()
+    Marks.strokeWord(Page.report() ?? r)
+    Thread.sleep(forTimeInterval: 1.5)
+    let notes1 = Popup.notes()
+    XCTAssertTrue(said, "The tip does not say that fingers scroll")
+    XCTAssertTrue(offered, "The tip does not offer Write with a finger")
+    XCTAssertNotNil(after, "One finger did not scroll with Draw on and the default choice")
+    XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and the default choice")
+    note("defaultscroll", "Draw on, default choice: the tip says fingers scroll and offers Write with a finger; one finger scrolled \(before) to \(after?.int("sy") ?? -1); a finger across the words made no ink; notes stay \(notes1)")
+  }
+
+  func test02b_OneFingerWritesOnceChosen() throws {
+    // The tip's button, or the bar's menu once the tip is gone. The later tests write with one
+    // finger, so the choice stays.
+    let r = open("sim.html")
+    Page.showWords()
+    XCTAssertTrue(Popup.setDraw(true), "Draw on this page did not turn on in the popup")
+    XCTAssertTrue(Fingers.write(), "Neither the tip nor the bar's menu let one finger write")
     XCTAssertNotNil(Marks.strokeWord(r))
     let (hits, _) = Marks.onWord()
     XCTAssertGreaterThanOrEqual(hits, 3, "No ink on the marker words after a one-finger stroke (\(hits)/5 points)")
     XCTAssertEqual(Page.report(within: 5) { $0.int("layer") == 1 }?.int("layer"), 1, "No ink-layer after writing")
-    note("draw", "one finger stroke: ink on \(hits)/5 points of the words")
+    note("draw", "One finger writes chosen: one finger stroke, ink on \(hits)/5 points of the words")
   }
 
   func test03_BarHasTouchSizesAndLeavesControlsFree() throws {
@@ -109,7 +139,7 @@ final class B_SafariTests: XCTestCase {
   }
 
   func test03b_LastLineScrollsClearOfTheBar() throws {
-    // Draw mode is still on from test 02, so the bar is shown at the bottom edge. The page's own
+    // Draw mode is still on from test 02b, so the bar is shown at the bottom edge. The page's own
     // End button scrolls as far as the page goes.
     let web = Sim.safari.webViews.firstMatch
     let draw = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'Draw'")).firstMatch
@@ -177,8 +207,9 @@ final class B_SafariTests: XCTestCase {
   }
 
   func test05b_DrawLeftOnAtTheSiteDoesNotTakeTheFinger() throws {
-    // Draw is still on from test 05, so the site is remembered. Another page there opens, as a
-    // tab does when Safari loads it again from the background.
+    // Draw is still on from test 05, so the site is remembered, and One finger writes is chosen
+    // since test 02b. Another page there opens, as a tab does when Safari loads it again from the
+    // background.
     let r = open("off.html")
     // An iPad's main pointer is a finger, which is what makes the viewer offer Draw here.
     XCTAssertEqual(r.int("coarse"), 1, "The iPad does not report a coarse main pointer")
@@ -194,41 +225,26 @@ final class B_SafariTests: XCTestCase {
     XCTAssertTrue(Popup.open(), "The popup did not open")
     let drawing = (Popup.drawSwitch.value as? String) == "1"
     Popup.close()
-    XCTAssertFalse(drawing, "Draw came back on by itself on a touch screen")
+    XCTAssertFalse(drawing, "Draw came back on by itself on a touch screen with One finger writes chosen")
     XCTAssertTrue(offered, "The bar did not offer Draw")
-    note("drawleft", "Draw left on at the site (pointer coarse \(r.int("coarse")), any coarse \(r.int("anycoarse")), touch points \(r.int("touchpts"))): the next page opens with Draw off and the bar offering it; one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink")
+    note("drawleft", "Draw left on at the site, One finger writes chosen (pointer coarse \(r.int("coarse")), any coarse \(r.int("anycoarse")), touch points \(r.int("touchpts"))): the next page opens with Draw off and the bar offering it; one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink")
   }
 
-  /// Taps an entry of the bar's More menu by its label.
-  func barMenu(_ label: String) -> Bool {
-    let web = Sim.safari.webViews.firstMatch
-    let more = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'More'")).firstMatch
-    guard more.waitForExistence(timeout: 10) else { return false }
-    more.tap()
-    let item = web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
-    guard item.waitForExistence(timeout: 5) else { return false }
-    item.tap()
-    return true
-  }
-
-  func test05c_FingersAlwaysScrollAndThePagePinchZooms() throws {
-    // The simulator has no Pencil, so no pen is ever seen here and the automatic choice lets one
-    // finger write. Fingers always scroll, chosen on the bar, gives the rule a used pen gives: Draw
-    // on, the pen writes, fingers scroll and zoom.
+  func test05c_FingersScrollAndThePagePinchZooms() throws {
+    // Back to the default choice, on the bar. Draw on: fingers scroll and zoom, the pen writes.
     _ = open("sim.html")
     Page.showWords()
     let notes0 = Popup.notes()
     XCTAssertTrue(Popup.setDraw(true))
-    // The choice is kept for every site, and the later tests need the automatic one, under which
-    // one finger writes here. A teardown block puts it back, so it runs even when a check below
-    // fails and stops the test.
+    // The choice is kept for every site, and the later tests need One finger writes. A teardown
+    // block puts it back, so it runs even when a check below fails and stops the test.
     addTeardownBlock { [unowned self] in
-      if self.barMenu("Fingers scroll once a pen is used") { return }
+      if Fingers.menu("One finger writes") { return }
       _ = self.open("sim.html")
       _ = Popup.setDraw(true)
-      XCTAssertTrue(self.barMenu("Fingers scroll once a pen is used"), "The automatic choice could not be put back")
+      XCTAssertTrue(Fingers.menu("One finger writes"), "One finger writes could not be chosen again")
     }
-    let chosen = barMenu("Fingers always scroll")
+    let chosen = Fingers.menu("Fingers scroll")
     let before = Page.report()?.int("sy") ?? -1
     Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
     let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
@@ -240,13 +256,44 @@ final class B_SafariTests: XCTestCase {
     let notes2 = Popup.notes()
     try? Touch.pinch(at: CGPoint(x: 420, y: 700), spread: -160)
     _ = Page.report(within: 5) { $0.int("zoom") <= 102 }
-    XCTAssertTrue(chosen, "The bar's menu has no Fingers always scroll entry")
-    XCTAssertNotNil(after, "One finger did not scroll with Draw on and Fingers always scroll")
-    XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and Fingers always scroll")
+    XCTAssertTrue(chosen, "The bar's menu has no Fingers scroll entry")
+    XCTAssertNotNil(after, "One finger did not scroll with Draw on and Fingers scroll")
+    XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and Fingers scroll")
     XCTAssertNil(pinchError, "XCTest could not pinch: \(String(describing: pinchError))")
     XCTAssertNotNil(zoomed, "Two fingers did not zoom the page with Draw on (zoom \(Page.report()?.int("zoom") ?? -1))")
     XCTAssertEqual(notes2, notes0, "The pinch made ink")
-    note("penonly", "Draw on, Fingers always scroll: one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink; a pinch zoomed to \(zoomed?.int("zoom") ?? -1)%; notes stay \(notes0)")
+    note("fingersscroll", "Draw on, Fingers scroll: one finger scrolled \(before) to \(after?.int("sy") ?? -1) and made no ink; a pinch zoomed to \(zoomed?.int("zoom") ?? -1)%; notes stay \(notes0)")
+  }
+
+  func test05d_PenWaitsForDrawAndAFingerStillScrolls() throws {
+    // "Pen writes only in Draw mode" on, in the settings page, with the default choice. In 0.2.0
+    // this made one finger write with Draw on. Now it changes only the pen.
+    // The later tests write with one finger and need the pen setting off. A teardown block puts
+    // both back, so it runs even when a check below fails and stops the test.
+    addTeardownBlock { [unowned self] in
+      _ = self.open("sim.html")
+      _ = Popup.setDraw(true)
+      XCTAssertTrue(Fingers.menu("One finger writes"), "One finger writes could not be chosen again")
+      XCTAssertTrue(ExtSettings.check("Pen writes only in Draw mode", false), "Pen writes only in Draw mode could not be turned off again")
+      _ = self.open("sim.html")
+    }
+    let set = ExtSettings.check("Pen writes only in Draw mode", true)
+    XCTAssertTrue(set, "Pen writes only in Draw mode could not be turned on in the settings")
+    let r = open("sim.html")
+    Page.showWords()
+    let notes0 = Popup.notes()
+    XCTAssertTrue(Popup.setDraw(true))
+    XCTAssertTrue(Fingers.menu("Fingers scroll"), "The bar's menu has no Fingers scroll entry")
+    let before = Page.report()?.int("sy") ?? r.int("sy")
+    Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
+    let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
+    Page.showWords()
+    Marks.strokeWord(Page.report() ?? r)
+    Thread.sleep(forTimeInterval: 1.5)
+    let notes1 = Popup.notes()
+    XCTAssertNotNil(after, "One finger did not scroll with Draw on and Pen writes only in Draw mode on")
+    XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and Pen writes only in Draw mode on")
+    note("pentoggle", "Pen writes only in Draw mode on, Draw on, Fingers scroll: one finger scrolled \(before) to \(after?.int("sy") ?? -1); a finger across the words made no ink; notes stay \(notes1)")
   }
 
   func test06_DrawOffFingerScrollsAndLinksWork() throws {
