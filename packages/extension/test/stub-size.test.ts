@@ -198,7 +198,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // when pointed at or focused took the viewer to 121,823 B. The limit did not change. A finger
   // that writes with Draw on only where the reader chose "One finger writes", two choices in the
   // bar's menu, and nothing kept about a pen but a stylus touch took the viewer to 121,643 B and
-  // the tools to 90,938 B. The limits did not change.
+  // the tools to 90,938 B. The limits did not change. Where fingers scroll, a Write with a finger
+  // button in the tip took the tools to 91,249 B. The limit did not change.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);

@@ -88,7 +88,8 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * keyboard, less the button rules all:unset already sets: 90,876 B. The limit did not change.
  * A finger that writes with Draw on only where the reader chose "One finger writes", two choices
  * in the bar's menu, and nothing kept about a pen but a stylus touch: 90,531 B. The limit did not
- * change.
+ * change. Where fingers scroll, a Write with a finger button in the tip: 90,834 B. The limit did
+ * not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**

@@ -270,8 +270,17 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   const note = mk('div', 'pop note');
   const noteMsg = mk('p', 'msg');
   noteMsg.setAttribute('role', 'status');
+  // Where the tip says fingers scroll, one tap here lets one finger write instead.
+  const noteFw = btn(
+    'Write with a finger',
+    'One finger writes with Draw on',
+    '',
+    () => host.cmd.setTouchDraw?.('finger'),
+    'fw',
+    'Write with a finger',
+  );
   const notePv = mk('p', 'pv', 'Not saved in private windows');
-  note.append(noteMsg, notePv);
+  note.append(noteMsg, noteFw, notePv);
   note.hidden = true;
   bar.append(note);
 
@@ -649,6 +658,15 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     const line = s.warn ?? tip;
     if (noteMsg.textContent !== (line ?? '')) noteMsg.textContent = line ?? '';
     noteMsg.hidden = !line;
+    // The tips that say fingers scroll end with these words (tools.ts and view.ts).
+    noteFw.hidden = !(
+      tip &&
+      !s.warn &&
+      s.touch &&
+      s.draw &&
+      !s.fingers &&
+      tip.endsWith('and fingers scroll.')
+    );
     notePv.hidden = !s.memoryOnly;
     note.hidden = !line && !s.memoryOnly;
     if (tip && tip !== prev?.tip) wake();

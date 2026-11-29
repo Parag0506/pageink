@@ -137,7 +137,8 @@ user-select:text;-webkit-user-select:text}
 user-select:text;-webkit-user-select:text;cursor:pointer}
 .iu .lnk:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-radius:2px}
 .iu .acts{display:flex;gap:6px;margin-top:8px}
-.iu .acts button{border:1px solid var(--line);border-radius:8px;padding:0 12px}
+.iu .acts button,.iu .note .fw{border:1px solid var(--line);border-radius:8px;padding:0 12px}
+.iu .note .fw{pointer-events:auto;align-self:flex-start;margin-top:4px}
 .iu .acts .pri,.iu .ban .pri{background:var(--pri);color:var(--on-pri);border-color:transparent}
 @media (hover:hover){.iu .acts .pri:hover,.iu .ban .pri:hover{background:var(--pri);filter:brightness(1.15)}}
 .iu .empty{padding:18px 14px;color:var(--mut)}
