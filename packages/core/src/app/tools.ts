@@ -33,7 +33,7 @@ import type {
   StrokeTool,
   Tool,
 } from '../types';
-import { createUi } from '../ui/ui';
+import { createUi, OFFER } from '../ui/ui';
 import { fingersDraw } from './fingers';
 
 /** Eraser reach around the pointer, CSS px. Matches the ring drawn by capture. */
@@ -50,9 +50,10 @@ const CHAT_TEXT_MAX = 6000;
 export const FIRST_HINT = 'Your ink stays on this page. Tap the tray to see moved notes.';
 /**
  * On a touch screen, what fingers do with Draw on, shown as it turns on or the choice changes, to
- * a reader who uses a finger or a pen. Where fingers scroll, the bar offers one finger writing.
+ * a reader who uses a finger or a pen. Where fingers scroll it names the bar's Finger button, and
+ * it stays up until a pen or a mouse writes, Finger is tapped, or Draw goes off.
  */
-export const SCROLL_TIP = 'Draw is on. A pen writes and fingers scroll.';
+export const SCROLL_TIP = `Draw is on. Fingers scroll. ${OFFER}`;
 export const FINGER_TIP = 'Draw is on. One finger writes and two fingers scroll.';
 
 /**
@@ -1034,10 +1035,12 @@ export const attachTools: AttachTools = (v) => {
   const dismissTip = (): void => {
     if (v.state().tip) v.setState({ tip: undefined });
   };
+  // A command ends the tip, but the one that says fingers scroll stays through all but Draw and
+  // Finger, so a reader with no pen still sees why a finger scrolls.
   for (const k of Object.keys(cmd) as (keyof InkCommands)[]) {
     const f = cmd[k] as (...a: unknown[]) => unknown;
     (cmd as unknown as Record<string, unknown>)[k] = (...a: unknown[]) => {
-      dismissTip();
+      if (k === 'setDraw' || k === 'setTouchDraw' || !v.state().tip?.endsWith(OFFER)) dismissTip();
       return f(...a);
     };
   }

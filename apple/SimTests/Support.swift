@@ -611,36 +611,33 @@ enum Popup {
 
 // MARK: - Who writes with Draw on
 
-/// With Draw on, a finger scrolls unless "One finger writes" is chosen. The bar's tip offers it
-/// with a button where fingers scroll, and the bar's More menu has both choices.
+/// With Draw on, a finger scrolls unless one finger writes is chosen. On a touch screen the bar has
+/// a Finger button for it, named "One finger writes" and pressed while one finger writes.
 enum Fingers {
-  /// The button in the tip that shows as Draw turns on, where fingers scroll.
-  static var offer: XCUIElement {
-    Sim.safari.webViews.buttons.matching(NSPredicate(format: "label == 'Write with a finger'")).firstMatch
+  static var button: XCUIElement {
+    Sim.safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'One finger writes'")).firstMatch
   }
 
-  /// Taps an entry of the bar's More menu by its label. The bar is shown while Draw is on.
-  @discardableResult
-  static func menu(_ label: String) -> Bool {
-    let web = Sim.safari.webViews.firstMatch
-    let more = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'More'")).firstMatch
-    guard more.waitForExistence(timeout: 10) else { return false }
-    more.tap()
-    let item = web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
-    guard item.waitForExistence(timeout: 5) else { return false }
-    item.tap()
-    return true
+  static var pressed: Bool {
+    let v = button.value
+    let text = ((v as? String) ?? (v as? NSNumber)?.stringValue ?? "").lowercased()
+    return ["1", "true", "on", "selected"].contains(text) || button.isSelected
   }
 
-  /// Lets one finger write: the tip's button when it is there, else the bar's menu.
+  /// Taps Finger until one finger writes (true) or fingers scroll (false). The bar is shown while
+  /// Draw is on. True when the button then reads as wanted.
   @discardableResult
-  static func write() -> Bool {
-    if offer.waitForExistence(timeout: 3), offer.isHittable {
-      offer.tap()
-      return waitFor(5) { !offer.exists || !offer.isHittable }
+  static func set(_ on: Bool) -> Bool {
+    guard button.waitForExistence(timeout: 10) else { return false }
+    for _ in 0..<3 where pressed != on {
+      if button.isHittable { button.tap() } else { button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+      _ = waitFor(4) { pressed == on }
     }
-    return menu("One finger writes")
+    return pressed == on
   }
+
+  @discardableResult
+  static func write() -> Bool { set(true) }
 }
 
 // MARK: - The extension's settings page

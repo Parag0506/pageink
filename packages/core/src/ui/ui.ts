@@ -1,10 +1,13 @@
 import { NAME } from '../brand';
 import { addSheet, rootOf } from '../css';
-import type { CreateUi, InkColor, InkState, Tool, TouchDraw, TrayItem, Ui, UiHost } from '../types';
+import type { CreateUi, InkColor, InkState, Tool, TrayItem, Ui, UiHost } from '../types';
 import { iconNode } from './icons';
 import { createRoom } from './room';
 import { CSS } from './style';
 import { inkThumb } from './thumb';
+
+/** The end of every tip that says fingers scroll with Draw on. The bar keeps such a tip up. */
+export const OFFER = 'Tap Finger to write with one.';
 
 export type Edge = 'bottom' | 'top' | 'left' | 'right';
 const EDGES: Edge[] = ['bottom', 'left', 'top', 'right'];
@@ -92,6 +95,18 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   bar.setAttribute('aria-label', `${NAME} tools`);
   const grip = btn('Move the bar', 'Drag to another edge', 'grip', () => moveTo(nextEdge()), 'grip');
   const drawB = btn('Draw', 'Draw (Esc to stop)', 'draw', () => host.cmd.setDraw(!host.state().draw), 'draw');
+  // On a touch screen: one tap lets one finger write with Draw on, and one more lets fingers scroll.
+  // Pressed while one finger writes. A pen, a mouse and a trackpad write with Draw on either way.
+  const fgB = btn(
+    'One finger writes',
+    'Finger: one finger writes with Draw on',
+    '',
+    () => host.cmd.setTouchDraw?.(host.state().fingers ? 'auto' : 'finger'),
+    'fg',
+    'Finger',
+  );
+  fgB.hidden = true;
+  fgB.tabIndex = -1;
   const pickPen = (c: InkColor) => () => {
     host.cmd.setTool('pen');
     host.cmd.setColor(c);
@@ -125,7 +140,24 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   const wn = mk('span', 'wn', '!');
   wn.setAttribute('role', 'status');
   wn.hidden = true;
-  bar.append(grip, drawB, sep(), pen1, pen2, hiB, erB, laB, sep(), undoB, redoB, sep(), trayB, moreB, wn);
+  bar.append(
+    grip,
+    drawB,
+    fgB,
+    sep(),
+    pen1,
+    pen2,
+    hiB,
+    erB,
+    laB,
+    sep(),
+    undoB,
+    redoB,
+    sep(),
+    trayB,
+    moreB,
+    wn,
+  );
   const toolBtns: [HTMLButtonElement, (s: InkState) => boolean][] = [
     [pen1, (s) => s.tool === 'pen' && s.color === 'ink-1'],
     [pen2, (s) => s.tool === 'pen' && s.color === 'ink-2'],
@@ -210,25 +242,6 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     menu.append(agSt);
     bar.insertBefore(agB, moreB);
   }
-  // On a touch screen: what fingers do with Draw on. The choice in effect is checked. The words
-  // name what fingers do, since a pen, a mouse and a trackpad write with Draw on either way.
-  const whoHead = mk('p', 'hd', 'With Draw on');
-  const whoItems = (
-    [
-      ['Fingers scroll', 'auto'],
-      ['One finger writes', 'finger'],
-    ] as [string, TouchDraw][]
-  ).map(([t, m]): [HTMLButtonElement, TouchDraw] => {
-    const b = mItem(
-      t,
-      'draw',
-      run(() => host.cmd.setTouchDraw?.(m)),
-    );
-    b.setAttribute('role', 'menuitemradio');
-    return [b, m];
-  });
-  const who: HTMLElement[] = [whoHead, ...whoItems.map(([b]) => b)];
-  for (const m of who) m.hidden = true;
   const warn = mk('p', 'warn', 'Remove all ink on this page? This cannot be undone.');
   warn.id = 'iu-warn';
   const yes = mItem(
@@ -240,7 +253,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   yes.setAttribute('aria-describedby', warn.id);
   const no = mItem('Cancel', 'close', () => confirmClear(false));
   const ask = [warn, yes, no];
-  menu.append(...main, ...who, ...ask);
+  menu.append(...main, ...ask);
   menu.hidden = true;
   bar.append(menu);
 
@@ -270,17 +283,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   const note = mk('div', 'pop note');
   const noteMsg = mk('p', 'msg');
   noteMsg.setAttribute('role', 'status');
-  // Where the tip says fingers scroll, one tap here lets one finger write instead.
-  const noteFw = btn(
-    'Write with a finger',
-    'One finger writes with Draw on',
-    '',
-    () => host.cmd.setTouchDraw?.('finger'),
-    'fw',
-    'Write with a finger',
-  );
   const notePv = mk('p', 'pv', 'Not saved in private windows');
-  note.append(noteMsg, noteFw, notePv);
+  note.append(noteMsg, notePv);
   note.hidden = true;
   bar.append(note);
 
@@ -367,7 +371,6 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   function confirmClear(on: boolean): void {
     agSt.hidden = on || !ag;
     for (const m of main) m.hidden = on;
-    for (const m of who) m.hidden = on || !host.state().touch;
     for (const m of ask) m.hidden = !on;
     (on ? no : clearB).focus();
   }
@@ -378,7 +381,6 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     menu.hidden = false;
     agSt.hidden = !ag;
     for (const m of main) m.hidden = false;
-    for (const m of who) m.hidden = !host.state().touch;
     for (const m of ask) m.hidden = true;
     setA(moreB, 'aria-expanded', 'true');
     // Focus moves into the menu only for keyboard users, so a tap never takes
@@ -614,8 +616,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
         ? 'Draw: one finger writes (Esc to stop)'
         : 'Draw: fingers scroll (Esc to stop)';
     setA(drawB, 'data-fingers', s.touch && s.draw && s.fingers ? '' : null);
-    for (const [b, m] of whoItems)
-      setA(b, 'aria-checked', String((s.touchDraw === 'finger') === (m === 'finger')));
+    fgB.hidden = !s.touch;
+    setA(fgB, 'aria-pressed', String(!!s.fingers));
     for (const [b, on] of toolBtns) setA(b, 'aria-pressed', String(on(s)));
     setA(undoB, 'aria-disabled', String(!s.canUndo));
     setA(redoB, 'aria-disabled', String(!s.canRedo));
@@ -658,15 +660,6 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     const line = s.warn ?? tip;
     if (noteMsg.textContent !== (line ?? '')) noteMsg.textContent = line ?? '';
     noteMsg.hidden = !line;
-    // The tips that say fingers scroll end with these words (tools.ts and view.ts).
-    noteFw.hidden = !(
-      tip &&
-      !s.warn &&
-      s.touch &&
-      s.draw &&
-      !s.fingers &&
-      tip.endsWith('and fingers scroll.')
-    );
     notePv.hidden = !s.memoryOnly;
     note.hidden = !line && !s.memoryOnly;
     if (tip && tip !== prev?.tip) wake();
@@ -700,7 +693,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   let tipGone: string | undefined;
   function dropTip(): void {
     const t = host.state().tip;
-    if (!t || t === tipGone) return;
+    // The tip that says fingers scroll stays until a pen or a mouse writes, Finger is tapped or Draw goes off.
+    if (!t || t === tipGone || t.endsWith(OFFER)) return;
     tipGone = t;
     render(host.state());
   }

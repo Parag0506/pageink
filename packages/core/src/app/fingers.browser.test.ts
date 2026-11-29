@@ -7,6 +7,7 @@ import { createProbe } from '../capture/probe';
 import { swipeAlong, touchEmulation, touchEventOf } from '../capture/testkit';
 import { memoryKV } from '../store/memory';
 import type { InkConfig, KV, StrokeProbe } from '../types';
+import { OFFER } from '../ui/ui';
 import { fingersDraw } from './fingers';
 import {
   articleHtml,
@@ -259,48 +260,110 @@ describe('the tip as Draw turns on', () => {
   });
 });
 
-describe('the offer to write with a finger', () => {
-  const offer = (rig: Rig) => q(rig, '.note .fw');
-
-  test('where fingers scroll, the tip offers it, and one tap lets one finger write and is kept', async () => {
-    const kv = kvOf({ hinted: true });
-    const rig = await open({}, kv);
-    expect(offer(rig).hidden).toBe(true);
-    (await rig.cmd()).setDraw(true);
-    expect(offer(rig).hidden).toBe(false);
-    expect(offer(rig).textContent).toBe('Write with a finger');
-    // A real tap: the bar takes no event a script makes.
-    await tapUntil(
+describe('the Finger button, for a reader with no pen', () => {
+  const fg = (rig: Rig) => q(rig, 'button.fg');
+  const tapFinger = (rig: Rig, want: boolean) =>
+    tapUntil(
       () => {
-        const r = offer(rig).getBoundingClientRect();
+        const r = fg(rig).getBoundingClientRect();
         return [r.left + r.width / 2, r.top + r.height / 2];
       },
-      () => rig.viewer.state().fingers === true,
-      'the offer',
+      () => rig.viewer.state().fingers === want,
+      'the Finger button',
     );
+
+  test('is on the bar of a touch screen, and the tip that says fingers scroll names it', async () => {
+    const rig = await open({ hinted: true });
+    (await rig.cmd()).setDraw(true);
+    expect(fg(rig).hidden).toBe(false);
+    expect(fg(rig).textContent).toBe('Finger');
+    expect(fg(rig).getAttribute('aria-pressed')).toBe('false');
+    expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
+    expect(q(rig, '.note .msg').textContent).toBe(
+      'Draw is on. Fingers scroll. Tap Finger to write with one.',
+    );
+  });
+
+  test('the tip stays up while fingers scroll and other tools are picked, and goes with a pen stroke', async () => {
+    const rig = await open({ hinted: true });
+    const cmd = await rig.cmd();
+    cmd.setDraw(true);
+    await fingerScroll();
+    await fingerStroke();
+    cmd.setTool('hi');
+    cmd.setColor('ink-2');
+    expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
+    const msg = q(rig, '.note .msg');
+    expect(msg.hidden).toBe(false);
+    // A tap on another bar button leaves it too.
+    await tapUntil(
+      () => {
+        const r = q(rig, 'button[aria-label=Undo]').getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      },
+      () => true,
+      'Undo',
+    );
+    expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
+    expect(msg.hidden).toBe(false);
+    await penStroke();
+    await until(() => rig.viewer.state().tip === undefined, 'the tip gone after the pen');
+  });
+
+  test('it comes back each time Draw turns on, and goes with Draw off', async () => {
+    const rig = await open({ hinted: true });
+    const cmd = await rig.cmd();
+    for (let i = 0; i < 2; i++) {
+      cmd.setDraw(true);
+      expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
+      cmd.setDraw(false);
+      expect(rig.viewer.state().tip).toBeUndefined();
+    }
+  });
+
+  test('one tap lets one finger write and is kept; the next Draw has a finger write at once; one tap puts fingers back', async () => {
+    const kv = kvOf({ hinted: true });
+    const rig = await open({}, kv);
+    (await rig.cmd()).setDraw(true);
+    // A real tap: the bar takes no event a script makes. A mouse's tap, so no tip follows it.
+    await tapFinger(rig, true);
     expect(rig.viewer.state().touchDraw).toBe('finger');
-    // The tap here is a mouse's, so no tip about fingers follows it. A finger's tap gets one.
-    expect(offer(rig).hidden).toBe(true);
+    expect(fg(rig).getAttribute('aria-pressed')).toBe('true');
     expect(q(rig, 'button.draw').title).toBe('Draw: one finger writes (Esc to stop)');
     await waitFor(async () => (await cfgOf(kv)).touchDraw === 'finger', 'choice saved');
     await fingerStroke();
     await until(() => inkBy('touch') === 1, 'a finger stroke');
+    closeAll();
+
+    // A fresh page: Draw on, and a finger writes with no extra tap. The tip says so.
+    const again = await open({}, kv);
+    const cmd = await again.cmd();
+    cmd.setDraw(true);
+    expect(again.viewer.state().fingers).toBe(true);
+    expect(again.viewer.state().tip).toBe(FINGER_TIP);
+    expect(fg(again).getAttribute('aria-pressed')).toBe('true');
+    await fingerStroke();
+    await until(() => inkBy('touch') === 1, 'a finger stroke at once');
+    await twoFingers();
+    await settle();
+    expect(inkBy('touch')).toBe(1);
+
+    // Back to fingers scrolling, from the same button.
+    await tapFinger(again, false);
+    expect(again.viewer.state().touchDraw).toBe('auto');
+    await waitFor(async () => (await cfgOf(kv)).touchDraw === 'auto', 'choice saved back');
   });
 
-  test('it is not offered with Draw off, where one finger writes, or on a screen with no touch', async () => {
-    const rig = await open({ touchDraw: 'finger' });
-    (await rig.cmd()).setDraw(true);
-    expect(offer(rig).hidden).toBe(true);
-    closeAll();
+  test('is not on the bar of a screen with no touch', async () => {
     setPage(articleHtml());
     const desk = await openViewer(kvOf(), { touchScreen: false, touchFirst: false });
     (await desk.cmd()).setDraw(true);
-    expect(offer(desk).hidden).toBe(true);
+    expect(fg(desk).hidden).toBe(true);
   });
 
-  test('both tips that say fingers scroll end with the words the bar looks for', () => {
-    for (const t of [SCROLL_TIP, DRAW_TIP_SCROLL]) expect(t.endsWith('and fingers scroll.')).toBe(true);
-    for (const t of [FINGER_TIP, DRAW_TIP, DRAW_OFFER]) expect(t.endsWith('and fingers scroll.')).toBe(false);
+  test('both tips that say fingers scroll end with the words the bar keeps up', () => {
+    for (const t of [SCROLL_TIP, DRAW_TIP_SCROLL]) expect(t.endsWith(OFFER)).toBe(true);
+    for (const t of [FINGER_TIP, DRAW_TIP, DRAW_OFFER]) expect(t.endsWith(OFFER)).toBe(false);
   });
 });
 
@@ -338,36 +401,27 @@ describe('events a page script makes', () => {
 });
 
 describe('the reader chooses', () => {
-  test('the bar menu offers two choices, checks the one in effect, and keeps the choice', async () => {
+  test('the choice from another tab or the settings page reaches an open page', async () => {
     const kv = kvOf({ touchDraw: 'pen' });
     const rig = await open({}, kv);
     const cmd = await rig.cmd();
-    const items = [...rig.v!.layer.root.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
-    expect(items.map((b) => b.getAttribute('aria-label'))).toEqual(['Fingers scroll', 'One finger writes']);
-    // "Fingers always scroll", saved by 0.2.0, reads as fingers scroll.
-    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     cmd.setDraw(true);
+    // "Fingers always scroll", saved by 0.2.0, reads as fingers scroll.
+    expect(rig.viewer.state().fingers).toBe(false);
     cmd.setTouchDraw?.('finger');
     expect(rig.viewer.state().fingers).toBe(true);
     expect(rig.viewer.state().tip).toBe(FINGER_TIP);
-    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
-    await waitFor(async () => (await cfgOf(kv)).touchDraw === 'finger', 'choice saved');
     await fingerStroke();
     await until(() => rig.notes().length === 1, 'a finger note');
     cmd.setTouchDraw?.('auto');
     expect(rig.viewer.state().fingers).toBe(false);
     expect(rig.viewer.state().tip).toBe(SCROLL_TIP);
-    expect(items.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
   });
 
-  test('on a screen with no touch the menu leaves the choice out', async () => {
-    setPage(articleHtml());
-    const rig = await openViewer(memoryKV(), { touchScreen: false, touchFirst: false });
+  test('the More menu has no choice about fingers any more: the bar has Finger', async () => {
+    const rig = await open();
     await rig.cmd();
-    q(rig, 'button[aria-label=More]').click();
-    const items = [...rig.v!.layer.root.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
-    expect(items.length).toBe(2);
-    expect(items.every((b) => b.hidden)).toBe(true);
+    expect(rig.v!.layer.root.querySelectorAll('[role=menuitemradio]').length).toBe(0);
   });
 });
 
@@ -382,7 +436,7 @@ describe('draw mode left on at a site', () => {
     const rig = await openViewer(kv, { touchScreen: true, touchFirst: true });
     await until(() => rig.viewer.state().draw, 'draw back on');
     expect(rig.viewer.state().tip).toBe(DRAW_TIP_SCROLL);
-    expect(q(rig, '.note .fw').hidden).toBe(false);
+    expect(q(rig, 'button.fg').hidden).toBe(false);
     await fingerStroke();
     await fingerScroll();
     expect(rig.notes()).toHaveLength(0);

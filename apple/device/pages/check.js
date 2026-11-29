@@ -742,15 +742,7 @@
       stage('choose');
       show(
         h('h1', {}, 'One finger writes'),
-        h(
-          'p',
-          { class: 'big' },
-          'Tap ',
-          tapWord('Write with a finger'),
-          ' in the note above the bar. If the note is gone, tap More on the bar, then ',
-          tapWord('One finger writes'),
-          '.',
-        ),
+        h('p', { class: 'big' }, 'Tap ', tapWord('Finger'), ' on the bar, next to Draw.'),
         pad(),
       );
       if (!(await until(() => state().touchDraw === 'finger', 180_000))) return finish('fail', 'One finger writes was not chosen', seen(since));
@@ -775,7 +767,7 @@
       window.scrollTo(0, 0);
       show(
         h('h1', {}, 'Put it back'),
-        h('p', { class: 'big' }, 'Tap More on the bar, then ', tapWord('Fingers scroll'), '. Then tap Draw on the bar to turn Draw off.'),
+        h('p', { class: 'big' }, 'Tap ', tapWord('Finger'), ' on the bar again, so fingers scroll. Then tap Draw on the bar to turn Draw off.'),
       );
       const back = await until(() => state().touchDraw !== 'finger' && state().draw === false, 180_000);
       const auto = { checks, putBack: back, ...seen(since) };

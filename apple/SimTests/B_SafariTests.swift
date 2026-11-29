@@ -66,10 +66,10 @@ final class B_SafariTests: XCTestCase {
     let notes0 = Popup.notes()
     XCTAssertTrue(Popup.setDraw(true), "Draw on this page did not turn on in the popup")
     let tip = Sim.safari.webViews.staticTexts.matching(
-      NSPredicate(format: "label == 'Draw is on. A pen writes and fingers scroll.'")
+      NSPredicate(format: "label == 'Draw is on. Fingers scroll. Tap Finger to write with one.'")
     ).firstMatch
     let said = tip.waitForExistence(timeout: 10)
-    let offered = Fingers.offer.waitForExistence(timeout: 5)
+    let offered = Fingers.button.waitForExistence(timeout: 5) && !Fingers.pressed
     let before = Page.report()?.int("sy") ?? r.int("sy")
     Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
     let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
@@ -79,19 +79,18 @@ final class B_SafariTests: XCTestCase {
     Thread.sleep(forTimeInterval: 1.5)
     let notes1 = Popup.notes()
     XCTAssertTrue(said, "The tip does not say that fingers scroll")
-    XCTAssertTrue(offered, "The tip does not offer Write with a finger")
+    XCTAssertTrue(offered, "The bar has no Finger button, or it is pressed")
     XCTAssertNotNil(after, "One finger did not scroll with Draw on and the default choice")
     XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and the default choice")
-    note("defaultscroll", "Draw on, default choice: the tip says fingers scroll and offers Write with a finger; one finger scrolled \(before) to \(after?.int("sy") ?? -1); a finger across the words made no ink; notes stay \(notes1)")
+    note("defaultscroll", "Draw on, default choice: the tip says fingers scroll and names Finger, on the bar and not pressed; one finger scrolled \(before) to \(after?.int("sy") ?? -1); a finger across the words made no ink; notes stay \(notes1)")
   }
 
   func test02b_OneFingerWritesOnceChosen() throws {
-    // The tip's button, or the bar's menu once the tip is gone. The later tests write with one
-    // finger, so the choice stays.
+    // The bar's Finger button. The later tests write with one finger, so the choice stays.
     let r = open("sim.html")
     Page.showWords()
     XCTAssertTrue(Popup.setDraw(true), "Draw on this page did not turn on in the popup")
-    XCTAssertTrue(Fingers.write(), "Neither the tip nor the bar's menu let one finger write")
+    XCTAssertTrue(Fingers.write(), "The bar's Finger button did not let one finger write")
     XCTAssertNotNil(Marks.strokeWord(r))
     let (hits, _) = Marks.onWord()
     XCTAssertGreaterThanOrEqual(hits, 3, "No ink on the marker words after a one-finger stroke (\(hits)/5 points)")
@@ -102,7 +101,7 @@ final class B_SafariTests: XCTestCase {
   func test03_BarHasTouchSizesAndLeavesControlsFree() throws {
     // Writing wakes the bar. A tiny stroke in the margin keeps the test from waiting on it.
     _ = Page.report()
-    let labels = ["Draw", "Pen, first colour", "Pen, second colour", "Highlighter", "Eraser", "Lasso", "Undo", "Redo", "More"]
+    let labels = ["Draw", "One finger writes", "Pen, first colour", "Pen, second colour", "Highlighter", "Eraser", "Lasso", "Undo", "Redo", "More"]
     let web = Sim.safari.webViews.firstMatch
     var found: [String: CGRect] = [:]
     _ = waitFor(5) {
@@ -231,7 +230,7 @@ final class B_SafariTests: XCTestCase {
   }
 
   func test05c_FingersScrollAndThePagePinchZooms() throws {
-    // Back to the default choice, on the bar. Draw on: fingers scroll and zoom, the pen writes.
+    // Back to fingers scrolling with the bar's Finger button. Draw on: fingers scroll and zoom.
     _ = open("sim.html")
     Page.showWords()
     let notes0 = Popup.notes()
@@ -239,12 +238,12 @@ final class B_SafariTests: XCTestCase {
     // The choice is kept for every site, and the later tests need One finger writes. A teardown
     // block puts it back, so it runs even when a check below fails and stops the test.
     addTeardownBlock { [unowned self] in
-      if Fingers.menu("One finger writes") { return }
+      if Fingers.set(true) { return }
       _ = self.open("sim.html")
       _ = Popup.setDraw(true)
-      XCTAssertTrue(Fingers.menu("One finger writes"), "One finger writes could not be chosen again")
+      XCTAssertTrue(Fingers.set(true), "One finger writes could not be chosen again")
     }
-    let chosen = Fingers.menu("Fingers scroll")
+    let chosen = Fingers.set(false)
     let before = Page.report()?.int("sy") ?? -1
     Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
     let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
@@ -256,7 +255,7 @@ final class B_SafariTests: XCTestCase {
     let notes2 = Popup.notes()
     try? Touch.pinch(at: CGPoint(x: 420, y: 700), spread: -160)
     _ = Page.report(within: 5) { $0.int("zoom") <= 102 }
-    XCTAssertTrue(chosen, "The bar's menu has no Fingers scroll entry")
+    XCTAssertTrue(chosen, "The bar's Finger button did not let fingers scroll")
     XCTAssertNotNil(after, "One finger did not scroll with Draw on and Fingers scroll")
     XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and Fingers scroll")
     XCTAssertNil(pinchError, "XCTest could not pinch: \(String(describing: pinchError))")
@@ -273,7 +272,7 @@ final class B_SafariTests: XCTestCase {
     addTeardownBlock { [unowned self] in
       _ = self.open("sim.html")
       _ = Popup.setDraw(true)
-      XCTAssertTrue(Fingers.menu("One finger writes"), "One finger writes could not be chosen again")
+      XCTAssertTrue(Fingers.set(true), "One finger writes could not be chosen again")
       XCTAssertTrue(ExtSettings.check("Pen writes only in Draw mode", false), "Pen writes only in Draw mode could not be turned off again")
       _ = self.open("sim.html")
     }
@@ -283,7 +282,7 @@ final class B_SafariTests: XCTestCase {
     Page.showWords()
     let notes0 = Popup.notes()
     XCTAssertTrue(Popup.setDraw(true))
-    XCTAssertTrue(Fingers.menu("Fingers scroll"), "The bar's menu has no Fingers scroll entry")
+    XCTAssertTrue(Fingers.set(false), "The bar's Finger button did not let fingers scroll")
     let before = Page.report()?.int("sy") ?? r.int("sy")
     Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
     let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
