@@ -104,6 +104,11 @@ export async function keepRecord(api: Api, rec: DiagRecord): Promise<void> {
  */
 export function startRelay(win: Window, api: Api, build: Record<string, unknown>): void {
   if (!onCheckPage(win) || win !== win.top) return;
+  // The counts only: the line's functions cannot be posted.
+  const counts = () => {
+    const { line: _line, ...early } = diagOf();
+    return early;
+  };
   const hello = async () => {
     // Whether every website is allowed. Without it the Pencil writes only where Safari was told yes.
     const all = await (api.runtime.sendMessage({ ink: RELAY, ask: 'access' }) as Promise<unknown>).catch(
@@ -112,7 +117,7 @@ export function startRelay(win: Window, api: Api, build: Record<string, unknown>
     post(win, 'hello', {
       build,
       viewer: api.runtime.getURL('pdf.html'),
-      early: { ...diagOf() },
+      early: counts(),
       all: typeof all === 'boolean' ? all : null,
     });
   };
