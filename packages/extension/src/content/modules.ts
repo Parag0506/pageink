@@ -8,6 +8,7 @@
 import type { AgentApi } from 'pageink-core/brief';
 import type { ElementPath, Front, InkConfig, Viewer } from 'pageink-core/types';
 import type { Api } from '../api';
+import type { DiagLine } from './diag-line';
 
 export type { AgentApi };
 
@@ -87,6 +88,8 @@ export interface DiagEarly {
   /** Time spent waiting for the background to inject the viewer and the tools. */
   injectMs: number;
   reported: boolean;
+  /** The line at the top of the page (diag-line.ts), once the stub has started it. */
+  line?: DiagLine;
 }
 
 export const diagOf = (): DiagEarly =>

@@ -78,6 +78,7 @@ export function probeFor(api: Api, where: DiagRecord['where']): Probe {
         injectMs: Math.round(early.injectMs),
       };
     }
+    if (where === 'page') early.line?.record(rec);
     if (where === 'page' && onCheckPage(window)) post(window, 'record', { record: rec });
     const kept = chain.then(() => keepRecord(api, rec)).catch(() => {});
     chain = kept;

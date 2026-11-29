@@ -3,6 +3,7 @@
  * config and the bundle test read the same intent, while the test keeps its
  * own literal copy to catch drift.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -228,6 +229,20 @@ export function checkAgent(
   if (env.INK_RELEASE === '1') throw new Error('A release build cannot be an agent build.');
 }
 
+/**
+ * The commit a diagnostics build is made from, with "+changes" when the work tree has changes,
+ * for the line the build shows on every page. Only a diagnostics build asks.
+ */
+export function diagCommit(): string {
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    return `${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain') ? '+changes' : ''}`;
+  } catch {
+    return 'unknown';
+  }
+}
+
 export function defines(t: Target, mode?: string): Record<string, string> {
   checkAgent(t, mode);
   const diag = diagOrigin(t);
@@ -243,6 +258,7 @@ export function defines(t: Target, mode?: string): Record<string, string> {
     __INK_CLOUD_FAKE__: JSON.stringify(isFake()),
     __INK_DIAG__: JSON.stringify(diag !== null),
     __INK_DIAG_ORIGIN__: JSON.stringify(diag ?? ''),
+    __INK_DIAG_BUILD__: JSON.stringify(diag === null ? '' : diagCommit()),
     __INK_AGENT__: JSON.stringify(agent),
   };
 }

@@ -20,6 +20,7 @@ describe('the build switch', () => {
       if (process.env.INK_DIAG_ORIGIN) continue;
       expect(defines(t).__INK_DIAG__).toBe('false');
       expect(defines(t).__INK_DIAG_ORIGIN__).toBe('""');
+      expect(defines(t).__INK_DIAG_BUILD__).toBe('""');
     }
   });
 
@@ -82,6 +83,9 @@ describe('the builds that ship', () => {
       expect(text.includes('fingersWhilePen'), f).toBe(false);
       // The PDF viewer's way back to the check page is diagnostics code too.
       expect(text.includes('Back to the Pencil check'), f).toBe(false);
+      // So is the line on every page that says who writes and what each touch did.
+      expect(text.includes('saved touchDraw='), f).toBe(false);
+      expect(text.includes('attachShadow=function'), f).toBe(false);
     }
   });
 });
@@ -91,6 +95,10 @@ describe('a diagnostics build, when one has been made', () => {
   test.skipIf(!d)('gives the PDF viewer its way back to the check page', () => {
     const text = files(d!.dir, ['.js']).map((f) => read(d!.dir, f));
     expect(text.some((t) => t.includes('Back to the Pencil check'))).toBe(true);
+  });
+
+  test.skipIf(!d)('shows the line that says who writes in the stub, which runs on every page', () => {
+    expect(read(d!.dir, 'stub.js')).toContain('saved touchDraw=');
   });
 });
 

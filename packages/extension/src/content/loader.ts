@@ -21,7 +21,7 @@ import type { FramePathReply, ToBackground, TopReply } from '../messages';
 import { agentViewer } from './agent';
 import { probeFor } from './diag';
 import { pathOf } from './frame-path';
-import { type LoaderStart, world } from './modules';
+import { diagOf, type LoaderStart, world } from './modules';
 import { watchNavigation } from './nav';
 
 // The first read lives in boot.js, which runs before this file (./boot.ts). Kept here for tests.
@@ -175,6 +175,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
     onTiming: benchMarks(),
     ...(__INK_DIAG__ ? { probe: probeFor(api, 'page') } : {}),
     onState(s) {
+      if (__INK_DIAG__) diagOf().line?.state(s);
       if (s.off) {
         badge(0);
         ctx.off?.();
