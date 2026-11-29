@@ -17,6 +17,10 @@
 // --acc is the terracotta, the one accent, for active and selected states, links and the
 // focus ring. Both keep 4.5:1 or more against --solid and --bg in each theme. The ink
 // people draw with is not here: it lives in render/theme.ts.
+//
+// In forced colours the browser paints every background in one system colour, so a pressed
+// button gets a border there to show it is pressed. The pen swatches keep their ink colours,
+// since the colour is what they show.
 export const CSS = `
 .iu{all:initial;position:fixed;top:0;left:0;width:0;height:0;overflow:visible;z-index:2147483647;display:block;
 font:400 13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--fg);
@@ -57,7 +61,6 @@ transition:opacity var(--t) ease,visibility 0s linear 0s}
 .iu [aria-pressed=true]>.sw{box-shadow:0 0 0 2px var(--solid),0 0 0 4px var(--acc)}
 .iu .hib{position:absolute;left:50%;bottom:5px;width:14px;height:3px;margin-left:-7px;border-radius:2px}
 .iu .wn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;margin:auto 4px;border-radius:9px;background:#b7791f;color:#fff;font:700 12px/1 system-ui,sans-serif;cursor:help}
-.iu .wn[hidden]{display:none}
 .iu .cnt{position:absolute;top:2px;right:1px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;
 background:var(--acc);color:var(--on);font-size:10px;font-weight:600;line-height:15px;text-align:center}
 .iu[data-edge=bottom] .bar,.iu[data-edge=top] .bar{left:8px;right:8px;width:fit-content;margin:0 auto}
@@ -145,6 +148,7 @@ gap:10px;padding:4px 4px 4px 16px;max-width:calc(100vw - 24px);background:var(--
 border-radius:999px;box-shadow:var(--sh);font-weight:500}
 .iu[data-edge=top] .ban{top:auto;bottom:max(var(--g),env(safe-area-inset-bottom))}
 .iu .ban button{border-radius:999px;padding:0 14px}
+@media (forced-colors:active){.iu [aria-pressed=true]{border:2px solid}.iu .sw,.iu .hib{forced-color-adjust:none}}
 @media (prefers-reduced-motion:reduce){.iu,.iu *{--t:0s;transition:none!important;animation:none!important}}
 .iu-room{all:initial;display:block;position:absolute;left:0;width:1px;visibility:hidden;pointer-events:none}
 .iu-room[hidden]{display:none}

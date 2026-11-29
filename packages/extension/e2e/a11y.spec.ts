@@ -3,7 +3,7 @@
  * reader with low vision needs from each control.
  */
 import type { Frame, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, inLayer, layerInfo, tabId, test } from './fixtures';
 import { pdfServer, ready, viewerOf } from './pdf-kit';
 
 /**
@@ -66,3 +66,32 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('in forced colours the pressed tools show a border and the pen swatches keep their colours', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const page = await context.newPage();
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto(`${origin.a}/article.html`);
+  const tab = await tabId(ext, `${origin.a}/*`);
+  await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }), tab);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const look = await inLayer(page, (root) => {
+    const b = (label: string) => root.querySelector<HTMLElement>(`.iu .bar button[aria-label="${label}"]`)!;
+    const edge = (el: HTMLElement) => {
+      const s = getComputedStyle(el);
+      return `${s.borderTopStyle} ${s.borderTopWidth}`;
+    };
+    const sw = (label: string) => getComputedStyle(b(label).querySelector('.sw')!).backgroundColor;
+    return {
+      draw: edge(b('Draw')),
+      pen: edge(b('Pen, first colour')),
+      eraser: edge(b('Eraser')),
+      swatches: new Set([sw('Pen, first colour'), sw('Pen, second colour')]).size,
+    };
+  });
+  // Draw and the first pen are pressed; the eraser is not.
+  expect(look).toEqual({ draw: 'solid 2px', pen: 'solid 2px', eraser: 'none 0px', swatches: 2 });
+});
