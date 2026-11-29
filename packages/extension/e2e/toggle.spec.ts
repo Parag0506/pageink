@@ -2,10 +2,11 @@ import {
   allNotes,
   centre,
   expect,
-  inLayer,
   layerInfo,
   line,
+  readStorage,
   ring,
+  seedStorage,
   shotPath,
   stroke,
   tabId,
@@ -45,13 +46,12 @@ test('popup: draw on shows the bar in draw mode, then the mouse draws, a finger 
   await page.waitForTimeout(800);
   expect(await allNotes(ext)).toHaveLength(1);
 
-  // Finger on the bar: now one finger draws.
-  const fg = await inLayer(page, (root) => {
-    const r = root.querySelector('button.fg')?.getBoundingClientRect();
-    return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
-  });
-  expect(fg).toBeTruthy();
-  await page.mouse.click(fg!.x, fg!.y);
+  // One finger writes, chosen as the settings page saves it: this desktop page has no touch
+  // screen, so its bar shows no Finger button. The open page takes the choice at once.
+  const { cfg } = await readStorage(ext, ['cfg']);
+  await seedStorage(ext, { cfg: { ...(cfg as object), touchDraw: 'finger' } });
+  await expect.poll(async () => (await layerInfo(page)) !== null).toBe(true);
+  await page.waitForTimeout(300);
   const b2 = (await textBox(page, 'centuries'))!;
   await touch(page, [ring(centre(b2), b2.w / 2 + 8, b2.h / 2 + 6, 24)]);
   await expect.poll(async () => (await allNotes(ext)).length).toBe(2);
