@@ -46,6 +46,8 @@ export const SEEN_MAX = 2000;
 const START_MS = 15_000;
 /** How long a status call waits for the viewer before it answers that the page is starting. */
 export const STATUS_WAIT_MS = 3_000;
+/** How long a call waits for the viewer to place notes that came in since its last pass. */
+const PLACE_WAIT_MS = 3_000;
 
 /**
  * The brief code is the brief chunk, content/brief.js, which the tools also load for "Copy for
@@ -282,10 +284,30 @@ export function createAgent(api: Api, win: Window = window): Agent {
     if (!live.vi) await live.v.tools().catch(() => {});
     if (!live.vi) return null;
     await briefModule();
+    await placed(live);
     return live;
   }
 
   const frameUrl = (l: Live): string | undefined => l.opts.frame?.url;
+
+  /**
+   * Wait until the viewer has placed, put in the tray or hidden every note here. A note that Undo,
+   * Redo or another tab brings in is placed in a pass two frames later, and until then a brief
+   * would leave it out.
+   */
+  async function placed(l: Live): Promise<void> {
+    const vi = l.vi!;
+    const end = Date.now() + PLACE_WAIT_MS;
+    const open = (): boolean => {
+      const away = new Set([...vi.placer.unplaced(), ...(vi.placer.hidden?.() ?? [])].map((n) => n.id));
+      return notesHere(vi, frameUrl(l)).some((n) => showsInk(n) && !away.has(n.id) && !vi.placer.get(n.id));
+    };
+    while (open() && Date.now() < end)
+      await new Promise<void>((go) => {
+        win.requestAnimationFrame(() => go());
+        win.setTimeout(go, 50);
+      });
+  }
 
   /** This frame's notes on this page, placed or not. */
   const notesHere = (vi: ViewerInternals, frame: string | undefined): Note[] =>

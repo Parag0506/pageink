@@ -360,6 +360,47 @@ test('the agent build reads, pictures and resolves what the person drew, across 
   }
 });
 
+test('a brief made at once after Undo has the note Undo brought back', async ({ origin }) => {
+  const { ctx, extId, profile } = await agentBrowser();
+  try {
+    const page = await ctx.newPage();
+    await page.route(`${origin.a}/agent-demo.html`, (r) =>
+      r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: demo() }),
+    );
+    await page.goto(`${origin.a}/agent-demo.html`);
+    await linkUp(page, extId);
+    const cta = (await page.locator('#cta').boundingBox())!;
+    await stroke(
+      page,
+      ring({ x: cta.x + cta.width / 2, y: cta.y + cta.height / 2 }, cta.width / 2 + 14, cta.height / 2 + 10),
+    );
+    await expect.poll(() => shown(page)).toBe(1);
+    const first = (await call<BriefAnswer>(page, extId, 'brief')).brief;
+    expect(first.marks).toHaveLength(1);
+    await call(page, extId, 'resolve', [first.marks[0]!.note]);
+    await expect.poll(() => shown(page)).toBe(0);
+
+    // A brief asked for in the same task as the click on Undo, before the viewer's next pass
+    // places the note that comes back. Every click asks for one; the last is Undo's.
+    await inWorld(
+      page,
+      extId,
+      `globalThis.__briefs = []; addEventListener('click', () => globalThis.__briefs.push(globalThis.__ink.agent.brief()));`,
+    );
+    await barClick(page, 'Undo');
+    const b = await inWorld<Brief>(
+      page,
+      extId,
+      'Promise.all(globalThis.__briefs).then((a) => a.at(-1).brief)',
+    );
+    expect(b.marks.filter((x) => x.targets.some((t) => t.selector === '#cta'))).toHaveLength(1);
+    expect(b.scope.left_out).toBe(0);
+  } finally {
+    await ctx.close();
+    dropProfile(profile);
+  }
+});
+
 test('on file pages the agent build runs as the helper program launches it', async () => {
   const { ctx, extId, profile } = await agentBrowser();
   try {

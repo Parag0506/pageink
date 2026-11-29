@@ -619,6 +619,9 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
 - `resolve` clears handled notes as one undo step, so Undo brings them back. It clears only notes
   that were in a brief it returned on this page, in this page load or an earlier one. Notes that
   Undo brings back get new ids, so they are in no brief until the next one.
+- The viewer places a note that Undo, Redo or another tab brings in a pass two frames later.
+  `brief`, `images` and `resolve` wait up to 3 seconds for that pass, so a brief asked for right
+  after Undo has the notes it brought back.
 - Nothing about this changes the extension's permissions or its network rules. No build of the
   extension sends a brief anywhere. The agent the person asked may send it to its own provider,
   as it does with anything else it is shown.
