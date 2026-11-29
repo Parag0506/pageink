@@ -256,10 +256,12 @@ const PAGE_SCRIPTS = ['content/loader.js', 'content/tools.js', 'content/brief.js
 for (const f of ['stub.js', ...PAGE_SCRIPTS]) {
   if (!has(f)) fail(`${f} is missing`);
 }
-// The release stub is under 3 KB and a bench or diagnostics stub a little over; 8 KB leaves
-// room for those and still catches the old stub with the viewer inside, which was 196 KB.
-if (has('stub.js') && fs.statSync(path.join(ext, 'stub.js')).size > 8192) {
-  fail('stub.js is over 8 KB: the viewer is bundled into it (an old build)');
+// The release stub is under 3 KB and a bench stub a little over; 8 KB leaves room for those and
+// still catches the old stub with the viewer inside, which was 196 KB. A diagnostics stub (marked
+// by DIAGNOSTICS.txt) also carries the line it shows on every page, so it may reach 16 KB.
+const stubMax = has('DIAGNOSTICS.txt') ? 16384 : 8192;
+if (has('stub.js') && fs.statSync(path.join(ext, 'stub.js')).size > stubMax) {
+  fail(`stub.js is over ${stubMax / 1024} KB: the viewer is bundled into it (an old build)`);
 }
 if (!perms.includes('scripting')) fail('scripting is missing from permissions: the viewer cannot be registered or injected');
 for (const f of files) {
