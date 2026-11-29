@@ -5,6 +5,18 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- On an iPad or another touch screen, a finger scrolls and zooms with Draw on, whatever else is
+  set. In 0.2.0 one finger could write instead: with "Pen writes only in Draw mode" on, or while
+  no pen had been noticed on the device. Now each touch decides for itself. A pen writes, a finger
+  scrolls, and one finger writes only when you choose One finger writes. Nothing about a pen is
+  remembered for this any more.
+- Where fingers scroll, the tip that shows as Draw turns on has a Write with a finger button. One
+  tap chooses One finger writes, and the choice is kept. The bar's More menu and the settings have
+  two choices: Fingers scroll and One finger writes. Fingers always scroll and the automatic
+  choice, as 0.2.0 saved them, both read as Fingers scroll.
+- "Pen writes only in Draw mode" changes only the pen, and the settings say so.
+- Draw left on at a site comes back on with fingers scrolling. On an iPad or a phone with One
+  finger writes chosen, the bar offers Draw instead, as before.
 - From this point PageInk is under the GNU Affero General Public License version 3 only
   (AGPL-3.0-only), in place of the MIT licence. Versions 0.1.0 to 0.2.0, and every commit up to and
   including ee5d19af1c407f2422d723c477cddc53bb55b940, were published under the MIT licence and

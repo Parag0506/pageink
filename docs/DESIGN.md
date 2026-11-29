@@ -207,15 +207,18 @@ the re-anchoring.
 - **iPad:** the Pencil writes; a finger scrolls and taps. No mode switch.
 - **The draw toggle:** on, the mouse and the trackpad draw, and two fingers scroll and zoom. Off:
   normal touch. The toggle lives in the floating bar and on a keyboard shortcut.
-- **Fingers with the toggle on:** one finger draws until a pen has been used on the device. From
-  then on fingers scroll and zoom, and the pen writes. The reader can choose in the bar's menu and
-  in the settings: "Fingers scroll once a pen is used" (the default), "Fingers always scroll", or
-  "One finger writes". A pen that needs the toggle is used like a mouse, so then the default lets
-  one finger draw too.
-- **The device remembers the pen:** the first real pen hover, pen contact or stylus touch is kept
-  in the settings as `penSeen`, and a stylus touch from iPad Safari as `stylusSeen`. Events a page
-  script makes never count. A device known for stylus touches never needs the pan guard, so fingers
-  scroll natively under a hovering Pencil.
+- **Fingers with the toggle on:** each touch decides for itself. A pen writes. A finger scrolls and
+  zooms, as with the toggle off, unless the reader chose "One finger writes" in the bar's menu or
+  in the settings. Then one finger draws and two fingers scroll and zoom. The default is "Fingers
+  scroll". Nothing remembered about a pen, and no other setting, changes this. The setting that makes
+  the pen need the toggle changes only the pen.
+- **Saying so:** on a touch screen, the note the bar shows as the toggle turns on says what fingers
+  do. Where fingers scroll it has one button, "Write with a finger", that chooses "One finger
+  writes". So a reader with no pen, or with a stylus that looks like a finger, is one tap away.
+- **The device remembers a stylus touch:** the first real stylus touch from iPad Safari is kept in
+  the settings as `stylusSeen`. Events a page script makes never count. A device known for stylus
+  touches never needs the pan guard, so fingers scroll natively under a hovering Pencil. It has no
+  say in who writes.
 - **Windows and Android pens:** draw without the toggle, like the Pencil.
 - **Mouse and trackpad:** draw while the toggle is on, or while a modifier key is held.
 - **Tools:** pen (two colours to start), highlighter, eraser by stroke, lasso to move, split or join notes,
@@ -237,8 +240,8 @@ the re-anchoring.
 - **Only the reader's own input counts.** Events a page script makes are never trusted, so a page
   cannot write, erase, undo, place a note or press the bar.
 - **Draw mode is kept per site.** Switched on at a site, it comes back on there on the next visit, with
-  a one-line note that says how to stop. On a phone or a tablet where one finger would draw, it is
-  offered on the bar instead, so a finger still scrolls. A device counts as one when its main pointer is
+  a one-line note that says how to stop. On a phone or a tablet with "One finger writes" chosen, it
+  is offered on the bar instead, so a finger still scrolls. A device counts as one when its main pointer is
   coarse, or when it is an iPhone, an iPad or an Android device whatever pointer is attached. A laptop
   with a touch screen and a mouse or a trackpad gets draw mode back as usual. A setting turns this off.
   Another setting makes the pen need draw mode too, so it scrolls like a finger until draw mode is on.

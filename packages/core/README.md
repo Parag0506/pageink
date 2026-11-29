@@ -1,7 +1,7 @@
 # pageink-core
 
 Handwriting on any web page, as a library. A reader writes with a pen, or with a mouse once the draw
-toggle is on, and with one finger too until a pen is used on the device. The ink is saved with an anchor
+toggle is on. Fingers scroll, unless the reader chooses that one finger writes. The ink is saved with an anchor
 in the page's text, so it comes back on the same words after a reload, a reflow or an edit to the page.
 It has no framework, no server and makes no network requests. The browser extension and the embed script
 are both built on it.

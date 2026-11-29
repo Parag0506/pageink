@@ -176,14 +176,14 @@ nobody until you connect a cloud, and then only to that provider.
   No switch is needed. A finger still scrolls and taps links.
 - **Draw toggle.** With a mouse, a trackpad or a finger, turn on **Draw** first: from the toolbar
   button, from the bar on the page, or with **Alt+Shift+D**. While it is on, the mouse and the trackpad
-  draw, one finger draws until a pen is used on the device (see below), and two fingers scroll. Press
-  **Esc** to stop. You can also draw with the mouse while you hold **Alt**.
-- **Fingers on a touch screen.** Once a pen has been used on the device, fingers scroll and zoom, also
-  with **Draw** on. The pen writes, and so does a mouse or a trackpad with **Draw** on. No pen yet: one
-  finger writes with **Draw** on. The bar's **More** menu and the settings let you choose: **Fingers
-  scroll once a pen is used** (the default), **Fingers always scroll**, or **One finger writes**. When
-  you turn **Draw** on with a finger or a pen, the bar says what fingers do. With the setting that
-  makes the pen wait for **Draw**, the default lets one finger write too.
+  draw, and fingers still scroll (see below). Press **Esc** to stop. You can also draw with the mouse
+  while you hold **Alt**.
+- **Fingers on a touch screen.** With **Draw** on, a pen writes and fingers scroll and zoom, as with
+  **Draw** off. To write with one finger, tap **Write with a finger** in the note the bar shows as
+  **Draw** turns on, or choose **One finger writes** in the bar's **More** menu or in the settings. Then
+  one finger writes and two fingers scroll. **Fingers scroll** puts it back. The choice is kept. When
+  you turn **Draw** on with a finger or a pen, the bar says what fingers do. The setting that makes the
+  pen wait for **Draw** changes only the pen.
 - **Tools.** The bar on the page has two pen colours (**P**), a highlighter (**H**), an eraser (**E**), a
   lasso to move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
   letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.
@@ -207,9 +207,9 @@ nobody until you connect a cloud, and then only to that provider.
   shows a dot and the popup asks once, quietly, to set one up. On Firefox it suggests exporting an archive
   instead, at most once a month.
 - **Draw mode is remembered per site.** Turn on **Draw** at a site and it is on again the next time you
-  open a page there, with a short note on how to stop. On an iPad or a phone where one finger would
-  write, as before a pen is used, it does not come back by itself, since the finger would then write
-  instead of scroll: the bar offers **Draw**, and one tap turns it on. A laptop with a touch screen
+  open a page there, with a short note on how to stop. On an iPad or a phone with **One finger
+  writes** chosen, it does not come back by itself, since the finger would then write instead of
+  scroll: the bar offers **Draw**, and one tap turns it on. A laptop with a touch screen
   that you use with a mouse or a trackpad gets **Draw** back as usual. You can turn this off in the
   settings. Another setting makes the pen wait for **Draw** too, so it scrolls like a finger until you
   turn Draw on.
@@ -258,9 +258,9 @@ browser extension APIs. `packages/embed` builds it into one script that a site a
 <script src="pageink.js" data-ink></script>
 ```
 
-That is all. Readers write with a pen, or with a mouse once the draw toggle is on, and with one finger
-too until a pen is used on the device. Their ink is kept in IndexedDB on their device. The script sets
-the global `PageInk`. From code, with your own store:
+That is all. Readers write with a pen, or with a mouse once the draw toggle is on. Fingers scroll,
+unless a reader chooses that one finger writes. Their ink is kept in IndexedDB on their device. The
+script sets the global `PageInk`. From code, with your own store:
 
 ```js
 import { mount } from 'pageink-embed';

@@ -1,7 +1,7 @@
 # pageink-embed
 
 Handwriting on your own pages, as one script. Readers write with a pen, or with a mouse once the draw
-toggle is on, and with one finger too until a pen is used on the device. Their ink loads with the page
+toggle is on. Fingers scroll, unless a reader chooses that one finger writes. Their ink loads with the page
 and stays in place when the text reflows or changes.
 It uses the same record format and the same folder backup as the PageInk browser extension
 (see `docs/FORMAT.md`). It makes no network requests.
