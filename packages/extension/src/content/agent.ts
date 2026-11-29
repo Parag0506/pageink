@@ -293,7 +293,8 @@ export function createAgent(api: Api, win: Window = window): Agent {
   /**
    * Wait until the viewer has placed, put in the tray or hidden every note here. A note that Undo,
    * Redo or another tab brings in is placed in a pass two frames later, and until then a brief
-   * would leave it out.
+   * would leave it out. A hidden page, in a tab behind another one or a covered window, has no
+   * frames, so the viewer places nothing there until it shows: the call does not wait for it.
    */
   async function placed(l: Live): Promise<void> {
     const vi = l.vi!;
@@ -302,7 +303,7 @@ export function createAgent(api: Api, win: Window = window): Agent {
       const away = new Set([...vi.placer.unplaced(), ...(vi.placer.hidden?.() ?? [])].map((n) => n.id));
       return notesHere(vi, frameUrl(l)).some((n) => showsInk(n) && !away.has(n.id) && !vi.placer.get(n.id));
     };
-    while (open() && Date.now() < end)
+    while (vi.doc.visibilityState !== 'hidden' && open() && Date.now() < end)
       await new Promise<void>((go) => {
         win.requestAnimationFrame(() => go());
         win.setTimeout(go, 50);

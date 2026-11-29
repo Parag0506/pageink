@@ -401,6 +401,66 @@ test('a brief made at once after Undo has the note Undo brought back', async ({ 
   }
 });
 
+test('on a hidden page a brief answers at once and counts the note not placed yet', async ({ origin }) => {
+  const { ctx, extId, profile } = await agentBrowser();
+  try {
+    const page = await ctx.newPage();
+    await page.route(`${origin.a}/agent-demo.html`, (r) =>
+      r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: demo() }),
+    );
+    await page.goto(`${origin.a}/agent-demo.html`);
+    await linkUp(page, extId);
+    const cta = (await page.locator('#cta').boundingBox())!;
+    await stroke(
+      page,
+      ring({ x: cta.x + cta.width / 2, y: cta.y + cta.height / 2 }, cta.width / 2 + 14, cta.height / 2 + 10),
+    );
+    await expect.poll(() => shown(page)).toBe(1);
+    const first = (await call<BriefAnswer>(page, extId, 'brief')).brief;
+    await call(page, extId, 'resolve', [first.marks[0]!.note]);
+    await expect.poll(() => shown(page)).toBe(0);
+
+    // The page as a browser hides it, in a tab behind another one or a covered window: it says it
+    // is hidden and gives no frames. Headless pages are never hidden, so the content script world
+    // is told so, and its frame callbacks wait until the page shows again.
+    await inWorld(
+      page,
+      extId,
+      `globalThis.__frames = [];
+       globalThis.__raf = requestAnimationFrame;
+       requestAnimationFrame = (cb) => globalThis.__frames.push(cb);
+       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });`,
+    );
+    // Undo brings the note back while the page is hidden, as another tab's change would.
+    await barClick(page, 'Undo');
+    const [ms, hidden] = await inWorld<[number, Brief]>(
+      page,
+      extId,
+      `(async () => { const t = performance.now(); const b = await globalThis.__ink.agent.brief();
+        return [performance.now() - t, b.brief]; })()`,
+    );
+    expect(ms).toBeLessThan(1500);
+    expect(hidden.marks).toHaveLength(0);
+    expect(hidden.scope.left_out).toBe(1);
+
+    // Shown again, the viewer places the note and the next brief has it.
+    await inWorld(
+      page,
+      extId,
+      `delete document.visibilityState;
+       requestAnimationFrame = globalThis.__raf;
+       for (const cb of globalThis.__frames.splice(0)) requestAnimationFrame(cb);`,
+    );
+    await expect.poll(() => shown(page)).toBe(1);
+    const b = (await call<BriefAnswer>(page, extId, 'brief')).brief;
+    expect(b.marks.filter((x) => x.targets.some((t) => t.selector === '#cta'))).toHaveLength(1);
+    expect(b.scope.left_out).toBe(0);
+  } finally {
+    await ctx.close();
+    dropProfile(profile);
+  }
+});
+
 test('on file pages the agent build runs as the helper program launches it', async () => {
   const { ctx, extId, profile } = await agentBrowser();
   try {
