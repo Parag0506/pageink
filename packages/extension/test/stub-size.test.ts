@@ -194,7 +194,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // placed again after the page changes the style or the class of <html> grew the tools by 202 B
   // to 91,227 B. Their limit rose by the same. The accessibility fixes (markers no longer faded,
   // forced colours on the bar, focus kept in the tray) took the viewer to 121,791 B and the tools
-  // to 91,284 B. The limits did not change.
+  // to 91,284 B. The limits did not change. Moved note markers that turn the selection colour
+  // when pointed at or focused took the viewer to 121,823 B. The limit did not change.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);

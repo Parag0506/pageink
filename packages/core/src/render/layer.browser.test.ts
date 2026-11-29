@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { frame, shown, unzoom, zoomModel, zoomTo } from '../testkit';
 import type { Note, Stroke } from '../types';
 import type { InkLayer } from './layer';
@@ -760,6 +760,40 @@ describe('page edge markers', () => {
       );
       expect(1.05 / (seen + 0.05), sel).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  test('pointed at or reached with Tab, they turn the selection colour, still 3:1 on a white page', async () => {
+    addStyle('html,body{background:#fff}');
+    const l = mkLayer();
+    l.setMarkers([{ id: 'a', relY: 0.2, label: 'x' }]);
+    const b = l.root.querySelector<HTMLButtonElement>('.mks .mk')!;
+    const fill = () => getComputedStyle(b.querySelector('i')!).backgroundColor;
+    const lum = (c: string) => {
+      const [r = 0, g = 0, bl = 0] = (c.match(/[\d.]+/g) ?? []).map((v) => {
+        const s = Number(v) / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+    };
+    const rest = fill();
+    const sel = 'rgb(154, 85, 48)';
+    expect(PALETTES.light.sel).toBe('#9a5530');
+    expect(rest).not.toBe(sel);
+    // The marker is in the layer's shadow root, so the mouse goes to its middle on the page.
+    const r = b.getBoundingClientRect();
+    const at = { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    await userEvent.hover(document.documentElement, { position: at, force: true });
+    expect(fill()).toBe(sel);
+    expect(1.05 / (lum(fill()) + 0.05)).toBeGreaterThanOrEqual(3);
+    await userEvent.hover(document.documentElement, { position: { x: 1, y: 1 }, force: true });
+    expect(fill()).toBe(rest);
+    // Focus after a key press shows as it does after Tab.
+    await userEvent.keyboard('{Shift}');
+    b.focus();
+    expect(b.matches(':focus-visible')).toBe(true);
+    expect(fill()).toBe(sel);
+    b.blur();
+    expect(fill()).toBe(rest);
   });
 
   test('an empty list hides them, and they do not print', () => {

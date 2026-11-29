@@ -52,7 +52,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * limits rose by the growth, 251 B and 251 B. Tips that name no pen where none was used: view
  * 113,727 B, split view 118,504 B. The limits rose by the growth, 82 B and 82 B. Moved note
  * markers and the Draw handle no longer faded, so they stand out at 3:1: view 113,655 B, split
- * view 118,432 B. The limits did not change.
+ * view 118,432 B. The limits did not change. Moved note markers that turn the selection colour
+ * when pointed at or focused: view 113,687 B, split view 118,464 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */

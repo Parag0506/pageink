@@ -103,7 +103,7 @@ const SHADOW_CSS = `
 .mk:focus-visible,.dk:focus-visible{outline:2px solid var(--c-lead);outline-offset:1px;border-radius:4px}
 .dk{display:flex;align-items:center;justify-content:center;padding:0}
 .dk i{width:10px;height:10px;flex:none;border-radius:50%;background:var(--c-ink-1);box-shadow:0 0 0 2px var(--c-badge-fg),0 0 0 3px var(--c-lead)}
-.dk:hover i,.dk[aria-expanded=true] i{background:var(--c-sel)}
+.mk:hover i,.mk:focus-visible i,.dk:hover i,.dk[aria-expanded=true] i{background:var(--c-sel)}
 .pop{position:absolute;padding:8px;border-radius:8px;background:var(--c-badge-fg);box-shadow:0 2px 12px rgba(0,0,0,.3);z-index:${Z_MAX};pointer-events:auto}
 .pop svg{display:block}
 .pop[hidden],.dk[hidden]{display:none}
