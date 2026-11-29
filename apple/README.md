@@ -396,13 +396,16 @@ What the command does, in `device/run.sh`:
 
 The page shows one step per screen in large type, with a Next button and a progress line:
 switch the extension on (Settings, Apps, Safari, Extensions, the app, Allow Extension, All
-Websites: Allow), write hello with the Pencil, scroll with a finger, write with a hand resting
-on the screen, tap a text box and write next to it, reload, turn the iPad, and open
-`test.pdf` from Files in the PDF viewer and write on it.
+Websites: Allow), write hello with the Pencil, scroll with a finger, then with Draw on: write
+with the Pencil, scroll with one finger, pinch to zoom in and write with the Pencil, the same
+with **Pen writes only in Draw mode** on, and **One finger writes** (one finger writes, two
+fingers scroll). Then write with a hand resting on the screen, tap a text box and write next
+to it, reload, turn the iPad, and open `test.pdf` from Files in the PDF viewer and write on it.
 
 The page decides by itself where it can: whether the strokes came from the Pencil, with
 draw mode off, including the first one after the page loaded; whether the page scrolled or
-selected text while the Pencil wrote; whether a finger scrolled without making ink; whether
+selected text while the Pencil wrote; whether a finger scrolled without making ink, with Draw
+off and on; whether the live ink was under the Pencil tip on a zoomed page; whether
 a hand made ink; whether Scribble typed into the box; whether the ink layer came back. Where
 only eyes can tell, it asks one yes or no question, such as "Did your writing appear as ink?".
 
@@ -433,6 +436,15 @@ pen-down to the first painted frame. The records stay in the
 extension's storage and reach the check page by `postMessage` aimed at that one origin. They
 hold counts and times, never page content. The page adds what it saw itself and sends it to
 the Mac.
+
+A diagnostics build also shows one line across the top of every page
+(`packages/extension/src/content/diag-line.ts`): the version and the commit of the build, the
+saved `touchDraw`, `penNeedsToggle` and `stylusSeen`, whether Draw is on, the zoom, and for each
+of the last five touches its `pointerType`, its `Touch.touchType`, and whether it ended as ink
+or as a scroll, and why. For a Pencil stroke it reads the live canvas a few frames after each
+move where the event put the tip, and says in how many of those frames there was ink under the
+tip. It is there to be read off the screen or kept in a screenshot. On the check page it hands
+each touch to the page, which uses it for the steps with Draw on.
 
 The switch cannot reach a release. It works only for Safari and only for a plain http address
 on the local network. `INK_RELEASE=1` refuses it, store zips refuse it, and the Release build

@@ -94,7 +94,21 @@ function body(req: IncomingMessage): Promise<unknown> {
 }
 
 /** The order of the checks in the summary. The page has the same list. */
-const ORDER = ['extension', 'hello', 'scroll', 'palm', 'scribble', 'reload', 'rotate', 'pdf'];
+const ORDER = [
+  'extension',
+  'hello',
+  'scroll',
+  'drawpen',
+  'drawscroll',
+  'drawzoom',
+  'drawtoggle',
+  'onefinger',
+  'palm',
+  'scribble',
+  'reload',
+  'rotate',
+  'pdf',
+];
 
 interface Rec {
   pointerType?: string;
@@ -141,6 +155,10 @@ function evidence(s: StepResult): string {
   if (typeof a.typed === 'string') out.push(a.typed ? `typed text "${a.typed}"` : 'no typed text');
   if (typeof a.scrolledBy === 'number') out.push(`scrolled ${a.scrolledBy} px`);
   if (typeof a.layer === 'boolean') out.push(a.layer ? 'ink layer back' : 'no ink layer');
+  // The steps with Draw on: what the line on the page said about each touch.
+  const tip = a.tip as { read: number; under: number } | undefined;
+  if (tip) out.push(`live ink under the tip in ${tip.under} of ${tip.read} frames read`);
+  if (Array.isArray(a.touches) && a.touches.length) out.push(`touches: ${a.touches.join(' | ')}`);
   return out.join('; ');
 }
 

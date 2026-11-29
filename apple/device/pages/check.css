@@ -27,10 +27,11 @@ body {
   font: 24px/1.45 -apple-system, system-ui, sans-serif;
 }
 
+/* The diagnostics build shows its line across the top of every page, this one included. */
 main {
   max-width: 900px;
   margin: 0 auto;
-  padding: 24px 32px 120px;
+  padding: 72px 32px 120px;
 }
 
 .progress {
@@ -183,7 +184,7 @@ ol.steps li {
 
 .sticky {
   position: sticky;
-  top: 0;
+  top: 56px;
   z-index: 2;
   padding: 12px 0;
   background: var(--paper);

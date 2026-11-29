@@ -9,6 +9,11 @@
     { id: 'extension', title: 'Switch on the extension' },
     { id: 'hello', title: 'The Pencil writes, first stroke included' },
     { id: 'scroll', title: 'A finger scrolls' },
+    { id: 'drawpen', title: 'Draw on: the Pencil writes' },
+    { id: 'drawscroll', title: 'Draw on: one finger scrolls, no ink' },
+    { id: 'drawzoom', title: 'Draw on, zoomed in: the ink is under the Pencil tip' },
+    { id: 'drawtoggle', title: 'Pen writes only in Draw mode: a finger still scrolls' },
+    { id: 'onefinger', title: 'One finger writes, when chosen' },
     { id: 'palm', title: 'A hand on the screen is ignored' },
     { id: 'scribble', title: 'Scribble stays out of the way' },
     { id: 'reload', title: 'Writing comes back after a reload' },
@@ -44,7 +49,9 @@
 
   // ---- what the extension reports ------------------------------------------------------
 
-  const diag = { hello: null, records: new Map(), subs: new Set() };
+  // gestures and line come from the line a diagnostics build shows on every page: each touch as
+  // it ended, and the saved settings and Draw as they are now.
+  const diag = { hello: null, records: new Map(), subs: new Set(), gestures: [], line: null };
   const changed = () => {
     for (const f of [...diag.subs]) f();
   };
@@ -68,6 +75,10 @@
       diag.records.set(e.data.record.id, e.data.record);
     } else if (kind === 'log' && Array.isArray(e.data.records)) {
       for (const r of e.data.records) if (r?.id) diag.records.set(r.id, r);
+    } else if (kind === 'gesture' && e.data.gesture) {
+      diag.gestures.push(e.data.gesture);
+    } else if (kind === 'line' && e.data.state) {
+      diag.line = e.data.state;
     } else return;
     changed();
   });
@@ -377,6 +388,44 @@
     if (allowed && !over) done(true);
   }
 
+  // ---- with Draw on ---------------------------------------------------------------------------
+
+  /** The line's view of the settings and of Draw, or an empty one before it spoke. */
+  const state = () => diag.line || {};
+  const drawOn = () => state().draw === true;
+  /** Touches that ended since a time, as the line saw them. */
+  const touches = (since) => diag.gestures.filter((g) => g.at >= since);
+  const byPen = (g) => g.pointers.includes('pen');
+  const oneFinger = (g) => g.pointers.length === 1 && g.pointers[0] === 'touch';
+  const twoFingers = (g) => g.pointers.filter((p) => p === 'touch').length >= 2;
+  const words = (g) => `${g.pointers.join('+')}/${g.touchType} ${g.ended}: ${g.why}${g.tip ? `, tip ${g.tip.under}/${g.tip.read}` : ''}`;
+  /** Ink from a finger on this page load, by capture's own records or by the line. */
+  const fingerInk = (since) =>
+    inked(records().filter((r) => r.pointerType === 'touch')).length + touches(since).filter((g) => !byPen(g) && g.ended === 'ink').length;
+  const quietTouches = (ms) => Date.now() - Math.max(0, ...diag.gestures.map((g) => g.at)) >= ms;
+  const filler = (n, text) => h('div', { class: 'filler' }, Array.from({ length: n }, (_, i) => h('p', {}, `Line ${i + 1}. ${text}`)));
+  const drawHow = () =>
+    h(
+      'p',
+      { class: 'note' },
+      `Tap Draw on the ${NAME} bar at the bottom of the screen. If you do not see the bar, tap the puzzle piece in the address bar, tap ${NAME}, then tap Draw on this page.`,
+    );
+
+  /** Waits for Draw to be on, asking for it when it is off. Draw left on at this site comes back by itself. */
+  async function needDraw(title) {
+    ask('line');
+    if (await until(() => drawOn(), 4000)) return true;
+    stage('draw');
+    show(h('h1', {}, title), h('p', { class: 'big' }, 'First turn on Draw.'), drawHow(), pad());
+    return until(() => drawOn(), 180_000);
+  }
+
+  /** The step's evidence: the settings now, and the touches since it began, in words. */
+  const seen = (since) => ({
+    state: { ...state() },
+    touches: touches(since).map(words),
+  });
+
   // ---- the steps ----------------------------------------------------------------------------
 
   const steps = {
@@ -559,6 +608,179 @@
       await until(() => scrollY - y0 > 300 || done);
       await wait(800);
       end(true);
+    },
+
+    async drawpen() {
+      const since = Date.now();
+      if (!(await needDraw('Write with Draw on'))) return finish('fail', 'Draw did not turn on', seen(since));
+      stage('write');
+      show(h('h1', {}, 'Write with Draw on'), h('p', { class: 'big' }, 'Draw is on. Write a word on the grey box with your Pencil.'), pad());
+      const ok = await until(() => touches(since).some((g) => byPen(g) && g.ended === 'ink') && quietTouches(1500), 120_000);
+      const answer = ok ? await yesNo('Did your writing appear as ink?') : false;
+      const checks = {
+        'No Pencil stroke became ink with Draw on': ok,
+        'Draw was off when the Pencil wrote': touches(since).filter((g) => byPen(g) && g.ended === 'ink').every((g) => g.draw === true),
+        'A finger made ink with Draw on': !fingerInk(since),
+      };
+      const why = firstFail(checks) || (answer ? '' : 'You said the writing did not appear as ink');
+      finish(why ? 'fail' : 'pass', why, { checks, ...seen(since) }, { 'Did your writing appear as ink?': answer });
+    },
+
+    async drawscroll() {
+      const since = Date.now();
+      if (!(await needDraw('Scroll with one finger, Draw on'))) return finish('fail', 'Draw did not turn on', seen(since));
+      stage('scroll');
+      show(
+        h('div', { class: 'sticky' }, h('h1', {}, 'Scroll with one finger, Draw on'), h('p', { class: 'big' }, 'Draw is on. Scroll this page down with one finger.')),
+        filler(30, 'Plain text to scroll past with one finger. It must scroll, and leave no ink.'),
+      );
+      const y0 = scrollY;
+      const stuck = h('button', { class: 'plain', type: 'button', onclick: () => end(false) }, 'The page does not move');
+      setTimeout(() => root.append(stuck), 45_000);
+      let done = false;
+      const end = async (moved) => {
+        if (done) return;
+        done = true;
+        await wait(800);
+        const one = touches(since).filter(oneFinger);
+        const checks = {
+          'Draw was not on': drawOn(),
+          'The page did not scroll': moved,
+          'No one finger touch was seen': one.length > 0,
+          'One finger ended as ink, not as a scroll': !one.some((g) => g.ended === 'ink'),
+          'Draw was off while the finger scrolled': one.every((g) => g.draw === true),
+          'A finger made ink with Draw on': !fingerInk(since),
+        };
+        const auto = { checks, scrolledBy: Math.round(scrollY - y0), ...seen(since) };
+        window.scrollTo(0, 0);
+        await wait(200);
+        const why = firstFail(checks);
+        finish(why ? 'fail' : 'pass', why, auto);
+      };
+      await until(() => scrollY - y0 > 300 || done);
+      end(true);
+    },
+
+    async drawzoom() {
+      const since = Date.now();
+      if (!(await needDraw('Zoom in, then write'))) return finish('fail', 'Draw did not turn on', seen(since));
+      stage('zoom');
+      show(
+        h('h1', {}, 'Zoom in, then write'),
+        h('p', { class: 'big' }, 'Pinch with two fingers on the grey box to zoom in. Then write a word on it with your Pencil. Watch the tip while you write.'),
+        pad(),
+      );
+      const zoomed = (g) => byPen(g) && g.ended === 'ink' && g.zoom[0] >= 1.25;
+      const ok = await until(() => touches(since).some(zoomed) && quietTouches(1500), 180_000);
+      const answer = ok ? await yesNo('While you wrote, was the line right under the Pencil tip, not off to one side?') : false;
+      const pens = touches(since).filter(zoomed);
+      const read = pens.reduce((n, g) => n + (g.tip?.read || 0), 0);
+      const under = pens.reduce((n, g) => n + (g.tip?.under || 0), 0);
+      const checks = {
+        'No Pencil stroke became ink while the page was zoomed in': pens.length > 0,
+        'The ink under the tip could not be read': read >= 5,
+        'The live ink was not under the tip while writing': read > 0 && under / read >= 0.8,
+        'A finger made ink with Draw on': !fingerInk(since),
+      };
+      const why = firstFail(checks) || (answer ? '' : 'You said the line was not under the tip');
+      root.prepend(h('p', { class: 'note' }, 'You can pinch back out now.'));
+      finish(why ? 'fail' : 'pass', why, { checks, tip: { read, under }, ...seen(since) }, { 'Was the line under the tip?': answer });
+    },
+
+    async drawtoggle() {
+      const since = Date.now();
+      if (!(await needDraw('Pen writes only in Draw mode'))) return finish('fail', 'Draw did not turn on', seen(since));
+      ask('line');
+      await wait(800);
+      const was = state().penNeedsToggle === true;
+      const settingsWay = (onOff) =>
+        h(
+          'ol',
+          { class: 'steps' },
+          h('li', {}, 'Tap the puzzle piece in the address bar, tap ', tapWord(NAME), ', then tap ', tapWord('Settings'), '.'),
+          h('li', {}, 'Switch ', tapWord('Pen writes only in Draw mode'), ` ${onOff}.`),
+          h('li', {}, 'Come back to this tab. This page sees the change by itself.'),
+        );
+      if (!was) {
+        stage('setting on');
+        show(h('h1', {}, 'Pen writes only in Draw mode'), h('p', { class: 'big' }, 'Turn this setting on for a moment.'), settingsWay('on'));
+        if (!(await until(() => state().penNeedsToggle === true, 300_000))) return finish('fail', 'The setting was not turned on', seen(since));
+      }
+      if (!(await needDraw('Pen writes only in Draw mode'))) return finish('fail', 'Draw did not turn on', seen(since));
+      stage('scroll');
+      const t1 = Date.now();
+      show(
+        h('div', { class: 'sticky' }, h('h1', {}, 'A finger still scrolls'), h('p', { class: 'big' }, 'The setting is on and Draw is on. Scroll down with one finger, then come back up and write a word on the grey box with your Pencil.')),
+        pad(),
+        filler(24, 'Plain text to scroll past with one finger.'),
+      );
+      const ok = await until(() => {
+        const t = touches(t1);
+        return t.some((g) => oneFinger(g) && g.ended === 'scroll') && t.some((g) => byPen(g) && g.ended === 'ink') && quietTouches(1500);
+      }, 240_000);
+      const t = touches(t1);
+      const checks = {
+        'The setting was not on': state().penNeedsToggle === true,
+        'One finger did not scroll': t.some((g) => oneFinger(g) && g.ended === 'scroll'),
+        'A finger made ink': !fingerInk(t1),
+        'The Pencil did not write with Draw on': t.some((g) => byPen(g) && g.ended === 'ink'),
+      };
+      const auto = { checks, settingBefore: was, ...seen(since) };
+      if (!was) {
+        stage('setting off');
+        show(h('h1', {}, 'Pen writes only in Draw mode'), h('p', { class: 'big' }, 'Thank you. Now turn the setting off again, the same way.'), settingsWay('off'));
+        await until(() => state().penNeedsToggle === false, 300_000);
+      }
+      const why = ok ? firstFail(checks) : firstFail(checks) || 'Not all of it was done';
+      finish(why ? 'fail' : 'pass', why, auto);
+    },
+
+    async onefinger() {
+      const since = Date.now();
+      if (!(await needDraw('One finger writes'))) return finish('fail', 'Draw did not turn on', seen(since));
+      ask('line');
+      stage('choose');
+      show(
+        h('h1', {}, 'One finger writes'),
+        h(
+          'p',
+          { class: 'big' },
+          'Tap ',
+          tapWord('Write with a finger'),
+          ' in the note above the bar. If the note is gone, tap More on the bar, then ',
+          tapWord('One finger writes'),
+          '.',
+        ),
+        pad(),
+      );
+      if (!(await until(() => state().touchDraw === 'finger', 180_000))) return finish('fail', 'One finger writes was not chosen', seen(since));
+      stage('write');
+      const t1 = Date.now();
+      show(
+        h('div', { class: 'sticky' }, h('h1', {}, 'One finger writes'), h('p', { class: 'big' }, 'Write a word on the grey box with one finger. Then scroll down with two fingers.')),
+        pad(),
+        filler(24, 'Plain text to scroll past with two fingers.'),
+      );
+      await until(() => {
+        const t = touches(t1);
+        return t.some((g) => oneFinger(g) && g.ended === 'ink') && t.some((g) => twoFingers(g) && g.ended !== 'ink') && quietTouches(1500);
+      }, 240_000);
+      const t = touches(t1);
+      const checks = {
+        'One finger did not write': t.some((g) => oneFinger(g) && g.ended === 'ink'),
+        'Two fingers did not scroll': t.some((g) => twoFingers(g) && (g.ended === 'scroll' || g.ended === 'zoom' || g.ended === 'cancel')),
+        'Two fingers made ink': !t.some((g) => twoFingers(g) && g.ended === 'ink'),
+      };
+      stage('back');
+      window.scrollTo(0, 0);
+      show(
+        h('h1', {}, 'Put it back'),
+        h('p', { class: 'big' }, 'Tap More on the bar, then ', tapWord('Fingers scroll'), '. Then tap Draw on the bar to turn Draw off.'),
+      );
+      const back = await until(() => state().touchDraw !== 'finger' && state().draw === false, 180_000);
+      const auto = { checks, putBack: back, ...seen(since) };
+      const why = firstFail(checks) || (back ? '' : 'Fingers scroll was not chosen again, or Draw was left on');
+      finish(why ? 'fail' : 'pass', why, auto);
     },
 
     async palm() {
