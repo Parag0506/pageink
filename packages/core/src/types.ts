@@ -279,11 +279,16 @@ export interface CaptureHost {
   isUi(target: EventTarget | null): boolean;
   /** Gestures that start on an element this returns true for are never ink. They reach the page untouched. */
   ignore?(target: Element): boolean;
-  /** True: a pen writes only with the draw toggle, like touch and mouse. Default false. */
+  /**
+   * True: a pen writes only while the draw toggle is on, as a mouse does without the modifier key
+   * (the modifier never lets a pen write). Default false. What a finger does is up to fingerDraws.
+   */
   penNeedsToggle?: boolean;
   /**
-   * With the draw toggle on, one finger draws. False: fingers scroll and zoom, and only the pen
-   * and the mouse draw. Default true.
+   * True: with the draw toggle on, one finger draws and two fingers scroll and zoom. False: fingers
+   * always scroll and zoom, and only the pen and the mouse draw. A host that gives no fingerDraws
+   * gets true. The viewer always gives it, from the reader's choice, so there fingers scroll
+   * unless the reader chose One finger writes.
    */
   fingerDraws?(): boolean;
   /** iPad Safari sent a stylus touch. Called once for each capture. */
@@ -910,7 +915,7 @@ export interface ViewerOptions {
   loadTools?: () => Promise<{ attachTools: AttachTools }>;
   /** Gestures that start on an element this returns true for are never ink. They reach the page untouched. */
   ignore?(target: Element): boolean;
-  /** False (default): a pen writes with no toggle. True: the pen needs the draw toggle, like touch and mouse. */
+  /** False (default): a pen writes with no toggle. True: the pen needs the draw toggle, like the mouse. */
   penNeedsToggle?: boolean;
   /** Leave out the "ink off for this site" menu entry and ignore config.off. */
   hideSiteOff?: boolean;
@@ -919,8 +924,8 @@ export interface ViewerOptions {
   /** Show a small draw handle once the page is idle, before the tools load. Default false. */
   showHandle?: boolean;
   /**
-   * The screen takes touch. The bar's menu then offers what fingers do with Draw on. Default:
-   * read from the browser (maxTouchPoints, any-pointer: coarse).
+   * The screen takes touch. The bar then shows the finger button. Default: read from the browser
+   * (maxTouchPoints, any-pointer: coarse).
    */
   touchScreen?: boolean;
   /**

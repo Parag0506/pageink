@@ -23,7 +23,7 @@ Tag attributes, each optional:
 | ----------------------- | ---------------------------------------------------------------- |
 | `data-store`            | `indexeddb` (default) or `local` (localStorage)                  |
 | `data-page`             | Fixed identity for this page's ink                               |
-| `data-pen-needs-toggle` | The pen needs the draw toggle too, like touch and mouse          |
+| `data-pen-needs-toggle` | The pen needs the draw toggle too, like the mouse                |
 | `data-theme`            | `auto` (default), `light` or `dark`                              |
 | `data-modifier`         | `Alt` (default), `Control`, `Meta` or `none`                     |
 | `data-bar-hide-ms`      | The tool bar hides after this long. Default 4000                 |

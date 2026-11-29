@@ -33,8 +33,9 @@ export interface MountOptions {
    */
   page?: string;
   /**
-   * False (default): a pen writes with no toggle, and touch and mouse write only with the draw
-   * toggle on. True: the pen needs the toggle too, like touch and mouse.
+   * False (default): a pen writes with no toggle, and a mouse writes only while the draw toggle is
+   * on. True: the pen needs the toggle too. A finger scrolls either way, until the reader taps the
+   * finger on the bar.
    */
   penNeedsToggle?: boolean;
   /** Older name. `penOnly: false` is the same as `penNeedsToggle: true`. */
