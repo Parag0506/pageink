@@ -56,7 +56,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * when pointed at or focused: view 113,687 B, split view 118,464 B. The limits did not change.
  * A finger that writes with Draw on only where the reader chose "One finger writes", with nothing
  * kept about a pen but a stylus touch: view 113,479 B, split view 118,264 B. The limits did not
- * change.
+ * change. The tip that says fingers scroll naming the bar's Finger button: view 113,492 B, split
+ * view 118,277 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -89,7 +90,8 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * A finger that writes with Draw on only where the reader chose "One finger writes", two choices
  * in the bar's menu, and nothing kept about a pen but a stylus touch: 90,531 B. The limit did not
  * change. Where fingers scroll, a Write with a finger button in the tip: 90,834 B. The limit did
- * not change.
+ * not change. A Finger button on the bar in its place, with the choice out of the menu, and the
+ * tip that says fingers scroll kept up: 90,518 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**
