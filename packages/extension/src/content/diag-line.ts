@@ -14,6 +14,7 @@
  * the tip is. The page is read only from events the browser sent. Nothing leaves the device by
  * this route: on the check page the line hands each touch to the page, which decides what to send.
  */
+import { NAME } from 'pageink-core/brand';
 import { CFG_KEY } from 'pageink-core/hash';
 import type { InkState } from 'pageink-core/types';
 import type { Api } from '../api';
@@ -146,7 +147,7 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
   const render = () => {
     st.zoom = zoom();
     const head =
-      `PageInk ${st.version} ${st.build} | saved touchDraw=${st.touchDraw} penNeedsToggle=${yes(st.penNeedsToggle)} ` +
+      `${NAME} ${st.version} ${st.build} | saved touchDraw=${st.touchDraw} penNeedsToggle=${yes(st.penNeedsToggle)} ` +
       `stylusSeen=${yes(st.stylusSeen)} | Draw ${yes(st.draw)}, fingers ${st.fingers === null ? '?' : st.fingers ? 'write' : 'scroll'}, zoom ${st.zoom}`;
     const last = done.slice(-SHOW).reverse().map(describe);
     box.textContent = `${head} | ${last.length ? last.join(' | ') : 'no touches yet'}`;

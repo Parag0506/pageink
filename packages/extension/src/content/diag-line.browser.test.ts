@@ -3,6 +3,7 @@
  * capture and live canvas. A finger with Draw on and the default choice must read as a scroll,
  * and a Pen stroke as ink with the live ink under the tip.
  */
+import { NAME } from 'pageink-core/brand';
 import { createProbe } from 'pageink-core/capture';
 import { memoryKV } from 'pageink-core/store';
 import type { StrokeProbe } from 'pageink-core/types';
@@ -59,7 +60,7 @@ test('says what decides who writes, and what a finger and the pen did with Draw 
   (await rig.cmd()).setDraw(true);
   await until(() => diag.text().includes('Draw on'), 'the line knows Draw is on');
   expect(diag.text()).toContain(
-    'PageInk 9.9.9 abc1234 | saved touchDraw=auto penNeedsToggle=on stylusSeen=off',
+    `${NAME} 9.9.9 abc1234 | saved touchDraw=auto penNeedsToggle=on stylusSeen=off`,
   );
   expect(diag.text()).toContain('fingers scroll');
 

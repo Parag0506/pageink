@@ -40,7 +40,7 @@ final class F_DiagnosticsTests: XCTestCase {
     Sim.safari.launch()
     Page.currentPath = "sim.html"
     Page.open("sim.html")
-    let line = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'PageInk '")).firstMatch
+    let line = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "\(Sim.name) ")).firstMatch
     XCTAssertTrue(line.waitForExistence(timeout: 15), "No diagnostics line on the page")
     XCTAssertTrue(line.label.contains("saved touchDraw="), "The line does not say the saved choice: \(line.label)")
     XCTAssertTrue(Popup.setDraw(true), "Draw on this page did not turn on in the popup")

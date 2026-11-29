@@ -15,7 +15,21 @@ import { join, resolve } from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 
 const root = resolve(import.meta.dirname, '../../..');
-const ORDER = ['extension', 'hello', 'scroll', 'palm', 'scribble', 'reload', 'rotate', 'pdf'];
+const ORDER = [
+  'extension',
+  'hello',
+  'scroll',
+  'drawpen',
+  'drawscroll',
+  'drawzoom',
+  'drawtoggle',
+  'onefinger',
+  'palm',
+  'scribble',
+  'reload',
+  'rotate',
+  'pdf',
+];
 
 interface Served {
   origin: string;

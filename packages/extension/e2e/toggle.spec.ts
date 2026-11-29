@@ -2,6 +2,7 @@ import {
   allNotes,
   centre,
   expect,
+  inLayer,
   layerInfo,
   line,
   ring,
@@ -13,7 +14,7 @@ import {
   touch,
 } from './fixtures';
 
-test('popup: draw on shows the bar in draw mode, then mouse and one finger draw, two fingers scroll', async ({
+test('popup: draw on shows the bar in draw mode, then the mouse draws, a finger scrolls until Finger is on, two fingers scroll', async ({
   context,
   origin,
   extId,
@@ -38,9 +39,21 @@ test('popup: draw on shows the bar in draw mode, then mouse and one finger draw,
   await stroke(page, ring(centre(a), a.w / 2 + 8, a.h / 2 + 6), { kind: 'mouse' });
   await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
 
-  // One finger draws.
+  // One finger does not draw with the default choice.
   const b = (await textBox(page, 'centuries'))!;
   await touch(page, [ring(centre(b), b.w / 2 + 8, b.h / 2 + 6, 24)]);
+  await page.waitForTimeout(800);
+  expect(await allNotes(ext)).toHaveLength(1);
+
+  // Finger on the bar: now one finger draws.
+  const fg = await inLayer(page, (root) => {
+    const r = root.querySelector('button.fg')?.getBoundingClientRect();
+    return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  });
+  expect(fg).toBeTruthy();
+  await page.mouse.click(fg!.x, fg!.y);
+  const b2 = (await textBox(page, 'centuries'))!;
+  await touch(page, [ring(centre(b2), b2.w / 2 + 8, b2.h / 2 + 6, 24)]);
   await expect.poll(async () => (await allNotes(ext)).length).toBe(2);
 
   // Two fingers scroll and leave no ink.

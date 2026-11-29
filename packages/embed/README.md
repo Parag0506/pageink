@@ -48,9 +48,10 @@ Options:
 - `page`: a fixed key. Use it when your addresses are not stable, for example when the same lesson
   is served at several addresses or behind a query string. Each key has its own record. Default: the
   page address, with tracking parameters and the fragment dropped.
-- `penNeedsToggle`: `false` (default) means a pen writes with no toggle, and touch and mouse write
-  only while the draw toggle is on. `true` means the pen needs the toggle too. The older
-  `penOnly: false` still works and means `penNeedsToggle: true`.
+- `penNeedsToggle`: `false` (default) means a pen writes with no toggle, and a mouse writes only
+  while the draw toggle is on. `true` means the pen needs the toggle too. A finger scrolls either
+  way, until the reader taps **Finger** on the bar. The older `penOnly: false` still works and means
+  `penNeedsToggle: true`.
 - `theme`, `modifier`, `barHideMs`: as the tag attributes. They apply without being saved, so removing
   an option undoes it.
 - `tools`: `'eager'` (default) shows the tool bar at once. `'lazy'` loads the tools on the first pen

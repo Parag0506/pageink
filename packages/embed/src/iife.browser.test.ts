@@ -269,7 +269,7 @@ describe('input rules', () => {
     await until(() => h.state().notes === 1, 'pen note');
   });
 
-  penTest('penOnly false: touch and pen draw only with the toggle', async () => {
+  penTest('penOnly false: the pen draws only with the toggle, and a finger still scrolls', async () => {
     const Ink = setup();
     const h = mounted(Ink, { store: recordingKV(), penOnly: false });
     await h.ready;
@@ -280,10 +280,12 @@ describe('input rules', () => {
 
     await h.draw(true);
     expect(h.state().draw).toBe(true);
+    // The pen setting changes only the pen. A finger writes only once the reader taps Finger.
     await swipe('p0');
-    await until(() => h.state().notes === 1, 'touch note');
+    await quiet();
+    expect(h.state().notes).toBe(0);
     await writeBeside('p2');
-    await until(() => h.state().notes === 2, 'pen note with the toggle');
+    await until(() => h.state().notes === 1, 'pen note with the toggle');
   });
 
   test('gestures that start inside data-ink-off reach the page and leave no ink', async () => {
