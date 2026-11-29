@@ -7,7 +7,7 @@ import { CSS } from './style';
 import { inkThumb } from './thumb';
 
 /** The end of every tip that says fingers scroll with Draw on. The bar keeps such a tip up. */
-export const OFFER = 'Tap Finger to write with one.';
+export const OFFER = 'Tap the finger on the bar to write with one.';
 
 export type Edge = 'bottom' | 'top' | 'left' | 'right';
 const EDGES: Edge[] = ['bottom', 'left', 'top', 'right'];
@@ -97,13 +97,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   const drawB = btn('Draw', 'Draw (Esc to stop)', 'draw', () => host.cmd.setDraw(!host.state().draw), 'draw');
   // On a touch screen: one tap lets one finger write with Draw on, and one more lets fingers scroll.
   // Pressed while one finger writes. A pen, a mouse and a trackpad write with Draw on either way.
-  const fgB = btn(
-    'One finger writes',
-    'Finger: one finger writes with Draw on',
-    '',
-    () => host.cmd.setTouchDraw?.(host.state().fingers ? 'auto' : 'finger'),
-    'fg',
-    'Finger',
+  const fgB = btn('One finger writes', '', 'finger', () =>
+    host.cmd.setTouchDraw?.(host.state().fingers ? 'auto' : 'finger'),
   );
   fgB.hidden = true;
   fgB.tabIndex = -1;
@@ -143,13 +138,13 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   bar.append(
     grip,
     drawB,
-    fgB,
     sep(),
     pen1,
     pen2,
     hiB,
     erB,
     laB,
+    fgB,
     sep(),
     undoB,
     redoB,
@@ -618,6 +613,9 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     setA(drawB, 'data-fingers', s.touch && s.draw && s.fingers ? '' : null);
     fgB.hidden = !s.touch;
     setA(fgB, 'aria-pressed', String(!!s.fingers));
+    fgB.title = s.fingers
+      ? 'One finger writes. Tap so fingers scroll'
+      : 'Fingers scroll. Tap so one finger writes';
     for (const [b, on] of toolBtns) setA(b, 'aria-pressed', String(on(s)));
     setA(undoB, 'aria-disabled', String(!s.canUndo));
     setA(redoB, 'aria-disabled', String(!s.canRedo));
@@ -693,7 +691,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   let tipGone: string | undefined;
   function dropTip(): void {
     const t = host.state().tip;
-    // The tip that says fingers scroll stays until a pen or a mouse writes, Finger is tapped or Draw goes off.
+    // The tip that says fingers scroll stays until a pen or a mouse writes, the finger is tapped or Draw goes off.
     if (!t || t === tipGone || t.endsWith(OFFER)) return;
     tipGone = t;
     render(host.state());

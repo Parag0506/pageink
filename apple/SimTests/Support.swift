@@ -612,7 +612,7 @@ enum Popup {
 // MARK: - Who writes with Draw on
 
 /// With Draw on, a finger scrolls unless one finger writes is chosen. On a touch screen the bar has
-/// a Finger button for it, named "One finger writes" and pressed while one finger writes.
+/// a finger button for it, an icon named "One finger writes" and pressed while one finger writes.
 enum Fingers {
   static var button: XCUIElement {
     Sim.safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'One finger writes'")).firstMatch
@@ -624,7 +624,7 @@ enum Fingers {
     return ["1", "true", "on", "selected"].contains(text) || button.isSelected
   }
 
-  /// Taps Finger until one finger writes (true) or fingers scroll (false). The bar is shown while
+  /// Taps the finger until one finger writes (true) or fingers scroll (false). The bar is shown while
   /// Draw is on. True when the button then reads as wanted.
   @discardableResult
   static func set(_ on: Bool) -> Bool {

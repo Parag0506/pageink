@@ -15,7 +15,7 @@ import {
   touch,
 } from './fixtures';
 
-test('popup: draw on shows the bar in draw mode, then the mouse draws, a finger scrolls until Finger is on, two fingers scroll', async ({
+test('popup: draw on shows the bar in draw mode, then the mouse draws, a finger scrolls until one finger writes is on, two fingers scroll', async ({
   context,
   origin,
   extId,
@@ -47,7 +47,7 @@ test('popup: draw on shows the bar in draw mode, then the mouse draws, a finger 
   expect(await allNotes(ext)).toHaveLength(1);
 
   // One finger writes, chosen as the settings page saves it: this desktop page has no touch
-  // screen, so its bar shows no Finger button. The open page takes the choice at once.
+  // screen, so its bar shows no finger button. The open page takes the choice at once.
   const { cfg } = await readStorage(ext, ['cfg']);
   await seedStorage(ext, { cfg: { ...(cfg as object), touchDraw: 'finger' } });
   await expect.poll(async () => (await layerInfo(page)) !== null).toBe(true);

@@ -9,7 +9,7 @@ import XCTest
 ///
 /// It changes two things on the iPad, both of which a reader sets by hand anyway: the extension
 /// is turned on, and All Websites is set to Allow. In Safari it opens the page in a tab of its
-/// own. The strokes are one finger with Draw on and Finger tapped on the bar:
+/// own. The strokes are one finger with Draw on and the finger tapped on the bar:
 /// XCTest has no pen.
 final class J_WalkThrough: XCTestCase {
   override func setUp() {
@@ -139,7 +139,7 @@ final class J_WalkThrough: XCTestCase {
     }
 
     // 4. Draw on, from the extension's button in Safari's toolbar. A finger scrolls with Draw
-    // on, so Finger on the bar lets one finger write.
+    // on, so the finger on the bar lets one finger write.
     XCTAssertTrue(setDraw(true), "Draw did not turn on from the popup")
     rest(1.5)
     XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")

@@ -399,7 +399,7 @@
   const oneFinger = (g) => g.pointers.length === 1 && g.pointers[0] === 'touch';
   const twoFingers = (g) => g.pointers.filter((p) => p === 'touch').length >= 2;
   const words = (g) => `${g.pointers.join('+')}/${g.touchType} ${g.ended}: ${g.why}${g.tip ? `, tip ${g.tip.under}/${g.tip.read}` : ''}`;
-  /** Ink from a finger on this page load, by capture's own records or by the line. */
+  /** Finger ink on this page load, by capture's own records or by the line. */
   const fingerInk = (since) =>
     inked(records().filter((r) => r.pointerType === 'touch')).length + touches(since).filter((g) => !byPen(g) && g.ended === 'ink').length;
   const quietTouches = (ms) => Date.now() - Math.max(0, ...diag.gestures.map((g) => g.at)) >= ms;
@@ -742,7 +742,7 @@
       stage('choose');
       show(
         h('h1', {}, 'One finger writes'),
-        h('p', { class: 'big' }, 'Tap ', tapWord('Finger'), ' on the bar, next to Draw.'),
+        h('p', { class: 'big' }, 'Tap the finger on the bar, a hand with one finger up, after the pen tools. It looks pressed now.'),
         pad(),
       );
       if (!(await until(() => state().touchDraw === 'finger', 180_000))) return finish('fail', 'One finger writes was not chosen', seen(since));
@@ -767,7 +767,7 @@
       window.scrollTo(0, 0);
       show(
         h('h1', {}, 'Put it back'),
-        h('p', { class: 'big' }, 'Tap ', tapWord('Finger'), ' on the bar again, so fingers scroll. Then tap Draw on the bar to turn Draw off.'),
+        h('p', { class: 'big' }, 'Tap the finger on the bar again, so fingers scroll. Then tap Draw on the bar to turn Draw off.'),
       );
       const back = await until(() => state().touchDraw !== 'finger' && state().draw === false, 180_000);
       const auto = { checks, putBack: back, ...seen(since) };

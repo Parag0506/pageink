@@ -50,7 +50,8 @@ export const DRAW_TIP = 'Draw mode is on for this site. Press Esc or Draw to sto
  */
 export const DRAW_OFFER = 'You left Draw on at this site. Tap Draw to write with a finger.';
 /** Shown on a phone or a tablet when draw mode comes back on and fingers scroll. Ends as ui.ts OFFER. */
-export const DRAW_TIP_SCROLL = 'Draw is on for this site. Fingers scroll. Tap Finger to write with one.';
+export const DRAW_TIP_SCROLL =
+  'Draw is on for this site. Fingers scroll. Tap the finger on the bar to write with one.';
 
 /**
  * True when the browser has translated the page. Chromium marks <html> with a class.
