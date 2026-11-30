@@ -364,16 +364,17 @@ on an iPad simulator. Some things still need checking or doing:
 - **Speed numbers.** The bench numbers come from headless Chromium on one Mac, named in
   [docs/RESULTS.md](docs/RESULTS.md), with the bench build of the extension (the release code plus
   performance marks). On the long Wikipedia page with 200 notes, ink did not appear within 50 ms of its
-  content being inserted. It came at 63 ms cold and 57 ms warm, in the same frame as that content's
-  first paint in 12 of 13 loads and 17 ms after it in one. The page alone painted that content after
-  62 ms cold and 52 ms warm. The viewer starts and places the first screen's notes before the first
-  paint of the content under ink, so it holds that paint back: by 4 to 14 ms on the lesson, article and
-  lazy test pages, within the budget of one frame (16.7 ms), and by 21 to 29 ms on the 200-note page,
-  which is reported and not judged. The long page has a task over 50 ms in some loads with or without
-  an extension: in 8 of 40 loads with PageInk, 16 of 40 alone, and 21 of 40 with an extension that does
-  nothing. No task that ran ink script was over 50 ms, and ink's part of any one task was at most
-  9.5 ms. The bench counts a long task against ink only when ink made it long, and holds ink's part of
-  every task to one frame. [docs/RESULTS.md](docs/RESULTS.md) has the numbers behind both.
+  content being inserted. It came at 60.5 ms cold and 57.5 ms warm, in the same frame as that
+  content's first paint in 13 of 13 loads. The page alone painted that content after 58.5 ms cold and
+  50.9 ms warm. The viewer starts and places the first screen's notes before the first paint of the
+  content under ink, so it holds that paint back: by 9.5 to 16.1 ms on the lesson, article and lazy
+  test pages, within the budget of one frame (16.7 ms), and by 6.5 ms cold and 24.2 ms warm on the
+  200-note page, which is reported and not judged. The long page has a task over 50 ms in some loads
+  with or without an extension: in 6 of 40 loads with PageInk, 18 of 40 alone, and 16 of 40 with an
+  extension that does nothing. No task that ran ink script was over 50 ms, and ink's part of any one
+  task was at most 9.4 ms. The bench counts a long task against ink only when ink made it long, and
+  holds ink's part of every task to one frame. [docs/RESULTS.md](docs/RESULTS.md) has the numbers
+  behind both.
 - **Firefox** has no folder picker, so it syncs with a cloud or by exporting and importing an archive.
 - **Clouds** are written to the providers' documents and tested against local fakes. The points that need
   a real client id to confirm are listed at the end of [docs/CLOUD_SETUP.md](docs/CLOUD_SETUP.md).
