@@ -54,6 +54,9 @@ const withoutLd = (html: string) => html.replace(LD, '');
 const SITE = /const SITE = '([^']+)'/.exec(read(repo, 'site/build.mjs'))?.[1] as string;
 const indexed = [
   'index.html',
+  'write-on-web-pages/index.html',
+  'draw-on-web-pages/index.html',
+  'highlight-web-pages/index.html',
   'notes-stay-after-reload/index.html',
   'apple-pencil-safari/index.html',
   'edge-web-notes-alternative/index.html',
@@ -274,17 +277,58 @@ describe('what search engines and shared links read', () => {
   test('the structured data parses and says only what is so', () => {
     const [home] = ld(read(out, 'index.html'));
     const types = home['@graph'].map((o: { '@type': string }) => o['@type']);
-    expect(types).toEqual(['WebSite', 'SoftwareApplication']);
-    const app = home['@graph'][1];
+    expect(types).toEqual(['WebSite', 'Organization', 'VideoObject', 'SoftwareApplication']);
+    const app = home['@graph'][3];
     expect(app).toMatchObject({ name: NAME, applicationCategory: 'BrowserApplication' });
     expect(app.offers).toMatchObject({ price: '0', priceCurrency: 'USD' });
     for (const k of ['aggregateRating', 'review']) expect(app[k]).toBeUndefined();
+    // Every address the data names on this site is a file the build wrote.
+    const own = JSON.stringify(home).match(new RegExp(`${SITE}[^"#]+`, 'g')) ?? [];
+    expect(own.length).toBeGreaterThan(3);
+    for (const u of own) expect(existsSync(join(out, u.slice(SITE.length))), u).toBe(true);
+    const video = home['@graph'][2];
+    expect(video.contentUrl).toBe(`${SITE}media/demo.mp4`);
+    expect(video.uploadDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(video.duration).toMatch(/^PT\d+S$/);
     const [privacy] = ld(read(out, 'privacy/index.html'));
     expect(privacy['@graph'].map((o: { '@type': string }) => o['@type'])).toEqual([
       'WebPage',
       'BreadcrumbList',
     ]);
   });
+
+  test.each(guides)('%s has its questions and answers as data, each one a heading on the page', (f) => {
+    const html = read(out, f);
+    const [data] = ld(html);
+    const faq = data['@graph'].find((o: { '@type': string }) => o['@type'] === 'FAQPage');
+    expect(faq.mainEntity.length).toBeGreaterThan(1);
+    const text = seen(html);
+    const headings = [...html.matchAll(/<h2 [^>]*>([\s\S]*?)<\/h2>/g)].map((m) => seen(`<body>${m[1]}`));
+    for (const q of faq.mainEntity) {
+      expect(q.name).toMatch(/\?$/);
+      expect(headings).toContain(q.name);
+      expect(q.acceptedAnswer.text.length).toBeGreaterThan(20);
+      expect(text).toContain(q.acceptedAnswer.text.slice(0, 40));
+    }
+  });
+});
+
+test('the home page plays the short film from the site itself, with captions and a poster', () => {
+  const html = read(out, 'index.html');
+  const video = /<video [^>]*>[\s\S]*?<\/video>/.exec(html)?.[0] ?? '';
+  expect(video).toMatch(/ controls /);
+  expect(video).toMatch(/ playsinline /);
+  expect(video).toMatch(/ preload="metadata" /);
+  expect(video).not.toMatch(/autoplay/);
+  expect(video).toMatch(/ width="\d+" height="\d+"/);
+  for (const ref of [...video.matchAll(/(?:src|poster)="([^"]+)"/g)].map((m) => m[1] as string)) {
+    expect(ref).toMatch(/^media\//);
+    expect(existsSync(join(out, ref)), ref).toBe(true);
+  }
+  expect(video).toMatch(/<track kind="captions" [^>]*srclang="en"/);
+  expect(read(out, 'media/demo.en.vtt')).toMatch(/^WEBVTT\n/);
+  // The page lets media load from the site and nowhere else.
+  expect(html).toMatch(/Content-Security-Policy" content="[^"]*media-src 'self';/);
 });
 
 describe('the Markdown converter', () => {

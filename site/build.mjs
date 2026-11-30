@@ -56,10 +56,34 @@ const ASSETS = [
   'brand/pageink-logo-dark.svg',
   'brand/pageink-mark-small.svg',
   'brand/png/pageink-mark-32-transparent.png',
+  'brand/png/pageink-mark-512-cream.png',
   'docs/media/1-writing.webp',
+  'docs/media/2-highlight.webp',
   'docs/media/3-reload.webp',
   'docs/media/og.png',
 ];
+
+/** The logo search engines show for the site. It must be a square picture of at least 112 pixels. */
+const LOGO = 'pageink-mark-512-cream.png';
+
+/**
+ * The short film on the home page. Its files are in site/media and are copied to media/ in the
+ * out folder. They are served from the site itself, so watching it calls no other server.
+ * `transcript` is every word the film speaks, the same words as the captions file.
+ */
+const DEMO = {
+  dir: 'site/media',
+  video: 'demo.mp4',
+  poster: 'demo-poster.webp',
+  captions: 'demo.en.vtt',
+  width: 1920,
+  height: 1080,
+  duration: 'PT16S',
+  uploadDate: '2026-11-29',
+  transcript: (n) =>
+    `Write on any web page with a pen, just like on paper. Close the tab, and open it again. Your notes are right where you left them. ${n}. Free and open source.`,
+  credit: 'The article in the film is the Wikipedia page Photosynthesis, under CC BY-SA 4.0.',
+};
 
 /** The picture a link shows when it is shared. It is made from the logo and a real screenshot. */
 const SHARE = {
@@ -383,13 +407,64 @@ const PAGES = (n) => [
     path: '',
     name: 'Home',
     nav: true,
-    title: `${n} browser extension: write by hand on any web page`,
-    description: `Free, open source browser extension. Write and draw by hand on any web page with Apple Pencil, a finger or a mouse. Your notes come back on the same words.`,
-    h1: `${n} lets you write and draw by hand on any web page, with Apple Pencil, a finger or a mouse.`,
+    title: `${n}: write, draw and highlight on any web page`,
+    description: `Free, open source extension to write, draw and highlight on any web page with Apple Pencil, a finger or a mouse. Chrome, Edge, Firefox and Safari.`,
+    h1: `${n} lets you write, draw and highlight on any web page, with Apple Pencil, a finger or a mouse.`,
     body: { html: home },
-    lastmod: '2026-11-28',
+    lastmod: '2026-11-29',
     applies: true,
     jsonld: homeData,
+  },
+  {
+    path: 'write-on-web-pages/',
+    name: 'Write on any web page',
+    title: 'How to write on any web page (Chrome, Edge, Firefox, Safari)',
+    description: `Write and annotate by hand on any web page in Chrome, Edge, Firefox or Safari, with a mouse, a pen or a finger. Free steps, and your notes come back.`,
+    body: { md: 'site/pages/write-on-web-pages.md' },
+    lastmod: '2026-11-29',
+    guide: 'How to write on any web page in Chrome, Edge, Firefox or Safari',
+    figures: [
+      {
+        src: 'docs/media/1-writing.webp',
+        alt: 'A pen underlining words on an article in the browser, with a circle drawn around a fact in the side box',
+        caption: 'Writing on the live page with a pen. The article is a demo page.',
+        before: 'how-do-i-write-on-a-web-page-in-chrome-or-edge',
+      },
+    ],
+  },
+  {
+    path: 'draw-on-web-pages/',
+    name: 'Draw on a web page',
+    title: 'How to draw on a web page in Chrome, Edge, Firefox or Safari',
+    description: `Draw on any web page with the mouse, a pen or a finger: circles, arrows and sketches that stay on the page. The tools, the keys, and how to save it.`,
+    body: { md: 'site/pages/draw-on-web-pages.md' },
+    lastmod: '2026-11-29',
+    guide: 'How to draw on a web page, and which tools there are',
+    figures: [
+      {
+        src: 'docs/media/3-reload.webp',
+        alt: 'A demo article after a reload, with its ink back on the same words: an underline, two circles, a star in the margin and a highlight',
+        caption: 'Drawings and notes back on the same words after a reload. The article is a demo page.',
+        before: 'does-the-drawing-move-when-i-scroll-or-resize-the-window',
+      },
+    ],
+  },
+  {
+    path: 'highlight-web-pages/',
+    name: 'Highlight web pages',
+    title: 'How to highlight text on any web page and keep it',
+    description: `Highlight or underline text on any web page with a free extension. Highlights stay on the same words when you come back, and you can export them.`,
+    body: { md: 'site/pages/highlight-web-pages.md' },
+    lastmod: '2026-11-29',
+    guide: 'How to highlight text on any web page and keep the highlights',
+    figures: [
+      {
+        src: 'docs/media/2-highlight.webp',
+        alt: 'An article with a yellow highlight on one sentence, an underline, two circled facts and a star in the margin',
+        caption: 'A highlight, an underline and circles on an article. The article is a demo page.',
+        before: 'can-i-underline-words-instead',
+      },
+    ],
   },
   {
     path: 'notes-stay-after-reload/',
@@ -540,8 +615,50 @@ function verification(file, asked, meta, who) {
 const jsonld = (graph) =>
   `<script type="application/ld+json">\n${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }, null, 2).replace(/</g, '\\u003c')}\n</script>`;
 
+/** HTML as the plain text a reader sees, with the entities esc() writes turned back. */
+const plain = (html) =>
+  html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .replace(/ ([.,:;?!)])/g, '$1')
+    .trim();
+
+/**
+ * A guide's questions and answers: each second-level heading that asks a question, and the text
+ * under it up to the next such heading. A page with fewer than two gets none.
+ */
+function faqData(p, main) {
+  if (!p.guide) return [];
+  const parts = main.split(/(?=<h2 )/).slice(1);
+  const qa = [];
+  for (const part of parts) {
+    const m = /^<h2 [^>]*>([\s\S]*?)<\/h2>([\s\S]*)$/.exec(part);
+    const q = plain(m?.[1] ?? '');
+    const a = plain(m?.[2] ?? '');
+    if (q.endsWith('?') && a) qa.push({ q, a });
+  }
+  if (qa.length < 2) return [];
+  return [
+    {
+      '@type': 'FAQPage',
+      '@id': `${p.url}#faq`,
+      url: p.url,
+      inLanguage: 'en',
+      mainEntity: qa.map(({ q, a }) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
+    },
+  ];
+}
+
 /** The structured data of a page that is not home: what the page is, and where it sits. */
-function pageData(f, p) {
+function pageData(f, p, main) {
   return [
     {
       '@type': 'WebPage',
@@ -561,13 +678,44 @@ function pageData(f, p) {
         { '@type': 'ListItem', position: 2, name: p.name, item: p.url },
       ],
     },
+    ...faqData(p, main),
   ];
 }
 
 /** The site and the product. Only stores where it is published are named. */
 function homeData(f, p) {
   return [
-    { '@type': 'WebSite', '@id': `${SITE}#website`, url: SITE, name: f.plainName, inLanguage: 'en' },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE}#website`,
+      url: SITE,
+      name: f.plainName,
+      inLanguage: 'en',
+      publisher: { '@id': `${SITE}#organization` },
+    },
+    {
+      '@type': 'Organization',
+      '@id': `${SITE}#organization`,
+      name: f.plainName,
+      url: SITE,
+      logo: `${SITE}assets/${LOGO}`,
+      sameAs: [f.repoUrl],
+    },
+    {
+      '@type': 'VideoObject',
+      '@id': `${SITE}#demo`,
+      name: `${f.plainName}: write on a web page, close the tab, and the notes are back`,
+      description: `A pen writes on a Wikipedia article in the browser with ${f.plainName}. The tab is closed and the page is opened again, and the handwritten notes are back on the same words.`,
+      thumbnailUrl: [`${SITE}media/${DEMO.poster}`],
+      uploadDate: DEMO.uploadDate,
+      duration: DEMO.duration,
+      contentUrl: `${SITE}media/${DEMO.video}`,
+      encodingFormat: 'video/mp4',
+      inLanguage: 'en',
+      transcript: DEMO.transcript(f.plainName),
+      isFamilyFriendly: true,
+      about: { '@id': `${SITE}#app` },
+    },
     {
       '@type': 'SoftwareApplication',
       '@id': `${SITE}#app`,
@@ -579,8 +727,19 @@ function homeData(f, p) {
       operatingSystem: 'Windows, macOS, Linux, ChromeOS, iPadOS 17 or later',
       downloadUrl: STORES[0].url,
       installUrl: STORES[0].url,
+      softwareVersion: f.version,
       isAccessibleForFree: true,
       license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+      publisher: { '@id': `${SITE}#organization` },
+      featureList: [
+        'Write and draw by hand on any web page',
+        'Highlight and underline words',
+        'Notes come back on the same words when the page is opened again',
+        'Write on PDFs in the extension viewer',
+        'Save a page with its ink as a picture, or the notes as Markdown',
+        'No account. Notes stay on your device unless you connect your own cloud',
+      ],
+      video: { '@id': `${SITE}#demo` },
       inLanguage: 'en',
       image: `${SITE}assets/${SHARE.file}`,
       screenshot: [`${SITE}assets/1-writing.webp`, `${SITE}assets/3-reload.webp`],
@@ -651,7 +810,7 @@ function render(f, p, all, meta) {
         `<meta name="twitter:image" content="${share}">`,
         `<meta name="twitter:image:alt" content="${esc(SHARE.alt)}">`,
         ...(p.path === '' ? meta : []),
-        jsonld((p.jsonld ?? pageData)(f, p)),
+        jsonld((p.jsonld ?? pageData)(f, p, main)),
       ]
     : ['<meta name="robots" content="noindex">'];
   const home = p.path === '';
@@ -660,7 +819,7 @@ function render(f, p, all, meta) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
 <title>${title}</title>
 <meta name="description" content="${description}">
 ${head.filter(Boolean).join('\n')}
@@ -770,7 +929,12 @@ function home(f, p, href, all) {
   const agents = all.find((q) => q.path === 'draw-for-coding-agents/');
   const sameWords = 'stays on the same words when the page changes or reflows';
   return `<h1 class="lead">${esc(p.h1)}</h1>
-<p>The ${n} browser extension keeps your ink on your device. The ink loads with the page and ${reload ? `<a href="${href(reload.path)}">${sameWords}</a>` : sameWords}. The extension runs in Chrome, Edge and Firefox, and an app brings it to Safari on iPad and Mac. ${n} is also a library any site can add to its own pages.</p>
+<p>${n} is a free, open source browser extension. Your ink is kept on your device, loads with the page and ${reload ? `<a href="${href(reload.path)}">${sameWords}</a>` : sameWords}. It runs in Chrome, Edge and Firefox, and an app brings it to Safari on iPad and Mac. There is no account to make.</p>
+<section>
+<h2>Get ${n} free</h2>
+${getIt(f)}
+</section>
+${film(f, href)}
 <section>
 <h2>How to write on a web page with the extension</h2>
 <ol>
@@ -787,7 +951,7 @@ function home(f, p, href, all) {
 </section>
 <div class="shots">
 <figure>
-<img src="assets/1-writing.webp" alt="Writing on an article with a pen" width="1280" height="800">
+<img src="assets/1-writing.webp" alt="Writing on an article with a pen" width="1280" height="800" loading="lazy" decoding="async">
 <figcaption>Write on any page with a pen, a finger or a mouse.</figcaption>
 </figure>
 <figure>
@@ -795,12 +959,8 @@ function home(f, p, href, all) {
 <figcaption>The same ink is back on the page after a reload.</figcaption>
 </figure>
 </div>
-${FILM ? `<p><a href="${esc(FILM)}">Watch the one-minute film</a> of it in use. The link opens YouTube.</p>` : ''}
+${FILM ? `<p>A longer, one-minute film is <a href="${esc(FILM)}">on YouTube</a>. The link opens YouTube.</p>` : ''}
 <p>${n} is free and open source under the GNU Affero General Public License version 3 (AGPL-3.0). There is no account with us and no server of ours. Apart from reading an open PDF once more for its viewer, the extension talks to nobody unless you connect your own cloud, and then only to that cloud.</p>
-<section>
-<h2>Get ${n}</h2>
-${getIt(f)}
-</section>
 ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>\n</section>` : ''}
 <section>
 <h2>What you can do with it</h2>
@@ -863,6 +1023,25 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 </section>`;
 }
 
+/**
+ * The short film, with its words beside it for anyone who cannot play it. It plays only when the
+ * reader presses play. Until then the page loads only the poster and the first bytes of the file.
+ */
+function film(f, href) {
+  const media = (file) => href(`media/${file}`);
+  return `<section>
+<h2>See it in 16 seconds</h2>
+<figure class="film">
+<video controls playsinline preload="metadata" poster="${media(DEMO.poster)}" width="${DEMO.width}" height="${DEMO.height}">
+<source src="${media(DEMO.video)}" type="video/mp4">
+<track kind="captions" src="${media(DEMO.captions)}" srclang="en" label="English">
+</video>
+<figcaption>A pen writes on an article. The tab is closed and the page is opened again, and the notes are back on the same words. ${esc(DEMO.credit)}</figcaption>
+</figure>
+<p>The words of the film: ${esc(DEMO.transcript(f.plainName))}</p>
+</section>`;
+}
+
 function notFound(f, p, href) {
   return `<h1>${esc(p.h1)}</h1>
 <p>There is no page at this address. Go to the <a href="${href('')}">${f.name} home page</a>, or read the <a href="${href('privacy/')}">privacy policy</a>.</p>`;
@@ -910,6 +1089,9 @@ try {
   }
   mkdirSync(join(o.out, 'assets'), { recursive: true });
   for (const a of ASSETS) copyFileSync(join(repo, a), join(o.out, 'assets', basename(a)));
+  mkdirSync(join(o.out, 'media'), { recursive: true });
+  for (const m of [DEMO.video, DEMO.poster, DEMO.captions])
+    copyFileSync(join(repo, DEMO.dir, m), join(o.out, 'media', m));
   console.log(`Site written to ${o.out}`);
 } catch (e) {
   console.error(`Site build failed. ${e.message}`);

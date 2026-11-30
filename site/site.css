@@ -246,6 +246,21 @@ main {
   border-radius: 10px;
 }
 
+/* The short film on the home page. Its size is set in the page, so nothing moves when it loads. */
+.film {
+  margin-block: 1rem 1.5rem;
+}
+
+.film video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
 /* A screenshot inside a guide. */
 .shot {
   margin-block: 2rem;
