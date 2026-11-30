@@ -4,7 +4,7 @@
  */
 import type { Page } from '@playwright/test';
 import { barClick, expect, inLayer, test } from './fixtures';
-import { ready, showPage, viewerOf } from './pdf-kit';
+import { pickPdf, ready, showPage, viewerOf } from './pdf-kit';
 import { makePdf, paperPages } from './pdfs';
 
 const LINKED = makePdf({
@@ -28,9 +28,7 @@ async function openLinked(page: Page, extId: string) {
     };
   });
   await page.goto(`chrome-extension://${extId}/pdf.html`);
-  await page
-    .locator('#file')
-    .setInputFiles({ name: 'linked.pdf', mimeType: 'application/pdf', buffer: LINKED });
+  await pickPdf(page, 'linked.pdf', LINKED);
   const v = await viewerOf(page);
   await ready(v);
   return v;

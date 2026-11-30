@@ -83,6 +83,8 @@ for (const [name, type, build] of engines) {
       page.on('pageerror', (e) => errors.push(e.message));
       await page.addInitScript(stubApi);
       await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/pdf.html`);
+      // The viewer chunk starts after load; a file set before it starts is never opened.
+      await page.waitForFunction(() => !!document.getElementById('bar')?.matches(':popover-open'));
       await page
         .locator('#file')
         .setInputFiles({ name: 'engine.pdf', mimeType: 'application/pdf', buffer: DOC });

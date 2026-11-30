@@ -23,6 +23,7 @@ import {
   notePoint,
   pageBox,
   pdfServer,
+  pickPdf,
   ready,
   showPage,
   viewerOf,
@@ -249,9 +250,7 @@ test('a local file keeps its notes under another name; Markdown names the page; 
   await page.goto(`chrome-extension://${extId}/pdf.html`);
   await expect(page.locator('#empty')).toBeVisible();
   await page.screenshot({ path: shotPath('pdf-empty') });
-  await page
-    .locator('#file')
-    .setInputFiles({ name: 'paper-one.pdf', mimeType: 'application/pdf', buffer: DOC });
+  await pickPdf(page, 'paper-one.pdf', DOC);
   const v = await viewerOf(page);
   await ready(v);
   await showPage(v, 2);
@@ -265,9 +264,7 @@ test('a local file keeps its notes under another name; Markdown names the page; 
 
   // Another file name, the same document: the same notes, on the same point.
   await page.reload();
-  await page
-    .locator('#file')
-    .setInputFiles({ name: 'renamed copy.pdf', mimeType: 'application/pdf', buffer: DOC });
+  await pickPdf(page, 'renamed copy.pdf', DOC);
   await ready(v);
   await showPage(v, 2);
   await expect.poll(async () => (await inkCount(v)).notes).toBe(1);

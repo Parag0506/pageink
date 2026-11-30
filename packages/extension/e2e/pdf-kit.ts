@@ -44,6 +44,16 @@ export async function viewerOf(page: Page): Promise<Frame> {
   return page.frames().find((f) => f.url().includes('/pdf.html'))!;
 }
 
+/**
+ * Pick a file on the viewer page. The viewer chunk starts after the page's load event, and a
+ * file set before it starts is never opened, so wait for it first. Starting shows the bar as
+ * a popover and adds the file listener in the same task.
+ */
+export async function pickPdf(page: Page, name: string, buffer: Buffer): Promise<void> {
+  await page.waitForFunction(() => !!document.getElementById('bar')?.matches(':popover-open'));
+  await page.locator('#file').setInputFiles({ name, mimeType: 'application/pdf', buffer });
+}
+
 /** Wait until the document is shown, the ink bar is up and the page in view is drawn. */
 export async function ready(v: Frame): Promise<void> {
   await v.waitForFunction(
