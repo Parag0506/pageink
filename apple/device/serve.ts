@@ -123,6 +123,9 @@ interface Rec {
 function evidence(s: StepResult): string {
   const a = s.auto as Record<string, unknown>;
   const out: string[] = [];
+  if (a.penNeedsToggle === true) {
+    out.push(`Pen writes only in Draw mode was on, so the Pencil was checked to wait for Draw (${a.strokesWithDrawOff ?? 0} stroke(s) with Draw off)`);
+  }
   const ink = (s.records as Rec[]).filter((r) => r.pointerType === 'pen' && r.outcome === 'ink');
   if (ink.length) {
     const rates = ink.map((r) => r.rate ?? 0).sort((x, y) => x - y);

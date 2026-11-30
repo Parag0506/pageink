@@ -144,6 +144,21 @@
     selection: [],
     touches: [],
     field: [],
+    /** When two or more touches were on the screen at once. */
+    multi: [],
+    /** The page's zoom, from its own visual viewport. */
+    zoom: [[now(), visualViewport?.scale ?? 1]],
+  };
+  visualViewport?.addEventListener('resize', () => {
+    if (view.zoom.length < 5000) view.zoom.push([now(), visualViewport.scale]);
+  });
+  const zoomAt = (t) => {
+    let last = view.zoom[0];
+    for (const z of view.zoom) {
+      if (z[0] > t) break;
+      last = z;
+    }
+    return last[1];
   };
   addEventListener(
     'scroll',
@@ -162,6 +177,7 @@
       type,
       (e) => {
         if (view.touches.length >= 5000) return;
+        if (e.touches.length >= 2 && view.multi.length < 2000) view.multi.push(now());
         for (const t of e.changedTouches) {
           view.touches.push([now(), type, t.touchType === 'stylus' ? 'stylus' : 'finger', e.defaultPrevented]);
         }
@@ -205,6 +221,13 @@
   }
   const pen = (rs) => rs.filter((r) => r.pointerType === 'pen');
   const inked = (rs) => rs.filter((r) => r.outcome === 'ink');
+  /** Capture's records on this page load from a time on, epoch ms. */
+  const recordsSince = (since) => records().filter((r) => r.at >= since);
+  /** Whether the page scrolled by more than px since a time, performance ms. */
+  const scrolledSince = (t, px = 100) => {
+    const y = scrollAt(t).y;
+    return view.scroll.some((s) => s[0] >= t && Math.abs(s[2] - y) > px);
+  };
   const still = (r) =>
     r.scroll0.x === r.scroll1.x &&
     r.scroll0.y === r.scroll1.y &&
@@ -302,8 +325,37 @@
     return f ? f[0] : '';
   };
 
+  /**
+   * Waits for cond(), and says on the screen what it waits for. A little later a button lets the
+   * person say it did not work, so no step waits in silence. True when cond() came true.
+   */
+  function waitFor(cond, what, { ms = 600_000, label = 'This did not work', after = 15_000 } = {}) {
+    let gave = false;
+    const box = h('p', { class: 'note waiting' }, `Waiting for ${what}.`);
+    const button = h(
+      'button',
+      {
+        class: 'plain',
+        type: 'button',
+        onclick: () => {
+          gave = true;
+          changed();
+        },
+      },
+      label,
+    );
+    root.append(box);
+    const t = setTimeout(() => root.append(button), after);
+    return until(() => gave || cond(), ms).then((ok) => {
+      clearTimeout(t);
+      box.remove();
+      button.remove();
+      return ok && !gave;
+    });
+  }
+
   /** Waits for Pencil ink on this page, then for the hand to rest. Hints when a finger writes. */
-  async function waitForPencil(minInk = 1, quiet = 2500, ms = 120_000) {
+  async function waitForPencil(minInk = 1, quiet = 2500, label = 'I wrote, but nothing showed') {
     stage('write');
     const hint = setInterval(() => {
       const rs = records();
@@ -312,7 +364,9 @@
         setStatus('The Pencil was seen, but it did not write. Try again on the grey box.');
       else setStatus('');
     }, 1000);
-    const ok = await until(() => inked(pen(records())).length >= minInk && quietFor(quiet), ms);
+    const ok = await waitFor(() => inked(pen(records())).length >= minInk && quietFor(quiet), 'your Pencil writing on the grey box', {
+      label,
+    });
     clearInterval(hint);
     setStatus('');
     return ok;
@@ -417,8 +471,16 @@
     if (await until(() => drawOn(), 4000)) return true;
     stage('draw');
     show(h('h1', {}, title), h('p', { class: 'big' }, 'First turn on Draw.'), drawHow(), pad());
-    return until(() => drawOn(), 180_000);
+    return waitFor(() => drawOn(), 'Draw to be on', { label: 'Draw does not turn on' });
   }
+
+  /** Pencil strokes since a time that became ink with Draw on, by the line or by capture's records. */
+  const penInkSince = (since) =>
+    touches(since).filter((g) => byPen(g) && g.ended === 'ink').length + inked(pen(recordsSince(since))).filter((r) => r.draw).length;
+  /** One finger strokes since a time that became ink, by the line or by capture's records. */
+  const fingerInkSince = (since) =>
+    touches(since).filter((g) => oneFinger(g) && g.ended === 'ink').length +
+    inked(recordsSince(since).filter((r) => r.pointerType === 'touch')).length;
 
   /** The step's evidence: the settings now, and the touches since it began, in words. */
   const seen = (since) => ({
@@ -513,19 +575,28 @@
     },
 
     async hello() {
+      // This step is about the Pencil with Draw off. Draw left on at this site comes back by
+      // itself, so ask for it to be off first.
+      ask('line');
+      await until(() => diag.line, 3000);
+      if (drawOn()) {
+        stage('draw off');
+        show(
+          h('h1', {}, 'Write with the Pencil'),
+          h('p', { class: 'big' }, `First turn Draw off: tap Draw on the ${NAME} bar at the bottom of the screen.`),
+          pad(),
+        );
+        if (!(await waitFor(() => state().draw === false, 'Draw to be off', { label: 'Draw does not turn off' })))
+          return finish('fail', 'Draw did not turn off', { state: { ...state() } });
+      }
+      // With Pen writes only in Draw mode on, the Pencil must wait for Draw. That is what to check.
+      if (state().penNeedsToggle === true) return helloWaitsForDraw();
       show(
         h('h1', {}, 'Write with the Pencil'),
         h('p', { class: 'big' }, 'Write the word hello on the grey box with your Pencil.'),
         pad(),
       );
-      const stuck = h(
-        'button',
-        { class: 'plain', type: 'button', onclick: () => helloDone(false) },
-        'I wrote, but nothing showed',
-      );
       let done = false;
-      let wrote = false;
-      setTimeout(() => !wrote && !done && root.append(stuck), 45_000);
       async function helloDone(answer) {
         if (done) return;
         done = true;
@@ -556,11 +627,71 @@
         const why = firstFail(checks) || (answer ? '' : 'You said the writing did not appear as ink');
         finish(why ? 'fail' : 'pass', why, auto, { 'Did your writing appear as ink?': answer }, rs);
       }
-      if (!(await waitForPencil())) return;
-      if (done) return;
-      wrote = true;
-      stuck.remove();
+      if (!(await waitForPencil())) return helloDone(false);
       helloDone(await yesNo('Did your writing appear as ink?'));
+
+      /**
+       * Pen writes only in Draw mode is on: with Draw off the Pencil must not write, and once
+       * Draw is on it must, from the first stroke. One tap on Draw is all this asks for.
+       */
+      async function helloWaitsForDraw() {
+        const t0 = Date.now();
+        stage('write off');
+        show(
+          h('h1', {}, 'Write with the Pencil'),
+          h(
+            'p',
+            { class: 'big' },
+            `${NAME} is set so the Pencil writes only in Draw mode. Write the word hello on the grey box with your Pencil. Nothing should appear yet.`,
+          ),
+          pad(),
+        );
+        const offSeen = await waitFor(() => pen(recordsSince(t0)).length > 0 && quietFor(2000), 'a Pencil stroke on the grey box', {
+          label: 'The Pencil was not seen',
+        });
+        const off = pen(recordsSince(t0));
+        const t1 = Date.now();
+        stage('write on');
+        show(
+          h('h1', {}, 'Write with the Pencil'),
+          h('p', { class: 'big' }, `Now tap Draw on the ${NAME} bar at the bottom of the screen. Then write hello again with your Pencil.`),
+          pad(),
+        );
+        const drew = await waitFor(
+          () => drawOn() && inked(pen(recordsSince(t1))).length > 0 && quietFor(2500),
+          'Draw to be on, then your Pencil writing',
+          { label: 'I wrote, but nothing showed' },
+        );
+        const answer = drew ? await yesNo('Did your writing appear as ink once Draw was on?') : false;
+        const rs = records();
+        // A tap on the bar is not a stroke on the page.
+        const on = pen(recordsSince(t1)).filter((r) => r.draw && r.reason !== 'ui');
+        const ink = inked(on);
+        const first = on[0];
+        const checks = {
+          'The Pencil was not seen with Draw off': offSeen && off.length > 0,
+          'The Pencil wrote with Draw off, though it is set to write only in Draw mode': !inked(off).length,
+          'No Pencil stroke became ink with Draw on': ink.length > 0,
+          'The first stroke after Draw went on did not become ink': !!first && first.outcome === 'ink',
+          'The page scrolled while the Pencil wrote': ink.every(still),
+          'Text got selected while the Pencil wrote': ink.every((r) => !r.view?.selected),
+          'A finger made ink': !inked(rs.filter((r) => r.pointerType === 'touch')).length,
+        };
+        const auto = {
+          checks,
+          penNeedsToggle: true,
+          strokesWithDrawOff: off.length,
+          strokes: ink.length,
+          firstStroke: first
+            ? { outcome: first.outcome, bufferedByStub: first.replayed, stub: first.stub ?? null, firstPaintMs: first.firstPaintMs }
+            : null,
+          pressure: ink.length
+            ? { min: Math.min(...ink.map((r) => r.pressure.min)), max: Math.max(...ink.map((r) => r.pressure.max)) }
+            : null,
+        };
+        const why = firstFail(checks) || (answer ? '' : 'You said the writing did not appear as ink');
+        finish(why ? 'fail' : 'pass', why, auto, { 'Did your writing appear as ink once Draw was on?': answer }, rs);
+      }
     },
 
     async scroll() {
@@ -582,16 +713,7 @@
       const hint = setInterval(() => {
         setStatus(pen(records()).length ? 'Please use one finger for this step, not the Pencil.' : '');
       }, 1000);
-      const stuck = h(
-        'button',
-        { class: 'plain', type: 'button', onclick: () => end(false) },
-        'The page does not move',
-      );
-      setTimeout(() => root.append(stuck), 45_000);
-      let done = false;
       const end = async (moved) => {
-        if (done) return;
-        done = true;
         clearInterval(hint);
         setStatus('');
         const rs = records();
@@ -605,9 +727,9 @@
         await wait(200);
         finish(why ? 'fail' : 'pass', why, auto, {}, rs);
       };
-      await until(() => scrollY - y0 > 300 || done);
-      await wait(800);
-      end(true);
+      const moved = await waitFor(() => scrollY - y0 > 300, 'the page to scroll', { label: 'The page does not move' });
+      if (moved) await wait(800);
+      end(moved);
     },
 
     async drawpen() {
@@ -615,11 +737,15 @@
       if (!(await needDraw('Write with Draw on'))) return finish('fail', 'Draw did not turn on', seen(since));
       stage('write');
       show(h('h1', {}, 'Write with Draw on'), h('p', { class: 'big' }, 'Draw is on. Write a word on the grey box with your Pencil.'), pad());
-      const ok = await until(() => touches(since).some((g) => byPen(g) && g.ended === 'ink') && quietTouches(1500), 120_000);
+      const ok = await waitFor(() => penInkSince(since) > 0 && quietTouches(1500) && quietFor(1500), 'your Pencil writing on the grey box', {
+        label: 'I wrote, but nothing showed',
+      });
       const answer = ok ? await yesNo('Did your writing appear as ink?') : false;
       const checks = {
         'No Pencil stroke became ink with Draw on': ok,
-        'Draw was off when the Pencil wrote': touches(since).filter((g) => byPen(g) && g.ended === 'ink').every((g) => g.draw === true),
+        'Draw was off when the Pencil wrote':
+          touches(since).filter((g) => byPen(g) && g.ended === 'ink').every((g) => g.draw === true) &&
+          inked(pen(recordsSince(since))).every((r) => r.draw),
         'A finger made ink with Draw on': !fingerInk(since),
       };
       const why = firstFail(checks) || (answer ? '' : 'You said the writing did not appear as ink');
@@ -635,18 +761,15 @@
         filler(30, 'Plain text to scroll past with one finger. It must scroll, and leave no ink.'),
       );
       const y0 = scrollY;
-      const stuck = h('button', { class: 'plain', type: 'button', onclick: () => end(false) }, 'The page does not move');
-      setTimeout(() => root.append(stuck), 45_000);
-      let done = false;
+      const p0 = now();
       const end = async (moved) => {
-        if (done) return;
-        done = true;
         await wait(800);
         const one = touches(since).filter(oneFinger);
         const checks = {
           'Draw was not on': drawOn(),
           'The page did not scroll': moved,
-          'No one finger touch was seen': one.length > 0,
+          // The page sees a finger itself too, in case the line did not report it.
+          'No one finger touch was seen': one.length > 0 || view.touches.some((t) => t[0] >= p0 && t[2] === 'finger'),
           'One finger ended as ink, not as a scroll': !one.some((g) => g.ended === 'ink'),
           'Draw was off while the finger scrolled': one.every((g) => g.draw === true),
           'A finger made ink with Draw on': !fingerInk(since),
@@ -657,8 +780,7 @@
         const why = firstFail(checks);
         finish(why ? 'fail' : 'pass', why, auto);
       };
-      await until(() => scrollY - y0 > 300 || done);
-      end(true);
+      end(await waitFor(() => scrollY - y0 > 300, 'the page to scroll', { label: 'The page does not move' }));
     },
 
     async drawzoom() {
@@ -671,13 +793,19 @@
         pad(),
       );
       const zoomed = (g) => byPen(g) && g.ended === 'ink' && g.zoom[0] >= 1.25;
-      const ok = await until(() => touches(since).some(zoomed) && quietTouches(1500), 180_000);
+      // Capture's records, with the zoom the page itself saw when the stroke began.
+      const zoomedRecords = () => inked(pen(recordsSince(since))).filter((r) => r.draw && zoomAt(r.t0) >= 1.25);
+      const ok = await waitFor(
+        () => (touches(since).some(zoomed) || zoomedRecords().length > 0) && quietTouches(1500) && quietFor(1500),
+        'your Pencil writing on the zoomed-in page',
+        { label: 'I wrote, but nothing showed' },
+      );
       const answer = ok ? await yesNo('While you wrote, was the line right under the Pencil tip, not off to one side?') : false;
       const pens = touches(since).filter(zoomed);
       const read = pens.reduce((n, g) => n + (g.tip?.read || 0), 0);
       const under = pens.reduce((n, g) => n + (g.tip?.under || 0), 0);
       const checks = {
-        'No Pencil stroke became ink while the page was zoomed in': pens.length > 0,
+        'No Pencil stroke became ink while the page was zoomed in': pens.length > 0 || zoomedRecords().length > 0,
         'The ink under the tip could not be read': read >= 5,
         'The live ink was not under the tip while writing': read > 0 && under / read >= 0.8,
         'A finger made ink with Draw on': !fingerInk(since),
@@ -704,7 +832,8 @@
       if (!was) {
         stage('setting on');
         show(h('h1', {}, 'Pen writes only in Draw mode'), h('p', { class: 'big' }, 'Turn this setting on for a moment.'), settingsWay('on'));
-        if (!(await until(() => state().penNeedsToggle === true, 300_000))) return finish('fail', 'The setting was not turned on', seen(since));
+        if (!(await waitFor(() => state().penNeedsToggle === true, 'the setting to be on', { label: 'I cannot change it' })))
+          return finish('fail', 'The setting was not turned on', seen(since));
       }
       if (!(await needDraw('Pen writes only in Draw mode'))) return finish('fail', 'Draw did not turn on', seen(since));
       stage('scroll');
@@ -714,22 +843,25 @@
         pad(),
         filler(24, 'Plain text to scroll past with one finger.'),
       );
-      const ok = await until(() => {
-        const t = touches(t1);
-        return t.some((g) => oneFinger(g) && g.ended === 'scroll') && t.some((g) => byPen(g) && g.ended === 'ink') && quietTouches(1500);
-      }, 240_000);
-      const t = touches(t1);
+      const p1 = now();
+      // A finger scroll by the line, or by the page itself: it moved with no stroke of capture's.
+      const fingerScrolled = () => touches(t1).some((g) => oneFinger(g) && g.ended === 'scroll') || scrolledSince(p1);
+      const ok = await waitFor(
+        () => fingerScrolled() && penInkSince(t1) > 0 && quietTouches(1500) && quietFor(1500),
+        'a scroll with one finger and your Pencil writing',
+        { label: 'This did not work' },
+      );
       const checks = {
         'The setting was not on': state().penNeedsToggle === true,
-        'One finger did not scroll': t.some((g) => oneFinger(g) && g.ended === 'scroll'),
+        'One finger did not scroll': fingerScrolled(),
         'A finger made ink': !fingerInk(t1),
-        'The Pencil did not write with Draw on': t.some((g) => byPen(g) && g.ended === 'ink'),
+        'The Pencil did not write with Draw on': penInkSince(t1) > 0,
       };
       const auto = { checks, settingBefore: was, ...seen(since) };
       if (!was) {
         stage('setting off');
         show(h('h1', {}, 'Pen writes only in Draw mode'), h('p', { class: 'big' }, 'Thank you. Now turn the setting off again, the same way.'), settingsWay('off'));
-        await until(() => state().penNeedsToggle === false, 300_000);
+        await waitFor(() => state().penNeedsToggle === false, 'the setting to be off', { label: 'I cannot change it' });
       }
       const why = ok ? firstFail(checks) : firstFail(checks) || 'Not all of it was done';
       finish(why ? 'fail' : 'pass', why, auto);
@@ -745,22 +877,29 @@
         h('p', { class: 'big' }, 'Tap the finger on the bar, a hand with one finger up, after the pen tools. It looks pressed now.'),
         pad(),
       );
-      if (!(await until(() => state().touchDraw === 'finger', 180_000))) return finish('fail', 'One finger writes was not chosen', seen(since));
+      if (!(await waitFor(() => state().touchDraw === 'finger', 'the finger on the bar to be pressed', { label: 'I cannot find it' })))
+        return finish('fail', 'One finger writes was not chosen', seen(since));
       stage('write');
       const t1 = Date.now();
+      const p1 = now();
       show(
         h('div', { class: 'sticky' }, h('h1', {}, 'One finger writes'), h('p', { class: 'big' }, 'Write a word on the grey box with one finger. Then scroll down with two fingers.')),
         pad(),
         filler(24, 'Plain text to scroll past with two fingers.'),
       );
-      await until(() => {
-        const t = touches(t1);
-        return t.some((g) => oneFinger(g) && g.ended === 'ink') && t.some((g) => twoFingers(g) && g.ended !== 'ink') && quietTouches(1500);
-      }, 240_000);
+      // Two fingers by the line, or by the page itself: two touches at once, then a scroll.
+      const twoScrolled = () =>
+        touches(t1).some((g) => twoFingers(g) && (g.ended === 'scroll' || g.ended === 'zoom' || g.ended === 'cancel')) ||
+        (view.multi.some((t) => t >= p1) && scrolledSince(p1));
+      await waitFor(
+        () => fingerInkSince(t1) > 0 && twoScrolled() && quietTouches(1500) && quietFor(1500),
+        'one finger writing, then a scroll with two fingers',
+        { label: 'This did not work' },
+      );
       const t = touches(t1);
       const checks = {
-        'One finger did not write': t.some((g) => oneFinger(g) && g.ended === 'ink'),
-        'Two fingers did not scroll': t.some((g) => twoFingers(g) && (g.ended === 'scroll' || g.ended === 'zoom' || g.ended === 'cancel')),
+        'One finger did not write': fingerInkSince(t1) > 0,
+        'Two fingers did not scroll': twoScrolled(),
         'Two fingers made ink': !t.some((g) => twoFingers(g) && g.ended === 'ink'),
       };
       stage('back');
@@ -769,7 +908,9 @@
         h('h1', {}, 'Put it back'),
         h('p', { class: 'big' }, 'Tap the finger on the bar again, so fingers scroll. Then tap Draw on the bar to turn Draw off.'),
       );
-      const back = await until(() => state().touchDraw !== 'finger' && state().draw === false, 180_000);
+      const back = await waitFor(() => state().touchDraw !== 'finger' && state().draw === false, 'fingers to scroll and Draw to be off', {
+        label: 'I cannot change it',
+      });
       const auto = { checks, putBack: back, ...seen(since) };
       const why = firstFail(checks) || (back ? '' : 'Fingers scroll was not chosen again, or Draw was left on');
       finish(why ? 'fail' : 'pass', why, auto);
@@ -815,7 +956,7 @@
         pad('Write over these words with your Pencil. Typed letters should not appear in the white box.'),
       );
       stage('tap');
-      await until(() => view.field.some((f) => f[1] === 'focus'), 120_000);
+      await waitFor(() => view.field.some((f) => f[1] === 'focus'), 'a tap on the white box', { label: 'The box does not take a tap' });
       if (!(await waitForPencil(1, 3000))) return finish('fail', 'No Pencil stroke came through', {}, {}, records(), { field: view.field });
       const typed = field.value;
       field.blur();
@@ -857,7 +998,7 @@
         return finish(why ? 'fail' : 'pass', why, { checks, layer }, { 'Is your line still there?': answer }, before);
       }
       show(h('h1', {}, 'Reload the page'), h('p', { class: 'big' }, 'Write a short line on the grey box with your Pencil.'), pad());
-      if (!(await waitForPencil(1, 1500))) return;
+      if (!(await waitForPencil(1, 1500))) return finish('fail', 'No Pencil stroke came through', {}, {}, records());
       try {
         sessionStorage.setItem('reload-phase', 'wrote');
         sessionStorage.setItem('reload-records', JSON.stringify(records()));
@@ -875,7 +1016,7 @@
     async rotate() {
       const wide = () => innerWidth > innerHeight;
       show(h('h1', {}, 'Turn the iPad'), h('p', { class: 'big' }, 'Write a short line on the grey box with your Pencil.'), pad());
-      if (!(await waitForPencil(1, 1500))) return;
+      if (!(await waitForPencil(1, 1500))) return finish('fail', 'No Pencil stroke came through', {}, {}, records());
       const was = wide();
       stage('turn');
       show(
@@ -883,26 +1024,12 @@
         h('p', { class: 'big' }, was ? 'Now turn the iPad upright.' : 'Now turn the iPad sideways.'),
         pad(),
       );
-      let locked = false;
-      const lockButton = h(
-        'button',
-        {
-          class: 'plain',
-          type: 'button',
-          onclick: () => {
-            locked = true;
-          },
-        },
-        'The screen does not turn',
-      );
-      setTimeout(() => root.append(lockButton), 30_000);
-      await until(() => wide() !== was || locked);
-      if (locked) {
+      const turned = await waitFor(() => wide() !== was, 'the screen to turn', { label: 'The screen does not turn' });
+      if (!turned) {
         return finish('skip', 'The screen did not turn. Rotation lock may be on', { turned: false }, {}, records());
       }
       await wait(1500);
       const layer = !!document.querySelector('ink-layer');
-      lockButton.remove();
       const answer = await yesNo('Is your line still on the same words?');
       const checks = { 'The ink layer was gone after turning': layer };
       const why = firstFail(checks) || (answer ? '' : 'You saw the line move away from its words');
