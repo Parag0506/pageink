@@ -11,7 +11,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
-import { type Browser, type BrowserContext, chromium, type Page } from 'playwright';
+import { type Browser, type BrowserContext, chromium, firefox, type Page, webkit } from 'playwright';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
 const repo = resolve(import.meta.dirname, '../../..');
@@ -311,6 +311,64 @@ describe('a visit from an ad in a European time zone', () => {
       }
     },
   );
+});
+
+describe.each([
+  ['chromium', chromium],
+  ['webkit', webkit],
+  ['firefox', firefox],
+])('the bar in %s', (_name, engine) => {
+  test('raises no policy error or console error, from the first look to either answer', async () => {
+    const b = await engine.launch();
+    try {
+      for (const answer of ['Allow', 'No thanks']) {
+        const context = await b.newContext({ timezoneId: 'Europe/Berlin' });
+        const problems: string[] = [];
+        await context.route('**/*', (route) => {
+          const url = route.request().url();
+          if (url.startsWith(origin)) return route.continue();
+          if (url.startsWith('https://www.googletagmanager.com/gtag/js'))
+            return route.fulfill({ body: FAKE_TAG, contentType: 'text/javascript' });
+          return route.fulfill({ status: 204, body: '' });
+        });
+        const page = await context.newPage();
+        page.on('console', (m) => {
+          // WebKit's own video controls log this when requests go through a test route.
+          if (m.text().startsWith('Button failed to load, iconName')) return;
+          if (m.type() === 'error' || /Content-Security-Policy|Refused to/i.test(m.text()))
+            problems.push(`${m.type()}: ${m.text()}`);
+        });
+        page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+        await page.addInitScript(() => {
+          document.addEventListener('securitypolicyviolation', (e) =>
+            console.error(`Content-Security-Policy: ${e.violatedDirective} ${e.blockedURI}`),
+          );
+        });
+        await page.goto(`${origin}/pageink/?gclid=test`);
+        const bar = page.locator('.ad-ask');
+        await expect.poll(() => bar.isVisible()).toBe(true);
+        // Real buttons that the keyboard can reach: no negative tabindex. (Safari skips buttons
+        // on Tab unless its own preference is on.)
+        const buttons = await bar
+          .locator('button')
+          .evaluateAll((all) =>
+            all.map((el) => [el.tagName, (el as HTMLElement).tabIndex, el.getAttribute('tabindex')]),
+          );
+        expect(buttons).toEqual([
+          ['BUTTON', 0, null],
+          ['BUTTON', 0, null],
+        ]);
+        await page.setViewportSize({ width: 600, height: 700 });
+        await page.getByRole('button', { name: answer }).click();
+        await expect.poll(() => bar.count()).toBe(0);
+        await page.waitForTimeout(300);
+        expect(problems).toEqual([]);
+        await context.close();
+      }
+    } finally {
+      await b.close();
+    }
+  });
 });
 
 test('the page lets scripts come only from the site and the Google tag', () => {
