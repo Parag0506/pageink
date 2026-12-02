@@ -3,7 +3,7 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
-## Unreleased
+## 0.2.2 (2026-12-02)
 
 - On a page that never stops changing, such as one with a clock, a ticker or a live feed, notes
   whose words are gone now show their markers on the page edge and their count in the corner
