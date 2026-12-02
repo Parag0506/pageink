@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 26 November 2026.
+Last updated: 1 December 2026.
 
 **The extension talks to nobody unless you connect a cloud. Then it talks only to that provider,
 and only to its sign-in and file addresses.** The one exception is a PDF you open: the extension
@@ -18,6 +18,9 @@ choose. For a cloud, the app does the sign-in and the file work itself, because 
 open a sign-in window for an extension (`packages/extension/NATIVE_PROTOCOL.md`). If your folder
 is synced by a service such as iCloud Drive or Dropbox, that service copies the files under its
 own terms; PageInk does not contact it.
+
+This website is apart from all that. For a visitor who comes from one of our Google ads, it loads
+a Google Ads tag ("This website and our ads", below).
 
 The facts below can each be checked in the source.
 
@@ -46,6 +49,7 @@ The facts below can each be checked in the source.
 | A test scans the app's Swift sources and fails on any other network call                                                                                  | `testNoOtherNetworkCodeInTheSources` in `apple/Tests/NetworkRuleTests.swift`                                                    |
 | The app leaves App Transport Security strict: https only                                                                                                  | `apple/Config/*.plist`; `testTransportSecurityIsLeftStrict`                                                                     |
 | No store build has the agent link or ever shows its chip; the agent build has the store build's permissions and the same no-network test                  | `packages/extension/test/agent-absent.test.ts`; `test/no-network.test.ts`                                                       |
+| The website loads the Google Ads tag only for a visitor from one of our ads; with a European time zone, only after Allow                                  | `site/ads.js`; `packages/embed/src/site-ads.test.ts`, `site-ads.browser.test.ts`                                                |
 
 ## When you connect a cloud
 
@@ -222,6 +226,32 @@ PageInk's use of information received from Google APIs follows the
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including its Limited Use requirements. From Google it receives only the files it made in your Drive
 and your account's email address, and it uses them only as said under "When you connect a cloud".
+
+## This website and our ads
+
+For an ordinary visitor, this website loads nothing from Google or from any other server, and sets
+no cookie. Its one script comes from the site itself.
+
+If you come here from one of our Google ads, the address of the page says so. Then the website
+loads the Google Ads tag, so that a click on a store button can be counted for that ad. The
+website remembers that you came from an ad until you close the tab, in the browser's session
+storage, so a store button on another page counts too. The tag can set a Google cookie.
+
+- If your device is set to a European time zone, a bar at the bottom of the page asks first.
+  Nothing is loaded from Google unless you click **Allow**. If you click **No thanks**, or go on
+  to another page without an answer, nothing is loaded for the rest of the visit, and the bar does
+  not come back.
+- In the European Economic Area, the United Kingdom and Switzerland, the tag is told not to use
+  the ad cookie, unless you clicked **Allow**.
+- Everywhere, the tag is told that the visit may not be used for personalised ads, and that it
+  may not keep analytics.
+
+Google receives the page address and title, the ad click code from the address, and that you
+clicked a store button, if you do. Like any server, it also sees your network address and your
+browser. Google handles this under its own policy, https://policies.google.com/privacy.
+
+Your notes, the extension and the apps are not involved. The tag is only on this website, and
+nothing changes in the extension or the apps.
 
 ## Contact
 

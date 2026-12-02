@@ -295,8 +295,10 @@ architecture and module contract.
 `site/` is the project's web site: a start page, short guides written in `site/pages/`, the privacy
 policy and a page for addresses that do not exist. Each page is one entry in the `PAGES` list in
 `site/build.mjs`, and the nav, `sitemap.xml` and the canonical and share tags follow from that list.
-The privacy page is made from `PRIVACY.md` at build time, so the two cannot differ. Build it with
-`node site/build.mjs` and open
+The privacy page is made from `PRIVACY.md` at build time, so the two cannot differ. The pages have
+one script, `site/ads.js`. It does nothing for an ordinary visitor, and loads the Google Ads tag
+only for a visitor from one of our ads (the privacy policy, "This website and our ads").
+Build it with `node site/build.mjs` and open
 `site/dist/index.html`. It needs no install. `.github/workflows/pages.yml` publishes it with GitHub Pages.
 
 ## Development

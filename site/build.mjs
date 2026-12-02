@@ -1,5 +1,7 @@
-// Builds the project's web site as plain files. It uses no packages and the pages load nothing
-// from another server. They have no JavaScript and no web fonts.
+// Builds the project's web site as plain files. It uses no packages and has no web fonts. The
+// pages load nothing from another server for an ordinary visitor. Their one script, ads.js, loads
+// the Google Ads tag only for a visitor who came from one of our ads (see the policy, "This
+// website and our ads").
 //
 // Usage: node site/build.mjs [out folder] [--privacy <file>] [--verification <file>] [--bing <file>]
 //
@@ -92,6 +94,22 @@ const SHARE = {
   height: 630,
   alt: 'The logo, and handwriting on a web page article',
 };
+
+/**
+ * What the Google Ads tag may reach, and nothing more. The policy lets the page run its own
+ * script and the tag, and lets the tag send the store button click. An ordinary visitor's page
+ * loads none of it, because ads.js loads the tag only for a visitor from an ad.
+ */
+const CSP = [
+  "default-src 'none'",
+  "script-src 'self' https://www.googletagmanager.com",
+  'connect-src https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com https://ad.doubleclick.net https://pagead2.googlesyndication.com',
+  "img-src 'self' https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com https://ad.doubleclick.net https://pagead2.googlesyndication.com",
+  "media-src 'self'",
+  "style-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
 
 const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -819,13 +837,14 @@ function render(f, p, all, meta) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="${CSP}">
 <title>${title}</title>
 <meta name="description" content="${description}">
 ${head.filter(Boolean).join('\n')}
 <link rel="icon" type="image/png" sizes="32x32" href="${p.root}assets/pageink-mark-32-transparent.png">
 <link rel="icon" type="image/svg+xml" href="${p.root}assets/pageink-mark-small.svg">
 <link rel="stylesheet" href="${p.root}site.css">
+<script type="module" src="${p.root}ads.js"></script>
 </head>
 <body>
 <header class="top">
@@ -1082,6 +1101,7 @@ try {
     ...Object.fromEntries(pages.map((p) => [p.file, render(f, p, pages, meta)])),
     'sitemap.xml': sitemap(pages),
     'site.css': readFileSync(join(here, 'site.css'), 'utf8'),
+    'ads.js': readFileSync(join(here, 'ads.js'), 'utf8'),
   };
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(o.out, name)), { recursive: true });

@@ -1,8 +1,9 @@
 /**
  * The pages that site/build.mjs makes, among them the home page and the privacy page. Google reads both before it lets
- * the sign-in leave testing, so the privacy page must say all that PRIVACY.md says, and neither
- * page may load anything from another server. The site has no package of its own. The test sits
- * here so it runs with this package's tests, in `corepack pnpm test` and on CI.
+ * the sign-in leave testing, so the privacy page must say all that PRIVACY.md says, and no page
+ * may load anything from another server for an ordinary visitor. Its one script, site/ads.js, is
+ * tested in site-ads.test.ts and site-ads.browser.test.ts. The site has no package of its own.
+ * The test sits here so it runs with this package's tests, in `corepack pnpm test` and on CI.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -84,13 +85,14 @@ beforeAll(() => {
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-test('the build writes the pages, the sitemap, the stylesheet and the pictures', () => {
+test('the build writes the pages, the sitemap, the stylesheet, the script and the pictures', () => {
   for (const f of [
     'index.html',
     'privacy/index.html',
     '404.html',
     'sitemap.xml',
     'site.css',
+    'ads.js',
     'assets/og.png',
   ])
     expect(existsSync(join(out, f)), f).toBe(true);
@@ -103,7 +105,11 @@ test.each([...indexed, '404.html'])('%s is a whole page with one h1', (f) => {
   expect(html).toMatch(/<meta name="viewport"/);
   expect(html).toMatch(/<title>[^<]+<\/title>/);
   expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
-  expect(html).not.toMatch(/<script/i);
+  // The one script is the site's own ads.js, as a module. It may not run inline code.
+  const scripts = html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) ?? [];
+  expect(scripts).toEqual([
+    expect.stringMatching(/^<script type="module" src="[./a-z]*ads\.js"><\/script>$/),
+  ]);
   for (const img of html.match(/<img [^>]*>/g) ?? []) expect(img).toMatch(/ alt="[^"]+"/);
   expect(html).not.toMatch(/<ul[^>]*>\s*<\/ul>/);
   // No em dashes in anything a reader sees.
@@ -229,7 +235,8 @@ test('no page, stylesheet or picture loads anything from another server', () => 
     /<link\b[^>]*\bhref\s*=\s*["']?\s*(https?:)?\/\//i,
     /@import/i,
     /url\(\s*["']?\s*(https?:)?\/\//i,
-    /<(script|iframe|object|embed|form)\b/i,
+    /<(iframe|object|embed|form)\b/i,
+    /<script\b(?![^>]*\bsrc="[./a-z]*ads\.js")/i,
   ];
   const all = files(out);
   expect(all.length).toBeGreaterThan(5);
@@ -446,7 +453,7 @@ describe('the Search Console value', () => {
 
 test('the product name is not written by hand in the site sources', () => {
   // The same rule as packages/extension/test/brand.test.ts: the name comes from the brand file.
-  for (const f of ['site/build.mjs', 'site/site.css']) {
+  for (const f of ['site/build.mjs', 'site/site.css', 'site/ads.js']) {
     const code = read(repo, f)
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/(^|[^:\\'"`])\/\/.*$/gm, '$1');
