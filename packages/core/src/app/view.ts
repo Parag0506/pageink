@@ -112,6 +112,12 @@ export const isQuotaError = (err: unknown): boolean => {
 };
 /** The page counts as settled after its load event and this long without DOM changes. */
 export const QUIET_MS = 1000;
+/**
+ * A page that never goes quiet, with a clock, a ticker or a live feed, or never fires its load
+ * event, counts as settled this long after notes went missing. Otherwise its moved notes would
+ * show no badge and no marker at all.
+ */
+export const SETTLE_MAX_MS = 4000;
 
 type Tools = ReturnType<AttachTools>;
 
@@ -249,6 +255,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   let settled = false;
   let settleMo: MutationObserver | null = null;
   let quietTimer = 0;
+  let capTimer = 0;
   let onLoadEv: (() => void) | null = null;
   let unplaced: Note[] = [];
 
@@ -288,24 +295,31 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   const stopSettle = (): void => {
     settleMo?.disconnect();
     settleMo = null;
-    if (quietTimer) win.clearTimeout(quietTimer);
-    quietTimer = 0;
+    win.clearTimeout(quietTimer);
+    win.clearTimeout(capTimer);
+    quietTimer = capTimer = 0;
     if (onLoadEv) win.removeEventListener('load', onLoadEv);
     onLoadEv = null;
   };
 
-  const quiet = (): void => {
-    if (quietTimer) win.clearTimeout(quietTimer);
-    quietTimer = win.setTimeout(() => {
-      stopSettle();
-      settled = true;
-      updateTray();
-    }, QUIET_MS);
+  const settle = (): void => {
+    stopSettle();
+    settled = true;
+    updateTray();
   };
 
-  /** Waits for the load event, then for a quiet spell. Runs only while notes are missing. */
+  const quiet = (): void => {
+    win.clearTimeout(quietTimer);
+    quietTimer = win.setTimeout(settle, QUIET_MS);
+  };
+
+  /**
+   * Waits for the load event, then for a quiet spell, and no longer than SETTLE_MAX_MS in all.
+   * Runs only while notes are missing.
+   */
   const watchSettle = (): void => {
     if (settled || settleMo || onLoadEv || destroyed) return;
+    capTimer = win.setTimeout(settle, SETTLE_MAX_MS);
     const begin = (): void => {
       onLoadEv = null;
       if (settled || destroyed) return;

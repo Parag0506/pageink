@@ -58,7 +58,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * kept about a pen but a stylus touch: view 113,479 B, split view 118,264 B. The limits did not
  * change. The tip that says fingers scroll naming the bar's Finger button: view 113,492 B, split
  * view 118,277 B. The limits did not change. The tip pointing at the finger icon on the bar: view
- * 113,507 B, split view 118,292 B. The limits did not change.
+ * 113,507 B, split view 118,292 B. The limits did not change. Moved notes that get their badge and
+ * markers on a page that never goes quiet: view 113,575 B, split view 118,357 B. The limits did not
+ * change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */

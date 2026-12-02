@@ -3,6 +3,12 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
+## Unreleased
+
+- On a page that never stops changing, such as one with a clock, a ticker or a live feed, notes
+  whose words are gone now show their markers on the page edge and their count in the corner
+  within a few seconds. Before, the toolbar button counted them but the page showed nothing.
+
 ## 0.2.1 (2026-11-29)
 
 - On an iPad or another touch screen, a finger scrolls and zooms with Draw on, whatever else is

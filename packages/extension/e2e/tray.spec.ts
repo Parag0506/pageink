@@ -3,7 +3,7 @@
  * height of the page, with its saved words, and opens the tray on itself.
  */
 import { note, record, seed } from '../src/testing/records';
-import { expect, inLayer, layerInfo, layerPoint, seedStorage, test } from './fixtures';
+import { expect, inLayer, layerInfo, layerPoint, seedStorage, tabId, test } from './fixtures';
 
 test('a moved note shows a marker at its height on the page edge that opens the tray on it', async ({
   context,
@@ -55,4 +55,25 @@ test('a moved note shows a marker at its height on the page edge that opens the 
       })),
     )
     .toEqual({ open: true, on: expect.stringContaining('a passage that left the page') });
+});
+
+test('on a page that never goes quiet, 150 moved notes still get their markers and the badge', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  // The clock on this page changes five times a second, faster than the quiet spell the badge waits for.
+  const url = `${origin.a}/long.html?tick=1`;
+  const notes = Array.from({ length: 150 }, (_, i) => {
+    const n = note(`gone${i}`, `passage ${i} that left the page`);
+    n.anchor.frac = { x: 0.5, y: i / 150 };
+    return n;
+  });
+  await seedStorage(ext, seed(record(url, notes)));
+  const page = await context.newPage();
+  await page.goto(url);
+  await expect.poll(() => inLayer(page, (root) => root.querySelectorAll('.mks .mk').length)).toBe(150);
+  await expect.poll(async () => (await layerInfo(page))?.badge).toEqual({ hidden: false, text: '150' });
+  const tab = await tabId(ext, `${origin.a}/*`);
+  expect(await ext.evaluate((t) => chrome.action.getBadgeText({ tabId: t }), tab)).toBe('99+');
 });

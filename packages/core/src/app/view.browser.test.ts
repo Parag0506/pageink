@@ -523,6 +523,37 @@ describe('page edge markers for moved notes', () => {
     expect(marks.hidden).toBe(true);
     expect(marks.children.length).toBe(0);
   });
+
+  test('on a page that never goes quiet, moved notes still get their markers and the badge', async () => {
+    setPage(articleHtml());
+    const notes = [noteAt(toDocRect(el('w-target').getBoundingClientRect()))];
+    for (let i = 0; i < 120; i++) notes.push({ ...notes[0]!, id: newId() });
+    const kv = await seed(notes);
+    el('p2').remove();
+    // A clock that ticks faster than the quiet spell, as on live pages.
+    const clock = document.body.appendChild(document.createElement('p'));
+    let n = 0;
+    const tick = setInterval(() => {
+      clock.textContent = String(n++);
+    }, QUIET_MS / 4);
+    try {
+      const rig = await openViewer(kv);
+      await rig.viewer.ready;
+      await until(() => rig.viewer.state().tray === 121, 'tray');
+      // The page changes all the time, so the badge comes after the longest wait, not after a quiet spell.
+      await tapUntil(
+        () => [innerWidth - 16 - 14, innerHeight - 16 - 14],
+        () => rig.v !== null,
+        'the badge',
+      );
+      const marks = rig.v!.layer.root.querySelector<HTMLElement>('.mks')!;
+      expect(marks.hidden).toBe(false);
+      expect(marks.children.length).toBe(121);
+      expect(rig.v!.tray().every((t) => t.state === 'missing')).toBe(true);
+    } finally {
+      clearInterval(tick);
+    }
+  });
 });
 
 describe('saving', () => {
