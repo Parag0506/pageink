@@ -909,6 +909,12 @@ export interface ViewerOptions {
   identity?: PageIdentity;
   /** Set when running inside a subframe. Notes are filtered and written with this frame. */
   frame?: { url: string; path: ElementPath };
+  /**
+   * In a subframe: the ids of the frame notes the top page gave this frame (pickFrames in
+   * pageink-core/anchor). The frame shows them, and the notes written at its own address and
+   * place. Without it, every note written at its address. In the top document: unused.
+   */
+  claims?: string[];
   shadowRootOf?(el: Element): ShadowRoot | null;
   hooks?: HostHooks;
   /** Loads the tools chunk. Default: import('./tools'). */
@@ -1000,6 +1006,11 @@ export interface ViewerInternals {
   touchFirst: boolean;
   identity(): PageIdentity;
   record(): PageRecord;
+  /**
+   * True for a note of this viewer's frame (ViewerOptions.frame and claims), or of the top
+   * document when there is no frame. Placed or not, with ink or not.
+   */
+  mine(n: Note): boolean;
   /** Apply a change, persist it, update placement. */
   commit(patch: Patch, known?: Record<string, { origin: Point; scale: number }>): void;
   setState(patch: Partial<InkState>): void;

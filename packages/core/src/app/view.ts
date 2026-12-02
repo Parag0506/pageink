@@ -154,6 +154,13 @@ const isOff = (cfg: InkConfig, id: PageIdentity): boolean => cfg.off.includes(id
 export interface InkViewer extends Viewer {
   /** The page record as shown now. Null while ink is off for the site. */
   record(): PageRecord | null;
+  /**
+   * The frame notes that frames show, as the top page gave them out (pickFrames in
+   * pageink-core/anchor). In a subframe: the ones this frame shows, as ViewerOptions.claims. In the
+   * top document: every one some frame shows. The others wait in its tray, so a note no frame
+   * can show is still seen and can be deleted or placed on the page.
+   */
+  claim?(ids: string[]): void;
 }
 
 export const createViewer: CreateViewer = (opts) => createInkViewer(opts);
@@ -221,10 +228,22 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   if (opts.now) ctx.now = now;
   const resolver = createResolver(ctx);
 
-  // A subframe shows only its own notes. The top document shows notes with no frame.
-  // An ink note the merge left with no strokes shows nothing and is not counted.
-  const visible = (n: Note): boolean =>
-    showsInk(n) && (opts.frame ? n.anchor.frame?.url === opts.frame.url : !n.anchor.frame);
+  // A subframe shows the notes the top page gave it and those written at its own address and
+  // place; before the top page answers, every note written at its address. The top document
+  // places notes with no frame. An ink note the merge left with no strokes shows nothing and is
+  // not counted.
+  const f = opts.frame;
+  let claims = opts.claims && new Set(opts.claims);
+  const mine = (n: Note): boolean => {
+    const a = n.anchor.frame;
+    return f
+      ? !!a && (!!claims?.has(n.id) || (a.url === f.url && (!claims || a.path?.xpath === f.path.xpath)))
+      : !a;
+  };
+  const visible = (n: Note): boolean => showsInk(n) && mine(n);
+  /** In the top document: the frame notes no frame shows. They wait in the tray, never placed here. */
+  const strays = (): Note[] =>
+    f ? [] : rec.notes.filter((n) => n.anchor.frame && showsInk(n) && !claims?.has(n.id));
 
   let rec: PageRecord = loaded ?? emptyRecord(id, doc.title);
   let destroyed = false;
@@ -248,7 +267,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     st = { ...st, ...p };
     emit();
   };
-  const countNotes = (): number => rec.notes.reduce((k, n) => k + (visible(n) ? 1 : 0), 0);
+  const countNotes = (): number => rec.notes.filter(visible).length;
 
   // ---- tray ------------------------------------------------------------------
 
@@ -257,6 +276,8 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   let quietTimer = 0;
   let capTimer = 0;
   let onLoadEv: (() => void) | null = null;
+  /** Notes the placer could not place. With the strays they make up the tray. */
+  let lost: Note[] = [];
   let unplaced: Note[] = [];
 
   // ---- translated pages ------------------------------------------------------
@@ -362,8 +383,11 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   };
 
   function updateTray(): void {
-    if (unplaced.length && !settled) watchSettle();
-    if (!unplaced.length) stopSettle();
+    if (unplaced.length) {
+      // Strays need the layer for their badge and markers, also where the top page has no ink.
+      ensure();
+      if (!settled) watchSettle();
+    } else stopSettle();
     // Edge marks text, not <html>, so a page with notes out of place is checked again here.
     if (!translated && unplaced.length && isTranslated(doc, lang0)) translated = true;
     const n = missing().length;
@@ -389,13 +413,19 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   let passWaiters: (() => void)[] = [];
   let firstInk = false;
 
+  /** Lists the tray again from the placer's notes and the strays. True when it changed or was forced. */
+  const relist = (force?: boolean): boolean => {
+    const u = lost.concat(strays());
+    if (!force && u.length === unplaced.length && u.every((n, i) => n === unplaced[i])) return false;
+    unplaced = u;
+    updateTray();
+    return true;
+  };
+
   const onChange = (_placed: unknown, un: Note[]): void => {
-    const was = unplaced;
-    unplaced = un;
-    if (was.length !== un.length || was.some((n, i) => n !== un[i]) || layer?.theme() !== st.theme)
-      updateTray();
+    lost = un;
     // The page may have grown or shrunk, so the markers follow its new height.
-    else if (un.length && settled) updateMarkers();
+    if (!relist(layer?.theme() !== st.theme) && unplaced.length && settled) updateMarkers();
     // A pass is complete for its waiters once every note is decided.
     if (placer?.waiting?.()) return;
     firstPass?.();
@@ -444,11 +474,8 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     }
     for (const oid of old.keys()) if (!keep.has(oid)) placer?.remove(oid);
     // A removed note leaves no pass behind it, so the tray drops a note that was waiting there now.
-    const left = unplaced.filter((n) => keep.has(n.id));
-    if (left.length !== unplaced.length) {
-      unplaced = left;
-      updateTray();
-    }
+    lost = lost.filter((n) => keep.has(n.id));
+    relist();
     const notes = countNotes();
     if (notes !== st.notes) setState({ notes });
   };
@@ -567,6 +594,12 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     },
     reload,
     destroy,
+    claim(ids) {
+      claims = new Set(ids);
+      if (destroyed) return;
+      if (f) void show();
+      else relist();
+    },
   };
 
   function internals(): ViewerInternals {
@@ -584,6 +617,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
       touchFirst: fingerFirst,
       identity: () => id,
       record: () => rec,
+      mine,
       commit,
       setState,
       state: () => st,
@@ -655,7 +689,6 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     const next = identityNow();
     const loaded = await store.load(next);
     if (destroyed) return;
-    const prev = rec;
     id = next;
     if (loaded && loaded.key === rec.key) {
       absorb(loaded);
@@ -668,13 +701,21 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     settled = false;
     resolver.invalidate();
     for (const cb of [...swapSubs]) cb();
+    lost = [];
+    relist();
+    await show();
+  }
+
+  /** Hands the placer the notes to show now, and waits for its pass when it has any. */
+  async function show(): Promise<void> {
     const notes = rec.notes.filter(visible);
+    let pass: Promise<void> | undefined;
     if (placer || notes.length) {
-      const pass = nextPass();
+      pass = nextPass();
       ensure().placer.setNotes(notes);
-      setState({ notes: notes.length });
-      await pass;
-    } else if (prev.notes.length) setState({ notes: 0 });
+    }
+    setState({ notes: notes.length });
+    await pass;
   }
 
   function destroy(): void {
@@ -712,6 +753,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     firstPass?.();
     firstPass = null;
   }
+  relist();
   showHandleSoon();
   // Draw mode left on at this site comes back on, with the bar up and saying so. A finger writes
   // with Draw on only where the reader chose "One finger writes". On a phone or a tablet

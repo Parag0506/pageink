@@ -252,7 +252,7 @@ for (const f of ['LICENSE', 'NOTICE', 'pdf.html', 'pdf/worker.js', 'pdf/LICENSE-
 }
 // The page scripts: a small stub on every page, and the viewer, the tools and the ink brief that
 // the background registers or injects. A stub with the viewer inside is an old build.
-const PAGE_SCRIPTS = ['content/loader.js', 'content/tools.js', 'content/brief.js', 'content/boot.js'];
+const PAGE_SCRIPTS = ['content/loader.js', 'content/tools.js', 'content/brief.js', 'content/frames.js', 'content/boot.js'];
 for (const f of ['stub.js', ...PAGE_SCRIPTS]) {
   if (!has(f)) fail(`${f} is missing`);
 }

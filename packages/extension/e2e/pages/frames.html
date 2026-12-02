@@ -7,8 +7,11 @@
 <h1>Top page</h1>
 <p>The frames below come from this origin and from another one.</p>
 <script>
+  // The page's own storage can name other frames, as [id, address] pairs, so a test can change
+  // the frames of the same top page between loads.
   const q = new URLSearchParams(location.search);
-  for (const [id, src] of [['same', '/child.html'], ['cross', q.get('cross')]]) {
+  const plan = JSON.parse(localStorage.getItem('frames') || 'null') ?? [['same', '/child.html'], ['cross', q.get('cross')]];
+  for (const [id, src] of plan) {
     if (!src) continue;
     const f = document.createElement('iframe');
     f.id = id;

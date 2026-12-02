@@ -29,7 +29,7 @@ import {
   until,
   wait,
 } from './testkit';
-import { QUIET_MS } from './view';
+import { type InkViewer, QUIET_MS } from './view';
 
 beforeAll(async () => {
   await page.viewport(900, 800);
@@ -307,6 +307,115 @@ describe('navigation and frames', () => {
     const topView = await openViewer(kv);
     await topView.viewer.ready;
     expect(topView.viewer.state().notes).toBe(1);
+  });
+  test('a frame note no frame shows waits in the top page tray with its marker, and can be deleted or placed', async () => {
+    setPage(articleHtml());
+    const f = {
+      url: 'https://frame.example/doc?session=old',
+      path: { css: 'iframe', xpath: '/html/body/iframe' },
+    };
+    const top = noteAt(toDocRect(el('w-target').getBoundingClientRect()));
+    const gone = noteAt(toDocRect(textRect(el('p1'), 'Paragraph 1')), f);
+    const away = noteAt(toDocRect(textRect(el('p3'), 'Paragraph 3')), f);
+    away.anchor = { ...away.anchor, frac: { x: 0.5, y: 0.7 } };
+    const kv = await seed([top, gone, away]);
+    const rig = await openViewer(kv);
+    await rig.viewer.ready;
+    // Counted apart from the notes of the top page, and never placed in it.
+    await until(() => rig.viewer.state().tray === 2, 'tray');
+    expect(rig.viewer.state().notes).toBe(1);
+    const cmd = await rig.cmd();
+    expect(rig.placed(gone.id)).toBeUndefined();
+    const root = rig.v!.layer.root;
+    // Once the page settles: missing, with a marker each, as any moved note.
+    await until(() => rig.v!.tray().every((t) => t.state === 'missing'), 'missing');
+    await until(() => root.querySelectorAll('.mks .mk').length === 2, 'markers');
+    expect(rig.v!.tray().map((t) => t.note.id)).toEqual([gone.id, away.id]);
+    expect(rig.v!.tray()[1]!.relY).toBe(0.7);
+
+    cmd.deleteNotes([gone.id]);
+    await until(() => rig.viewer.state().tray === 1, 'deleted');
+    expect(rig.notes().some((n) => n.id === gone.id)).toBe(false);
+    expect(root.querySelectorAll('.mks .mk').length).toBe(1);
+
+    // Placed again by a tap, it becomes a note of the top page.
+    cmd.place(away.id);
+    const p5 = el('p5').getBoundingClientRect();
+    await tap(p5.left + 100, p5.top + 10);
+    await until(() => rig.viewer.state().tray === 0, 'placed');
+    const moved = rig.notes().find((n) => ![top.id, away.id].includes(n.id))!;
+    expect(moved.anchor.frame).toBeUndefined();
+    await until(() => !!rig.placed(moved.id), 'drawn');
+    expect(rig.viewer.state().notes).toBe(2);
+    expect(root.querySelectorAll('.mks .mk').length).toBe(0);
+  });
+
+  test('a top page with only frame notes shows the badge for the ones no frame shows, and claim takes them out', async () => {
+    setPage(articleHtml());
+    const f = { url: 'https://frame.example/doc', path: { css: 'iframe', xpath: '/html/body/iframe' } };
+    const a = noteAt(toDocRect(textRect(el('p1'), 'Paragraph 1')), f);
+    const b = noteAt(toDocRect(textRect(el('p3'), 'Paragraph 3')), f);
+    const kv = await seed([a, b]);
+    const rig = await openViewer(kv);
+    await rig.viewer.ready;
+    const viewer = rig.viewer as InkViewer;
+    await until(() => viewer.state().tray === 2, 'tray');
+    expect(viewer.state().notes).toBe(0);
+    // The layer is there for the badge, though the top page has no ink of its own.
+    const layer = document.querySelector('ink-layer');
+    expect(layer).not.toBeNull();
+    viewer.claim!([a.id]);
+    expect(viewer.state().tray).toBe(1);
+    viewer.claim!([a.id, b.id]);
+    expect(viewer.state().tray).toBe(0);
+    viewer.claim!([]);
+    expect(viewer.state().tray).toBe(2);
+    // The badge comes once the page settles, and a tap on it opens the tray.
+    await tapUntil(
+      () => [innerWidth - 16 - 14, innerHeight - 16 - 14],
+      () => rig.v !== null,
+      'the badge',
+    );
+    const root = rig.v!.layer.root;
+    await until(() => root.querySelector<HTMLElement>('.iu .tray')?.hidden === false, 'tray open');
+    expect(root.querySelectorAll('.iu .tray li').length).toBe(2);
+  });
+
+  test('a frame shows the notes the top page gives it and those of its own address and place', async () => {
+    setPage(articleHtml());
+    const f = { url: 'https://frame.example/doc', path: { css: '', xpath: '(//iframe|//frame)[1]' } };
+    const twin = { ...f, path: { css: '', xpath: '(//iframe|//frame)[2]' } };
+    const old = noteAt(toDocRect(textRect(el('p1'), 'Paragraph 1')), { ...f, url: `${f.url}?session=old` });
+    const other = noteAt(toDocRect(textRect(el('p3'), 'Paragraph 3')), twin);
+    const own = noteAt(toDocRect(textRect(el('p5'), 'Paragraph 5')), f);
+    const kv = await seed([old, other, own]);
+
+    // Before the top page answers: every note of its address, as before.
+    const alone = await openViewer(kv, { frame: f });
+    await alone.viewer.ready;
+    expect(alone.viewer.state().notes).toBe(2);
+    alone.viewer.destroy();
+
+    const framed = await openViewer(kv, { frame: f, claims: [old.id] });
+    await framed.viewer.ready;
+    expect(framed.viewer.state().notes).toBe(2);
+    await framed.cmd();
+    expect(
+      framed
+        .v!.placer.all()
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual([old.id, own.id].sort());
+    const viewer = framed.viewer as InkViewer;
+    viewer.claim!([old.id, other.id]);
+    await until(() => framed.v!.placer.all().length === 3, 'given');
+    expect(viewer.state().notes).toBe(3);
+    viewer.claim!([]);
+    await until(() => framed.v!.placer.all().length === 1, 'taken back');
+    expect(framed.v!.placer.all()[0]!.id).toBe(own.id);
+    expect(viewer.state().notes).toBe(1);
+    // A frame never lists notes in its tray that it does not show.
+    expect(viewer.state().tray).toBe(0);
   });
 });
 

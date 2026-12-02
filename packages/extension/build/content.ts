@@ -24,11 +24,12 @@ export const GLOBAL = 'globalThis.__ink';
 
 /**
  * Module names the background may inject. Each is content/<name>.js. The brief is the ink
- * brief for "Copy for agent", which the tools load the first time it is used. Safari keeps
- * PDFs in its own viewer, so its build has no PDF chunk.
+ * brief for "Copy for agent", which the tools load the first time it is used. The frames chunk
+ * gives out the notes written inside frames; the viewer loads it in a subframe and in a top page
+ * with frame notes. Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
  */
 export const modulesFor = (t: Target): string[] =>
-  t === 'safari' ? ['loader', 'tools', 'brief'] : ['loader', 'tools', 'brief', 'pdf'];
+  t === 'safari' ? ['loader', 'tools', 'brief', 'frames'] : ['loader', 'tools', 'brief', 'frames', 'pdf'];
 
 function base(t: Target, mode: string): InlineConfig {
   return {
@@ -58,10 +59,11 @@ export function toScript(
   name: string,
   o: {
     from?: { spec: string; name: string } | { spec: string; name: string }[];
-    lazy?: { spec: RegExp; name: string };
+    lazy?: { spec: RegExp; name: string } | { spec: RegExp; name: string }[];
   } = {},
 ): string {
   const froms = o.from ? (Array.isArray(o.from) ? o.from : [o.from]) : [];
+  const lazies = o.lazy ? (Array.isArray(o.lazy) ? o.lazy : [o.lazy]) : [];
   const ast = parse(code, { ecmaVersion: 'latest', sourceType: 'module' }) as unknown as { body: Node[] };
   const cuts: { start: number; end: number; text: string }[] = [];
   let exports = '';
@@ -89,9 +91,9 @@ export function toScript(
       ImportExpression(n: Node) {
         const s = n.source as { type: string; value?: string; quasis?: { value: { cooked: string } }[] };
         const spec = s.type === 'Literal' ? s.value : s.quasis?.length === 1 ? s.quasis[0]!.value.cooked : '';
-        if (!o.lazy || !spec || !o.lazy.spec.test(spec))
-          throw new Error(`${name}: unexpected import(${spec})`);
-        cuts.push({ start: n.start, end: n.end, text: `${GLOBAL}.need(\`${o.lazy.name}\`)` });
+        const lazy = spec ? lazies.find((l) => l.spec.test(spec)) : undefined;
+        if (!lazy) throw new Error(`${name}: unexpected import(${spec})`);
+        cuts.push({ start: n.start, end: n.end, text: `${GLOBAL}.need(\`${lazy.name}\`)` });
       },
       MetaProperty() {
         throw new Error(`${name}: import.meta is not available in a plain script`);
@@ -185,7 +187,8 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))
     .sort();
-  if (chunks.join() !== 'brief.js,tools.js') throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
+  if (chunks.join() !== 'brief.js,frames.js,tools.js')
+    throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
   const out = resolve(outDir, 'content');
   mkdirSync(out, { recursive: true });
@@ -195,8 +198,13 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     // stress page then ran its first update as one long task far more often: 30 of 40 cold loads
     // with the hint, 6 of 20 without it, and 24 of 50 with a do-nothing extension.
     loader: toScript(read('loader.js'), 'loader', {
-      lazy: { spec: /^\.\/chunks\/tools\.js$/, name: 'tools' },
+      lazy: [
+        { spec: /^\.\/chunks\/tools\.js$/, name: 'tools' },
+        { spec: /^\.\/chunks\/frames\.js$/, name: 'frames' },
+      ],
     }),
+    // Frame notes, given out by the top page: only in subframes and on top pages with frame notes.
+    frames: toScript(read('chunks/frames.js'), 'frames', { from: { spec: '../loader.js', name: 'loader' } }),
     tools: toScript(read('chunks/tools.js'), 'tools', {
       from: { spec: '../loader.js', name: 'loader' },
       lazy: { spec: /^\.\/brief\.js$/, name: 'brief' },

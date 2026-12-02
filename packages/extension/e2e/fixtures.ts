@@ -709,7 +709,11 @@ export async function records(ext: Page): Promise<Record<string, { key: string; 
 export type InkNote = {
   id: string;
   kind: string;
-  anchor: { type: string; quote: { exact: string }; frame?: { url: string } };
+  anchor: {
+    type: string;
+    quote: { exact: string };
+    frame?: { url: string; path?: { css: string; xpath: string } };
+  };
   strokes: { id: string }[];
   thumb?: string;
   mark?: { style: string };

@@ -63,6 +63,8 @@ export type World = { [K in keyof Modules]?: Modules[K] } & {
   tools?: unknown;
   /** The brief chunk, which the tools and the agent link ask for on first use. */
   brief?: unknown;
+  /** The frames chunk, which the viewer asks for in a subframe and on a top page with frame notes. */
+  frames?: unknown;
   need?: (name: string) => Promise<unknown>;
   early?: Early;
   diag?: DiagEarly;

@@ -8,6 +8,12 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - On a page that never stops changing, such as one with a clock, a ticker or a live feed, notes
   whose words are gone now show their markers on the page edge and their count in the corner
   within a few seconds. Before, the toolbar button counted them but the page showed nothing.
+- A note written inside a frame always shows. When the frame's address changed only in its query or
+  hash, the note shows in that frame. Of two frames with the same address, only the one it was
+  written in shows it. When no frame on the page can show it, for example because the frame is gone,
+  the page shows it as a moved note: a marker on the edge, the count in the corner and an entry in
+  the tray, where it can be deleted or placed on the page. Before, the toolbar button counted such a
+  note and the page showed nothing. A note is never shown in a frame of another origin.
 
 ## 0.2.1 (2026-11-29)
 

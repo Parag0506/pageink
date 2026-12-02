@@ -292,6 +292,19 @@ They arrive with `tools.ts` through a dynamic import. This split is the lazy loa
 - Saves are read, merge, write. A second tab or a frame on the same page never overwrites.
 - Frames: the stub in a subframe does no storage read. It wakes when the top frame's record has notes
   for frames (relayed by the background) or when a pen touches down inside the frame.
+- Frame notes are given out by the top frame. A subframe with a viewer tells the top frame its
+  address and its place among its parent's frames (`{ ink: 'frame' }`, relayed with its frame id),
+  before its first paint, again when the top frame wakes its frames, and that it is gone when it
+  leaves. The top frame answers with the notes that frame shows (`pickFrames` in
+  `pageink-core/anchor`) and sends `{ ink: 'claims' }` to a frame whose notes change. A note goes to
+  the frame at its address and place, then at its address, then at its address with another query
+  or hash, then to a frame of the same origin in its place. Never to a frame of another origin. The
+  frame's text anchoring then places it or puts it in that frame's tray. This code is a chunk of
+  its own, `content/frames.js`, which only a subframe with a viewer and a top frame whose record
+  has frame notes load, asked for through `need` as the tools are. A frame note no frame
+  shows waits in the top page's tray, with its marker and badge once the page has settled, so the
+  action badge never counts a note the page does not offer. A subframe whose top frame has no viewer
+  to answer shows every note written at its address, as before.
 
 ## 4.1 Settings
 

@@ -51,12 +51,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const tools = read(b.dir, 'content/tools.js');
 
   const brief = read(b.dir, 'content/brief.js');
+  const frames = read(b.dir, 'content/frames.js');
 
   // Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
   const want =
     b.target === 'safari'
-      ? ['boot.js', 'brief.js', 'loader.js', 'tools.js']
-      : ['boot.js', 'brief.js', 'loader.js', 'pdf.js', 'tools.js'];
+      ? ['boot.js', 'brief.js', 'frames.js', 'loader.js', 'tools.js']
+      : ['boot.js', 'brief.js', 'frames.js', 'loader.js', 'pdf.js', 'tools.js'];
 
   test('the content folder holds plain scripts only: the first read, loader, tools, brief and PDF', () => {
     expect(readdirSync(dir).sort()).toEqual(want);
@@ -114,6 +115,15 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     console.log(
       `${b.name} loader ${sizes('loader.js')}; tools ${sizes('tools.js')}; brief ${sizes('brief.js')}${pdf}`,
     );
+  });
+
+  test('the viewer asks for the frames chunk through the stub, and the chunk takes shared code from it', () => {
+    expect(loader.match(/globalThis\.__ink\.need\(`frames`\)/g)).toHaveLength(1);
+    expect(frames.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).frames)return;')).toBe(true);
+    expect(frames).toContain('globalThis.__ink.frames={');
+    // Which frame shows a note is decided only in the frames chunk.
+    expect(frames).toContain('(//iframe|//frame)');
+    expect(loader).not.toContain('(//iframe|//frame)');
   });
 
   test('the tools ask for the brief through the stub, and the brief takes shared code from both', () => {
@@ -203,11 +213,18 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // bar in its place, with the choice out of the menu, and the tip that says fingers scroll kept
   // up took the viewer to 121,656 B and the tools to 90,936 B. The limits did not change. The finger
   // as an icon after the pen tools took the viewer to 121,671 B and the tools to 91,186 B. The
+  // limits did not change. Moved notes shown on a page that never goes quiet took the viewer to
+  // 121,717 B. Notes written inside frames: the viewer lists in the top page's tray the frame notes
+  // no frame shows, and a frame shows the notes the top page gives it, which took the viewer to
+  // 121,815 B, the tools to 91,076 B and the brief to 66,504 B. Which frame shows a note, and
+  // waking the frames, went to a chunk of their own, frames.js, which only a subframe with a viewer
+  // and a top page with frame notes load: 2,485 B, with a limit a little above that. The other
   // limits did not change.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
+    expect(Buffer.byteLength(frames)).toBeLessThan(2_700);
   });
 });
 

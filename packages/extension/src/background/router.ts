@@ -118,6 +118,16 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
     case 'wakeFrames':
       if (tabId === undefined) return Promise.resolve(undefined);
       return toTab(api, tabId, { ink: 'wake' }).catch(() => undefined);
+    case 'frame':
+      // A subframe tells the top frame, which gives out the frame notes, where it is.
+      if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
+      return toTab(api, tabId, { ink: 'frame', id: s.frameId, url: m.url, path: m.path }, 0).catch(
+        () => undefined,
+      );
+    case 'claims':
+      // Only the top frame gives out frame notes, and only to a subframe.
+      if (tabId === undefined || s.frameId || !m.frameId) return Promise.resolve(undefined);
+      return toTab(api, tabId, { ink: 'claims', ids: m.ids }, m.frameId).catch(() => undefined);
     case 'capture': {
       // Safari on iPad may have no captureVisibleTab. Then there is no picture, not an error.
       // Only for the top frame of the active tab that asks: a frame never gets a picture of

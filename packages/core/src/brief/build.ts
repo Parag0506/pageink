@@ -280,10 +280,7 @@ export function createBuildBrief(deps: BuildDeps): BuildBrief {
   return async (v, opts) => {
     await nextFrame(v.doc);
     const view = viewOf(v.doc);
-    const frame = v.opts.frame;
-    const here = v
-      .record()
-      .notes.filter((n) => showsInk(n) && (frame ? n.anchor.frame?.url === frame.url : !n.anchor.frame));
+    const here = v.record().notes.filter((n) => showsInk(n) && v.mine(n));
 
     let kind = opts.scope;
     const since = opts.since ?? v.opts.agent?.since;

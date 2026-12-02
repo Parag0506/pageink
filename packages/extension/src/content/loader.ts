@@ -17,7 +17,7 @@ import type {
 import { createInkViewer, type InkViewer } from 'pageink-core/view';
 import { localKV } from '../adapters/kv';
 import type { Api } from '../api';
-import type { FramePathReply, ToBackground, TopReply } from '../messages';
+import type { ToBackground } from '../messages';
 import { agentViewer } from './agent';
 import { probeFor } from './diag';
 import { pathOf } from './frame-path';
@@ -51,15 +51,17 @@ export function hooksFor(api: Api): HostHooks {
   };
 }
 
-/** Options for a subframe: the top page's identity and this frame's place in its parent. */
-export async function frameOptions(api: Api): Promise<Pick<ViewerOptions, 'identity' | 'frame'>> {
-  const top = await send<TopReply | undefined>(api, { ink: 'top' });
-  if (!top?.url) return {};
-  const path = await send<FramePathReply>(api, { ink: 'framePath', frameId: top.frameId }).catch(
-    () => undefined,
-  );
-  const url = location.href.split('#')[0]!;
-  return { identity: pageIdentity(top.url), frame: { url, path: path ?? { css: '', xpath: '' } } };
+/** The frames chunk, loaded the first time this frame needs it (./frames.ts). */
+const framesChunk = (): Promise<typeof import('./frames')> => import('./frames');
+
+/**
+ * Options for a subframe: the top page's identity, this frame's place in its parent, and the notes
+ * the top page gives this frame, asked for before the first paint.
+ */
+export async function frameOptions(api: Api): Promise<Pick<ViewerOptions, 'identity' | 'frame' | 'claims'>> {
+  const p = await (await framesChunk()).frameParts(api);
+  if (!p) return {};
+  return { identity: pageIdentity(p.top), frame: p.frame, ...(p.claims ? { claims: p.claims } : {}) };
 }
 
 /** True in a private (incognito) window. Content scripts can read this in every browser that has it. */
@@ -162,6 +164,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   const pre = raw ? checkedPre(raw, pageIdentity(location.href, document)) : undefined;
   const kv: KV = pre ? primedKV(localKV(api), pre) : localKV(api);
   let viewer: InkViewer | undefined;
+  let desk: { share(): void } | undefined;
   let shown = 0;
   // The action badge. Sent only when the count changes, so a page that never
   // has ink never wakes the background for it.
@@ -182,6 +185,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
         return;
       }
       if (viewer) badge(total(viewer, s));
+      desk?.share();
     },
   };
   const opts: ViewerOptions = {
@@ -196,16 +200,38 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   // The agent build attaches its agent link. Other builds carry none of it: the constant is false there.
   const v = __INK_AGENT__ ? await agentViewer(api, opts, top, createInkViewer) : await createInkViewer(opts);
   viewer = v;
-  if (!top) return v;
+  const stops: (() => void)[] = [];
+  const end = (): void => {
+    for (const f of stops.splice(0)) f();
+  };
+  if (!top) {
+    if (opts.frame) stops.push((await framesChunk()).joinTop(api, v, opts.frame));
+    return {
+      ...v,
+      destroy() {
+        end();
+        v.destroy();
+      },
+    };
+  }
 
   badge(total(v, v.state()));
-  const stops: (() => void)[] = [];
   let waking = false;
-  // Frames stay asleep unless this page has notes inside them.
+  let gone = false;
+  // Frames stay asleep unless this page has notes inside them. Then the frame notes are given out
+  // here, so the top page listens before it wakes its frames.
   const frames = () => {
     if (waking || !hasFrameNotes(v.record())) return;
     waking = true;
-    stops.push(wakeFrames(api, document));
+    void framesChunk().then(
+      (fr) => {
+        if (gone) return;
+        const d = fr.frameDesk(api, v);
+        desk = d;
+        stops.push(d.stop, fr.wakeFrames(api, document));
+      },
+      () => {},
+    );
   };
   frames();
   stops.push(
@@ -228,27 +254,10 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
       return { ...s, notes: total(v, s) };
     },
     destroy() {
-      for (const f of stops.splice(0)) f();
+      gone = true;
+      end();
       badge(0);
       v.destroy();
     },
   };
-}
-
-/**
- * Frames load nothing until the top page with ink wakes them. A frame that
- * is still loading misses the first wake, so each frame load sends another.
- * Frames already awake ignore it.
- */
-export function wakeFrames(api: Api, doc: Document): () => void {
-  const wake = () => void send(api, { ink: 'wakeFrames' }).catch(() => {});
-  if (doc.querySelector('iframe,frame')) wake();
-  const onLoad = (e: Event) => {
-    const n = (e.target as Element | null)?.localName;
-    if (n === 'iframe' || n === 'frame') wake();
-  };
-  // Frame load events do not bubble, so listen in the capture phase.
-  const cap = { capture: true };
-  doc.addEventListener('load', onLoad, cap);
-  return () => doc.removeEventListener('load', onLoad, cap);
 }

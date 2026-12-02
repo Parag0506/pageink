@@ -17,7 +17,14 @@ export type ToContent =
   /** Ask the frame that holds the frame element with this id for its path. Reply: ElementPath. */
   | { ink: 'framePath'; frameId: number }
   /** Ink switched on or off for this site, from the popup. Sent to every frame. */
-  | { ink: 'site'; on: boolean };
+  | { ink: 'site'; on: boolean }
+  /**
+   * To the top frame: subframe `id` runs a viewer at this address and place, or is gone when they
+   * are left out. Reply: the ids of the notes that frame shows (FrameReply).
+   */
+  | { ink: 'frame'; id: number; url?: string; path?: ElementPath }
+  /** To a subframe, from the top frame: the notes it shows now. */
+  | { ink: 'claims'; ids: string[] };
 
 export interface StateReply {
   loaded: boolean;
@@ -34,6 +41,13 @@ export type ToBackground =
   | { ink: 'framePath'; frameId: number }
   /** From the top frame once its viewer is up. Relays `wake` to every frame. */
   | { ink: 'wakeFrames' }
+  /**
+   * From a subframe with a viewer: where it is, or, with no address, that it is gone. Relayed to
+   * the top frame with the sender's frame id. Reply: FrameReply.
+   */
+  | { ink: 'frame'; url?: string; path?: ElementPath }
+  /** From the top frame: relays `claims` to the subframe with this id. */
+  | { ink: 'claims'; frameId: number; ids: string[] }
   /** Reply: data URL or undefined. */
   | { ink: 'capture' }
   /** From the popup. */
@@ -135,3 +149,6 @@ export interface SyncReply {
 }
 
 export type FramePathReply = ElementPath | undefined;
+
+/** The notes a subframe shows. Undefined when the top frame has no viewer to answer. */
+export type FrameReply = string[] | undefined;

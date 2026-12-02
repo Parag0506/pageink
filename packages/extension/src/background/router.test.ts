@@ -51,6 +51,39 @@ describe('route', () => {
     expect(f.raw.tabs.sendMessage).toHaveBeenCalledWith(5, { ink: 'framePath', frameId: 4 });
   });
 
+  test('frame goes to the top frame with the sender frame id, and its answer comes back', async () => {
+    const f = fakeApi();
+    const path = { css: '', xpath: '(//iframe|//frame)[1]' };
+    f.raw.tabs.sendMessage.mockResolvedValueOnce(['a'] as never);
+    expect(
+      await route({ api: f.api, syncer }, { ink: 'frame', url: 'https://f.test/', path }, sender),
+    ).toEqual(['a']);
+    expect(f.raw.tabs.sendMessage).toHaveBeenCalledWith(
+      5,
+      { ink: 'frame', id: 4, url: 'https://f.test/', path },
+      { frameId: 0 },
+    );
+    // From the top frame itself, or a top frame with no viewer to answer: nothing.
+    expect(await route({ api: f.api, syncer }, { ink: 'frame' }, activeTop)).toBeUndefined();
+    f.raw.tabs.sendMessage.mockRejectedValueOnce(new Error('no receiver'));
+    expect(await route({ api: f.api, syncer }, { ink: 'frame' }, sender)).toBeUndefined();
+  });
+
+  test('claims go from the top frame to one subframe only', async () => {
+    const f = fakeApi();
+    await route({ api: f.api, syncer }, { ink: 'claims', frameId: 7, ids: ['a'] }, activeTop);
+    expect(f.raw.tabs.sendMessage).toHaveBeenCalledWith(9, { ink: 'claims', ids: ['a'] }, { frameId: 7 });
+    f.raw.tabs.sendMessage.mockClear();
+    // A subframe never hands out notes, and the top frame is never sent claims.
+    expect(
+      await route({ api: f.api, syncer }, { ink: 'claims', frameId: 7, ids: [] }, sender),
+    ).toBeUndefined();
+    expect(
+      await route({ api: f.api, syncer }, { ink: 'claims', frameId: 0, ids: [] }, activeTop),
+    ).toBeUndefined();
+    expect(f.raw.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
   test('wakeFrames relays wake to every frame', async () => {
     const f = fakeApi();
     await route({ api: f.api, syncer }, { ink: 'wakeFrames' }, sender);

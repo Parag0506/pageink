@@ -828,17 +828,11 @@ export const attachTools: AttachTools = (v) => {
 
   /** Notes in this frame that show ink and are on the page now. Read at once, with no wait. */
   const inkHere = (ids: string[] | null): number => {
-    const frame = v.opts.frame;
     const picked = ids ? new Set(ids) : null;
     return v
       .record()
-      .notes.filter(
-        (n) =>
-          showsInk(n) &&
-          (frame ? n.anchor.frame?.url === frame.url : !n.anchor.frame) &&
-          (!picked || picked.has(n.id)) &&
-          !!placer.get(n.id),
-      ).length;
+      .notes.filter((n) => showsInk(n) && v.mine(n) && (!picked || picked.has(n.id)) && !!placer.get(n.id))
+      .length;
   };
 
   /**
@@ -984,10 +978,7 @@ export const attachTools: AttachTools = (v) => {
     clearPage() {
       // For good: not an undo step, and the steps before it go too, since they would bring ink back.
       // The store's own erase writes the tombstones, as the library's Delete does.
-      const frame = v.opts.frame;
-      const patch = erasePatch(v.record(), (n) =>
-        frame ? n.anchor.frame?.url === frame.url : !n.anchor.frame,
-      );
+      const patch = erasePatch(v.record(), v.mine);
       clearSelection();
       v.setState({ placing: undefined });
       recent.clear();

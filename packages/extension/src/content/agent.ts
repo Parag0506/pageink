@@ -288,8 +288,6 @@ export function createAgent(api: Api, win: Window = window): Agent {
     return live;
   }
 
-  const frameUrl = (l: Live): string | undefined => l.opts.frame?.url;
-
   /**
    * Wait until the viewer has placed, put in the tray or hidden every note here. A note that Undo,
    * Redo or another tab brings in is placed in a pass two frames later, and until then a brief
@@ -301,7 +299,7 @@ export function createAgent(api: Api, win: Window = window): Agent {
     const end = Date.now() + PLACE_WAIT_MS;
     const open = (): boolean => {
       const away = new Set([...vi.placer.unplaced(), ...(vi.placer.hidden?.() ?? [])].map((n) => n.id));
-      return notesHere(vi, frameUrl(l)).some((n) => showsInk(n) && !away.has(n.id) && !vi.placer.get(n.id));
+      return notesHere(vi).some((n) => showsInk(n) && !away.has(n.id) && !vi.placer.get(n.id));
     };
     while (vi.doc.visibilityState !== 'hidden' && open() && Date.now() < end)
       await new Promise<void>((go) => {
@@ -311,15 +309,14 @@ export function createAgent(api: Api, win: Window = window): Agent {
   }
 
   /** This frame's notes on this page, placed or not. */
-  const notesHere = (vi: ViewerInternals, frame: string | undefined): Note[] =>
-    vi.record().notes.filter((n) => (frame ? n.anchor.frame?.url === frame : !n.anchor.frame));
+  const notesHere = (vi: ViewerInternals): Note[] => vi.record().notes.filter(vi.mine);
 
   /** Notes a brief with scope 'since' would hold now. */
   function sinceCount(l: Live, since: number): number {
     const vi = l.vi;
     if (!vi) return 0;
     const away = new Set([...vi.placer.unplaced(), ...(vi.placer.hidden?.() ?? [])].map((n) => n.id));
-    return notesHere(vi, frameUrl(l)).filter(
+    return notesHere(vi).filter(
       (n) => showsInk(n) && n.updatedAt >= since && !away.has(n.id) && !!vi.placer.get(n.id),
     ).length;
   }
@@ -329,7 +326,7 @@ export function createAgent(api: Api, win: Window = window): Agent {
     const vi = l.vi;
     if (!vi) return 0;
     let t = 0;
-    for (const n of notesHere(vi, frameUrl(l))) t = Math.max(t, n.updatedAt);
+    for (const n of notesHere(vi)) t = Math.max(t, n.updatedAt);
     for (const d of vi.record().deleted ?? []) t = Math.max(t, d.t);
     return t;
   }
@@ -486,7 +483,7 @@ export function createAgent(api: Api, win: Window = window): Agent {
       if (!l) return offAnswer();
       const vi = l.vi!;
       const seen = new Set(await readSeen(vi));
-      const here = new Set(notesHere(vi, frameUrl(l)).map((n) => n.id));
+      const here = new Set(notesHere(vi).map((n) => n.id));
       const ids = asked.filter((id) => seen.has(id) && here.has(id));
       if (!ids.length) return { cleared: [] };
       // Whole notes, in one change, so one Undo brings them all back.
