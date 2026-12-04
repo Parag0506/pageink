@@ -140,9 +140,13 @@ and `post` on each side that has words, with numbers as any number; only a box f
 at its own path or id, may have one side that disagrees when the other agrees. When two candidates
 agree as well, it is a guess, and a guess goes to the tray. When a box from outside the page is gone,
 the note climbs `up`: to a wrapper, then to the stable ancestor, whose text must still hold `pre` and
-`post`. Pictures do not climb. The note is placed at the element's corner plus `x, y` times the size
-written, scaled by the element's width now over `w`. A box of no size, such as an ad slot that folded
-away, keeps its note hidden in place until the box has a size again. A note on a box does not dock.
+`post`, or, for an ancestor that held only the box, the text right round it. Pictures do not climb.
+When the element has the shape written (`w` over `h` within 4%), the note is placed at its corner plus
+`x, y` times the size written, scaled by its width now over `w`. When it has another shape, as an ad
+slot that serves a banner where it served a box, the ink keeps its own size: it is placed at `x, y`
+times the size written from the corner of the nearest level, that element or one above it, whose width
+is the one written, else from the element's own corner. A box of no size, such as an ad slot that folded
+away, leaves its note shown where it was. A note on a box does not dock.
 
 Notes saved without `box` cannot be placed by their box: they are found by their words or go to the
 tray, as before. Readers that do not know `box` leave it out and find the note as a `media` note. An
@@ -151,16 +155,17 @@ know.
 
 ## Frames
 
-A note written inside a frame has `frame`: the frame's address without its hash, and its place among
-its parent's frames. The top page gives each frame note to the frame at its address and place first
-(DESIGN 7.5). `frame.box` is the frame element in the top page, in the shape of `box` above: `up[0]` is
-the frame's content box, and every `x, y` is where the note starts on that element. The top page adds it
-when the frame tells it of the new note. A frame finds the note by its words first. In a frame at
-another address than the note's (an ad frame has a new one on every load), the words count only where
-the path or an exact search finds them: a looser match is another document's words. When no frame can
-show the note, or the frame it went to cannot find it, the top page draws the note over the frame
-element at that place, by the rules of "Finding it" for a box from outside the page. Without
-`frame.box`, such a note waits in the top page's tray, as before.
+Ink drawn over a frame is a note of the page, like any other: written by the top page over the frame's
+box, with `box` (above). Nothing is written with `frame` any more.
+
+Versions up to 0.2.2 and the build after it wrote a note made inside a frame with `frame`: the frame's
+address without its hash, and its place among its parent's frames, and later `frame.box`, the frame
+element in the top page in the shape of `box` above: `up[0]` is the frame's content box, and every
+`x, y` is where the note starts on that element. Such a note is now drawn by the top page over the
+frame element at that place, by the rules of "Finding it" for a box from outside the page. Without
+`frame.box`, it waits in the top page's tray, where it can be placed again or deleted. Frames show no
+notes. A record an earlier version kept under a frame's own address shows in no page; the notes
+library lists it, where it can be deleted.
 
 ## Stroke points
 

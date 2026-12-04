@@ -130,14 +130,16 @@ exported from the folder's index, so it stays a chunk of its own) is the step fo
 text chunk, and goes round the live text step. A box from outside the page (a frame, a video, a canvas,
 an embed, an object) is found by its box alone; a picture after its own ladder, and the box decides when
 the ladder found it only by the text round it and the text right round its box disagrees. In the top
-page (`useBox` without a frame), a frame note goes only to its frame element (`Anchor.frame.box`) and
-never through the ladder: its words are the frame's. In a subframe (`useBox` with the frame), a frame
-note with `frame.box` written at another address than the frame's is taken only from the path or exact
-rungs; anything looser is null, so the frame hands it to the top page. `useBox` also sets `ctx.boxed`,
-the describe half:
-the tools pass every new anchor through it, and ink mostly over a box is tied to it. Two candidates that
-agree as well are a guess, and a guess is null. A box of no size gives a result cut to nothing, so the
-note is hidden, not missing. `frameBoxOf` and `frameAt` make `Anchor.frame.box` in the top page.
+page (`useBox` without a frame), a note an earlier version wrote inside a frame goes only to its frame
+element (`Anchor.frame.box`) and never through the ladder: its words are the frame's. `useBox` also sets
+`ctx.boxed`, the describe half: the tools pass every new anchor through it, and ink mostly over a box is
+tied to it. Two candidates that agree as well are a guess, and a guess is null. The ink scales only with
+a box of the same shape (within 4%), as with the page's width, a turn or a zoom. A box of another shape
+or size, as a slot that serves another ad, keeps the ink at its own size and place, measured from the
+nearest level that kept its width: the box, a wrapper or the stable ancestor above them. A box of no
+size, or gone while its slot is there, leaves the note shown where it was: a note never goes and comes
+back while ads are swapped. The quick path rung leaves notes on boxes to this step. `frameBoxOf` and
+`frameAt` remain for notes written before.
 
 ### render/  (imports: nothing)
 
@@ -215,7 +217,8 @@ through `cleanRecord` and checks that the record belongs to the page (FORMAT "St
 `acceptRecord` is the one way code outside the store takes a raw record read from storage: it
 returns the clean copy when the record belongs to that identity, and null otherwise.
 `erasePatch` is the change behind Clear page and the library's Delete: a tombstone for every note
-and stroke, with `only` to pick the notes (Clear page in a frame clears that frame's notes).
+and stroke, with `only` to pick the notes. Clear page takes every note of the page: those over its
+frames, those written inside them by an earlier version and those in the tray.
 A folder's `read` throws `LockedError` for a file sealed with a password lock the device does not
 hold. `syncFolder` lists such files in `SyncReport.locked`, not in `errors`, and writes nothing for
 their pages. `opts.since` leaves out pages that exist only in the store and last changed before
@@ -247,20 +250,20 @@ tools.ts:  attachTools: AttachTools
 `view.ts` must not import `capture`, `ui`, `notes`, or the describe half of `anchor` statically.
 They arrive with `tools.ts` through a dynamic import. This split is the lazy loading of DESIGN 5.
 `anchor/live.ts` and `anchor/box.ts` arrive the same way, together, the first time notes are missing
-after a pass, when a note on the page has `live` or `box`, when the top page learns which frame notes
-its frames show, or when the tools load (so the words under a note just written are watched, and new
+after a pass, when a note on the page has `live`, `box` or `frame.box`, or when the tools load (so the words under a note just written are watched, and new
 ink over a box is tied to it). The viewer then adds their steps to the resolver and places every note
 again. `app/off.ts`, the viewer of a site where ink is off, arrives only there.
 
-A viewer with `guest` (ViewerOptions) is the viewer of a subframe. It shows no control: no bar, tip,
-tray, badge, marker or handle. It never turns Draw on from `drawOn` and saves no settings. Its tools
-take the pen through the commands (`setDraw`, `setTool`, `setColor`, `setTouchDraw`), call
-`HostHooks.onStep` with every change the reader can undo, `onWake` for a pen or a stroke, and the
-viewer calls `onLost` with the notes it was given that it cannot place. In the top page, `took`
-(InkCommands) records a frame's change as an undo step, so Undo and Redo follow the order of all
-changes; `save` is saved with it and is not a step. `onTools` hands a host the commands once the tools
-are in. In the top document, a frame note with `frame.box` that no frame shows is placed over its
-frame once the box chunk is in; others wait in the tray.
+A viewer with `guest` (ViewerOptions) is the viewer of a subframe. It shows no note and no control: no
+bar, tip, tray, badge, marker or handle. It never turns Draw on from `drawOn`, saves no settings and
+writes nothing. Its tools take the pen through the commands (`setDraw`, `setTool`, `setColor`,
+`setTouchDraw`) and call `onWake` for a pen or a stroke. Each gesture, ink, the eraser or the lasso,
+goes to `HostHooks.onGesture` in the frame's document space; the ink stays drawn in the frame until
+the promise settles. In the top page, `gesture` (InkCommands) makes the same gesture on the page,
+given in the top document's space: ink over a frame is a note of the page, held by the frame's box,
+and an undo step in the order of all changes. `onTools` hands a host the commands once the tools are
+in. In the top document, a note an earlier version wrote inside a frame is placed over its frame when
+it has `frame.box`, once the box chunk is in; others wait in the tray.
 
 ## 4. Storage and loading
 
@@ -333,50 +336,52 @@ frame once the box chunk is in; others wait in the tray.
   chose `privateKeep`. Ink already stored still shows.
 - The view chunk computes the page identity, looks up the record through the index, and renders.
 - Saves are read, merge, write. A second tab or a frame on the same page never overwrites.
-- Frames: the stub in a subframe does no storage read. It wakes when the top frame's record has notes
-  for frames or Draw turns on in the top frame (relayed by the background), or when a pen touches down
-  inside the frame.
-- Frame notes are given out by the top frame. A subframe with a viewer tells the top frame its
-  address and its place among its parent's frames (`{ ink: 'frame' }`, relayed with its frame id),
-  before its first paint, again when the top frame wakes its frames, and that it is gone when it
-  leaves. The top frame answers with the notes that frame shows (`pickFrames` in
-  `pageink-core/anchor`) and sends `{ ink: 'claims' }` to a frame whose notes change. A note goes to
-  the frame at its address and place, then at its address, then at its address with another query
-  or hash, then to a frame of the same origin in its place. Never to a frame of another origin. The
-  frame's text anchoring then places it. In a frame at another address than the note's, only the path
-  or an exact search counts (the box step). A frame has no tray: a note it cannot place goes back to the
-  top frame (`lost`). This code is a chunk of
-  its own, `content/frames.js`, which only a subframe with a viewer and a top frame whose record
-  has frame notes load, asked for through `need` as the tools are. A frame note no frame
-  shows waits in the top page's tray, with its marker and badge once the page has settled, so the
-  action badge never counts a note the page does not offer. A subframe whose top frame has no viewer
-  to answer shows every note written at its address, as before.
+- Frames: the stub runs in every frame, blank ones a script fills, inline (`srcdoc`), blob and data
+  frames included (`match_about_blank`, `match_origin_as_fallback`). A script that rewrites a blank
+  frame with `document.open()` takes its window listeners off; the stub puts them back when the
+  frame's nodes are replaced. A subframe's stub does no storage read and loads nothing until a pen
+  touches down there, or, while Draw is on, any pointer. Then it loads the viewer and the tools with
+  the gesture kept for them, and with the bar's pen as it last heard it.
+- Ink over a frame belongs to the page. A frame's viewer is a guest: it shows nothing and writes
+  nothing. Each gesture goes to the top frame's bar (`{ k: 'ink', g, p }`), with its samples on the
+  frame's screen and the frame's place among its parent's frames from the top down. The top frame
+  adds where that frame starts on its screen (its own frame element; deeper, each page on the way
+  through the background, `{ ink: 'offset', p }`) and makes the gesture on the page. So the note is
+  the page's, on the frame's box: it comes back on every load whichever ad the frame shows, never on
+  another page that shows the same ad, and Undo, Clear page, the tray, the counts, export and the
+  library cover it. The frame keeps the ink drawn and sends again, in order, until the top frame has
+  it, so a first stroke made before the top frame loaded its tools is never lost. A frame reads no
+  record of its own address, so a note an earlier version kept under a frame's address never shows
+  in a frame; the library lists it, where it can be deleted.
+- A frame no extension gets into (an error page, another extension's page, a frame on a site the
+  reader did not allow in Safari, a blank frame in a Safari before 18.4) never takes a stroke while
+  Draw is on. When Draw turns on, and when a frame loads while it is on, the top frame asks the
+  background (`{ ink: 'cover', on }`), which asks every frame where it is (`scripting.executeScript`
+  into all frames). A frame where the stub runs answers with its place and how many frames it holds;
+  one the browser keeps extensions out of gives no answer. The page that holds silent frames gets a
+  clear cover over each, at least 24 px each way (`content/cover.js`, a plain script of 1.5 KB). A
+  stroke on a cover is a stroke on that page, over the frame's box. Draw off takes every cover away.
+  With Draw off, a pen over such a frame reaches only that frame: no page around it hears it.
+- Frames too small to write in (under 24 px either way, as a tracking pixel) or hidden load nothing,
+  and no frame loads anything when Draw turns on.
 - Live text (`content/live.js`, `anchor/live.ts`) and boxes (`content/box.js`, `anchor/box.ts`): the
   viewer asks for both through `need`, as it asks for the tools, the first time notes are missing after
-  a pass, when a note has `live` or `box`, when the top frame hears which frame notes its frames show,
-  or when the tools load. A subframe with a viewer asks for them on its own. A page whose notes are all
-  found by their words, and where nobody writes, never loads them.
-- One bar per tab (`content/bar.js`). Only the top frame shows PageInk controls. A subframe's viewer
-  is a guest. The bar chunk links them through the background, with `runtime.sendMessage` from a
-  frame and `tabs.sendMessage` with a `frameId` from the background, which Safari has too:
+  a pass, when a note has `live`, `box` or `frame.box`, or when the tools load. A page whose notes are
+  all found by their words, and where nobody writes, never loads them.
+- One bar per tab (`content/bar.js`). Only the top frame shows PageInk controls and notes. The bar
+  chunk links the frames through the background, with `runtime.sendMessage` from a frame and
+  `tabs.sendMessage` with a `frameId` from the background, which Safari has too:
   - `{ ink: 'down', m: { k: 'pen', s } }`: from the top frame's bar, relayed to every frame of the tab
-    each time Draw, the tool, the colour or who writes on a touch screen changes. When Draw turns on,
-    the top frame also wakes its frames (`wakeFrames`), so a finger or a mouse writes in every frame:
-    each frame's viewer starts, asks for the pen and, with Draw on, loads its tools. With Draw off only
-    a pen writes in a frame, and a pen loads that frame's tools by itself.
+    each time Draw, the tool, the colour or who writes on a touch screen changes, and again when a
+    frame loads while Draw is on. Each frame's stub keeps it.
   - `{ ink: 'up', m }`, relayed to the top frame as `{ ink: 'up', id, m }` with the sender's frame id:
     `{ k: 'pen' }` asks for the pen when a frame's viewer starts (reply: the pen, or nothing while the
-    top frame has no bar); `{ k: 'step', patch, before, o, i }` is a change made in the frame, with the
-    notes it changed as they were, where each new note starts on the frame's screen and the frame's
-    place among its parent's frames. Reply: true once the bar has it. A frame keeps its steps, in order,
-    until the bar takes them. The top frame records each step for Undo (`took`) and adds
-    `frame.box` to each new note, found by the frame's place.
+    top frame has no bar); `{ k: 'ink', g, p }` is a gesture (reply: true once the page has it);
+    `{ k: 'key', key }` is a PageInk key pressed with the focus in the frame (`content/reach.js`):
+    Escape, Undo, Redo and the tools' letters, read as the top page reads them, never in the frame's
+    own text fields.
   - `{ ink: 'barUp' }` from a frame where a pen wrote: the background sends `{ ink: 'wake', t: 1 }` to
     the top frame, whose stub loads the tools, so the bar shows. It never turns Draw on.
-  - A frame's `{ ink: 'frame' }` message carries `lost`: the notes it was given that it cannot place.
-    The top frame leaves them out of the notes frames
-    show, so its own viewer draws them over the frame when they have `frame.box`, or lists them in
-    its tray when they have none.
 - The viewer of a site where ink is off (`content/off.js`, `app/off.ts`) loads only there.
 
 ## 4.1 Settings
@@ -446,8 +451,9 @@ every `scripting` entry.
   such a site, so the popup and the app say what to tap (section 6, "Site access").
 - `import()` in a Safari content script is still not documented to work [12]. Nothing in the page
   code uses it: modules are plain scripts that the background registers or injects.
-- Safari does not inject into `about:blank` and `srcdoc` frames, with `executeScript` either [13].
-  Such frames get no ink in Safari, as before.
+- Safari before 18.4 does not inject into `about:blank` and `srcdoc` frames, with `executeScript`
+  either [13]. Safari 18.4 added `match_about_blank` and `match_origin_as_fallback`. Before it, such
+  frames are covered by the page round them while Draw is on.
 
 What the iPad simulator showed (iOS 26.5, `apple/sim`, phase H): the registered viewer ran at
 document start on every load of a page with ink, after Safari was quit and after the simulator

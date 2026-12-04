@@ -31,12 +31,29 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - A note over an ad, a video player, a frame, a picture, a canvas or a map belongs to that box, not
   to the words it shows, such as a video timer or an ad's text. It comes back in the same place over
   the box after a reload, while the ad changes or the video plays, and when the box is filled late.
-  When the box folds away for a moment, the note is hidden and comes back with it. When the box is
-  gone for good but the part of the page round it is there, the note stays where you wrote it. It
-  goes to the moved notes tray only when that part of the page is gone too. Of two look-alike slots
-  or cards, a note never moves to the other one.
-- A note written inside an ad frame, which has a new address and new words on every load, is drawn
-  by the top page over that frame, where you wrote it. Before, it went to the tray.
+  When the box folds away for a moment, is empty or is gone but the part of the page round it is
+  there, the note stays where you wrote it, shown. It never goes and comes back while ads are
+  swapped. It goes to the moved notes tray only when that part of the page is gone too. Of two
+  look-alike slots or cards, a note never moves to the other one.
+- Ink never squeezes or stretches. It grows or shrinks only with a box that kept its shape, as when
+  the page gets wider or the iPad turns. When a slot serves an ad of another size, such as a wide
+  banner where a square ad was, or nothing, the ink keeps its size and its place on the page.
+- Ink over an ad or any frame belongs to the page you are on, at the place you drew it. It comes
+  back on every load whichever ad is served, never on another page that shows the same ad, and
+  Undo, Clear page, the moved notes tray, the counts, export and the notes library all cover it.
+  Before, a note written inside an ad showed only when the same ad came back, and Clear page left it.
+- Notes an earlier version kept inside a frame are drawn by the top page over that frame, or wait in
+  the moved notes tray, where Clear page and Delete take them. A note kept under an ad's own address
+  shows in no page and is listed in the notes library, where you can delete it.
+- The first stroke on a page, over an ad or a frame, is never lost or left blank: the frame keeps it
+  drawn until the page has it.
+- Every frame takes ink: blank ad frames a script fills, frames with their page written inline, blob
+  and data frames, sandboxed frames, and frames inside frames. A frame PageInk cannot get into, such as
+  an error page or a site you did not allow in Safari, is covered while Draw is on, so a stroke over
+  it is the page's too.
+- Undo, Redo, Escape and the tool keys work with the focus in a frame, but never in its text fields.
+- Turning Draw on loads nothing in frames. A frame loads PageInk only when you write in it.
+  Tracking pixels and hidden frames never load it.
 - Notes saved before this version on the words of a video or an ad cannot be found by their box.
   They stay in the tray, where you can delete them or place them again.
 - The code for boxes and for the one bar loads only on pages that need it. To make room, the code

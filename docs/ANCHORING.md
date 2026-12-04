@@ -109,9 +109,11 @@ because it was found.
    outside it and its wrappers must agree on each side that has words. Two boxes that agree as well
    are a guess, and a guess goes to the tray, so a note never moves to a look-alike slot or card. A box
    from outside the page that is gone for good lets the note climb to the wrapper or the stable section
-   that is left, at the same place. A box of no size keeps its note hidden in place until it is back.
-   In the top page, a note written in a frame that no frame can show, or that its frame cannot place,
-   is found this way over the frame element (FORMAT "Frames"); its words are the frame's, so it never
+   that is left, at the same place. The ink scales only with a box of the same shape; a box that
+   shows other content, or none, keeps the ink at its own size where it was on the page. A box of no
+   size leaves its note shown where it was: a note never goes and comes back as ads are swapped. Ink
+   over a frame is the page's and is found this way over the frame element (FORMAT "Frames"). A note an
+   earlier version wrote inside a frame is found the same way; its words are the frame's, so it never
    goes on the top page's words. One ladder: words, then live text, then the box, then the tray.
 6. **Tray.** If nothing passes, the note goes to the moved notes tray (section 7).
 
