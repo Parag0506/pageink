@@ -114,7 +114,7 @@ export const BRIEF_BUDGET = 66_230;
 /**
  * Live text (anchor/live.ts): numbers masked, the element that held the words, and the live
  * part of an anchor. A chunk of its own, which the view loads only when notes are missing, when
- * one sits on live text, or when the tools load. Measured at 6,522 B. The few lines that load it
+ * one sits on live text, or when the tools load. Measured at 6,607 B. The few lines that load it
  * fit in the view because its listeners and the placer's now go with an abort signal when they
  * are destroyed: view 113,745 B, split view 118,556 B, tools 90,695 B. Saying in the brief that
  * words are live took it to 66,160 B. The other limits did not change.

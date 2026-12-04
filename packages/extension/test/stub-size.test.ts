@@ -235,7 +235,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // when notes are missing, when one sits on live text, or with the tools. To make room for the
   // few lines that load it, the viewer's listeners now go with an abort signal when it is
   // destroyed, which took the viewer to 121,766 B and the brief, which says when words are live,
-  // to 66,576 B. live.js is 6,625 B, with a limit a little above it. The other limits did not change.
+  // to 66,576 B. live.js is 6,710 B, with a limit a little above it. The other limits did not change.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
