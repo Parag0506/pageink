@@ -213,7 +213,10 @@ test('the first pen stroke on a picture in a link writes, in a frame and on the 
     const b =
       where === 'pic'
         ? await boxOfFrame(page, 'pic')
-        : await page.locator('#toppic').boundingBox().then((r) => ({ x: r!.x, y: r!.y, w: r!.width, h: r!.height }));
+        : await page
+            .locator('#toppic')
+            .boundingBox()
+            .then((r) => ({ x: r!.x, y: r!.y, w: r!.width, h: r!.height }));
     // A slow machine: the stroke moves on while PageInk is still loading, as on a busy ad page.
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
@@ -221,7 +224,8 @@ test('the first pen stroke on a picture in a link writes, in a frame and on the 
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     await expect.poll(async () => (await notesOf(ext, top)).length, { message: where }).toBe(1);
     // The page heard of no drag, in the frame or round it.
-    for (const f of page.frames()) expect(await f.evaluate(() => (window as { drags?: number }).drags ?? 0)).toBe(0);
+    for (const f of page.frames())
+      expect(await f.evaluate(() => (window as { drags?: number }).drags ?? 0)).toBe(0);
     await page.close();
   }
 });
@@ -249,12 +253,17 @@ test('a frame no extension gets into: a pen writes there with Draw off and Draw 
     const w = window as unknown as { seen: Record<string, number> };
     w.seen = {};
     for (const t of ['mousemove', 'click', 'wheel', 'pointerdown'])
-      addEventListener(t, (e) => {
-        const k = e.type === 'pointerdown' ? `down-${(e as PointerEvent).pointerType}` : e.type;
-        w.seen[k] = (w.seen[k] ?? 0) + 1;
-      }, true);
+      addEventListener(
+        t,
+        (e) => {
+          const k = e.type === 'pointerdown' ? `down-${(e as PointerEvent).pointerType}` : e.type;
+          w.seen[k] = (w.seen[k] ?? 0) + 1;
+        },
+        true,
+      );
   });
-  const seen = () => silent.evaluate(() => ({ ...(window as unknown as { seen: Record<string, number> }).seen }));
+  const seen = () =>
+    silent.evaluate(() => ({ ...(window as unknown as { seen: Record<string, number> }).seen }));
 
   // Draw off. A pen on the page's own words: a pen is seen, and the frame gets a light cover.
   const intro = (await page.locator('#intro').boundingBox())!;

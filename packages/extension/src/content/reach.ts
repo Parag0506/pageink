@@ -97,7 +97,9 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
     },
     state(s: InkState): void {
       const m = s.draw || 'light';
-      if (m !== sent) cover((sent = m));
+      if (m === sent) return;
+      sent = m;
+      cover(m);
     },
     stop(): void {
       listen('removeEventListener');

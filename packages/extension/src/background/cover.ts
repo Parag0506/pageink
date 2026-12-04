@@ -90,10 +90,9 @@ export async function coverTab(api: Api, tabId: number, on: boolean | 'light'): 
       const [r] = await sc.executeScript({
         target,
         func: (p: number[], light: boolean) =>
-          (globalThis as { __ink?: { cover?: { start(p: number[], l: boolean): number } } }).__ink?.cover?.start(
-            p,
-            light,
-          ) ?? 0,
+          (
+            globalThis as { __ink?: { cover?: { start(p: number[], l: boolean): number } } }
+          ).__ink?.cover?.start(p, light) ?? 0,
         args: [places, on === 'light'],
       });
       n += Number(r?.result) || 0;
@@ -236,9 +235,15 @@ export function startKeys(draw: boolean): boolean {
   });
   w.reach.guestKeys(api, () => pen);
   // Tab on into another frame: that one gets keys too.
-  addEventListener('blur', () =>
-    void (api.runtime.sendMessage({ ink: 'keys', draw: !!(pen as { draw?: boolean })?.draw }) as Promise<unknown>)
-      .catch?.(() => {}),
+  addEventListener(
+    'blur',
+    () =>
+      void (
+        api.runtime.sendMessage({
+          ink: 'keys',
+          draw: !!(pen as { draw?: boolean })?.draw,
+        }) as Promise<unknown>
+      ).catch?.(() => {}),
   );
   return true;
 }
