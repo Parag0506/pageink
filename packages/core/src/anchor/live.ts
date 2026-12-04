@@ -367,10 +367,14 @@ interface Seen {
 
 const r1 = (n: number): number => Math.round(n * 10) / 10;
 
-function see(m: TextModel, a: Anchor, r: Resolved, v: View): Seen | null {
-  // The smallest element round the words: a price cell, not its table; a clock, not its page.
+/** The smallest element round the words: a price cell, not its table; a clock, not its page. */
+function smallest(a: Anchor, r: Resolved): Element | null {
   const n = a.type === 'text' ? r.range?.commonAncestorContainer : r.el;
-  const el = !n ? null : n.nodeType === 1 ? (n as Element) : n.parentElement;
+  return !n ? null : n.nodeType === 1 ? (n as Element) : n.parentElement;
+}
+
+function see(m: TextModel, a: Anchor, r: Resolved, v: View): Seen | null {
+  const el = smallest(a, r);
   const b = el && baseOf(m, a, el, v);
   if (!b || !(r.scale > 0)) return null;
   const span = m.spanOf(el);
@@ -488,14 +492,17 @@ export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive
       if (held) out = holdOn(m, memo as StyleMemo, a, frame, held.el, held.off, v);
     }
     if (!out) return null;
+    // The words under the note changed while the page was open: they are live. Other words
+    // of its element may change without that, a clock's seconds beside its minutes. Words that
+    // changed with the page's address are a single-page app showing another page in the same
+    // elements, not live text.
+    const moved = out.method === 'live' || (!!out.range && fold(out.range.toString()) !== a.quote.exact);
+    // The same words on the same element as before: nothing new to keep. A page that changes all
+    // the time runs a pass after every change, so this is most passes, and they stay cheap.
+    if (was && !moved && was.el === smallest(a, out)) return out;
     const now = see(m, a, out, v);
     if (now) {
       seen.set(a, now);
-      // The words under the note changed while the page was open: they are live. Other words
-      // of its element may change without that, a clock's seconds beside its minutes. Words that
-      // changed with the page's address are a single-page app showing another page in the same
-      // elements, not live text.
-      const moved = out.method === 'live' || (!!out.range && fold(out.range.toString()) !== a.quote.exact);
       if (
         moved &&
         was &&
