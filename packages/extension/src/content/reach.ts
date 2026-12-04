@@ -65,14 +65,21 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
       () => on && again(),
       () => {},
     );
-  // Frame loads do not bubble.
+  // Frame loads do not bubble. The window's blur: the focus may have gone into a frame, by a click
+  // or by Tab alone, and the bar's keys work there too. The background finds which frame has it.
   const onLoad = (e: Event): void => {
     const n = (e.target as Element | null)?.localName;
-    if (!sent || (n !== 'iframe' && n !== 'frame')) return;
-    again();
-    cover(sent);
+    if (e.type === 'blur') send(api, { ink: 'keys', draw: v.state().draw });
+    else if (sent && (n === 'iframe' || n === 'frame')) {
+      again();
+      cover(sent);
+    }
   };
-  document.addEventListener('load', onLoad, true);
+  const listen = (m: 'addEventListener' | 'removeEventListener'): void => {
+    document[m]('load', onLoad, true);
+    window[m]('blur', onLoad);
+  };
+  listen('addEventListener');
   const key = (k: Key): void => {
     const s = v.state();
     if (k === 'esc') {
@@ -93,7 +100,7 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
       if (m !== sent) cover((sent = m));
     },
     stop(): void {
-      document.removeEventListener('load', onLoad, true);
+      listen('removeEventListener');
       if (sent) cover(false);
     },
   };

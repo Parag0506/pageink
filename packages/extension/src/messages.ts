@@ -96,6 +96,11 @@ export type ToBackground =
    * was seen in the tab, so the covers take only the pen. Reply: how many.
    */
   | { ink: 'cover'; on: boolean | 'light' }
+  /**
+   * From the top frame's bar when the focus goes into a frame: the frames that have it and no
+   * PageInk keys yet get them (background/cover.ts keysIn). `draw`: Draw is on now.
+   */
+  | { ink: 'keys'; draw: boolean }
   /** From a subframe where a pen wrote: the top frame loads its tools, so the one bar shows. */
   | { ink: 'barUp' }
   /** Reply: data URL or undefined. */

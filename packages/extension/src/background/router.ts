@@ -7,7 +7,7 @@ import type { Api } from '../api';
 import { framePathIn } from '../content/frame-path';
 import type { PlaceReply, ToBackground, ToContent, ToPlace, TopReply } from '../messages';
 import { type Attention, BADGE } from './attention';
-import { coverTab, healTab, offsetOf } from './cover';
+import { coverTab, healTab, keysIn, offsetOf } from './cover';
 import type { Syncer } from './syncer';
 
 /**
@@ -173,6 +173,10 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
       // Draw turned on or off in the top frame: frames with no PageInk inside are covered or not.
       if (tabId === undefined || s.frameId) return Promise.resolve(0);
       return coverTab(api, tabId, m.on);
+    case 'keys':
+      // The focus went into a frame, from the top page or from another frame: the bar's keys work there too.
+      if (tabId === undefined) return Promise.resolve(0);
+      return keysIn(api, tabId, m.draw);
     case 'offset':
       // Where a frame some levels down starts on the top page's screen, for the top frame's bar.
       if (tabId === undefined || s.frameId) return Promise.resolve(undefined);

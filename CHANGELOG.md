@@ -57,6 +57,7 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   awake in the tab: a mouse, a wheel and a finger still click, scroll and play what is in the frame.
   The first finger tap there right after a pen only moves the cover aside.
 - Undo, Redo, Escape and the tool keys work with the focus in a frame, but never in its text fields.
+  This holds when the focus got into the frame by Tab alone too, not only after a click there.
 - Turning Draw on loads nothing in frames. A frame loads PageInk only when you write in it.
   Tracking pixels and hidden frames never load it.
 - Notes saved before this version on the words of a video or an ad cannot be found by their box.

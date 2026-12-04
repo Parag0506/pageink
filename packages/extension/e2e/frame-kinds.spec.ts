@@ -495,6 +495,47 @@ test('Undo, Redo, Escape and the tool keys work with the focus in a frame, and n
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(false);
 });
 
+test('the tool keys and Escape work in a frame the focus reached by Tab alone, which loads nothing else', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = kindsUrl(origin);
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  const tab = await tabId(ext, `${origin.a}/kinds.html*`);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const cross = await frameById(page, 'cross');
+  // A button in the frame, reached with Tab only: no click and no stroke there.
+  await cross.evaluate(() => {
+    const b = document.createElement('button');
+    b.id = 'go';
+    b.textContent = 'Go';
+    document.body.append(b);
+  });
+  await page.locator('body').focus();
+  let there = false;
+  for (let i = 0; i < 40 && !there; i++) {
+    await page.keyboard.press('Tab');
+    there = await cross.evaluate(() => document.activeElement?.id === 'go').catch(() => false);
+  }
+  expect(there).toBe(true);
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Eraser');
+  await page.keyboard.press('p');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
+  // The frame loaded no viewer: only the keys.
+  expect(await cross.evaluate(() => performance.getEntriesByName('ink:view-start').length)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(false);
+  // With Draw off a letter is the frame's again.
+  await page.keyboard.press('e');
+  await page.waitForTimeout(300);
+  expect((await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
+});
+
 test('notes an earlier version kept inside a frame: drawn by the top page over the frame or in its tray, never by the frame, and Clear page takes them', async ({
   context,
   origin,

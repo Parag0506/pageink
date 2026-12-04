@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import type { Api } from '../api';
-import { coverTab, silentFrames } from './cover';
+import { coverTab, keysIn, silentFrames } from './cover';
 
 test('a frame that gives no answer is silent, and the page that holds it covers it', () => {
   // The top page holds three frames. The second gave no answer. The third holds two frames, and
@@ -74,4 +74,28 @@ test('coverTab takes old covers away, puts the stub where it did not run, then r
   calls.length = 0;
   expect(await coverTab(api, 5, false)).toBe(0);
   expect(calls).toHaveLength(1);
+});
+
+test('keysIn gives keys to the frames that have the focus, asking again while a frame in another process takes it', async () => {
+  let asked = 0;
+  const calls: { target: unknown; files?: string[]; args?: unknown[] }[] = [];
+  const executeScript = vi.fn(async (o: { target: unknown; files?: string[]; args?: unknown[] }) => {
+    calls.push(o);
+    if (o.files) return [];
+    if (o.args) return [{ frameId: 7, result: true }];
+    asked++;
+    // The first look: the frame has not said yet that it has the focus.
+    return [
+      { frameId: 0, result: true },
+      { frameId: 7, result: asked > 1 },
+      { frameId: 9, result: false },
+    ];
+  });
+  const api = { scripting: { executeScript } } as unknown as Api;
+  expect(await keysIn(api, 5, true)).toBe(1);
+  expect(asked).toBe(2);
+  expect(calls.slice(-2).map((c) => [c.target, c.files ?? c.args])).toEqual([
+    [{ tabId: 5, frameIds: [7] }, ['content/reach.js']],
+    [{ tabId: 5, frameIds: [7] }, [true]],
+  ]);
 });

@@ -264,7 +264,12 @@ export function guestBar(
       api.runtime.onMessage.addListener(onMsg);
       ask();
       void import('./reach').then((r) => {
-        if (!gone) keys = r.guestKeys(api, () => pen);
+        // Keys may be on already, from the focus coming in by Tab (background/cover.ts keysIn).
+        const w = globalThis as { __ink?: { keyed?: boolean } };
+        if (gone || w.__ink?.keyed) return;
+        keys = r.guestKeys(api, () => pen);
+        // Tab on into another frame: that one gets keys too.
+        addEventListener('blur', () => void send(api, { ink: 'keys', draw: !!pen?.draw }).catch(() => {}));
       });
     },
     stop() {

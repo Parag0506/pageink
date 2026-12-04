@@ -389,6 +389,13 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
     `{ k: 'key', key }` is a PageInk key pressed with the focus in the frame (`content/reach.js`):
     Escape, Undo, Redo and the tools' letters, read as the top page reads them, never in the frame's
     own text fields.
+  - `{ ink: 'keys', draw }` when the focus may have gone into a frame: from the top frame's bar at the
+    window's blur, and from a frame with keys when the focus leaves it. A frame the focus reached by
+    Tab alone loaded nothing and hears no key. The background asks every frame whether it has the
+    focus (`document.hasFocus()`, a few times over 0.4 s, as a frame in another process says so a
+    moment after the top page's blur). Each that has it, has the stub and has no keys yet gets
+    `content/reach.js` and its keys (`startKeys`), with the pen from the bar's `down` messages.
+    Nothing else loads, and Draw on wakes no frame.
   - `{ ink: 'barUp' }` from a frame where a pen wrote: the background sends `{ ink: 'wake', t: 1 }` to
     the top frame, whose stub loads the tools, so the bar shows. It never turns Draw on.
 - The viewer of a site where ink is off (`content/off.js`, `app/off.ts`) loads only there.

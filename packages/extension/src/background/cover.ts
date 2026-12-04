@@ -182,3 +182,63 @@ export async function healTab(api: Api, tabId: number): Promise<number> {
   }
   return bare.length;
 }
+
+/**
+ * The bar's keys in frames that have the focus. A frame focused by Tab alone loaded nothing, so it
+ * hears no key. Each frame of the tab that has the focus, has the stub and has no PageInk keys yet
+ * gets the reach chunk, which sends Escape, Undo, Redo and the tools' letters to the bar as a
+ * guest's viewer would (content/reach.ts guestKeys). The pen it reads comes as every frame's does.
+ * Nothing else loads. A frame with keys asks again when the focus leaves it, so Tab from frame to
+ * frame keeps them. Resolves to how many frames got keys.
+ */
+export async function keysIn(api: Api, tabId: number, draw: boolean): Promise<number> {
+  const sc = api.scripting;
+  if (!sc?.executeScript) return 0;
+  try {
+    let frameIds: number[] = [];
+    // The top page hears its blur before a frame in another process says it has the focus.
+    for (let i = 0; i < 4 && !frameIds.length; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 120));
+      const res = await sc.executeScript({
+        target: { tabId, allFrames: true },
+        func: () => {
+          const w = (globalThis as { __ink?: { keyed?: boolean } }).__ink;
+          return !!w && !w.keyed && document.hasFocus();
+        },
+      });
+      frameIds = res.filter((r) => r.frameId && r.result === true).map((r) => r.frameId);
+    }
+    if (!frameIds.length) return 0;
+    const target = { tabId, frameIds };
+    await sc.executeScript({ target, files: ['content/reach.js'] });
+    const on = await sc.executeScript({ target, func: startKeys, args: [draw] });
+    return on.filter((r) => r.result === true).length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Runs in a frame through scripting.executeScript, so it holds everything it needs. */
+export function startKeys(draw: boolean): boolean {
+  type Reach = { guestKeys(api: unknown, pen: () => unknown): unknown };
+  const g = globalThis as {
+    __ink?: { keyed?: boolean; reach?: Reach };
+    browser?: typeof chrome;
+    chrome?: typeof chrome;
+  };
+  const w = g.__ink;
+  if (!w?.reach || w.keyed) return false;
+  w.keyed = true;
+  const api = (g.browser?.runtime?.id ? g.browser : g.chrome)!;
+  let pen: unknown = { draw };
+  api.runtime.onMessage.addListener((m: { ink?: string; m?: { k?: string; s?: unknown } }) => {
+    if (m?.ink === 'down' && m.m?.k === 'pen') pen = m.m.s;
+  });
+  w.reach.guestKeys(api, () => pen);
+  // Tab on into another frame: that one gets keys too.
+  addEventListener('blur', () =>
+    void (api.runtime.sendMessage({ ink: 'keys', draw: !!(pen as { draw?: boolean })?.draw }) as Promise<unknown>)
+      .catch?.(() => {}),
+  );
+  return true;
+}
