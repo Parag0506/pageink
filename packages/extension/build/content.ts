@@ -26,10 +26,14 @@ export const GLOBAL = 'globalThis.__ink';
  * Module names the background may inject. Each is content/<name>.js. The brief is the ink
  * brief for "Copy for agent", which the tools load the first time it is used. The frames chunk
  * gives out the notes written inside frames; the viewer loads it in a subframe and in a top page
- * with frame notes. Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
+ * with frame notes. The live text chunk finds notes whose words changed; the viewer loads it when
+ * notes are missing, when one sits on live text, or with the tools. Safari keeps PDFs in its own
+ * viewer, so its build has no PDF chunk.
  */
 export const modulesFor = (t: Target): string[] =>
-  t === 'safari' ? ['loader', 'tools', 'brief', 'frames'] : ['loader', 'tools', 'brief', 'frames', 'pdf'];
+  t === 'safari'
+    ? ['loader', 'tools', 'brief', 'frames', 'live']
+    : ['loader', 'tools', 'brief', 'frames', 'live', 'pdf'];
 
 function base(t: Target, mode: string): InlineConfig {
   return {
@@ -187,7 +191,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))
     .sort();
-  if (chunks.join() !== 'brief.js,frames.js,tools.js')
+  if (chunks.join() !== 'brief.js,frames.js,live.js,tools.js')
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
   const out = resolve(outDir, 'content');
@@ -201,8 +205,12 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
       lazy: [
         { spec: /^\.\/chunks\/tools\.js$/, name: 'tools' },
         { spec: /^\.\/chunks\/frames\.js$/, name: 'frames' },
+        { spec: /^\.\/chunks\/live\.js$/, name: 'live' },
       ],
     }),
+    // Live text: notes whose words changed. The viewer asks for it when notes are missing, when one
+    // sits on live text, or when the tools load.
+    live: toScript(read('chunks/live.js'), 'live', { from: { spec: '../loader.js', name: 'loader' } }),
     // Frame notes, given out by the top page: only in subframes and on top pages with frame notes.
     frames: toScript(read('chunks/frames.js'), 'frames', { from: { spec: '../loader.js', name: 'loader' } }),
     tools: toScript(read('chunks/tools.js'), 'tools', {

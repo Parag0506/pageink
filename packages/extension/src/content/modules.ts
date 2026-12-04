@@ -65,6 +65,8 @@ export type World = { [K in keyof Modules]?: Modules[K] } & {
   brief?: unknown;
   /** The frames chunk, which the viewer asks for in a subframe and on a top page with frame notes. */
   frames?: unknown;
+  /** The live text chunk, which the viewer asks for when notes are missing or sit on live text, and with the tools. */
+  live?: unknown;
   need?: (name: string) => Promise<unknown>;
   early?: Early;
   diag?: DiagEarly;

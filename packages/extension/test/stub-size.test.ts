@@ -52,12 +52,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
 
   const brief = read(b.dir, 'content/brief.js');
   const frames = read(b.dir, 'content/frames.js');
+  const live = read(b.dir, 'content/live.js');
 
   // Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
   const want =
     b.target === 'safari'
-      ? ['boot.js', 'brief.js', 'frames.js', 'loader.js', 'tools.js']
-      : ['boot.js', 'brief.js', 'frames.js', 'loader.js', 'pdf.js', 'tools.js'];
+      ? ['boot.js', 'brief.js', 'frames.js', 'live.js', 'loader.js', 'tools.js']
+      : ['boot.js', 'brief.js', 'frames.js', 'live.js', 'loader.js', 'pdf.js', 'tools.js'];
 
   test('the content folder holds plain scripts only: the first read, loader, tools, brief and PDF', () => {
     expect(readdirSync(dir).sort()).toEqual(want);
@@ -124,6 +125,17 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // Which frame shows a note is decided only in the frames chunk.
     expect(frames).toContain('(//iframe|//frame)');
     expect(loader).not.toContain('(//iframe|//frame)');
+  });
+
+  test('the viewer asks for the live text chunk through the stub, and the chunk takes shared code from it', () => {
+    expect(loader.match(/globalThis\.__ink\.need\(`live`\)/g)).toHaveLength(1);
+    expect(live.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).live)return;')).toBe(true);
+    expect(live).toContain('globalThis.__ink.live={');
+    expect(live).toMatch(/=globalThis\.__ink\.loader;/);
+    // Numbers are masked only in the live text chunk.
+    expect(live).toContain('minutes?');
+    expect(loader).not.toContain('minutes?');
+    expect(tools).not.toContain('minutes?');
   });
 
   test('the tools ask for the brief through the stub, and the brief takes shared code from both', () => {
@@ -219,12 +231,17 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // 121,815 B, the tools to 91,076 B and the brief to 66,504 B. Which frame shows a note, and
   // waking the frames, went to a chunk of their own, frames.js, which only a subframe with a viewer
   // and a top page with frame notes load: 2,485 B, with a limit a little above that. The other
-  // limits did not change.
+  // limits did not change. Live text went to a chunk of its own, live.js, which the viewer loads
+  // when notes are missing, when one sits on live text, or with the tools. To make room for the
+  // few lines that load it, the viewer's listeners now go with an abort signal when it is
+  // destroyed, which took the viewer to 121,773 B and the brief, which says when words are live,
+  // to 66,576 B. live.js is 5,512 B, with a limit a little above it. The other limits did not change.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
     expect(Buffer.byteLength(frames)).toBeLessThan(2_700);
+    expect(Buffer.byteLength(live)).toBeLessThan(5_700);
   });
 });
 

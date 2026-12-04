@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Clock</title>
+<style>body { font: 16px/1.4 sans-serif; margin: 12px; } h1 { font-size: 20px; margin: 0 0 6px; } #clock { font-size: 40px; letter-spacing: 2px; }</style>
+</head>
+<body>
+<h1>World clock</h1>
+<div id="msg">Time in Boston, Massachusetts, United States now:</div>
+<div id="bg"><time id="clock"></time></div>
+<div id="dd">Thursday, December 3, 2026</div>
+<p>The clock changes every half second, digit by digit, as a time page does.</p>
+<script>
+  // One element per digit, changed in place. The minutes and seconds start from the page's own
+  // clock, so a reload shows another time.
+  const el = document.getElementById('clock');
+  const show = () => {
+    const d = new Date();
+    const t = `08:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}pm`;
+    el.innerHTML = [...t].map((c) => (/\d/.test(c) ? `<span>${c}</span>` : c)).join('');
+  };
+  show();
+  setInterval(show, 500);
+</script>
+</body>
+</html>

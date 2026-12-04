@@ -21,13 +21,14 @@ export const VIEW_FILES = ['content/boot.js', 'content/loader.js'];
 /**
  * Modules a content script may ask for. Each is content/<name>.js. The brief comes the first
  * time "Copy for agent" or the agent link needs it. The frames chunk comes to a subframe with a
- * viewer and to a top page with frame notes. Safari keeps PDFs in its own viewer, so its
+ * viewer and to a top page with frame notes. The live text chunk comes when notes are missing, when
+ * one sits on live text, or with the tools. Safari keeps PDFs in its own viewer, so its
  * build has no PDF chunk.
  */
 export const modulesFor = (target: string): string[] =>
   target === 'safari'
-    ? ['loader', 'tools', 'brief', 'frames']
-    : ['loader', 'tools', 'brief', 'frames', 'pdf'];
+    ? ['loader', 'tools', 'brief', 'frames', 'live']
+    : ['loader', 'tools', 'brief', 'frames', 'live', 'pdf'];
 export const MODULES = modulesFor(__INK_TARGET__);
 
 /** Host names a match pattern can hold: DNS names and bracketed IPv6 addresses. */
