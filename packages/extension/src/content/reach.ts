@@ -68,18 +68,16 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
   // Frame loads do not bubble. The window's blur: the focus may have gone into a frame, by a click
   // or by Tab alone, and the bar's keys work there too. The background finds which frame has it.
   const onLoad = (e: Event): void => {
-    const n = (e.target as Element | null)?.localName;
-    if (e.type === 'blur') send(api, { ink: 'keys', draw: v.state().draw });
-    else if (sent && (n === 'iframe' || n === 'frame')) {
+    // Of the two types here, blur sorts first. A tag that ends in "frame" is an iframe or a frame.
+    if (e.type < 'l') send(api, { ink: 'keys', draw: v.state().draw });
+    else if (sent && (e.target as Element | null)?.localName?.endsWith('frame')) {
       again();
       cover(sent);
     }
   };
-  const listen = (m: 'addEventListener' | 'removeEventListener'): void => {
-    document[m]('load', onLoad, true);
-    window[m]('blur', onLoad);
-  };
-  listen('addEventListener');
+  const gone = new AbortController();
+  document.addEventListener('load', onLoad, { capture: true, signal: gone.signal });
+  addEventListener('blur', onLoad, { signal: gone.signal });
   const key = (k: Key): void => {
     const s = v.state();
     if (k === 'esc') {
@@ -102,7 +100,7 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
       cover(m);
     },
     stop(): void {
-      listen('removeEventListener');
+      gone.abort();
       if (sent) cover(false);
     },
   };
