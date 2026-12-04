@@ -45,7 +45,7 @@ export function makeCover(win: Window = window): Cover {
     }
   };
   const soon = (): void => {
-    raf ||= win.requestAnimationFrame(place);
+    if (!raf) raf = win.requestAnimationFrame(place);
   };
   const opts = { capture: true, passive: true };
   const stop = (): void => {
@@ -54,7 +54,8 @@ export function makeCover(win: Window = window): Cover {
     win.removeEventListener('scroll', soon, opts);
     win.removeEventListener('resize', soon, opts);
     win.clearInterval(timer);
-    timer = 0;
+    win.cancelAnimationFrame(raf);
+    timer = raf = 0;
   };
   return {
     start(places) {
@@ -86,4 +87,6 @@ export function makeCover(win: Window = window): Cover {
 }
 
 const g = globalThis as { __ink?: { cover?: Cover } };
-(g.__ink ??= {}).cover ??= makeCover();
+const ink = g.__ink ?? {};
+g.__ink = ink;
+ink.cover ??= makeCover();

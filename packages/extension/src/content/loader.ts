@@ -49,45 +49,12 @@ export function hooksFor(api: Api): HostHooks {
   };
 }
 
-/** The frames chunk, loaded the first time this frame needs it (./frames.ts). */
-const framesChunk = (): Promise<typeof import('./frames')> => import('./frames');
 /** The bar chunk: one bar for the page and its frames (./bar.ts). */
 const barChunk = (): Promise<typeof import('./bar')> => import('./bar');
-
-/**
- * Options for a subframe: the top page's identity, this frame's place in its parent, and the notes
- * the top page gives this frame, asked for before the first paint.
- */
-export async function frameOptions(api: Api): Promise<Pick<ViewerOptions, 'identity' | 'frame' | 'claims'>> {
-  const p = await (await framesChunk()).frameParts(api);
-  if (!p) return {};
-  return { identity: pageIdentity(p.top), frame: p.frame, ...(p.claims ? { claims: p.claims } : {}) };
-}
 
 /** True in a private (incognito) window. Content scripts can read this in every browser that has it. */
 export const inPrivate = (api: Api): boolean =>
   !!(api as { extension?: { inIncognitoContext?: boolean } }).extension?.inIncognitoContext;
-
-/** True when the record has notes written inside frames. */
-export const hasFrameNotes = (rec: PageRecord | null): boolean => !!rec?.notes.some((n) => n.anchor.frame);
-
-/**
- * Frames load nothing until the top page with frame notes wakes them, and then only frames at an
- * address a note was written at. A frame that is still loading misses the first wake, so each
- * frame load sends another. Frames already awake ignore it.
- */
-export function wakeFrames(api: Api, doc: Document, u: () => string[]): () => void {
-  const wake = () => void send(api, { ink: 'wakeFrames', u: u() }).catch(() => {});
-  if (doc.querySelector('iframe,frame')) wake();
-  const onLoad = (e: Event) => {
-    const n = (e.target as Element | null)?.localName;
-    if (n === 'iframe' || n === 'frame') wake();
-  };
-  // Frame load events do not bubble, so listen in the capture phase.
-  const cap = { capture: true };
-  doc.addEventListener('load', onLoad, cap);
-  return () => doc.removeEventListener('load', onLoad, cap);
-}
 
 /** Notes on the page, frames included. A note the merge left with no strokes shows nothing. */
 const total = (v: InkViewer | undefined, s: InkState): number => {
@@ -182,10 +149,8 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   const pre = raw ? checkedPre(raw, pageIdentity(location.href, document)) : undefined;
   const kv: KV = pre ? primedKV(localKV(api), pre) : localKV(api);
   let viewer: InkViewer | undefined;
-  let desk: { share(): void } | undefined;
   // The one bar: in the top page once its tools are in; in a subframe, the guest's link to it.
   let bar: { share(): void } | undefined;
-  let lost: ((ids: string[]) => void) | undefined;
   const guest = top ? undefined : (await barChunk()).guestBar(api, ctx.pen);
   let shown = 0;
   // The action badge. Sent only when the count changes, so a page that never
@@ -207,9 +172,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
         return;
       }
       if (viewer) badge(total(viewer, s));
-      desk?.share();
       bar?.share();
-      guest?.state(s);
     },
     ...guest?.hooks,
     onTools(cmd) {
@@ -222,7 +185,6 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
           stops.push(t.stop);
         });
     },
-    onLost: (ids) => lost?.(ids),
   };
   const opts: ViewerOptions = {
     kv,
@@ -233,7 +195,9 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   if (inPrivate(api)) opts.private = true;
   if (ctx.front) opts.front = ctx.front;
   // A subframe shows no controls of its own: the top page's bar drives it.
-  if (!top) Object.assign(opts, await frameOptions(api), { guest: true });
+  // It shows no notes either: what is written over a frame is the top page's (./bar.ts). It reads no
+  // record of its own address, so a note an earlier version kept there never shows in a frame.
+  if (!top) Object.assign(opts, { guest: true, identity: pageIdentity('about:blank') });
   // The agent build attaches its agent link. Other builds carry none of it: the constant is false there.
   const v = __INK_AGENT__ ? await agentViewer(api, opts, top, createInkViewer) : await createInkViewer(opts);
   viewer = v;
@@ -244,11 +208,6 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   if (!top) {
     guest?.start(v);
     if (guest) stops.push(guest.stop);
-    if (opts.frame) {
-      const j = (await framesChunk()).joinTop(api, v, opts.frame);
-      lost = j.lost;
-      stops.push(j.stop);
-    }
     return {
       ...v,
       destroy() {
@@ -259,37 +218,11 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   }
 
   badge(total(v, v.state()));
-  let waking = false;
-  let gone = false;
-  // Frames stay asleep unless this page has notes inside them. Then the frame notes are given out
-  // here, so the top page listens before it wakes its frames.
-  const frames = () => {
-    if (waking || !hasFrameNotes(v.record())) return;
-    waking = true;
-    void framesChunk().then(
-      (fr) => {
-        if (gone) return;
-        const d = fr.frameDesk(api, v);
-        desk = d;
-        stops.push(d.stop, wakeFrames(api, document, () => fr.noteAddresses(v.record())));
-      },
-      () => {},
-    );
-  };
-  frames();
   stops.push(
     watchNavigation(window, () => {
-      void v.reload().then(() => {
-        frames();
-        badge(total(v, v.state()));
-      });
+      void v.reload().then(() => badge(total(v, v.state())));
     }),
   );
-  // A frame note written in another tab arrives through storage.
-  const off = kv.onChange?.((c) => {
-    if (!waking && Object.keys(c).some((k) => k.startsWith('p:'))) frames();
-  });
-  if (off) stops.push(off);
   return {
     ...v,
     state: () => {
@@ -297,7 +230,6 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
       return { ...s, notes: total(v, s) };
     },
     destroy() {
-      gone = true;
       end();
       badge(0);
       v.destroy();

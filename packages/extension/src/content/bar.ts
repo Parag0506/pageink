@@ -1,48 +1,67 @@
 /**
- * One bar for the whole page (the bar chunk). Only the top page shows PageInk controls: the bar,
- * its tips, the tray, the corner count and the markers. A subframe runs its viewer as a guest
- * (ViewerOptions.guest): it shows its notes and takes ink, and shows nothing else.
+ * One bar for the whole page (the bar chunk). Only the top page shows PageInk controls and notes.
+ * A subframe runs its viewer as a guest (ViewerOptions.guest): it takes the pen there and shows
+ * nothing of its own.
  *
+ * - Ink over a frame belongs to the page the reader is on. A frame sends each gesture to the bar
+ *   (`up`, k 'ink'), and the top page writes, erases or selects with it over the frame's box, as
+ *   if it had been made on the page. So it comes back on every load of the page, whichever ad the
+ *   frame shows, never on another page that shows the same ad, and Undo, Clear and the tray cover
+ *   it like any note of the page. The frame keeps the ink drawn until the top page has it, and
+ *   sends again until it does, so a stroke made before the top page loaded its tools is never lost.
  * - The top page's bar sends its pen to every frame (`down`): Draw, the tool, the colour and who
  *   writes on a touch screen. A frame asks for it when its viewer starts (`up`, k 'pen').
- * - A frame sends each change the reader makes there to the bar as an undo step (`up`, k 'step'),
- *   so Undo and Redo on the bar follow the true order of strokes across the page and its frames.
- *   Steps wait in the frame until the bar has them. With each new note goes where it starts on the
- *   frame, and the top page keeps the note's place on the frame element (Anchor.frame.box).
  * - A pen that writes in a frame brings the bar up in the top page (`barUp`). It never turns
  *   Draw on.
  * - Turning Draw on loads nothing in frames. Each frame's stub keeps the pen it was sent, and the
  *   first pointer that goes down in a frame while Draw is on loads its viewer and tools there,
  *   with the gesture kept for them. Frames with no PageInk inside are covered (content/cover.ts).
- * - Selections and keys in frames: the reach chunk (./reach.ts).
+ * - Keys in frames, and the covers: the reach chunk (./reach.ts).
  *
  * Messages go through the background (runtime.sendMessage and tabs.sendMessage with a frame id),
  * which every browser has, Safari included.
  */
-import { LAYER_TAG } from 'pageink-core/brand';
-import type { HostHooks, InkCommands, InkState, Note, PageRecord, Patch, Point } from 'pageink-core/types';
+import type { Gesture, HostHooks, InkCommands, Point } from 'pageink-core/types';
 import type { InkViewer } from 'pageink-core/view';
 import type { Api } from '../api';
 import type { BarUp, Pen, ToBackground, ToContent } from '../messages';
 
 const send = <R>(api: Api, m: ToBackground) => api.runtime.sendMessage(m) as Promise<R>;
 
-/** The notes a patch changes or removes, as they are in rec: what Undo needs to put them back. */
-export function beforeOf(rec: PageRecord, patch: Patch): Note[] {
-  const ids = new Set([...(patch.update ?? []).map((n) => n.id), ...(patch.del ?? [])]);
-  return rec.notes.filter((n) => ids.has(n.id) || n.strokes.some((s) => ids.has(s.id)));
+/** This frame's place among its parent's frames, then its parent's, from the top page down. */
+export function framePath(win: Window = window): number[] {
+  const p: number[] = [];
+  for (let w = win; w.parent && w !== w.parent; w = w.parent) {
+    // A parent's frames can be read across origins.
+    const all = w.parent.frames;
+    let i = 0;
+    while (i < all.length && all[i] !== w) i++;
+    p.unshift(i);
+  }
+  return p;
 }
 
-/** Where this frame is among its parent's frames, when its parent is the top page. Else -1. */
-export function frameIndex(win: Window = window): number {
-  try {
-    if (win.parent !== win.top) return -1;
-    const all = win.parent.frames;
-    for (let i = 0; i < all.length; i++) if (all[i] === win) return i;
-  } catch {
-    // No parent to look in.
+/**
+ * Climbs from win through parents of the same origin, below the top page, adding where each frame
+ * sits on its parent's screen. Returns the frame it reached and that sum.
+ */
+export function lift(win: Window): { w: Window; d: Point } {
+  let w = win;
+  const d = { x: 0, y: 0 };
+  while (w.parent !== w.top) {
+    let el: Element | null = null;
+    try {
+      el = w.frameElement;
+    } catch {
+      // Another origin: the top page or the background measures from here.
+    }
+    if (!el) break;
+    const r = el.getBoundingClientRect();
+    d.x += r.left + el.clientLeft;
+    d.y += r.top + el.clientTop;
+    w = w.parent;
   }
-  return -1;
+  return { w, d };
 }
 
 /** The pen of a viewer's state. */
@@ -53,10 +72,24 @@ export const penOf = (v: {
   return { draw: s.draw, tool: s.tool, color: s.color, ...(s.touchDraw ? { touchDraw: s.touchDraw } : {}) };
 };
 
+/**
+ * Moves a gesture by d and dates it as just ended: a frame's clock starts at another time than the
+ * top page's.
+ */
+export function shifted(g: Gesture, d: Point, now: number): Gesture {
+  const dt = now - g.t1;
+  return {
+    ...g,
+    t0: g.t0 + dt,
+    t1: now,
+    samples: g.samples.map((s) => ({ ...s, x: s.x + d.x, y: s.y + d.y, t: s.t + dt })),
+  };
+}
+
 /** The bar's side, in the top page, once its tools are in. `share` sends the pen when it changed. */
 export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): void; stop(): void } {
   let last = '';
-  // Steps from frames are taken one after another, in the order they came.
+  // Gestures from frames are taken one after another, in the order they came.
   let queue: Promise<unknown> = Promise.resolve();
   const reach = import('./reach').then((r) =>
     r.topReach(api, v, cmd, () => {
@@ -72,44 +105,37 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
     last = k;
     void send(api, { ink: 'down', m: { k: 'pen', s } }).catch(() => {});
   };
-  /** The frame element that holds the frame at place i among this page's frames. */
-  const frameEl = (i: number): Element | null => {
-    const w = i >= 0 ? window.frames[i] : undefined;
-    if (!w) return null;
-    for (const el of document.querySelectorAll('iframe,frame'))
-      if ((el as HTMLIFrameElement).contentWindow === w) return el;
-    return null;
-  };
-  const step = async (m: Extract<BarUp, { k: 'step' }>): Promise<true> => {
-    const el = frameEl(m.i);
-    const add = m.patch.add ?? [];
-    let save: Patch | undefined;
-    let patch = m.patch;
-    if (el && add.some((n) => m.o[n.id])) {
-      // Where the new notes are on the frame element, so this page can draw them over it.
-      const b = await import('pageink-core/anchor/box');
-      const ctx = { doc: document, isOurs: (e: Element) => e.localName === LAYER_TAG };
-      const box = b.frameBoxOf(ctx, el);
-      const view = { sx: 0, sy: 0 };
-      const done = add.map((n) => {
-        const o = m.o[n.id];
-        const f = n.anchor.frame;
-        return o && f ? { ...n, anchor: { ...n.anchor, frame: { ...f, box: b.frameAt(box, o, view) } } } : n;
-      });
-      patch = { ...m.patch, add: done };
-      save = { add: done.filter((n, i) => n !== add[i]) };
+  /** Where the frame at path p starts on this page's screen. */
+  const at = async (p: number[]): Promise<Point | undefined> => {
+    if (p.length === 1) {
+      const w = window.frames[p[0]!];
+      for (const el of document.querySelectorAll('iframe,frame')) {
+        if ((el as HTMLIFrameElement).contentWindow !== w) continue;
+        const r = el.getBoundingClientRect();
+        return { x: r.left + el.clientLeft, y: r.top + el.clientTop };
+      }
+      return undefined;
     }
-    cmd.took?.(patch, m.before, save);
+    // Deeper: each page on the way says where its frame is, through the background.
+    return send<Point | undefined>(api, { ink: 'offset', p }).catch(() => undefined);
+  };
+  const ink = async (m: Extract<BarUp, { k: 'ink' }>): Promise<boolean> => {
+    const o = await at(m.p);
+    // The bench build marks each gesture a frame handed over, and one whose frame was not found.
+    if (__INK_BENCH__)
+      performance.mark(o ? `ink:frame-ink-${m.p.length}` : `ink:frame-ink-lost-${m.p.length}`);
+    if (!o || !cmd.gesture) return false;
+    cmd.gesture(shifted(m.g, { x: o.x + scrollX, y: o.y + scrollY }, performance.now()));
     return true;
   };
   const onMsg = (msg: ToContent, _s: unknown, reply: (r?: unknown) => void): true | undefined => {
     if (msg?.ink !== 'up') return;
     const m = msg.m;
     if (m.k === 'pen') reply(penOf(v));
-    else if (m.k === 'step') {
-      queue = queue.then(() => step(m).then(reply, () => reply(false)));
+    else if (m.k === 'ink') {
+      queue = queue.then(() => ink(m).then(reply, () => reply(false)));
       return true;
-    } else void reach.then((r) => r.up(m, msg.id));
+    } else void reach.then((r) => r.up(m));
     return;
   };
   api.runtime.onMessage.addListener(onMsg);
@@ -123,27 +149,28 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
   };
 }
 
-/** A step a frame keeps until the bar has it. */
-type Held = Extract<BarUp, { k: 'step' }>;
+/** A gesture a frame keeps until the bar has it, and what to do then. */
+type Held = { m: Extract<BarUp, { k: 'ink' }>; done: () => void };
 
 /**
  * A subframe's side: hooks for its guest viewer, and the link to the bar. `start` takes the viewer
- * once it is made.
+ * once it is made. `first`: the pen the stub heard before the viewer loaded.
  */
 export function guestBar(
   api: Api,
   first?: Pen,
-): { hooks: HostHooks; start(v: InkViewer): void; stop(): void; state(s: InkState): void } {
+): { hooks: HostHooks; start(v: InkViewer): void; stop(): void } {
   let v: InkViewer | undefined;
   let cmd: InkCommands | undefined;
-  // The pen the stub heard before this frame's viewer loaded, so the first gesture uses it.
   let pen: Pen | undefined = first;
-  let reach: ReturnType<typeof import('./reach').guestReach> | undefined;
   let heard = false;
   let applying = false;
   let askedAt = Number.NEGATIVE_INFINITY;
   const held: Held[] = [];
   let sending = false;
+  let retry = 0;
+  let keys: { stop(): void } | undefined;
+  let gone = false;
   const up = <R>(m: BarUp) => send<R>(api, { ink: 'up', m });
 
   const apply = (): void => {
@@ -165,52 +192,68 @@ export function guestBar(
     heard = true;
     if (cmd) apply();
     // Draw on: this frame takes ink from a finger or a mouse too, so its tools load now. Not in a
-    // frame too small to write in, such as a tracking pixel; a pen there still loads them.
-    // 24 px: as MIN_FRAME in ./stub.ts.
+    // frame too small to write in (24 px: MIN_FRAME in ./stub.ts); a pen there still loads them.
     else if (p.draw && innerWidth >= 24 && innerHeight >= 24) void v?.tools().catch(() => {});
     flush();
   };
-  /** Sends the held steps, oldest first. A step the bar did not take waits for the bar. */
+  const barUp = (): void => {
+    // Until the bar answers, the top page is asked to show it, now and then.
+    if (applying || heard) return;
+    const t = performance.now();
+    if (t - askedAt < 3000) return;
+    askedAt = t;
+    void send(api, { ink: 'barUp' }).catch(() => {});
+  };
+  /**
+   * Sends the held gestures, oldest first. One the bar did not take waits: for the bar's pen, which
+   * comes when it is up, and is sent again a moment later anyway.
+   */
   const flush = (): void => {
     if (sending || !held.length) return;
     sending = true;
-    void up<boolean>(held[0]!)
+    clearTimeout(retry);
+    void up<boolean>(held[0]!.m)
       .catch(() => false)
       .then((ok) => {
         sending = false;
-        if (ok !== true) return;
-        held.shift();
+        if (ok !== true) {
+          heard = false;
+          barUp();
+          retry = setTimeout(flush, 700) as unknown as number;
+          return;
+        }
+        held.shift()!.done();
         flush();
       });
   };
   const ask = (): void => void up<Pen | undefined>({ k: 'pen' }).then(take, () => {});
   const onMsg = (m: ToContent): void => {
-    if (m?.ink !== 'down') return;
-    if (m.m?.k === 'pen') take(m.m.s);
-    else reach?.down(m.m);
+    if (m?.ink === 'down' && m.m?.k === 'pen') take(m.m.s);
   };
   const hooks: HostHooks = {
     onTools(c) {
       cmd = c;
       apply();
     },
-    onStep(patch, before, known) {
-      const o: Record<string, Point> = {};
-      for (const n of patch.add ?? []) {
-        const at = known?.[n.id]?.origin;
-        if (at) o[n.id] = { x: at.x - window.scrollX, y: at.y - window.scrollY };
-      }
-      held.push({ k: 'step', patch, before: beforeOf(before, patch), o, i: frameIndex() });
-      flush();
+    onGesture(g) {
+      // On the screen of the highest frame this one can measure itself in: up through parents of
+      // its own origin, as an ad's frames sit in its container. The top page adds where that frame
+      // is on its own screen.
+      const { w, d } = lift(window);
+      const m: Held['m'] = {
+        k: 'ink',
+        g: {
+          ...g,
+          samples: g.samples.map((s) => ({ ...s, x: s.x - scrollX + d.x, y: s.y - scrollY + d.y })),
+        },
+        p: framePath(w),
+      };
+      return new Promise<void>((done) => {
+        held.push({ m, done });
+        flush();
+      });
     },
-    onWake() {
-      // A pen in this frame. Until the bar answers, the top page is asked to show it, now and then.
-      if (applying || heard) return;
-      const t = performance.now();
-      if (t - askedAt < 3000) return;
-      askedAt = t;
-      void send(api, { ink: 'barUp' }).catch(() => {});
-    },
+    onWake: barUp,
   };
   return {
     hooks,
@@ -219,20 +262,14 @@ export function guestBar(
       api.runtime.onMessage.addListener(onMsg);
       ask();
       void import('./reach').then((r) => {
-        reach = r.guestReach(
-          api,
-          () => cmd,
-          () => pen,
-        );
-        if (v) reach.state(v.state());
+        if (!gone) keys = r.guestKeys(api, () => pen);
       });
     },
     stop() {
+      gone = true;
       api.runtime.onMessage.removeListener(onMsg);
-      reach?.stop();
-    },
-    state(s) {
-      reach?.state(s);
+      clearTimeout(retry);
+      keys?.stop();
     },
   };
 }

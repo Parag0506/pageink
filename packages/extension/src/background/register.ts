@@ -28,8 +28,8 @@ export const VIEW_FILES = ['content/boot.js', 'content/loader.js'];
  */
 export const modulesFor = (target: string): string[] =>
   target === 'safari'
-    ? ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'reach', 'off']
-    : ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'reach', 'off', 'pdf'];
+    ? ['loader', 'tools', 'brief', 'live', 'box', 'bar', 'reach', 'off']
+    : ['loader', 'tools', 'brief', 'live', 'box', 'bar', 'reach', 'off', 'pdf'];
 export const MODULES = modulesFor(__INK_TARGET__);
 
 /** Host names a match pattern can hold: DNS names and bracketed IPv6 addresses. */

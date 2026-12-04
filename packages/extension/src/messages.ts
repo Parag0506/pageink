@@ -2,16 +2,7 @@
  * Messages between the parts of the extension. Every message has an `ink`
  * field so foreign messages are ignored cheaply.
  */
-import type {
-  ElementPath,
-  InkColor,
-  Note,
-  Patch,
-  Point,
-  SyncReport,
-  Tool,
-  TouchDraw,
-} from 'pageink-core/types';
+import type { ElementPath, Gesture, InkColor, SyncReport, Tool, TouchDraw } from 'pageink-core/types';
 import type { Dest, Problem, ProviderId } from './connect/dest';
 import type { AuthDetail } from './connect/explain';
 
@@ -57,25 +48,19 @@ export type BarUp =
   /** Reply: Pen, or undefined while the top page has no bar. */
   | { k: 'pen' }
   /**
-   * A change the reader made in the frame, for undo in the order of all changes. `before`: the
-   * notes it changed as they were. `o`: where each new note starts on the frame's screen, and
-   * `i`: the frame's place among its parent's frames, so the top page can keep the note's place on
-   * the frame element (Anchor.frame.box). Reply: true once the bar has it.
+   * A gesture the reader made in the frame: ink, the eraser or the lasso, on the frame's screen.
+   * `p`: the frame's place among its parent's frames, then its parent's, from the top page down.
+   * The top page makes it on its own page over the frame. Reply: true once it has.
    */
-  | { k: 'step'; patch: Patch; before: Note[]; o: Record<string, Point>; i: number }
-  /** The lasso selection in the frame changed: the notes it holds now, none when it ended. */
-  | { k: 'sel'; ids: string[] }
+  | { k: 'ink'; g: Gesture; p: number[] }
   /** A PageInk key pressed while the focus is in the frame (Key). */
   | { k: 'key'; key: Key };
 
 /** A key the bar acts on: Escape, Undo, Redo, or a tool's letter. */
 export type Key = 'esc' | 'undo' | 'redo' | 'p' | 'h' | 'e' | 'l';
 
-/** From the bar in the top page: the pen to every frame, an action to the frame with the selection. */
-export type BarDown =
-  | { k: 'pen'; s: Pen }
-  /** Join, Split, Delete or Done on the bar, for the selection in this frame. */
-  | { k: 'do'; a: 'join' | 'split' | 'del' | 'clear' };
+/** From the bar in the top page to every frame. */
+export type BarDown = { k: 'pen'; s: Pen };
 
 export interface StateReply {
   loaded: boolean;
@@ -103,8 +88,8 @@ export type ToBackground =
   | { ink: 'up'; m: BarUp }
   /** From the top frame's bar: relayed to every frame of the tab. */
   | { ink: 'down'; m: BarDown }
-  /** From the top frame's bar: relayed as `down` to the subframe with this id. */
-  | { ink: 'to'; frameId: number; m: BarDown }
+  /** From the top frame's bar: where the frame at this path starts on the top page's screen. Reply: Point. */
+  | { ink: 'offset'; p: number[] }
   /**
    * From the top frame when Draw turns on or off, or a frame loads while it is on: frames with no
    * PageInk inside are covered while it is on (background/cover.ts). Reply: how many.

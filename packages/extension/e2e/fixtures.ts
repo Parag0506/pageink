@@ -566,7 +566,9 @@ async function inLayerOf<A, R>(
       return null;
     };
     const el = find(root);
-    const host = el?.contentDocument ? findLayer(el.contentDocument, el.contentDocument.documentURL ?? null) : null;
+    const host = el?.contentDocument
+      ? findLayer(el.contentDocument, el.contentDocument.documentURL ?? null)
+      : null;
     const sr = host?.shadowRoots?.[0];
     if (!sr) return null;
     const { object } = (await cdp.send('DOM.resolveNode', { backendNodeId: sr.backendNodeId })) as {

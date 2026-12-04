@@ -7,7 +7,7 @@ import type { Api } from '../api';
 import { framePathIn } from '../content/frame-path';
 import type { PlaceReply, ToBackground, ToContent, ToPlace, TopReply } from '../messages';
 import { type Attention, BADGE } from './attention';
-import { coverTab } from './cover';
+import { coverTab, offsetOf } from './cover';
 import type { Syncer } from './syncer';
 
 /**
@@ -15,12 +15,20 @@ import type { Syncer } from './syncer';
  * browser that can name a frame element answers (framePathIn). Elsewhere, and when a frame
  * refuses, it is undefined and the frame uses its place among its parent's frames.
  */
-export async function framePathFrom(api: Api, tabId: number, frameId: number): Promise<ElementPath | undefined> {
+export async function framePathFrom(
+  api: Api,
+  tabId: number,
+  frameId: number,
+): Promise<ElementPath | undefined> {
   const sc = api.scripting;
   if (!sc?.executeScript || typeof (api.runtime as { getFrameId?: unknown }).getFrameId !== 'function')
     return undefined;
   try {
-    const res = await sc.executeScript({ target: { tabId, allFrames: true }, func: framePathIn, args: [frameId] });
+    const res = await sc.executeScript({
+      target: { tabId, allFrames: true },
+      func: framePathIn,
+      args: [frameId],
+    });
     return (res ?? []).map((r) => r.result as ElementPath | null).find((p) => !!p) ?? undefined;
   } catch {
     return undefined;
@@ -163,10 +171,10 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
       // Draw turned on or off in the top frame: frames with no PageInk inside are covered or not.
       if (tabId === undefined || s.frameId) return Promise.resolve(0);
       return coverTab(api, tabId, m.on);
-    case 'to':
-      // From the top frame's bar to one subframe.
-      if (tabId === undefined || s.frameId || !m.frameId) return Promise.resolve(undefined);
-      return toTab(api, tabId, { ink: 'down', m: m.m }, m.frameId).catch(() => undefined);
+    case 'offset':
+      // Where a frame some levels down starts on the top page's screen, for the top frame's bar.
+      if (tabId === undefined || s.frameId) return Promise.resolve(undefined);
+      return offsetOf(api, tabId, m.p);
     case 'claims':
       // Only the top frame gives out frame notes, and only to a subframe.
       if (tabId === undefined || s.frameId || !m.frameId) return Promise.resolve(undefined);

@@ -68,9 +68,9 @@ async function drawn(page: Page): Promise<Pt[]> {
     // The top page by its page, and a frame of the top page by its element: a blank frame a script
     // wrote has the top page's address too.
     const id = f === page.mainFrame() ? '' : await (await f.frameElement()).getAttribute('id');
-    const info = await layerInfo(f === page.mainFrame() ? page : id === 'blank' ? { page, iframe: id } : f).catch(
-      () => null,
-    );
+    const info = await layerInfo(
+      f === page.mainFrame() ? page : id === 'blank' ? { page, iframe: id } : f,
+    ).catch(() => null);
     if (!info) continue;
     let dx = 0;
     let dy = 0;
@@ -88,6 +88,16 @@ async function drawn(page: Page): Promise<Pt[]> {
 /** The note drawn over a box, if one is. */
 const over = (pts: Pt[], b: { x: number; y: number; w: number; h: number }): Pt | undefined =>
   pts.find((p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+
+/** How many notes the top page draws over a frame, at any depth. */
+async function overFrame(page: Page, id: string): Promise<number> {
+  const b = await boxOfFrame(page, id);
+  return (await drawn(page)).filter((p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h)
+    .length;
+}
+
+/** Notes held by the box of the frame element with this id: ink over a frame is the page's. */
+const onBox = (n: InkNote, id: string): boolean => (n.anchor as { path?: { id?: string } }).path?.id === id;
 
 /** Every frame's stub has run. */
 async function ready(page: Page): Promise<void> {
@@ -215,9 +225,7 @@ test('a frame no extension gets into: with Draw off a pen there never reaches th
   expect(await page.evaluate(() => (window as { downs?: number }).downs)).toBeGreaterThan(0);
   // Draw off takes the covers away.
   await setDraw(ext, tab, false);
-  await expect
-    .poll(() => page.evaluate(() => document.querySelectorAll('ink-layer').length))
-    .toBe(1);
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll('ink-layer').length)).toBe(1);
 });
 
 test('Draw on loads nothing in frames; the first stroke in a frame loads that frame only', async ({
@@ -250,15 +258,14 @@ test('Draw on loads nothing in frames; the first stroke in a frame loads that fr
   const b = await boxOfFrame(page, 'cross');
   await stroke(page, scribble({ x: b.x + b.w / 2, y: b.y + b.h / 2 }), { kind: 'mouse' });
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
-  await expect.poll(async () => (await layerInfo(await frameById(page, 'cross')))?.notes.length).toBe(1);
+  await expect.poll(() => overFrame(page, 'cross')).toBe(1);
   expect(await started()).toEqual(['cross']);
-  // A page with frame notes wakes its frames to show them: the pixel and the hidden frame load nothing.
+  // The note is the page's, drawn by the top page: on a new load no frame loads anything for it.
   await page.reload();
   await ready(page);
-  await expect.poll(async () => (await started()).includes('cross')).toBe(true);
+  await expect.poll(() => overFrame(page, 'cross')).toBe(1);
   await page.waitForTimeout(800);
-  // Only the frame at the address the note was written at loads.
-  expect(await started()).toEqual(['cross']);
+  expect(await started()).toEqual([]);
 });
 
 test('the first pen strokes in frames before the top page has its bar are kept, drawn and undone in order', async ({
@@ -276,13 +283,13 @@ test('the first pen strokes in frames before the top page has its bar are kept, 
   await stroke(page, scribble({ x: a.x + a.w / 2, y: a.y + a.h / 2 }));
   await stroke(page, scribble({ x: b.x + b.w / 2, y: b.y + b.h / 2 }));
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(2);
-  await expect.poll(async () => (await layerInfo(await frameById(page, 'cross')))?.notes.length).toBe(1);
-  await expect.poll(async () => (await layerInfo(await frameById(page, 'blob')))?.notes.length).toBe(1);
+  await expect.poll(() => overFrame(page, 'cross')).toBe(1);
+  await expect.poll(() => overFrame(page, 'blob')).toBe(1);
   // The bar came up in the top page, and Undo takes them back last first.
   await expect.poll(() => bars(page)).toBe(1);
   await barClick(page, 'Undo');
-  await expect.poll(async () => (await layerInfo(await frameById(page, 'blob')))?.notes.length).toBe(0);
-  expect((await layerInfo(await frameById(page, 'cross')))?.notes.length).toBe(1);
+  await expect.poll(() => overFrame(page, 'blob')).toBe(0);
+  expect(await overFrame(page, 'cross')).toBe(1);
   await barClick(page, 'Undo');
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(0);
 });
@@ -300,9 +307,8 @@ test('Join, Split, Delete and Done on the bar act on a selection in a frame, and
   await setDraw(ext, tab, true);
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
   const fb = await boxOfFrame(page, 'cross');
-  const cross = await frameById(page, 'cross');
   const mouse = { kind: 'mouse' as const };
-  // Two notes in the frame, written apart in time.
+  // Two notes over the frame, written apart in time.
   await stroke(page, line({ x: fb.x + 40, y: fb.y + 40 }, { x: fb.x + 110, y: fb.y + 60 }), mouse);
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
   await page.waitForTimeout(1700);
@@ -324,29 +330,29 @@ test('Join, Split, Delete and Done on the bar act on a selection in a frame, and
     });
   await expect.poll(selShown).toBe(true);
   await barClick(page, 'Join');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(1);
-  await expect.poll(async () => (await layerInfo(cross))?.notes.length).toBe(1);
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(1);
+  await expect.poll(() => overFrame(page, 'cross')).toBe(1);
   // Undo takes the join back first, as the last change.
   await barClick(page, 'Undo');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(2);
-  expect((await notesOf(ext, top)).filter((n) => !n.anchor.frame)).toHaveLength(1);
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(2);
+  expect((await notesOf(ext, top)).filter((n) => !onBox(n, 'cross'))).toHaveLength(1);
   // Select again and Delete.
   await stroke(page, ring({ x: fb.x + 140, y: fb.y + 75 }, 130, 65, 40), mouse);
   await expect.poll(selShown).toBe(true);
   await barClick(page, 'Delete');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(0);
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(0);
   await expect.poll(selShown).toBe(false);
   await barClick(page, 'Undo');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(2);
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(2);
   // Select one stroke of a joined note and Split it out.
   await stroke(page, ring({ x: fb.x + 140, y: fb.y + 75 }, 130, 65, 40), mouse);
   await expect.poll(selShown).toBe(true);
   await barClick(page, 'Join');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(1);
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(1);
   await stroke(page, ring({ x: fb.x + 200, y: fb.y + 100 }, 55, 25, 40), mouse);
   await expect.poll(selShown).toBe(true);
   await barClick(page, 'Split');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(2);
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(2);
   // Done ends it, in the frame too.
   await barClick(page, 'Done');
   await expect.poll(selShown).toBe(false);
@@ -356,8 +362,8 @@ test('Join, Split, Delete and Done on the bar act on a selection in a frame, and
   await stroke(page, ring({ x: t.x + 120, y: t.y + t.height / 2 }, 90, 30, 40), mouse);
   await expect.poll(selShown).toBe(true);
   await barClick(page, 'Delete');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => !n.anchor.frame).length).toBe(0);
-  expect((await notesOf(ext, top)).filter((n) => n.anchor.frame)).toHaveLength(2);
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => !onBox(n, 'cross')).length).toBe(0);
+  expect((await notesOf(ext, top)).filter((n) => onBox(n, 'cross'))).toHaveLength(2);
 });
 
 test('Undo, Redo, Escape and the tool keys work with the focus in a frame, and not in its text fields', async ({
@@ -374,7 +380,9 @@ test('Undo, Redo, Escape and the tool keys work with the focus in a frame, and n
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
   const fb = await boxOfFrame(page, 'cross');
   const cross = await frameById(page, 'cross');
-  await stroke(page, line({ x: fb.x + 40, y: fb.y + 40 }, { x: fb.x + 140, y: fb.y + 70 }), { kind: 'mouse' });
+  await stroke(page, line({ x: fb.x + 40, y: fb.y + 40 }, { x: fb.x + 140, y: fb.y + 70 }), {
+    kind: 'mouse',
+  });
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
   // The focus in the frame.
   await cross.evaluate(() => {
@@ -405,4 +413,68 @@ test('Undo, Redo, Escape and the tool keys work with the focus in a frame, and n
   // Escape turns Draw off.
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(false);
+});
+
+test('notes an earlier version kept inside a frame: drawn by the top page over the frame or in its tray, never by the frame, and Clear page takes them', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = kindsUrl(origin);
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  const tab = await tabId(ext, `${origin.a}/kinds.html*`);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  // A real note to copy from.
+  const t = (await page.locator('#outro').boundingBox())!;
+  await stroke(page, line({ x: t.x + 20, y: t.y + 4 }, { x: t.x + 120, y: t.y + 14 }), { kind: 'mouse' });
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  await setDraw(ext, tab, false);
+  const key = pageKeyOf(top);
+  const rec = (await readStorage(ext, [key]))[key] as { notes: InkNote[] };
+  const real = rec.notes[0]!;
+  const fb = await boxOfFrame(page, 'cross');
+  const at = { url: `${origin.b}/child.html`, path: { css: '', xpath: '(//iframe|//frame)[7]' } };
+  const old = (id: string, box: boolean): InkNote => ({
+    ...real,
+    id,
+    strokes: real.strokes.map((s, i) => ({ ...s, id: `${id}-s${i}` })),
+    anchor: {
+      ...real.anchor,
+      frame: {
+        ...at,
+        ...(box
+          ? {
+              box: {
+                n: 1,
+                pre: '',
+                post: '',
+                path: { css: '#cross', id: 'cross', xpath: '/html[1]/body[1]/div[1]/iframe[7]' },
+                up: [{ tag: 'iframe', id: 'cross', x: 0.3, y: 0.4, w: fb.w - 2, h: fb.h - 2 }],
+              },
+            }
+          : {}),
+      },
+    },
+  });
+  await ext.evaluate(([k, r]) => chrome.storage.local.set({ [k as string]: r }), [
+    key,
+    { ...rec, notes: [old('old-box', true), old('old-nobox', false)] },
+  ] as const);
+  await page.reload();
+  await ready(page);
+  // The one with the frame's box is drawn by the top page over the frame; the other waits in the
+  // tray. The frame itself shows neither.
+  await expect.poll(() => overFrame(page, 'cross')).toBe(1);
+  await expect.poll(async () => (await layerInfo(page))?.badge?.text).toBe('1');
+  expect((await layerInfo(await frameById(page, 'cross')))?.notes.length ?? 0).toBe(0);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await barClick(page, 'More');
+  await barClick(page, 'Clear page');
+  await barClick(page, 'Remove');
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(0);
+  await expect.poll(() => overFrame(page, 'cross')).toBe(0);
 });

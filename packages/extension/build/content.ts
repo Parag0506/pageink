@@ -34,8 +34,8 @@ export const GLOBAL = 'globalThis.__ink';
  */
 export const modulesFor = (t: Target): string[] =>
   t === 'safari'
-    ? ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'reach', 'off']
-    : ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'reach', 'off', 'pdf'];
+    ? ['loader', 'tools', 'brief', 'live', 'box', 'bar', 'reach', 'off']
+    : ['loader', 'tools', 'brief', 'live', 'box', 'bar', 'reach', 'off', 'pdf'];
 
 function base(t: Target, mode: string): InlineConfig {
   return {
@@ -207,7 +207,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))
     .sort();
-  if (chunks.join() !== 'bar.js,box.js,brief.js,frames.js,live.js,off.js,reach.js,tools.js')
+  if (chunks.join() !== 'bar.js,box.js,brief.js,live.js,off.js,reach.js,tools.js')
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
   const out = resolve(outDir, 'content');
@@ -220,7 +220,6 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     loader: toScript(read('loader.js'), 'loader', {
       lazy: [
         { spec: /^\.\/chunks\/tools\.js$/, name: 'tools' },
-        { spec: /^\.\/chunks\/frames\.js$/, name: 'frames' },
         { spec: /^\.\/chunks\/live\.js$/, name: 'live' },
         { spec: /^\.\/chunks\/box\.js$/, name: 'box' },
         { spec: /^\.\/chunks\/bar\.js$/, name: 'bar' },
@@ -244,8 +243,6 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     // Live text: notes whose words changed. The viewer asks for it when notes are missing, when one
     // sits on live text, or when the tools load.
     live: toScript(read('chunks/live.js'), 'live', { from: { spec: '../loader.js', name: 'loader' } }),
-    // Frame notes, given out by the top page: only in subframes and on top pages with frame notes.
-    frames: toScript(read('chunks/frames.js'), 'frames', { from: { spec: '../loader.js', name: 'loader' } }),
     tools: toScript(read('chunks/tools.js'), 'tools', {
       from: { spec: '../loader.js', name: 'loader' },
       lazy: { spec: /^\.\/brief\.js$/, name: 'brief' },

@@ -1,20 +1,16 @@
 /**
- * The reach chunk: the one bar acts on a lasso selection in a frame, and PageInk keys pressed in a
- * frame act on the one bar. The bar chunk loads it in the top page once its tools are in, and in a
- * subframe with a viewer.
+ * The reach chunk: PageInk keys pressed in a frame act on the one bar, and frames with no PageInk
+ * inside are covered while Draw is on. The bar chunk loads it in the top page once its tools are
+ * in, and in a subframe with a viewer.
  *
- * - A frame tells the bar the notes its selection holds (`up`, k 'sel'). The bar shows them as
- *   the page's selection, so it offers Join, Split, Delete and Done. Those go back to that frame
- *   (`to`, k 'do'), which does them on its own notes, so each is an undo step in the true order.
- *   A selection made anywhere else ends the one in the frame.
- * - A key that the top page acts on (Escape, Undo, Redo and the tools' letters) is sent from the
- *   frame where the focus is (`up`, k 'key'). Like the top page, a frame leaves keys alone in its
- *   own text fields, and a key is the bar's only while Draw is on, Escape apart.
+ * A key that the top page acts on (Escape, Undo, Redo and the tools' letters) is sent from the
+ * frame where the focus is (`up`, k 'key'). Like the top page, a frame leaves keys alone in its
+ * own text fields, and a key is the bar's only while Draw is on, Escape apart.
  */
 import type { InkCommands, InkState, Tool } from 'pageink-core/types';
 import type { InkViewer } from 'pageink-core/view';
 import type { Api } from '../api';
-import type { BarDown, BarUp, Key, Pen, ToBackground } from '../messages';
+import type { BarUp, Key, Pen, ToBackground } from '../messages';
 
 const send = (api: Api, m: ToBackground): void => void api.runtime.sendMessage(m)?.catch?.(() => {});
 
@@ -23,7 +19,7 @@ const TOOLS: Record<string, Tool> = { p: 'pen', h: 'hi', e: 'eraser', l: 'lasso'
 /** True when the key goes to a field of the page: a text box, a list or an editable element. */
 export function editable(el: EventTarget | null | undefined): boolean {
   const e = el as HTMLElement | null;
-  if (!e || e.nodeType !== 1) return false;
+  if (e?.nodeType !== 1) return false;
   if (e.isContentEditable) return true;
   const n = e.localName;
   if (n === 'textarea' || n === 'select') return true;
@@ -71,34 +67,6 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
     cover(true);
   };
   document.addEventListener('load', onLoad, true);
-  /** The frame whose selection the bar shows, and that selection. */
-  let frame = 0;
-  let sel: string[] = [];
-  const act = (a: Extract<BarDown, { k: 'do' }>['a']): void =>
-    send(api, { ink: 'to', frameId: frame, m: { k: 'do', a } });
-  const end = (): void => {
-    if (frame) act('clear');
-    frame = 0;
-    sel = [];
-  };
-  // The bar's buttons and the keys of the top page call these. With a frame's selection shown,
-  // they go to that frame.
-  const own = { ...cmd };
-  cmd.joinSelected = () => (frame ? act('join') : own.joinSelected());
-  cmd.splitSelected = () => (frame ? act('split') : own.splitSelected());
-  cmd.clearSelection = () => {
-    if (frame) end();
-    own.clearSelection();
-  };
-  cmd.deleteNotes = (ids) => {
-    // Delete on the bar names the selection. A note's own Delete in the tray names that note.
-    if (frame && ids.length && ids.every((id) => sel.includes(id))) {
-      act('del');
-      frame = 0;
-      sel = [];
-      own.clearSelection();
-    } else own.deleteNotes(ids);
-  };
   const key = (k: Key): void => {
     const s = v.state();
     if (k === 'esc') {
@@ -110,25 +78,11 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
     else cmd.setTool(TOOLS[k]!);
   };
   return {
-    /** A message for the bar from frame `id`. */
-    up(m: BarUp, id: number): void {
+    /** A message for the bar from a frame. */
+    up(m: BarUp): void {
       if (m.k === 'key') key(m.key);
-      else if (m.k !== 'sel') return;
-      else if (m.ids.length) {
-        // A selection in another frame, or in this page, ends.
-        if (frame && frame !== id) act('clear');
-        frame = id;
-        sel = m.ids;
-        cmd.showSelected?.(m.ids);
-      } else if (frame === id) {
-        frame = 0;
-        sel = [];
-        own.clearSelection();
-      }
     },
-    /** The page's state changed: a selection made here, or Undo, ends the frame's. */
     state(s: InkState): void {
-      if (frame && s.selected !== sel) end();
       if (s.draw !== drawing) cover(s.draw);
       drawing = s.draw;
     },
@@ -139,14 +93,8 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
   };
 }
 
-/** A subframe's side. `cmd` and `pen` are the guest's tools and the bar's pen, once there. */
-export function guestReach(
-  api: Api,
-  cmd: () => InkCommands | undefined,
-  pen: () => Pen | undefined,
-  win: Window = window,
-) {
-  let told: string[] = [];
+/** A subframe's side: its keys. `pen`: the bar's pen, once there. */
+export function guestKeys(api: Api, pen: () => Pen | undefined, win: Window = window) {
   const onKey = (e: KeyboardEvent): void => {
     if (!e.isTrusted) return;
     const k = keyOf(e, !!pen()?.draw, win.document);
@@ -156,23 +104,5 @@ export function guestReach(
     send(api, { ink: 'up', m: { k: 'key', key: k } });
   };
   win.addEventListener('keydown', onKey, true);
-  return {
-    state(s: InkState): void {
-      const now = s.selected ?? [];
-      if (now === told || (!now.length && !told.length)) return;
-      told = now;
-      send(api, { ink: 'up', m: { k: 'sel', ids: [...now] } });
-    },
-    down(m: BarDown): void {
-      const c = cmd();
-      if (m.k !== 'do' || !c) return;
-      if (m.a === 'join') c.joinSelected();
-      else if (m.a === 'split') c.splitSelected();
-      else if (m.a === 'del') c.deleteNotes([...told]);
-      else c.clearSelection();
-    },
-    stop(): void {
-      win.removeEventListener('keydown', onKey, true);
-    },
-  };
+  return { stop: () => win.removeEventListener('keydown', onKey, true) };
 }

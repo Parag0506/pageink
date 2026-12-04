@@ -66,11 +66,16 @@ export async function coverTab(api: Api, tabId: number, on: boolean): Promise<nu
   if (!on) return 0;
   let res: chrome.scripting.InjectionResult<Here | null>[];
   try {
-    res = (await sc.executeScript({ target: all, func: hereIn })) as chrome.scripting.InjectionResult<Here | null>[];
+    res = (await sc.executeScript({
+      target: all,
+      func: hereIn,
+    })) as chrome.scripting.InjectionResult<Here | null>[];
   } catch {
     return 0;
   }
-  const quiet = silentFrames(res.map((r) => ({ frameId: r.frameId, here: (r.result as Here | null) ?? null })));
+  const quiet = silentFrames(
+    res.map((r) => ({ frameId: r.frameId, here: (r.result as Here | null) ?? null })),
+  );
   let n = 0;
   for (const [frameId, places] of quiet) {
     const target = { tabId, frameIds: [frameId] };
@@ -88,4 +93,55 @@ export async function coverTab(api: Api, tabId: number, on: boolean): Promise<nu
     }
   }
   return n;
+}
+
+/** Runs in every frame: its path from the top page down, and where each of its frames starts on its screen. */
+export function placesIn(): { p: number[]; r: ([number, number] | null)[] } {
+  const p: number[] = [];
+  for (let w: Window = window; w !== w.parent; w = w.parent) {
+    const all = w.parent.frames;
+    let i = 0;
+    while (i < all.length && all[i] !== w) i++;
+    p.unshift(i);
+  }
+  const els = [...document.querySelectorAll('iframe,frame')];
+  const r: ([number, number] | null)[] = [];
+  for (let i = 0; i < window.frames.length; i++) {
+    const el = els.find((e) => (e as HTMLIFrameElement).contentWindow === window.frames[i]);
+    const b = el?.getBoundingClientRect();
+    r.push(el && b ? [b.left + el.clientLeft, b.top + el.clientTop] : null);
+  }
+  return { p, r };
+}
+
+/**
+ * Where the frame at path `p` starts on the top page's screen: the sum of where each frame on the
+ * way starts on its parent's. Undefined when a page on the way does not answer.
+ */
+export async function offsetOf(
+  api: Api,
+  tabId: number,
+  p: number[],
+): Promise<{ x: number; y: number } | undefined> {
+  const sc = api.scripting;
+  if (!sc?.executeScript || !p.length) return undefined;
+  try {
+    const res = await sc.executeScript({ target: { tabId, allFrames: true }, func: placesIn });
+    const by = new Map(
+      res
+        .map((x) => x.result as ReturnType<typeof placesIn> | null)
+        .flatMap((x) => (x ? [[x.p.join('.'), x.r]] : [])),
+    );
+    let x = 0;
+    let y = 0;
+    for (let j = 0; j < p.length; j++) {
+      const at = by.get(p.slice(0, j).join('.'))?.[p[j]!];
+      if (!at) return undefined;
+      x += at[0];
+      y += at[1];
+    }
+    return { x, y };
+  } catch {
+    return undefined;
+  }
 }

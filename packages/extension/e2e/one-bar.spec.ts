@@ -45,6 +45,20 @@ const controls = (target: Page | Frame) =>
     };
   }).then((c) => c ?? { bars: 0, hints: 0, trays: 0, badge: 0, markers: 0 });
 
+/** The id of the box a note over a frame is held by, from its anchor. Ink over a frame is the page's. */
+const onBox = (n: InkNote): string | undefined => (n.anchor as { path?: { id?: string } }).path?.id;
+
+/** How many notes the top page draws over the frame element with this id. */
+const over = async (page: Page, id: string): Promise<number> => {
+  const b = (await page.locator(`#${id}`).boundingBox())!;
+  const ns = (await layerInfo(page))?.notes ?? [];
+  return ns.filter((n) => {
+    const x = n.box.x + n.box.w / 2;
+    const y = n.box.y + n.box.h / 2;
+    return x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
+  }).length;
+};
+
 /** Every frame of the page, the top page left out. */
 const subframes = (page: Page): Frame[] => page.frames().filter((f) => f !== page.mainFrame());
 
@@ -135,7 +149,7 @@ test('one bar and one hint, in the top page only, whatever turns Draw on', async
     page,
     ring({ x: fb.x + 1 + w.x + w.w / 2, y: fb.y + 1 + w.y + w.h / 2 }, w.w / 2 + 8, w.h / 2 + 6),
   );
-  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(1);
+  await expect.poll(async () => await over(page, 'cross')).toBe(1);
   await expect.poll(async () => (await controls(page)).bars).toBe(1);
   expect((await layerInfo(page))?.bar?.draw).toBe(false);
   await framesShowNothing(page);
@@ -161,18 +175,18 @@ test("the one bar's pen, eraser, Draw, Undo and Redo work inside every frame", a
   const tab = await tabId(ext, `${origin.a}/bar.html*`);
   await setDraw(ext, tab, true);
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
-  const cross = frameOf(page, `${origin.b}/child.html`);
-  const same = frameOf(page, `${origin.a}/child.html`);
   const mouse = { kind: 'mouse' as const };
 
   // Red on the top bar, then a mouse stroke in the cross-origin frame: the stroke is red.
   await barClick(page, 'Pen, second colour');
   await page.waitForTimeout(300);
   await stroke(page, scribble(await boxOf(page, '#cross')), mouse);
-  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(1);
+  await expect.poll(async () => await over(page, 'cross')).toBe(1);
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
   const red = (await notesOf(ext, top))[0]!;
-  expect(red.anchor.frame?.url).toContain(origin.b);
+  // The page's note, held by the frame's box.
+  expect(red.anchor.frame).toBeUndefined();
+  expect(onBox(red)).toBe('cross');
   expect((red.strokes[0] as { color?: string }).color).toBe('ink-2');
 
   // The top eraser over it.
@@ -184,7 +198,7 @@ test("the one bar's pen, eraser, Draw, Undo and Redo work inside every frame", a
     line({ x: cb.x + 40, y: cb.y + cb.h / 2 }, { x: cb.x + cb.w - 40, y: cb.y + cb.h / 2 }, 3),
     mouse,
   );
-  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(0);
+  await expect.poll(async () => await over(page, 'cross')).toBe(0);
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(0);
 
   // Strokes in the top page, the same-origin frame and the cross-origin frame, in that order.
@@ -200,9 +214,9 @@ test("the one bar's pen, eraser, Draw, Undo and Redo work inside every frame", a
   const byWhere = async () => {
     const ns = await notesOf(ext, top);
     return {
-      top: ns.filter((n) => !n.anchor.frame).length,
-      same: ns.filter((n) => n.anchor.frame?.url.startsWith(origin.a)).length,
-      cross: ns.filter((n) => n.anchor.frame?.url.startsWith(origin.b)).length,
+      top: ns.filter((n) => !['same', 'cross'].includes(onBox(n) ?? '')).length,
+      same: ns.filter((n) => onBox(n) === 'same').length,
+      cross: ns.filter((n) => onBox(n) === 'cross').length,
     };
   };
   expect(await byWhere()).toEqual({ top: 1, same: 1, cross: 1 });
@@ -210,16 +224,16 @@ test("the one bar's pen, eraser, Draw, Undo and Redo work inside every frame", a
   // Undo goes back through them in the true order, across the page and its frames.
   await barClick(page, 'Undo');
   await expect.poll(byWhere).toEqual({ top: 1, same: 1, cross: 0 });
-  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(0);
+  await expect.poll(async () => await over(page, 'cross')).toBe(0);
   await barClick(page, 'Undo');
   await expect.poll(byWhere).toEqual({ top: 1, same: 0, cross: 0 });
-  await expect.poll(async () => (await layerInfo(same))?.notes.length ?? 0).toBe(0);
+  await expect.poll(async () => await over(page, 'same')).toBe(0);
   await barClick(page, 'Undo');
   await expect.poll(byWhere).toEqual({ top: 0, same: 0, cross: 0 });
   // One more takes the eraser back: the red note returns to its frame.
   await barClick(page, 'Undo');
   await expect.poll(byWhere).toEqual({ top: 0, same: 0, cross: 1 });
-  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(1);
+  await expect.poll(async () => await over(page, 'cross')).toBe(1);
   // Redo the eraser, then the three strokes, in order.
   await barClick(page, 'Redo');
   await expect.poll(byWhere).toEqual({ top: 0, same: 0, cross: 0 });
@@ -227,7 +241,7 @@ test("the one bar's pen, eraser, Draw, Undo and Redo work inside every frame", a
   await expect.poll(byWhere).toEqual({ top: 1, same: 0, cross: 0 });
   await barClick(page, 'Redo');
   await expect.poll(byWhere).toEqual({ top: 1, same: 1, cross: 0 });
-  await expect.poll(async () => (await layerInfo(same))?.notes.length ?? 0).toBe(1);
+  await expect.poll(async () => await over(page, 'same')).toBe(1);
 
   // Draw off on the bar: a mouse in a frame writes nothing.
   await barClick(page, 'Draw');
@@ -249,7 +263,6 @@ test('the finger button on the bar reaches a frame', async ({ context, origin, e
   const tab = await tabId(ext, `${origin.a}/bar.html*`);
   await setDraw(ext, tab, true);
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
-  const cross = frameOf(page, `${origin.b}/child.html`);
   await page.waitForTimeout(500);
   const cb = await boxOf(page, '#cross');
   const finger = () =>
@@ -257,11 +270,11 @@ test('the finger button on the bar reaches a frame', async ({ context, origin, e
   // Fingers scroll: one finger in the frame writes nothing.
   await finger();
   await page.waitForTimeout(800);
-  expect((await layerInfo(cross))?.notes.length ?? 0).toBe(0);
+  expect(await over(page, 'cross')).toBe(0);
   // The finger on the top bar: one finger writes, in the frame too.
   await barClick(page, 'One finger writes');
   await page.waitForTimeout(400);
   await finger();
-  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(1);
+  await expect.poll(async () => await over(page, 'cross')).toBe(1);
   await framesShowNothing(page);
 });

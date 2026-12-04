@@ -19,18 +19,29 @@ test('a frame that gives no answer is silent, and the page that holds it covers 
 });
 
 test('every frame answers: nothing is covered', () => {
-  expect(silentFrames([{ frameId: 0, here: { p: [], n: 1 } }, { frameId: 1, here: { p: [0], n: 0 } }]).size).toBe(0);
+  expect(
+    silentFrames([
+      { frameId: 0, here: { p: [], n: 1 } },
+      { frameId: 1, here: { p: [0], n: 0 } },
+    ]).size,
+  ).toBe(0);
 });
 
 test('coverTab takes old covers away, then runs the cover chunk only in pages with silent frames', async () => {
   const calls: unknown[] = [];
-  const executeScript = vi.fn(async (o: { target: unknown; files?: string[]; func?: unknown; args?: unknown[] }) => {
-    calls.push({ target: o.target, files: o.files, args: o.args });
-    if (o.files) return [];
-    if (o.args) return [{ frameId: 0, result: 1 }];
-    if (calls.length === 2) return [{ frameId: 0, result: { p: [], n: 2 } }, { frameId: 3, result: { p: [0], n: 0 } }];
-    return [];
-  });
+  const executeScript = vi.fn(
+    async (o: { target: unknown; files?: string[]; func?: unknown; args?: unknown[] }) => {
+      calls.push({ target: o.target, files: o.files, args: o.args });
+      if (o.files) return [];
+      if (o.args) return [{ frameId: 0, result: 1 }];
+      if (calls.length === 2)
+        return [
+          { frameId: 0, result: { p: [], n: 2 } },
+          { frameId: 3, result: { p: [0], n: 0 } },
+        ];
+      return [];
+    },
+  );
   const api = { scripting: { executeScript } } as unknown as Api;
   expect(await coverTab(api, 5, true)).toBe(1);
   expect(calls).toEqual([

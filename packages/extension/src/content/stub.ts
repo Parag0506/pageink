@@ -69,7 +69,8 @@ export function startStub(env: StubEnv): void {
   const subs: Partial<Record<string, ((e: Event) => void)[]>> = {};
   const front: Front = {
     on(type, fn) {
-      const list = (subs[type] ??= []);
+      const list = subs[type] ?? [];
+      subs[type] = list;
       list.push(fn);
       // Not found: -1 becomes a place past the end, and nothing goes.
       return () => void list.splice(list.indexOf(fn) >>> 0, 1);
@@ -98,7 +99,9 @@ export function startStub(env: StubEnv): void {
   };
 
   const view = (pre?: Promise<Record<string, unknown>>, withTools?: boolean) => {
-    viewer ??= load('loader', withTools).then((m) => m.start({ api, cfg, top, off: halt, front, pre, pen: bar }));
+    viewer ??= load('loader', withTools).then((m) =>
+      m.start({ api, cfg, top, off: halt, front, pre, pen: bar }),
+    );
     return viewer;
   };
 
@@ -234,7 +237,7 @@ export function startStub(env: StubEnv): void {
         () => reply(),
       );
       return true;
-    } else if (m.ink === 'down') bar = m.m.k === 'pen' ? m.m.s : bar;
+    } else if (m.ink === 'down') bar = m.m.s;
     else if (m.ink === 'wake') {
       // With t, in the top frame: a pen wrote in a frame, so the one bar shows here. A frame too
       // small to write in, or hidden, loads nothing, and nor does one at an address no note of
@@ -252,6 +255,9 @@ export function startStub(env: StubEnv): void {
   begin();
   // A script that writes a blank frame's page with document.open() takes every listener off its
   // window, as ad scripts do. The page's nodes going is the sign: the listeners go on again.
-  if (!top) new win.MutationObserver(() => off || begin()).observe(win.document, { childList: true });
+  if (!top)
+    new (win as Window & typeof globalThis).MutationObserver(() => off || begin()).observe(win.document, {
+      childList: true,
+    });
   done(t0);
 }

@@ -343,15 +343,6 @@ describe('stub', () => {
     expect(s.viewer.adopt.mock.calls[0]![0]).toHaveLength(2);
   });
 
-  test('an action for a selection is not a pen: Draw stays as the bar sent it', async () => {
-    const s = setup({ top: false });
-    await s.send({ ink: 'down', m: { k: 'pen', s: { draw: true, tool: 'pen', color: 'ink-1' } } });
-    await s.send({ ink: 'down', m: { k: 'do', a: 'join' } });
-    s.pointer('pointerdown', 'mouse');
-    await s.flush();
-    expect(s.loader.start).toHaveBeenCalled();
-  });
-
   test('with Draw off a mouse in a subframe loads nothing', async () => {
     const s = setup({ top: false });
     await s.send({ ink: 'down', m: { k: 'pen', s: { draw: false, tool: 'pen', color: 'ink-1' } } });

@@ -4,19 +4,7 @@ import { createStore, memoryKV } from 'pageink-core/store';
 import type { HostHooks, InkState, PageRecord, ViewerOptions } from 'pageink-core/types';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Api } from '../api';
-import { frameDesk, framePlace, joinTop, noteAddresses } from './frames';
-import {
-  boot,
-  bootKeys,
-  checkedPre,
-  frameOptions,
-  hasFrameNotes,
-  hooksFor,
-  primedKV,
-  shadowAccessor,
-  start,
-  wakeFrames,
-} from './loader';
+import { boot, bootKeys, checkedPre, hooksFor, primedKV, shadowAccessor, start } from './loader';
 import { world } from './modules';
 
 const created: ViewerOptions[] = [];
@@ -113,34 +101,6 @@ describe('start', () => {
     expect(f.sent).toEqual([]);
   });
 
-  test('frames are woken only when the record has notes inside frames', async () => {
-    frames = true;
-    const f = fakeApi();
-    rec = recordWith(note());
-    state = { notes: 1 };
-    await start({ api: f.api, top: true });
-    expect(f.sent).toEqual([{ ink: 'badge', n: 1 }]);
-
-    const g = fakeApi();
-    rec = recordWith(note(), note('https://f.test/'));
-    await start({ api: g.api, top: true });
-    // Once the frames chunk is in, so the top page listens before its frames ask.
-    await flush();
-    // Only frames at the address a note was written at load.
-    expect(g.sent).toEqual([{ ink: 'badge', n: 2 }, { ink: 'wakeFrames', u: ['https://f.test/'] }]);
-  });
-
-  test('a frame note that arrives through storage wakes the frames', async () => {
-    frames = true;
-    const f = fakeApi();
-    await start({ api: f.api, top: true });
-    expect(f.sent).toEqual([]);
-    rec = recordWith(note('https://f.test/'));
-    for (const fn of f.changed) fn({ 'p:abc': { newValue: rec } }, 'local');
-    await flush();
-    expect(f.sent).toEqual([{ ink: 'wakeFrames', u: ['https://f.test/'] }]);
-  });
-
   test('the badge leaves out an ink note the merge left with no strokes', async () => {
     const f = fakeApi();
     rec = recordWith(note(), { ...note(), strokes: [] });
@@ -168,152 +128,18 @@ describe('start', () => {
     await flush();
   });
 
-  test('subframe: identity of the top page, the frame path and the notes the top page gives it, and no badge', async () => {
-    const path = { css: 'body > iframe', xpath: '/html/body/iframe' };
-    const f = fakeApi({
-      top: { url: 'https://top.test/page?utm_source=x', frameId: 3 },
-      framePath: path,
-      frame: ['n'],
-    });
-    rec = recordWith(note('https://a.test/x'));
+  test('subframe: a guest that shows no notes, reads no record of its own address, and asks the bar for its pen', async () => {
+    const f = fakeApi({ top: { url: 'https://top.test/page', frameId: 3 } });
     const v = await start({ api: f.api, top: false });
     const o = created[0]!;
-    expect(o.identity?.key).toContain('top.test/page');
-    expect(o.identity?.host).toBe('top.test');
-    expect(o.frame).toEqual({ url: 'https://a.test/x', path });
-    expect(o.claims).toEqual(['n']);
-    // A guest: no controls of its own. The top page's bar drives it.
     expect(o.guest).toBe(true);
-    const here = { ink: 'frame', url: 'https://a.test/x', path };
-    // Asked again once the frame listens, in case the notes were given out again meanwhile. It
-    // asks the bar for its pen too.
-    expect(f.sent).toEqual([
-      { ink: 'top' },
-      { ink: 'framePath', frameId: 3 },
-      here,
-      { ink: 'up', m: { k: 'pen' } },
-      here,
-    ]);
+    expect(o.identity?.key).toBe('about:blank');
+    expect(o.frame).toBeUndefined();
+    expect(f.sent).toEqual([{ ink: 'up', m: { k: 'pen' } }]);
     v.destroy();
     expect(f.heard.size).toBe(0);
     expect(destroy).toHaveBeenCalled();
   });
-
-  test('subframe whose top page has no viewer: no claims, so it shows every note of its address', async () => {
-    const f = fakeApi({ top: { url: 'https://top.test/page', frameId: 3 } });
-    await start({ api: f.api, top: false });
-    expect(created[0]!.claims).toBeUndefined();
-  });
-
-  test('top frame: answers a frame with its notes, and its own viewer learns which notes frames show', async () => {
-    frames = true;
-    const f = fakeApi();
-    rec = recordWith(note(), note('https://f.test/a?x=1', 'a'), note('https://gone.test/', 'g'));
-    await start({ api: f.api, top: true });
-    await flush();
-    const path = { css: '', xpath: '(//iframe|//frame)[1]' };
-    expect(f.deliver({ ink: 'frame', id: 7, url: 'https://f.test/a', path })).toEqual(['a']);
-    expect(claim).toHaveBeenLastCalledWith(['a']);
-  });
-});
-
-describe('frameDesk', () => {
-  const at = (n: number) => ({ css: '', xpath: `(//iframe|//frame)[${n}]` });
-  const viewer = () => ({ record: () => rec, claim }) as unknown as Parameters<typeof frameDesk>[1];
-
-  test('gives each note to one frame, tells the others when that changes, and takes notes back from a frame that is gone', async () => {
-    const f = fakeApi();
-    rec = recordWith(note('https://f.test/a', 'a', at(2).xpath), note('https://f.test/a', 'b', at(1).xpath));
-    const desk = frameDesk(f.api, viewer());
-    // The first frame alone gets both, as nothing else has that address.
-    expect(f.deliver({ ink: 'frame', id: 4, url: 'https://f.test/a', path: at(1) })).toEqual(['a', 'b']);
-    expect(f.sent).toEqual([]);
-    // Its twin in the place where a was written takes a, and the first frame is told.
-    expect(f.deliver({ ink: 'frame', id: 5, url: 'https://f.test/a', path: at(2) })).toEqual(['a']);
-    expect(f.sent).toEqual([{ ink: 'claims', frameId: 4, ids: ['b'] }]);
-    expect((claim.mock.lastCall![0] as string[]).sort()).toEqual(['a', 'b']);
-    // Gone: its note goes back to the first frame.
-    expect(f.deliver({ ink: 'frame', id: 5 })).toEqual([]);
-    expect(f.sent.at(-1)).toEqual({ ink: 'claims', frameId: 4, ids: ['a', 'b'] });
-    // Nothing changed: nothing is sent and the viewer is not told again.
-    const calls = claim.mock.calls.length;
-    desk.share();
-    expect(f.sent).toHaveLength(2);
-    expect(claim.mock.calls.length).toBe(calls);
-    // A new record: given out again.
-    rec = recordWith(note('https://f.test/a', 'b', at(1).xpath));
-    desk.share();
-    expect(f.sent.at(-1)).toEqual({ ink: 'claims', frameId: 4, ids: ['b'] });
-    expect(claim).toHaveBeenLastCalledWith(['b']);
-    desk.stop();
-    expect(f.heard.size).toBe(0);
-  });
-
-  test('answers nothing but frame messages', () => {
-    const f = fakeApi();
-    frameDesk(f.api, viewer());
-    expect(f.deliver({ ink: 'wake' })).toBeUndefined();
-  });
-});
-
-describe('joinTop', () => {
-  test('takes the notes the top page sends, asks again on a wake, and says it is gone when the page goes', async () => {
-    const path = { css: '', xpath: '(//iframe|//frame)[1]' };
-    const f = fakeApi({ frame: ['x'] });
-    const v = { claim } as unknown as Parameters<typeof joinTop>[1];
-    const j = joinTop(f.api, v, { url: 'https://f.test/', path });
-    await flush();
-    expect(claim).toHaveBeenLastCalledWith(['x']);
-    f.deliver({ ink: 'claims', ids: ['y'] });
-    expect(claim).toHaveBeenLastCalledWith(['y']);
-    f.deliver({ ink: 'wake' });
-    await flush();
-    expect(claim).toHaveBeenLastCalledWith(['x']);
-    expect(f.sent.filter((m) => (m as { ink: string }).ink === 'frame')).toHaveLength(2);
-    // Into the back-forward cache: still there. Gone for good: the top page is told.
-    win.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: true }));
-    expect(f.sent).toHaveLength(2);
-    win.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false }));
-    expect(f.sent.at(-1)).toEqual({ ink: 'frame' });
-    // Notes it cannot place go to the top page with its place, once per change.
-    j.lost(['x']);
-    j.lost(['x']);
-    await flush();
-    const told = f.sent.filter((m) => (m as { lost?: string[] }).lost?.length);
-    expect(told).toEqual([{ ink: 'frame', url: 'https://f.test/', path, lost: ['x'] }]);
-    j.stop();
-    expect(f.heard.size).toBe(0);
-  });
-});
-
-test('framePlace: the place among the parent page frames, and empty without one', () => {
-  const me = {} as Window;
-  const parent = { frames: Object.assign([{}, me], { length: 2 }) };
-  expect(framePlace(Object.assign(me, { parent }) as unknown as Window)).toEqual({
-    css: '',
-    xpath: '(//iframe|//frame)[2]',
-  });
-  // The top page is its own parent, and not among its frames.
-  const top = { frames: Object.assign([], { length: 0 }) } as unknown as Window & { parent: Window };
-  top.parent = top;
-  expect(framePlace(top)).toEqual({ css: '', xpath: '' });
-});
-
-test('hasFrameNotes', () => {
-  expect(hasFrameNotes(null)).toBe(false);
-  expect(hasFrameNotes(recordWith(note()))).toBe(false);
-  expect(hasFrameNotes(recordWith(note(), note('https://f.test/')))).toBe(true);
-});
-
-test('frameOptions is empty when the background has no tab address', async () => {
-  expect(await frameOptions(fakeApi({ top: undefined }).api)).toEqual({});
-});
-
-test('frameOptions falls back to the place among the parent page frames', async () => {
-  const me = window as unknown as { parent: unknown };
-  me.parent = { frames: [me] };
-  const o = await frameOptions(fakeApi({ top: { url: 'https://t.test/', frameId: 1 } }).api);
-  expect(o.frame?.path).toEqual({ css: '', xpath: '(//iframe|//frame)[1]' });
 });
 
 describe('shadowAccessor', () => {
@@ -345,35 +171,6 @@ test('captureVisible asks the background and survives a failure', async () => {
   expect(await hooksFor(f.api).captureVisible!()).toBe('data:image/png;base64,AA');
   (f.api.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('x'));
   expect(await hooksFor(f.api).captureVisible!()).toBeUndefined();
-});
-
-test('the addresses frame notes were written at, up to their query, once each', () => {
-  const at = (url: string) => ({ anchor: { frame: { url, path: { css: '', xpath: '' } } } });
-  const rec = { notes: [at('https://ad.test/x.html?n=1'), at('https://ad.test/x.html?n=2#f'), { anchor: {} }] };
-  expect(noteAddresses(rec as never)).toEqual(['https://ad.test/x.html']);
-  expect(noteAddresses(null)).toEqual([]);
-});
-
-test('wakeFrames sends again when a frame finishes loading', async () => {
-  const f = fakeApi();
-  const doc = Object.assign(new EventTarget(), { querySelector: () => null }) as unknown as Document;
-  const stop = wakeFrames(f.api, doc, () => ['https://f.test/a']);
-  expect(f.sent).toEqual([]);
-  const ev = (localName: string) => {
-    // Node has no DOM tree, so the event names its frame target itself.
-    class FrameLoad extends Event {
-      override get target() {
-        return { localName } as unknown as EventTarget;
-      }
-    }
-    doc.dispatchEvent(new FrameLoad('load'));
-  };
-  ev('img');
-  ev('iframe');
-  expect(f.sent).toEqual([{ ink: 'wakeFrames', u: ['https://f.test/a'] }]);
-  stop();
-  ev('iframe');
-  expect(f.sent).toHaveLength(1);
 });
 
 describe('start with items the stub read', () => {

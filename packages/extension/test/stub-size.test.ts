@@ -51,7 +51,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const tools = read(b.dir, 'content/tools.js');
 
   const brief = read(b.dir, 'content/brief.js');
-  const frames = read(b.dir, 'content/frames.js');
+  const reach = read(b.dir, 'content/reach.js');
+  const cover = read(b.dir, 'content/cover.js');
   const live = read(b.dir, 'content/live.js');
   const box = read(b.dir, 'content/box.js');
   const bar = read(b.dir, 'content/bar.js');
@@ -60,17 +61,29 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
   const want =
     b.target === 'safari'
-      ? ['bar.js', 'boot.js', 'box.js', 'brief.js', 'frames.js', 'live.js', 'loader.js', 'off.js', 'tools.js']
+      ? [
+          'bar.js',
+          'boot.js',
+          'box.js',
+          'brief.js',
+          'cover.js',
+          'live.js',
+          'loader.js',
+          'off.js',
+          'reach.js',
+          'tools.js',
+        ]
       : [
           'bar.js',
           'boot.js',
           'box.js',
           'brief.js',
-          'frames.js',
+          'cover.js',
           'live.js',
           'loader.js',
           'off.js',
           'pdf.js',
+          'reach.js',
           'tools.js',
         ];
 
@@ -132,13 +145,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     );
   });
 
-  test('the viewer asks for the frames chunk through the stub, and the chunk takes shared code from it', () => {
-    expect(loader.match(/globalThis\.__ink\.need\(`frames`\)/g)).toHaveLength(1);
-    expect(frames.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).frames)return;')).toBe(true);
-    expect(frames).toContain('globalThis.__ink.frames={');
-    // Which frame shows a note is decided only in the frames chunk.
-    expect(frames).toContain('(//iframe|//frame)');
-    expect(loader).not.toContain('(//iframe|//frame)');
+  test('the bar asks for the reach chunk through the stub; the cover chunk needs nothing', () => {
+    expect(bar.match(/globalThis\.__ink\.need\(`reach`\)/g)?.length).toBeGreaterThan(0);
+    expect(reach.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).reach)return;')).toBe(true);
+    // The background runs the cover chunk in a page that may have no viewer.
+    expect(cover).not.toContain('globalThis.__ink.loader');
+    // No frame chunk of notes any more: a frame shows none.
+    expect(loader).not.toContain('need(`frames`)');
   });
 
   test('the viewer asks for the live text chunk through the stub, and the chunk takes shared code from it', () => {
@@ -254,7 +267,6 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
-    expect(Buffer.byteLength(frames)).toBeLessThan(2_700);
     expect(Buffer.byteLength(live)).toBeLessThan(6_800);
   });
 
@@ -272,6 +284,17 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(Buffer.byteLength(off)).toBeLessThan(900);
     // The frames show no bar: the bar chunk carries none of the bar's words.
     expect(bar).not.toContain('Moved notes');
+  });
+
+  // Ink over frames is the page's: a frame hands each gesture to the top page, and keys pressed in
+  // a frame reach the one bar (reach.js, 1,632 B in Chrome). A frame no extension gets into is
+  // covered while Draw is on (cover.js, 1,488 B). Each has a limit a little above. The frames chunk
+  // went: no frame shows notes. That took the viewer to 120,950 B, the tools to 91,263 B, box.js,
+  // which keeps ink its size when a slot shows another ad, to 7,099 B, and bar.js to 2,843 B. Those
+  // limits did not change.
+  test('the reach and cover chunks fit their budgets', () => {
+    expect(Buffer.byteLength(reach)).toBeLessThan(1_800);
+    expect(Buffer.byteLength(cover)).toBeLessThan(1_600);
   });
 });
 
