@@ -285,7 +285,7 @@ describe('finding the box again', () => {
     cards([0, 1, 2, 3], (i) => gif(`A${i}`));
     const img = document.querySelectorAll('img')[2]!;
     const note = noteOver(rectOf(img, 10));
-    expect(note.anchor.box?.up[0]!.tag).toBe('img');
+    expect(note.anchor.box!.up[0]!.tag).toBe('img');
     const kv = await seed([note]);
     // New pictures and new alt text everywhere; the cards are in another order.
     cards([3, 2, 1, 0], (i) => gif(`B${i}`));

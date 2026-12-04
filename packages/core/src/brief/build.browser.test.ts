@@ -283,6 +283,49 @@ test('words on live text say so, and the brief still validates', async () => {
   expect(briefProblems(b)).toEqual([]);
 });
 
+test('a mark on a video player has no words of the player, and the brief still validates', async () => {
+  const rig =
+    await rigOn(`${PAGE}<div id="player" style="position:relative;width:480px;height:270px;margin:20px 40px">
+    <video id="vid" style="width:480px;height:270px;background:#222;display:block"></video>
+    <div style="position:absolute;top:6px;left:8px;color:#fff;font-size:20px">China: Weihe River's Role</div>
+    <div style="position:absolute;bottom:6px;left:8px;color:#fff;font-size:20px">0:02 / 0:15</div></div>`);
+  // The box chunk comes with the tools.
+  await until(() => !!rig.v!.ctx.boxed, 'box chunk');
+  const r = pageRect($('#player'));
+  const box = { x: r.x + 40, y: r.y + 30, w: r.w - 80, h: r.h - 60 };
+  const d = rig.v!.ctx.boxed!((await import('../anchor/describe')).describe(rig.v!.ctx, box), box);
+  expect(d.anchor.box!.up[0]!.tag).toBe('video');
+  const s = makeStroke(
+    [
+      { x: box.x, y: box.y, p: 0.5, t: 0 },
+      { x: box.x + box.w, y: box.y + box.h, p: 0.5, t: 9 },
+    ],
+    d.origin,
+    { tool: 'pen', color: 'ink-1', w: 3 },
+  );
+  const now = Date.now();
+  rig.v!.commit({
+    add: [
+      {
+        id: 'onvideo',
+        createdAt: now,
+        updatedAt: now,
+        device: 't',
+        kind: 'ink',
+        anchor: d.anchor,
+        frame: d.frame,
+        strokes: [s],
+      },
+    ],
+  });
+  await until(() => !!rig.placed('onvideo'), 'placed');
+  const b = await buildBrief(rig.v!, { scope: 'all' });
+  const m = b.marks.find((x) => x.note === 'onvideo')!;
+  // No words of the player: they change. The targets still name what is on the page now.
+  expect(m.words).toBeUndefined();
+  expect(briefProblems(b)).toEqual([]);
+});
+
 test('a note from another page or another frame never appears and is not counted', async () => {
   const kv = memoryKV();
   const store = createStore(kv);
