@@ -2054,72 +2054,292 @@
         "label": "a later visit"
       },
       "note": "Headlines that change their words, not only their numbers. B shows other headlines."
+    },
+    {
+      "id": "box-ad-frame",
+      "kind": "box",
+      "change": "box-ad-frame",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/box/box-ad-frame/a.html",
+        "label": "written on"
+      },
+      "b": {
+        "url": "fixtures/box/box-ad-frame/b.html",
+        "label": "a later visit"
+      },
+      "note": "An ad frame in a slot with an id. B has a new address and new words in it."
+    },
+    {
+      "id": "box-ad-twins",
+      "kind": "box",
+      "change": "box-ad-twins",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/box/box-ad-twins/a.html",
+        "label": "written on"
+      },
+      "b": {
+        "url": "fixtures/box/box-ad-twins/b.html",
+        "label": "a later visit"
+      },
+      "note": "Two look-alike ad slots with no id. The note is on the second. B has one more slot above both."
+    },
+    {
+      "id": "box-ad-gone",
+      "kind": "box",
+      "change": "box-ad-gone",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/box/box-ad-gone/a.html",
+        "label": "written on"
+      },
+      "b": {
+        "url": "fixtures/box/box-ad-gone/b.html",
+        "label": "a later visit"
+      },
+      "note": "The ad slot and the paragraphs round it are gone on B. The note belongs in the tray."
+    },
+    {
+      "id": "box-player",
+      "kind": "box",
+      "change": "box-player",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/box/box-player/a.html",
+        "label": "written on"
+      },
+      "b": {
+        "url": "fixtures/box/box-player/b.html",
+        "label": "a later visit"
+      },
+      "note": "A video player whose title and timer sit over the video. B has another title, another time, and a new video element."
+    },
+    {
+      "id": "box-picture-src",
+      "kind": "box",
+      "change": "box-picture-src",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/box/box-picture-src/a.html",
+        "label": "written on"
+      },
+      "b": {
+        "url": "fixtures/box/box-picture-src/b.html",
+        "label": "a later visit"
+      },
+      "note": "A picture in a list of cards. B shows new pictures with new text, in another order."
+    },
+    {
+      "id": "box-picture-gone",
+      "kind": "box",
+      "change": "box-picture-gone",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/box/box-picture-gone/a.html",
+        "label": "written on"
+      },
+      "b": {
+        "url": "fixtures/box/box-picture-gone/b.html",
+        "label": "a later visit"
+      },
+      "note": "The card with the picture is gone on B. The note belongs in the tray, never on another card."
     }
   ],
   "layouts": [
     {
       "fixture": "syn-same",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "wiki-photosynthesis-month",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "wiki-solar-system-month",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "py-controlflow-312-313",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "mdn-css-flex-basis",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "rust-book-ownership-170-185",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "arxiv-2404-19756",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "wiki-coffee-month",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "wiki-unix-year",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "django-tutorial01-42-52",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "node-path-v18-v22",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "mdn-array-map",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "py-datastructures-312-313",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "syn-sticky-sidebar",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "wiki-bread-month",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     },
     {
       "fixture": "rust-book-enums-170-185",
-      "conditions": ["w820", "w390", "w1280z150", "w390z150", "dark", "darkcss"]
+      "conditions": [
+        "w820",
+        "w390",
+        "w1280z150",
+        "w390z150",
+        "dark",
+        "darkcss"
+      ]
     }
   ]
 }

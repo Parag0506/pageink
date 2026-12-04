@@ -1,8 +1,10 @@
 // Hand-written synthetic pairs. Each one isolates a single change to the same article.
-// Also writes the dynamic fixtures: a lazy article, an infinite list and a page app with recycled nodes.
+// Also writes the dynamic fixtures: a lazy article, an infinite list and a page app with recycled nodes,
+// the live text pages (live.ts) and the box pages (box.ts).
 // All text here is original and released with the repo under its licence, AGPL-3.0-only.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BOXES, boxPair } from './box.ts';
 import { LIVE, livePair } from './live.ts';
 import { FIXTURES, isOwn, loadSources, type Pair, saveSources } from './sources.ts';
 
@@ -767,6 +769,13 @@ export function writeSynthetic(): number {
     writeFileSync(join(dir, 'a.html'), c.a());
     writeFileSync(join(dir, 'b.html'), c.b());
     add.push(livePair(name, c.note));
+  }
+  for (const [name, c] of Object.entries(BOXES)) {
+    const dir = join(FIXTURES, 'box', `box-${name}`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'a.html'), c.a());
+    writeFileSync(join(dir, 'b.html'), c.b());
+    add.push(boxPair(name, c.note));
   }
   src.pairs = [...keep, ...add];
   saveSources(src);

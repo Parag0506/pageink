@@ -10,11 +10,11 @@ export const CACHE = join(ROOT, 'cache');
 export const CACHE_FIXTURES = join(CACHE, 'fixtures');
 export const RESULTS = join(ROOT, 'results');
 
-export type PairKind = 'wikipedia' | 'arxiv' | 'docs' | 'wayback' | 'synthetic' | 'dynamic' | 'live';
+export type PairKind = 'wikipedia' | 'arxiv' | 'docs' | 'wayback' | 'synthetic' | 'dynamic' | 'live' | 'box';
 
 /** Pairs written for this set rather than frozen from the web. */
 export const isOwn = (p: Pick<Pair, 'kind'>): boolean =>
-  p.kind === 'synthetic' || p.kind === 'dynamic' || p.kind === 'live';
+  p.kind === 'synthetic' || p.kind === 'dynamic' || p.kind === 'live' || p.kind === 'box';
 
 export interface Version {
   url: string;

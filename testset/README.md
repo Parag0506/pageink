@@ -30,6 +30,15 @@ and each one is checked against the truth: the content it was written on.
   a viewer would while the page is open, so an anchor module with a live text step can mark the words as
   live. Version B is the page on a later visit. A note is right when it keeps its offset from the start of
   its element's text.
+- **Boxes.** Ink over embedded boxes whose content the page does not control: an ad frame whose address
+  and words are new on every visit, two look-alike ad slots with a new slot above them, a video player
+  whose title and timer sit over the video and whose video element is new, a picture in a list of cards
+  that come back with new pictures in another order, and an ad slot and a card that are gone. Each box to
+  write on carries `data-ink-box`, with the same key on A and B, and that box is the truth. The note is a
+  scribble over the middle of the box, written as the viewer writes once its box chunk is in (`boxed`), and
+  every resolver the scorer makes has the box step after the live text step (`boxStep`). A note is right
+  when it keeps its place on its box, scaled with the box's width. Where the box and the text round it are
+  gone, the note belongs in the tray.
 
 About 20 notes per page: on words, on a whole line, in the left and right margins, between paragraphs,
 on figures, on tables and on headings. Each note is a box in document space passed to `describe`.
@@ -104,18 +113,18 @@ corepack pnpm --filter pageink-testset run score --anchor core   # score package
 
 Flags for `score`:
 
-| flag                                     | meaning                                                                                                  |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `--anchor baseline\|core\|<path>`        | module that exports `describe` and `createResolver`, and `liveStep` when it has one. Default `baseline`. |
-| `--only id,id` / `--kind wikipedia,docs` | subset of pairs                                                                                          |
-| `--widths 390,820,1280`                  | also resolve every content pair at these widths                                                          |
-| `--no-layout`                            | skip the layout pairs                                                                                    |
-| `--notes 20`                             | notes per page                                                                                           |
-| `--quick`                                | synthetic, dynamic, live text and three real pairs, two layout conditions each                           |
-| `--gate`                                 | exit 1 when a target is missed (for CI)                                                                  |
-| `--split all\|tuning\|heldout`           | only the tuning pairs or only the held-out pairs. Default `all`                                          |
-| `--out <path>`                           | output path without extension. Default `results/latest`                                                  |
-| `--headed`                               | show the browser                                                                                         |
+| flag                                     | meaning                                                                                                                          |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `--anchor baseline\|core\|<path>`        | module that exports `describe` and `createResolver`, and `liveStep`, `boxed` and `boxStep` when it has them. Default `baseline`. |
+| `--only id,id` / `--kind wikipedia,docs` | subset of pairs                                                                                                                  |
+| `--widths 390,820,1280`                  | also resolve every content pair at these widths                                                                                  |
+| `--no-layout`                            | skip the layout pairs                                                                                                            |
+| `--notes 20`                             | notes per page                                                                                                                   |
+| `--quick`                                | synthetic, dynamic, live text, box and three real pairs, two layout conditions each                                              |
+| `--gate`                                 | exit 1 when a target is missed (for CI)                                                                                          |
+| `--split all\|tuning\|heldout`           | only the tuning pairs or only the held-out pairs. Default `all`                                                                  |
+| `--out <path>`                           | output path without extension. Default `results/latest`                                                                          |
+| `--headed`                               | show the browser                                                                                                                 |
 
 `score` runs headless Chromium fully offline: fixtures are served from disk, images are answered with
 blank pictures of the recorded size, and every other request is blocked (the count is in the report).

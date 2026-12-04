@@ -35,10 +35,18 @@ export type NoteKind =
   | 'figure'
   | 'table'
   | 'heading'
-  | 'live';
+  | 'live'
+  | 'box';
 
 export interface Truth {
-  kind: 'text' | 'block' | 'gap' | 'media' | 'table' | 'live';
+  kind: 'text' | 'block' | 'gap' | 'media' | 'table' | 'live' | 'box';
+  /**
+   * A box: the value of the data-ink-box attribute of the embedded box the note was written over,
+   * an ad frame, a player or a picture. Its content changes between A and B, so the box is the truth.
+   */
+  box?: string;
+  /** A box: the note's origin less the box's corner on A, and the box's width on A. Set by write(). */
+  boxOff?: Point & { w: number };
   /**
    * Live text: the value of the data-ink-note attribute of the element the note was written on.
    * Its words change between A and B, so the element is the truth, not the words.
@@ -341,9 +349,34 @@ function textStart(el: Element): Point | null {
 
 const liveEl = (key: string): Element | null =>
   document.querySelector(`[data-ink-note="${CSS.escape(key)}"]`);
+const boxEl = (key: string): Element | null => document.querySelector(`[data-ink-box="${CSS.escape(key)}"]`);
+
+/** A box page: one note over the middle of each marked box, a scribble on it. */
+function boxNotes(): GenNote[] {
+  const total = Math.max(1, document.documentElement.scrollHeight);
+  return [...document.querySelectorAll('[data-ink-box]')].map((el, i) => {
+    const r = el.getBoundingClientRect();
+    return {
+      id: `box-${i}`,
+      kind: 'box' as const,
+      box: {
+        x: r.left + scrollX + r.width * 0.25,
+        y: r.top + scrollY + r.height * 0.3,
+        w: r.width / 2,
+        h: r.height * 0.4,
+      },
+      truth: {
+        kind: 'box' as const,
+        box: el.getAttribute('data-ink-box') ?? '',
+        relY: (r.top + scrollY) / total,
+      },
+    };
+  });
+}
 
 export function generate(seed: string, count = 20): GenNote[] {
   refs.clear();
+  if (document.querySelector('[data-ink-box]')) return boxNotes();
   // A live text page marks what to write on: one note over the text of each marked element.
   const marked = [...document.querySelectorAll('[data-ink-note]')];
   if (marked.length) {
@@ -665,8 +698,9 @@ export function generate(seed: string, count = 20): GenNote[] {
     figure: makeFigure,
     table: makeTable,
     heading: makeHeading,
-    // Live notes come only from the elements a live text page marks.
+    // Live notes come only from the elements a live text page marks, box notes from its boxes.
     live: () => false,
+    box: () => false,
   };
   for (const k of scaled) {
     if (makers[k]()) continue;
@@ -995,6 +1029,10 @@ export function locate(ix: TextIndex, t: Truth, anchor?: Anchor): Located {
       const el = liveEl(t.live ?? '');
       return el ? { present: true, how: 'live', el } : { present: false, how: 'gone' };
     }
+    case 'box': {
+      const el = boxEl(t.box ?? '');
+      return el ? { present: true, how: 'box', el } : { present: false, how: 'gone' };
+    }
   }
 }
 
@@ -1049,9 +1087,17 @@ export function expectedPoints(
   loc: Located,
   textOff = 0,
   liveOff?: Point,
+  boxOff?: Point & { w: number },
 ): Point[] {
   if (!loc.present || !loc.el) return [];
   const out: Point[] = [];
+  if (loc.how === 'box') {
+    // The note keeps its place on its box, scaled with the box's width.
+    const r = loc.el.getBoundingClientRect();
+    const k = boxOff?.w ? r.width / boxOff.w : 1;
+    if (boxOff) out.push({ x: r.left + scrollX + boxOff.x * k, y: r.top + scrollY + boxOff.y * k });
+    return out;
+  }
   if (loc.how === 'live') {
     // The note keeps its place on its element: the same offset from the start of its text.
     const s = textStart(loc.el);
@@ -1135,6 +1181,9 @@ interface AnchorModule {
     parts: never,
     onLive?: (a: Anchor, live: LiveAnchor) => void,
   ) => ResolveStep;
+  /** The box step and the describe half of boxes, when the module has them (anchor/box.ts). */
+  boxStep?: (ctx: AnchorContext, top: boolean) => ResolveStep;
+  boxed?: (ctx: AnchorContext) => (d: Described, box: Rect) => Described;
 }
 
 /**
@@ -1147,6 +1196,9 @@ function resolverOf(onLive?: (a: Anchor, live: LiveAnchor) => void): Resolver {
   const r = m.createResolver(ctx);
   const step = m.liveStep;
   if (step && r.use) r.use((parts: never) => step(ctx, parts, onLive));
+  // The box step goes round the live text step, as the viewer adds it after that one.
+  const box = m.boxStep;
+  if (box && r.use) r.use(() => box(ctx, true));
   return r;
 }
 
@@ -1177,7 +1229,10 @@ export async function write(seed: string, count: number): Promise<Written[]> {
         if (still && k > 0) break;
       }
       w.box = box;
-      w.described = describe({ doc: document }, w.box);
+      // As the viewer writes once the box chunk is in: ink over an embedded box is tied to it.
+      const d = describe({ doc: document }, w.box);
+      const boxed = mod().boxed;
+      w.described = boxed ? boxed({ doc: document })(d, w.box) : d;
     } catch (e) {
       w.error = String(e);
     }
@@ -1188,9 +1243,18 @@ export async function write(seed: string, count: number): Promise<Written[]> {
       const s = el && textStart(el);
       if (s) w.truth.liveOff = { x: w.described.origin.x - s.x, y: w.described.origin.y - s.y };
     }
+    if (w.truth.kind === 'box') {
+      const r = boxEl(w.truth.box ?? '')?.getBoundingClientRect();
+      if (r)
+        w.truth.boxOff = {
+          x: w.described.origin.x - r.left - scrollX,
+          y: w.described.origin.y - r.top - scrollY,
+          w: r.width,
+        };
+    }
     // Truth on A in the same layout describe saw.
     const loc = locate(ix, w.truth, w.described.anchor);
-    const pts = expectedPoints(ix, w.described.anchor, loc);
+    const pts = expectedPoints(ix, w.described.anchor, loc, 0, w.truth.liveOff, w.truth.boxOff);
     const near = nearest(w.described.origin, pts);
     w.aHow = loc.how;
     // Both the truth content and the element the anchor names must be painted on A.
@@ -1356,7 +1420,7 @@ export function score(
     if (!results.length) firstMs = ms;
     totalMs += ms;
     const loc = locate(ix, n.truth, anchor);
-    let pts = expectedPoints(ix, anchor, loc, n.aTextOff, n.truth.liveOff);
+    let pts = expectedPoints(ix, anchor, loc, n.aTextOff, n.truth.liveOff, n.truth.boxOff);
     // Edited words move a little inside their sentence, so the tolerance is wider there.
     const tol = tolFor(loc.el) * (loc.how === 'edited' ? 3 : 1);
     // When describe on A disagreed with the truth rule, carry the same offset over to B.
