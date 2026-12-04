@@ -95,7 +95,7 @@ test('a note on a ticking clock is on the clock after a reload, with no marker a
   expect((await inkState(ext, tab))?.notes).toBe(1);
 });
 
-test('a note on a ticking clock inside a frame is on the clock after a reload', async ({
+test("ink over a ticking clock inside a frame is the page's, and is on the clock after a reload", async ({
   context,
   origin,
   ext,
@@ -121,17 +121,28 @@ test('a note on a ticking clock inside a frame is on the clock after a reload', 
     ring({ x: fb.x + 1 + c.x + c.w / 2, y: fb.y + 1 + c.y + c.h / 2 }, c.w / 2 + 10, c.h / 2 + 6),
   );
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
-  expect((await notesOf(ext, top))[0]!.anchor.frame?.url).toBe(`${origin.a}/clock.html`);
-  await expect.poll(async () => !!(await notesOf(ext, top))[0]!.anchor.live, { timeout: 10_000 }).toBe(true);
+  // A note of the page, on the frame's box: the frame's words are not the page's.
+  expect((await notesOf(ext, top))[0]!.anchor.frame).toBeUndefined();
   const tab = await tabId(ext, `${origin.a}/frames.html*`);
+  /** The top page's note is over the clock inside the frame. */
+  const overClock = async (): Promise<boolean> => {
+    const n = (await layerInfo(page))?.notes[0]?.box;
+    if (!n) return false;
+    const k = await clockBox(f);
+    const p = centre(n);
+    const x = p.x - fb.x - 1;
+    const y = p.y - fb.y - 1;
+    return x > k.x - 12 && x < k.x + k.w + 12 && y > k.y - 12 && y < k.y + k.h + 12;
+  };
+  await expect.poll(overClock).toBe(true);
 
   await page.reload();
   f = await frameOf();
-  await expect.poll(() => onClock(f)).toBe(true);
+  await expect.poll(overClock).toBe(true);
   await expect.poll(() => badgeOf(ext, tab)).toBe('1');
   await page.waitForTimeout(PAST_SETTLE_MS);
-  expect(await shown(f)).toEqual({ drawn: 1, moved: 0, badge: false });
-  expect(await shown(page)).toEqual({ drawn: 0, moved: 0, badge: false });
-  expect(await onClock(f)).toBe(true);
+  expect(await shown(page)).toEqual({ drawn: 1, moved: 0, badge: false });
+  expect(await shown(f)).toEqual({ drawn: 0, moved: 0, badge: false });
+  expect(await overClock()).toBe(true);
   expect(await badgeOf(ext, tab)).toBe('1');
 });
