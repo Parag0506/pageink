@@ -153,7 +153,7 @@ elif [ $status -eq 0 ]; then
     phase C_AfterRebootTests || status=1
   fi
   if [ -z "$only" ] || [ "$only" = H ]; then phase H_TimingTests || status=1; fi
-  # Ink over ads, on a served page and on the real https://time.is.
+  # Writing over ads, on a served page and on the real https://time.is.
   if [ -z "$only" ] || [ "$only" = K ]; then phase K_FrameInkTests || status=1; fi
   # These two change a Safari setting and put it back, so they run after the others.
   if [ -z "$only" ] || [ "$only" = I ]; then phase I_ToolbarTests || status=1; fi

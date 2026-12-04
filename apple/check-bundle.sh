@@ -253,7 +253,7 @@ for (const f of ['LICENSE', 'NOTICE', 'pdf.html', 'pdf/worker.js', 'pdf/LICENSE-
 }
 // The page scripts: a small stub on every page, and the viewer, the tools, the ink brief, the frame
 // notes, the live text and box chunks, the one bar, its reach into frames, the covers over frames
-// with no PageInk inside, and the viewer for a site where ink is off,
+// the extension is not in, and the viewer for a site where ink is off,
 // that the background registers or injects. A stub with the viewer
 // inside is an old build.
 const PAGE_SCRIPTS = [

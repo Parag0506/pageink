@@ -1,8 +1,8 @@
 import XCTest
 
-/// Ink over ads in Mobile Safari. A page like a clock site has an ad slot of another origin under
-/// its row of city clocks, and a blank ad frame a script writes. Ink written over them is the
-/// page's: it is drawn at once and stays drawn, it is back at the same place on every load while
+/// Writing over ads in Mobile Safari. A page like a clock site has an ad slot of another origin
+/// under its row of city clocks, and a blank ad frame a script writes. What is written over them is
+/// the page's: it is drawn at once and stays drawn, it is back at the same place on every load while
 /// the slot serves a box, a banner, product cards or nothing, and Clear page takes it. Then the
 /// same on the real https://time.is, when the simulator can reach it.
 final class K_FrameInkTests: XCTestCase {

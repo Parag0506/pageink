@@ -57,7 +57,7 @@
     return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)).join(',');
   };
   window.reportMore = () => [`serve=${serve}`, `slot=${rect('slot')}`, `ad=${rect('ad')}`, `bl=${rect('blank')}`, `ne=${rect('nest')}`,
-    // Clear covers over frames PageInk is not in are ink-layer elements too: more than one is covers.
+    // Clear covers over frames the extension is not in are ink-layer elements too: more than one is covers.
     `layers=${document.querySelectorAll('ink-layer').length}`];
 </script>
 </body>
