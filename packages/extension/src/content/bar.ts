@@ -133,6 +133,7 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
     const m = msg.m;
     if (m.k === 'pen') reply(penOf(v));
     else if (m.k === 'ink') {
+      if (__INK_BENCH__) performance.mark(`ink:frame-ink-got-${m.p.join('.')}`);
       queue = queue.then(() => ink(m).then(reply, () => reply(false)));
       return true;
     } else void reach.then((r) => r.up(m));
@@ -216,6 +217,7 @@ export function guestBar(
       .catch(() => false)
       .then((ok) => {
         sending = false;
+        if (__INK_BENCH__) performance.mark(`ink:guest-sent-${ok === true ? 'ok' : 'no'}`);
         if (ok !== true) {
           heard = false;
           barUp();

@@ -216,17 +216,21 @@ describe('registration', () => {
     expect(await ask({ ink: 'inject', files: ['loader', 'tools'] }, { tab: { id: 3 }, frameId: 2 })).toBe(
       true,
     );
-    expect(f.injected.at(-1)).toEqual({
+    // Module files, not the check of the tab's frames for the stub that comes with the first one.
+    const files = () => f.injected.filter((x) => (x as { files?: unknown }).files);
+    expect(files().at(-1)).toEqual({
       target: { tabId: 3, frameIds: [2] },
       files: ['content/loader.js', 'content/tools.js'],
       injectImmediately: true,
     });
     await ask({ ink: 'inject', files: ['pdf'] }, { tab: { id: 3 }, frameId: 0, documentId: 'd1' });
-    expect(f.injected.at(-1)).toMatchObject({ target: { tabId: 3, documentIds: ['d1'] } });
+    expect(files().at(-1)).toMatchObject({ target: { tabId: 3, documentIds: ['d1'] } });
     // Unknown names and senders without a tab get nothing.
     expect(await ask({ ink: 'inject', files: ['../background', 'x'] }, { tab: { id: 3 } })).toBe('none');
     expect(await ask({ ink: 'inject', files: ['loader'] }, {})).toBe('none');
-    expect(f.injected).toHaveLength(2);
+    expect(files()).toHaveLength(2);
+    // The tab's frames were checked once for the stub, not on every request.
+    expect(f.injected.filter((x) => (x as { func?: unknown }).func)).toHaveLength(1);
   });
 });
 
@@ -268,7 +272,10 @@ describe('Safari and older browsers', () => {
         l({ ink: 'inject', files: ['loader'] }, { tab: { id: 1 }, frameId: 0 }, res);
     });
     expect(ok).toBe(true);
-    expect(f.injected.at(-1)).toEqual({ target: { tabId: 1, frameIds: [0] }, files: ['content/loader.js'] });
+    expect(f.injected.filter((x) => (x as { files?: unknown }).files).at(-1)).toEqual({
+      target: { tabId: 1, frameIds: [0] },
+      files: ['content/loader.js'],
+    });
   });
 
   test('Safari injects the viewer, the tools and the brief only: it keeps PDFs in its own viewer', () => {

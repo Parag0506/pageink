@@ -7,7 +7,7 @@ import type { Api } from '../api';
 import { framePathIn } from '../content/frame-path';
 import type { PlaceReply, ToBackground, ToContent, ToPlace, TopReply } from '../messages';
 import { type Attention, BADGE } from './attention';
-import { coverTab, offsetOf } from './cover';
+import { coverTab, healTab, offsetOf } from './cover';
 import type { Syncer } from './syncer';
 
 /**
@@ -164,8 +164,10 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
       if (tabId === undefined || s.frameId) return Promise.resolve(undefined);
       return toTab(api, tabId, { ink: 'down', m: m.m }).catch(() => undefined);
     case 'barUp':
-      // A pen wrote in a subframe: the top frame shows the bar. It never turns Draw on.
+      // A pen wrote in a subframe: the top frame shows the bar. It never turns Draw on. Frames the
+      // stub did not get into get it now, so the next stroke there is taken.
       if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
+      void healTab(api, tabId);
       return toTab(api, tabId, { ink: 'wake', t: 1 }, 0).catch(() => undefined);
     case 'cover':
       // Draw turned on or off in the top frame: frames with no PageInk inside are covered or not.

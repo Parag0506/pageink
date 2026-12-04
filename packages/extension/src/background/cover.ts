@@ -64,6 +64,9 @@ export async function coverTab(api: Api, tabId: number, on: boolean): Promise<nu
     })
     .catch(() => {});
   if (!on) return 0;
+  // A frame the extension can script but where the stub did not run gets it now (healTab), so it
+  // takes ink itself. Then every frame is asked where it is.
+  await healTab(api, tabId);
   let res: chrome.scripting.InjectionResult<Here | null>[];
   try {
     res = (await sc.executeScript({
@@ -144,4 +147,32 @@ export async function offsetOf(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Puts the stub in every frame of a tab that the extension can script but where it did not run.
+ * Chromium now and then leaves it out of an inline frame an ad script writes inside a blank one,
+ * and a pen there would reach nothing. Asked when Draw turns on and when a pen writes in a frame.
+ * Resolves to how many frames got it.
+ */
+export async function healTab(api: Api, tabId: number): Promise<number> {
+  const sc = api.scripting;
+  if (!sc?.executeScript) return 0;
+  let res: chrome.scripting.InjectionResult<unknown>[];
+  try {
+    res = await sc.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => !!(globalThis as { __ink?: unknown }).__ink,
+    });
+  } catch {
+    return 0;
+  }
+  const bare = res.filter((r) => r.result === false).map((r) => r.frameId);
+  if (!bare.length) return 0;
+  try {
+    await sc.executeScript({ target: { tabId, frameIds: bare }, files: ['stub.js'] });
+  } catch {
+    return 0;
+  }
+  return bare.length;
 }

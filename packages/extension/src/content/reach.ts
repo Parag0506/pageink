@@ -58,7 +58,12 @@ export function keyOf(e: KeyboardEvent, draw: boolean, doc: Document = document)
  */
 export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => void) {
   let drawing = false;
-  const cover = (on: boolean): void => send(api, { ink: 'cover', on });
+  // A frame the stub had missed gets it while the covers are set up: it then needs the pen too.
+  const cover = (on: boolean): void =>
+    void (api.runtime.sendMessage({ ink: 'cover', on } as ToBackground) as Promise<unknown>)?.then?.(
+      () => on && again(),
+      () => {},
+    );
   // Frame loads do not bubble.
   const onLoad = (e: Event): void => {
     const n = (e.target as Element | null)?.localName;

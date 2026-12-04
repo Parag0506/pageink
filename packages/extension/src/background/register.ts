@@ -10,6 +10,10 @@
  */
 import { idxKey } from 'pageink-core/hash';
 import type { Api } from '../api';
+import { healTab } from './cover';
+
+/** A tab's frames are checked for the stub at most this often. */
+const HEAL_MS = 5000;
 
 /** The id of the registered viewer script. */
 export const SCRIPT_ID = 'ink-view';
@@ -125,6 +129,8 @@ async function withFallback<T>(
 export function keepRegistered(api: Api): void {
   const sc = api.scripting;
   if (!sc?.registerContentScripts) return;
+  /** When each tab's frames were last checked for the stub (healTab). */
+  const healed = new Map<number, number>();
 
   let queue: Promise<void> = Promise.resolve();
   let pending = false;
@@ -194,6 +200,12 @@ export function keepRegistered(api: Api): void {
       () => reply(true),
       () => reply(false),
     );
+    // PageInk woke in this tab: frames the stub did not get into get it, at most once in a while.
+    const t = Date.now();
+    if (t - (healed.get(tabId) ?? 0) > HEAL_MS) {
+      healed.set(tabId, t);
+      void healTab(api, tabId);
+    }
     return true;
   });
 }
