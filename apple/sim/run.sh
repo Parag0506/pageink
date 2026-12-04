@@ -14,6 +14,8 @@
 # the simulator.
 #
 #   INK_SIM_KEEP=1    keep the simulator afterwards, to look at it
+#   INK_SIM_VISIBLE=1 run even with the Simulator app open, which shows the test simulator in a
+#                     window. Without it the run stops then, so a test never opens a window.
 #   INK_SIM_ONLY=B    run only phase A and the named phase (B, C, E, G, H, I or K), for work on the
 #                     tests. INK_SIM_ONLY=A runs the setup alone.
 #   INK_SIM_ID=<udid> use this simulator instead of making one, and keep it
@@ -35,6 +37,14 @@ proj="$apple/PageInk.xcodeproj"
 rm -rf "$out"
 mkdir -p "$out"
 cd "$root"
+
+# Silent by default: simctl boots the simulator with no window, but a Simulator app that is
+# already open shows every booted simulator in a window of its own. Then the run stops, unless
+# INK_SIM_VISIBLE=1 says a window is fine.
+if [ "${INK_SIM_VISIBLE:-}" != 1 ] && pgrep -xq Simulator; then
+  echo "The Simulator app is open, so the test simulator would show in a window. Quit it, or set INK_SIM_VISIBLE=1." >&2
+  exit 1
+fi
 
 say() { printf '\n== %s\n' "$*"; }
 

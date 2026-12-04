@@ -6,7 +6,9 @@
 #   apple/build.sh ios        iOS Simulator app only
 #   apple/build.sh test       unit tests on macOS and on an iPad simulator. When there is no
 #                             iPad simulator, a temporary one is made and removed afterwards.
-#                             INK_SIM_ID=<udid> uses that simulator and no other.
+#                             INK_SIM_ID=<udid> uses that simulator and no other. With the
+#                             Simulator app open the iPad run would show a window, so it stops
+#                             unless INK_SIM_VISIBLE=1.
 #   apple/build.sh check      check the extension inside the built apps (check-bundle.sh) and
 #                             that names are set only in Config/PageInk.xcconfig (check-names.sh)
 #   apple/build.sh mac-local  macOS app signed to run locally, for Safari with unsigned extensions.
@@ -83,7 +85,11 @@ case "$what" in
         trap 'xcrun simctl shutdown "$id" >/dev/null 2>&1 || true; xcrun simctl delete "$id" || true' EXIT
       fi
     fi
-    if [ -n "$id" ]; then
+    if [ -n "$id" ] && [ "${INK_SIM_VISIBLE:-}" != 1 ] && pgrep -xq Simulator; then
+      # An open Simulator app would show the booted simulator in a window: tests stay silent.
+      echo "The Simulator app is open, so the iPad run would show in a window. Skipped it; quit the app or set INK_SIM_VISIBLE=1." >&2
+      exit 1
+    elif [ -n "$id" ]; then
       xb -scheme Tests -destination "id=$id" CODE_SIGNING_ALLOWED=NO test
     else
       echo "No iPad simulator and no iOS runtime to make one. Skipped the iOS run."

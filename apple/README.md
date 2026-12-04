@@ -253,7 +253,9 @@ simulator, `INK_SIM_ID=<udid>` uses one you made, and `INK_SIM_ONLY=B`, `C`, `E`
 runs setup and one phase (`A` runs the setup alone). `INK_SIM_DIAG=1` instead builds the
 diagnostics variant that the device check uses, with the test server as its one origin, and runs
 `F_DiagnosticsTests`: the check page channel and the website check in Mobile Safari. Strokes in
-the PDF viewer still need an iPad and a Pencil. `INK_SIM_DIAG=1 INK_SIM_ONLY=K` runs the time.is
+the PDF viewer still need an iPad and a Pencil. Runs are silent: `simctl` boots the simulator with no window, and when the Simulator app is open,
+which would show it in a window, `sim/run.sh` and the iPad part of `build.sh test` stop unless
+`INK_SIM_VISIBLE=1`. `INK_SIM_DIAG=1 INK_SIM_ONLY=K` runs the time.is
 part of phase K with the diagnostics build instead, `INK_SIM_K_RUNS` times in a row, and keeps
 the placing log of each run (`place-*.json`) in `apple/build/sim`.
 
