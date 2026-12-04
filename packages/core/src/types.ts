@@ -419,19 +419,21 @@ export interface Resolver {
   /** Build the document text for about `ms`. True when it is complete. */
   prepare?(ms: number): boolean;
   /**
-   * Add a last step to resolve(). `make` gets parts of the resolver (`Parts` in anchor/resolve.ts)
-   * and returns the step. The step gets the ladder's result, null when the ladder found nothing
-   * or was skipped for an anchor on live text, and returns the final one. The live text chunk
-   * sets it (anchor/live.ts).
+   * Wrap resolve() in a step. `make` gets parts of the resolver (`Parts` in anchor/resolve.ts)
+   * and returns the step. The live text chunk sets it (anchor/live.ts).
    */
   use?(make: (parts: never) => ResolveStep): void;
 }
 
-/** A last step of resolve() (Resolver.use). `memo` is the resolver's style cache. */
+/**
+ * A step round resolve() (Resolver.use). `ladder` runs the ladder and returns its result, null
+ * when it finds nothing. The step decides when to run it and returns the final result. `memo`
+ * is the resolver's style cache.
+ */
 export type ResolveStep = (
   anchor: Anchor,
   frame: NoteFrame,
-  found: Resolved | null,
+  ladder: () => Resolved | null,
   memo: unknown,
 ) => Resolved | null;
 

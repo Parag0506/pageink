@@ -651,7 +651,7 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
   let locals = new Map<Element, TextModel>();
   let until = 0;
   const local: Local = (base, need) => localModel(ctx, base, need, locals, until);
-  // The live text step (Resolver.use). With it, an anchor on live text skips the ladder.
+  // The live text step round resolve() (Resolver.use).
   let step: ResolveStep | undefined;
   const invalidate = () => {
     dropModel(ctx.doc);
@@ -660,15 +660,16 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
   };
   return {
     resolve(anchor: Anchor, frame: NoteFrame): Resolved | null {
-      const go = () => (step && anchor.live ? null : attempt(ctx, getModel(ctx), memo, anchor, frame));
-      let r = go();
-      if (r === STALE) {
-        // The page changed under a cached node. Rebuild once and try again.
-        invalidate();
-        r = go();
-      }
-      r = r === STALE ? null : r;
-      return step ? step(anchor, frame, r, memo) : r;
+      const ladder = (): Resolved | null => {
+        let r = attempt(ctx, getModel(ctx), memo, anchor, frame);
+        if (r === STALE) {
+          // The page changed under a cached node. Rebuild once and try again.
+          invalidate();
+          r = attempt(ctx, getModel(ctx), memo, anchor, frame);
+        }
+        return r === STALE ? null : r;
+      };
+      return step ? step(anchor, frame, ladder, memo) : ladder();
     },
     use(make: (parts: never) => ResolveStep) {
       step = (make as (p: Parts) => ResolveStep)({ finish, blockFor });

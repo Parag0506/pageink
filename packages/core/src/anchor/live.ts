@@ -314,7 +314,7 @@ function see(m: TextModel, a: Anchor, r: Resolved, v: View): Seen | null {
 }
 
 /** True when a live part has words on either side to tell its row by. */
-const hasWords = (l: LiveAnchor): boolean => letters(l.pre) >= 2 || letters(l.post) >= 2;
+const hasWords = (l: LiveAnchor): boolean => letters(mask(l.pre).t) >= 2 || letters(mask(l.post).t) >= 2;
 
 /** Rung 2: the element that held the words. */
 function element(
@@ -367,32 +367,36 @@ export type OnLive = (anchor: Anchor, live: LiveAnchor) => void;
 export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive?: OnLive): ResolveStep {
   const seen = new WeakMap<Anchor, Seen>();
   const told = new WeakSet<Anchor>();
-  return (a, frame, r, memo) => {
-    if (a.type !== 'text' && a.type !== 'block') return r;
-    const m = getModel(ctx);
+  return (a, frame, ladder, memo) => {
+    if (a.type !== 'text' && a.type !== 'block') return ladder();
     const v = viewOf(ctx.doc);
     const was = seen.get(a);
-    let out = r;
-    if (!out) {
+    const byNumbers = (): Resolved | null => {
+      const m = getModel(ctx);
       const hit = masked(m, a);
-      if (hit) {
-        const f = finish(
-          m,
-          memo as StyleMemo,
-          a,
-          frame,
-          {
-            el: blockFor(m, a, hit.s),
-            method: 'live',
-            score: 0.6 + 0.4 * hit.ctx,
-            match: { start: hit.s, end: hit.e, score: hit.ctx, quote: 1, context: hit.ctx },
-          },
-          v,
-        );
-        // A symbol: the page changed under the match. The next pass tries again.
-        if (typeof f !== 'symbol') out = f;
-      }
-      const held = out ? null : element(ctx, m, a, was);
+      if (!hit) return null;
+      const f = finish(
+        m,
+        memo as StyleMemo,
+        a,
+        frame,
+        {
+          el: blockFor(m, a, hit.s),
+          method: 'live',
+          score: 0.6 + 0.4 * hit.ctx,
+          match: { start: hit.s, end: hit.e, score: hit.ctx, quote: 1, context: hit.ctx },
+        },
+        v,
+      );
+      // A symbol: the page changed under the match. The next pass tries again.
+      return typeof f === 'symbol' ? null : f;
+    };
+    // Words known to be live are looked for with their numbers masked first: their row's label
+    // tells look-alikes apart, which the ladder's exact match on a number may not.
+    let out = a.live ? (byNumbers() ?? ladder()) : (ladder() ?? byNumbers());
+    const m = getModel(ctx);
+    if (!out) {
+      const held = element(ctx, m, a, was);
       if (held) out = holdOn(m, memo as StyleMemo, a, frame, held.el, held.off, v);
     }
     if (!out) return null;
@@ -402,7 +406,7 @@ export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive
       // The words under the note changed while the page was open: they are live. Other words
       // of its element may change without that, a clock's seconds beside its minutes.
       const moved = out.method === 'live' || (!!out.range && fold(out.range.toString()) !== a.quote.exact);
-      if (moved && was && was.text !== now.text && !a.live && !told.has(a)) {
+      if (moved && was && was.text !== now.text && !a.live && !told.has(a) && hasWords(now.live)) {
         told.add(a);
         onLive?.(a, now.live);
       }
