@@ -24,8 +24,17 @@ export interface StubEnv {
  * Window listeners added at document start, before the page's scripts, so a
  * page that stops events at the window cannot hide them from the ink. Not
  * pointerrawupdate: in a same-process frame it carries the top page's coordinates.
+ * And dragstart: while the tools load, a pen stroke that began on a picture or a link would drag
+ * it, and the browser then keeps the rest of the stroke and its lift from the page.
  */
-const FRONT: FrontType[] = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click'];
+const FRONT: (FrontType | 'dragstart')[] = [
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+  'pointercancel',
+  'click',
+  'dragstart',
+];
 
 /** The stylus listeners, which hold a Pencil touch back before the tools load. */
 const TOUCH = ['touchstart', 'touchmove'];
@@ -90,7 +99,11 @@ export function startStub(env: StubEnv): void {
     if (e.type === 'pointerdown') {
       // While the tools load, more pen-downs join the buffer. Once they are in, capture has them.
       if (!list?.length && (!ready || buf)) pen(e as PointerEvent);
-    } else if (buf && e.type !== 'click') buf.push(e as PointerEvent);
+    } else if (buf && e.type !== 'click') {
+      // Of the types that come here, only dragstart sorts before the pointer ones.
+      if (e.type < 'p') e.preventDefault();
+      else buf.push(e as PointerEvent);
+    }
     // A consumer that stops the event, such as a stroke swallowing its click, stops the rest.
     if (list) for (const f of [...list]) if (!e.cancelBubble) f(e);
   };
@@ -179,12 +192,13 @@ export function startStub(env: StubEnv): void {
     local.get([key, 'cfg']).then((r) => {
       const t = __INK_BENCH__ ? win.performance.now() : 0;
       cfg = r.cfg as Partial<InkConfig> | undefined;
-      if (listed(cfg?.off, host)) halt();
-      else if (win.document.contentType === 'application/pdf') {
-        // The browser's PDF viewer: no ink here. The PDF chunk may hand it to the extension's viewer.
-        // Safari keeps its own viewer, so its build has no PDF chunk.
+      // The browser's PDF viewer: no ink here. The PDF chunk may hand it to the extension's viewer.
+      // Safari keeps its own viewer, so its build has no PDF chunk.
+      const PDF = 'application/pdf';
+      if (listed(cfg?.off, host) || (__INK_TARGET__ === 'safari' && win.document.contentType === PDF)) halt();
+      else if (__INK_TARGET__ !== 'safari' && win.document.contentType === PDF) {
         halt();
-        if (__INK_TARGET__ !== 'safari') load('pdf').then((m) => m.start({ api, cfg }));
+        load('pdf').then((m) => m.start({ api, cfg }));
       } else {
         // A pen that needs the draw toggle must still scroll the page like a finger.
         if ((cfg?.penReady ?? env.penReady) && !cfg?.penNeedsToggle) listen(true, TOUCH, stylus, block);

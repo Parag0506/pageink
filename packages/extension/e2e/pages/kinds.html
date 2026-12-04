@@ -48,6 +48,20 @@
     // Two deep: a frame of another origin that holds a blank frame its script fills.
     add('nest', (f) => { f.src = `${b}/nest.html`; });
   }
+  // ?pic=1: an ad that is one picture in a link, in a blank frame its script fills, and the same
+  // on the top page. A stroke that starts on it drags the picture unless something stops it.
+  if (q.get('pic')) {
+    const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="270" height="100"><rect width="270" height="100" fill="#d6c7a1"/></svg>')}`;
+    const pic = add('pic', () => {});
+    const pd = pic.contentDocument;
+    pd.open();
+    pd.write(`<!doctype html><body style="margin:0"><a href="https://ads.example/click"><img id="ad" src="${svg}" width="270" height="100" alt="ad"></a></body>`);
+    pd.close();
+    const a = document.createElement('a');
+    a.href = 'https://ads.example/top';
+    a.innerHTML = `<img id="toppic" src="${svg}" width="270" height="100" alt="top ad">`;
+    document.getElementById('outro').before(a);
+  }
   // A frame no extension gets into: a page the browser could not load shows its own error page.
   if (q.get('silent')) add('silent', (f) => { f.src = q.get('silent'); });
   // Frames no one writes in: a tracking pixel and a hidden frame.

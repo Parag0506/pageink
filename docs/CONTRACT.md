@@ -270,9 +270,12 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
 - Keys and the index are in FORMAT "Storage keys".
 - The stub is the only code on every page. It reads `idx:<hash of host>` and `cfg` in one
   `storage.local.get`. It adds window listeners in the capture phase for `pointerdown`, `pointermove`,
-  `pointerup`, `pointercancel` and `click`. They are added at document start so a page that stops events
-  at the window cannot hide the pen from the ink. Pointer listeners cannot delay scrolling, and with no
-  ink and no tools each call returns at once. Events a page script made are ignored.
+  `pointerup`, `pointercancel`, `click` and `dragstart`. They are added at document start so a page that
+  stops events at the window cannot hide the pen from the ink. Pointer listeners cannot delay scrolling,
+  and with no ink and no tools each call returns at once. Events a page script made are ignored. While
+  the tools load after a pen-down, the stub cancels `dragstart`: a stroke that began on a picture or a
+  link, as most ads are, would drag it, and the browser would then keep the rest of the stroke and its
+  lift from the page. The first stroke over such an ad would be lost.
   A host in `cfg.off` gets nothing more. In the browser's own PDF viewer the stub stops and starts the
   PDF chunk. When `penReady` is on and the pen does not need the toggle, the stub also cancels stylus
   touches (`touchType` `stylus`) until the tools load, so a Pencil does not scroll or start Scribble.

@@ -191,6 +191,40 @@ test('a pen stroke over every kind of frame writes, and is back in place after t
   expect((await notesOf(ext, top)).length).toBe(total);
 });
 
+test('the first pen stroke on a picture in a link writes, in a frame and on the top page, and drags nothing', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  for (const where of ['pic', 'toppic']) {
+    // A new tab each time, so the stroke is the first: nothing of PageInk is loaded yet.
+    const top = `${kindsUrl(origin)}&pic=1&w=${where}`;
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      (window as { drags?: number }).drags = 0;
+      // Last on the way, so a drag something stopped is not counted.
+      addEventListener('dragstart', (e) => {
+        if (!e.defaultPrevented) (window as { drags?: number }).drags!++;
+      });
+    });
+    await page.goto(top);
+    await ready(page);
+    const b =
+      where === 'pic'
+        ? await boxOfFrame(page, 'pic')
+        : await page.locator('#toppic').boundingBox().then((r) => ({ x: r!.x, y: r!.y, w: r!.width, h: r!.height }));
+    // A slow machine: the stroke moves on while PageInk is still loading, as on a busy ad page.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+    await stroke(page, scribble({ x: b.x + b.w / 2, y: b.y + b.h / 2 }));
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await expect.poll(async () => (await notesOf(ext, top)).length, { message: where }).toBe(1);
+    // The page heard of no drag, in the frame or round it.
+    for (const f of page.frames()) expect(await f.evaluate(() => (window as { drags?: number }).drags ?? 0)).toBe(0);
+    await page.close();
+  }
+});
+
 test('a frame no extension gets into: with Draw off a pen there never reaches the page, with Draw on it is covered', async ({
   context,
   origin,

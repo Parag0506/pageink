@@ -134,7 +134,7 @@ describe('stub', () => {
     expect(s.get).toHaveBeenCalledTimes(1);
     expect(s.get).toHaveBeenCalledWith([idxKey('a.test'), 'cfg']);
     expect(s.added).toEqual(
-      ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click'].map((type) => ({
+      ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dragstart'].map((type) => ({
         type,
         opts: { capture: true },
       })),
@@ -376,7 +376,25 @@ describe('stub', () => {
       'pointerup',
       'pointercancel',
       'click',
+      'dragstart',
     ]);
+  });
+
+  test('while the tools load after a pen-down, a drag the stroke would start is stopped, and only then', async () => {
+    const s = setup();
+    await s.flush();
+    const drag = () => {
+      const e = new Event('dragstart', { cancelable: true });
+      s.win.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    // Nothing loading: a drag is the page's.
+    expect(drag()).toBe(false);
+    s.pointer('pointerdown', 'pen');
+    expect(drag()).toBe(true);
+    await s.flush();
+    // The tools are in: capture decides from here on, and the stub leaves drags alone.
+    expect(drag()).toBe(false);
   });
 
   test('a release build leaves no performance entry on the page', async () => {

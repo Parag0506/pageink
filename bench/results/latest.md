@@ -46,7 +46,7 @@ Live pages and why:
 
 ## Pointer listeners
 
-The stub listens for pointerdown, pointermove, pointerup, pointercancel and click on window in the capture phase. Each run moves the mouse 400 times and scrolls 20 times on a page with no ink. "Extension ms" is main-thread time in the extension's scripts over the whole activity, from a trace (median of 3 runs; tracing itself makes each call slower, so this is an upper bound). "Script ms" is all script time on the page over the same activity without tracing, without / with the extension (medians, difference, noise).
+The stub listens for pointerdown, pointermove, pointerup, pointercancel, click and dragstart on window in the capture phase. Each run moves the mouse 400 times and scrolls 20 times on a page with no ink. "Extension ms" is main-thread time in the extension's scripts over the whole activity, from a trace (median of 3 runs; tracing itself makes each call slower, so this is an upper bound). "Script ms" is all script time on the page over the same activity without tracing, without / with the extension (medians, difference, noise).
 
 | page | mode | pointer events | extension ms (traced) | µs per event | script ms, without / with |
 | --- | --- | ---: | ---: | ---: | --- |

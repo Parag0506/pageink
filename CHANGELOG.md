@@ -47,6 +47,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   shows in no page and is listed in the notes library, where you can delete it.
 - The first stroke on a page, over an ad or a frame, is never lost or left blank: the frame keeps it
   drawn until the page has it.
+- The first pen stroke on a picture or a link, as most ads are, is no longer lost. While PageInk
+  loaded, the stroke dragged the picture, and the browser kept the rest of it from the page. On
+  time.is about half of the first strokes over ads wrote nothing. Now none is lost.
 - Every frame takes ink: blank ad frames a script fills, frames with their page written inline, blob
   and data frames, sandboxed frames, and frames inside frames. A frame PageInk cannot get into, such as
   an error page or a site you did not allow in Safari, is covered while Draw is on, so a stroke over

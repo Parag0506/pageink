@@ -123,7 +123,7 @@ storage read), first ink mark.
 
 Stress: 200 notes on `fixture:wiki-mars-month/a.html`. 3 traced loads per arm: cold (a new browser on a stored profile) and warm (one browser, after one discarded load), each with and without the extension. A task counts against the budget when it is over 50 ms and would have been within it without its ink part, or when its ink part alone is over 50 ms. The ink part is the time inside ink calls, layout they forced included. It must also be at most one frame in every task. A long task that ran ink script counts too in an arm where the page without the extension never had a long task. Longest task per load, with the extension: cold 44.0 ms, 37.8 ms, 39.9 ms, warm 40.0 ms, 52.1 ms, 48.9 ms. Without it: cold 73.1 ms, 72.7 ms, 42.8 ms, warm 70.3 ms, 42.8 ms, 42.3 ms. Longest main-thread task that ran ink script: 40.0 ms, of which 3.6 ms was inside ink calls (layout they forced included) and the rest the page's own work. Ink script events while scrolling it: 0.
 
-Pointer listeners. The stub listens for pointerdown, pointermove, pointerup, pointercancel and click
+Pointer listeners. The stub listens for pointerdown, pointermove, pointerup, pointercancel, click and dragstart
 on window in the capture phase, so it runs on every pointer move. Each run moves the mouse 400 times
 and scrolls 20 times on a page with no ink. Extension ms is from a trace, which slows each call, so it
 is an upper bound. Script ms is all script on the page over the same activity, untraced, without and
