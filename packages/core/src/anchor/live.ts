@@ -497,9 +497,10 @@ export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive
     // changed with the page's address are a single-page app showing another page in the same
     // elements, not live text.
     const moved = out.method === 'live' || (!!out.range && fold(out.range.toString()) !== a.quote.exact);
-    // The same words on the same element as before: nothing new to keep. A page that changes all
-    // the time runs a pass after every change, so this is most passes, and they stay cheap.
-    if (was && !moved && was.el === smallest(a, out)) return out;
+    // The same words on the same element as before, or words already known to be live: nothing new
+    // to keep. A page that changes all the time runs a pass after every change, so this is most
+    // passes, and they stay cheap.
+    if (was && (a.live || (!moved && was.el === smallest(a, out)))) return out;
     const now = see(m, a, out, v);
     if (now) {
       seen.set(a, now);
