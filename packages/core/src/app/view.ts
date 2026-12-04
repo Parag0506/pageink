@@ -781,7 +781,9 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
 
   const first = rec.notes.filter(visible);
   st = { ...st, notes: first.length };
-  if (first.some((n) => n.anchor.live || n.anchor.box || n.anchor.frame?.box)) needLive();
+  // A note an earlier version wrote inside a frame is drawn here once the box chunk is in.
+  if (rec.notes.some((n) => (visible(n) && (n.anchor.live || n.anchor.box)) || (!f && n.anchor.frame?.box)))
+    needLive();
   if (first.length) ensure().placer.setNotes(first);
   else {
     firstPass?.();

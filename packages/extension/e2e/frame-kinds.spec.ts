@@ -427,9 +427,9 @@ test('notes an earlier version kept inside a frame: drawn by the top page over t
   const tab = await tabId(ext, `${origin.a}/kinds.html*`);
   await setDraw(ext, tab, true);
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
-  // A real note to copy from.
+  // A real ink note to copy from: a ring, not a line, which would be a text mark.
   const t = (await page.locator('#outro').boundingBox())!;
-  await stroke(page, line({ x: t.x + 20, y: t.y + 4 }, { x: t.x + 120, y: t.y + 14 }), { kind: 'mouse' });
+  await stroke(page, ring({ x: t.x + 80, y: t.y + t.height / 2 }, 50, 14), { kind: 'mouse' });
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
   await setDraw(ext, tab, false);
   const key = pageKeyOf(top);
@@ -459,9 +459,14 @@ test('notes an earlier version kept inside a frame: drawn by the top page over t
       },
     },
   });
+  // The real note goes (its tombstone), the two old ones come.
   await ext.evaluate(([k, r]) => chrome.storage.local.set({ [k as string]: r }), [
     key,
-    { ...rec, notes: [old('old-box', true), old('old-nobox', false)] },
+    {
+      ...rec,
+      notes: [old('old-box', true), old('old-nobox', false)],
+      deleted: [...((rec as { deleted?: unknown[] }).deleted ?? []), { id: real.id, t: Date.now() }],
+    },
   ] as const);
   await page.reload();
   await ready(page);

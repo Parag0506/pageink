@@ -91,7 +91,7 @@ test('notes over an ad frame and a video player come back on their boxes through
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
   await page.waitForTimeout(1500);
   const mouse = { kind: 'mouse' as const };
-  // Over the ad: the stroke lands in the ad's frame.
+  // Over the ad: the stroke lands in the ad's frame, which hands it to the top page.
   await stroke(page, scribble(await boxOf(page, '#slot-a iframe')), mouse);
   // Over the player, its title and its timer, in the top page.
   await page.locator('.player').scrollIntoViewIfNeeded();
@@ -101,12 +101,12 @@ test('notes over an ad frame and a video player come back on their boxes through
   const notes = async () =>
     ((await readStorage(ext, [key]))[key] as { notes: InkNote[] } | undefined)?.notes ?? [];
   await expect.poll(async () => (await notes()).length).toBe(2);
-  // The frame note knows its frame element in the top page; the player note is on the video, with
-  // no words of the player.
-  await expect
-    .poll(async () => (await notes()).some((n) => (n.anchor.frame as { box?: unknown } | undefined)?.box))
-    .toBe(true);
-  const player = (await notes()).find((n) => !n.anchor.frame)!;
+  // Both are notes of the page. The ad note is on the ad's frame element, the player note on the
+  // video, with no words of the player.
+  const onTag = (n: InkNote, tag: string) =>
+    (n.anchor as { box?: { up: { tag: string }[] } }).box?.up[0]?.tag === tag && !n.anchor.frame;
+  await expect.poll(async () => (await notes()).some((n) => onTag(n, 'iframe'))).toBe(true);
+  const player = (await notes()).find((n) => onTag(n, 'video'))!;
   expect(player.anchor.type).toBe('media');
   expect(player.anchor.quote.exact).toBe('');
   expect(JSON.stringify(player.anchor)).not.toMatch(/0:\d\d|Weihe|bridges|Lighthouses|glass/);

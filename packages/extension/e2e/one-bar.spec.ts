@@ -115,16 +115,12 @@ test('one bar and one hint, in the top page only, whatever turns Draw on', async
   // The popup or the keyboard.
   await setDraw(ext, tab, true);
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
-  // Every frame takes Draw from the bar: their viewers and tools load, and show nothing.
-  await expect
-    .poll(async () => {
-      let n = 0;
-      for (const f of subframes(page))
-        if (await f.evaluate(() => performance.getEntriesByName('ink:view-start').length > 0)) n++;
-      return n;
-    })
-    .toBe(4);
-  await page.waitForTimeout(800);
+  // Every frame takes Draw from the bar, and loads nothing until a pointer goes down in it.
+  await page.waitForTimeout(1500);
+  let started = 0;
+  for (const f of subframes(page))
+    if (await f.evaluate(() => performance.getEntriesByName('ink:view-start').length > 0)) started++;
+  expect(started).toBe(0);
   expect((await controls(page)).bars).toBe(1);
   await framesShowNothing(page);
 
