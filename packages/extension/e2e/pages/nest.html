@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Nested</title>
+<style>body { margin: 4px; font: 13px/1.3 sans-serif; background: #e8eef4; } iframe { border: 1px solid #888; display: block; width: 260px; height: 95px; }</style>
+</head>
+<body>
+<p>Outer frame.</p>
+<script>
+  // An ad container: a blank frame inside, written by this frame's script.
+  const f = document.createElement('iframe');
+  f.id = 'inner';
+  document.body.append(f);
+  const d = f.contentDocument;
+  d.open();
+  d.write('<!doctype html><html><body style="margin:8px;font:15px/1.4 sans-serif;background:#f4efe6"><p>Inner frame words for a stroke to land on.</p></body></html>');
+  d.close();
+</script>
+</body>
+</html>

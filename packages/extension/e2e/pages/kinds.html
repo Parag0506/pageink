@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Every kind of frame</title>
+<style>
+  body { font: 16px/1.5 sans-serif; margin: 12px 20px; width: 940px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .grid { display: grid; grid-template-columns: 300px 300px 300px; gap: 10px; }
+  iframe { border: 1px solid #888; display: block; width: 290px; height: 120px; }
+  #nest { height: 150px; }
+  .tiny iframe { width: 1px; height: 1px; border: 0; }
+</style>
+</head>
+<body>
+<h1>Frames of every kind</h1>
+<p id="intro">Ads are often blank frames that a script fills, or frames with their page written inline.</p>
+<div class="grid" id="grid"></div>
+<div class="tiny" id="tiny"></div>
+<p id="outro">Writing on this line of the top page makes a note of the top page.</p>
+<script>
+  // ?b=<origin of the cross-origin frames>. Each frame holds one line of its own words.
+  const q = new URLSearchParams(location.search);
+  const b = q.get('b') || '';
+  const page = (word) =>
+    `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:8px;font:15px/1.4 sans-serif;background:#f4efe6}</style></head>` +
+    `<body><p>${word} frame words for a stroke to land on.</p></body></html>`;
+  const add = (id, set, where = 'grid') => {
+    const f = document.createElement('iframe');
+    f.id = id;
+    f.title = id;
+    set(f);
+    document.getElementById(where).append(f);
+    return f;
+  };
+  // about:blank, filled by a script after it is in the page, as ad scripts do.
+  const blank = add('blank', () => {});
+  const d = blank.contentDocument;
+  d.open();
+  d.write(page('Blank'));
+  d.close();
+  add('srcdoc', (f) => { f.srcdoc = page('Srcdoc'); });
+  // Sandboxed with no scripts: no script of the page runs in it.
+  add('sandbox', (f) => { f.setAttribute('sandbox', ''); f.srcdoc = page('Sandboxed'); });
+  add('sandboxsrc', (f) => { f.setAttribute('sandbox', ''); f.src = '/child.html'; });
+  add('blob', (f) => { f.src = URL.createObjectURL(new Blob([page('Blob')], { type: 'text/html' })); });
+  add('data', (f) => { f.src = `data:text/html;charset=utf-8,${encodeURIComponent(page('Data'))}`; });
+  if (b) {
+    add('cross', (f) => { f.src = `${b}/child.html`; });
+    // Two deep: a frame of another origin that holds a blank frame its script fills.
+    add('nest', (f) => { f.src = `${b}/nest.html`; });
+  }
+  // A frame no extension gets into: a page the browser could not load shows its own error page.
+  if (q.get('silent')) add('silent', (f) => { f.src = q.get('silent'); });
+  // Frames no one writes in: a tracking pixel and a hidden frame.
+  add('pixel', (f) => { f.src = '/child.html'; }, 'tiny');
+  add('hidden', (f) => { f.src = '/child.html'; f.style.display = 'none'; }, 'tiny');
+</script>
+</body>
+</html>

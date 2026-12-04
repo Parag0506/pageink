@@ -507,10 +507,13 @@ export async function touch(page: Page, paths: Pt[][], stepMs = 16): Promise<voi
  * frames share the page's session; cross-origin frames get their own.
  */
 export async function inLayer<A, R>(
-  target: Page | Frame,
+  target: Page | Frame | { page: Page; iframe: string },
   fn: (root: ShadowRoot, arg: A) => R,
   arg?: A,
 ): Promise<R | null> {
+  // A frame by the id of its frame element in the top page: for a blank frame a script wrote,
+  // whose address is the top page's own.
+  if ('iframe' in target) return inLayerOf(target.page, target.iframe, fn, arg);
   const page = 'page' in target ? target.page() : target;
   let cdp: CDPSession;
   try {
@@ -537,6 +540,45 @@ export async function inLayer<A, R>(
       awaitPromise: true,
     })) as { result: { value: R }; exceptionDetails?: { exception?: { description?: string } } };
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'layer call failed');
+    return r.result.value;
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
+
+async function inLayerOf<A, R>(
+  page: Page,
+  iframe: string,
+  fn: (root: ShadowRoot, arg: A) => R,
+  arg?: A,
+): Promise<R | null> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: DomNode };
+    const find = (n: DomNode): DomNode | null => {
+      const attrs = (n as { attributes?: string[] }).attributes ?? [];
+      const i = attrs.indexOf('id');
+      if (n.nodeName === 'IFRAME' && i >= 0 && i % 2 === 0 && attrs[i + 1] === iframe) return n;
+      for (const c of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) {
+        const f = find(c);
+        if (f) return f;
+      }
+      return null;
+    };
+    const el = find(root);
+    const host = el?.contentDocument ? findLayer(el.contentDocument, el.contentDocument.documentURL ?? null) : null;
+    const sr = host?.shadowRoots?.[0];
+    if (!sr) return null;
+    const { object } = (await cdp.send('DOM.resolveNode', { backendNodeId: sr.backendNodeId })) as {
+      object: { objectId: string };
+    };
+    const r = (await cdp.send('Runtime.callFunctionOn', {
+      objectId: object.objectId,
+      functionDeclaration: `function(a){ return (${fn.toString()})(this, a); }`,
+      arguments: [{ value: arg ?? null }],
+      returnByValue: true,
+      awaitPromise: true,
+    })) as { result: { value: R } };
     return r.result.value;
   } finally {
     await cdp.detach().catch(() => {});
@@ -586,7 +628,7 @@ export type LayerInfo = {
 };
 
 /** What the layer shows right now. */
-export function layerInfo(target: Page | Frame): Promise<LayerInfo | null> {
+export function layerInfo(target: Page | Frame | { page: Page; iframe: string }): Promise<LayerInfo | null> {
   return inLayer(target, (root) => {
     const notes: LayerInfo['notes'] = [];
     const seen = new Map<string, DOMRect[]>();

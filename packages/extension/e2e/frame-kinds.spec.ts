@@ -1,0 +1,408 @@
+/**
+ * Every kind of frame takes ink. A blank frame a script fills, a frame with its page written
+ * inline, a sandboxed frame with no scripts, a blob frame, a data frame, a frame of another origin
+ * and a blank frame inside it: a pen stroke over each one writes, and the note is back over the
+ * same frame after three reloads. A frame no extension gets into is covered while Draw is on, so a
+ * stroke there writes too, as a note on the frame's box. There is one bar all along.
+ */
+import type { Frame, Page } from '@playwright/test';
+import { pageKeyOf } from 'pageink-core/hash';
+import {
+  barClick,
+  expect,
+  type InkNote,
+  inLayer,
+  layerInfo,
+  line,
+  type Pt,
+  readStorage,
+  ring,
+  stroke,
+  stubDone,
+  tabId,
+  test,
+} from './fixtures';
+
+test.use({ build: 'bench' });
+
+/**
+ * A frame no content script runs in: an extension's own page. Its PDF page is the one a site may
+ * show in a frame. It stands for any frame the browser keeps extensions out of.
+ */
+const silentUrl = (ext: Page): Promise<string> => ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
+
+const kindsUrl = (o: { a: string; b: string }, silent?: string) =>
+  `${o.a}/kinds.html?b=${encodeURIComponent(o.b)}${silent ? `&silent=${encodeURIComponent(silent)}` : ''}`;
+
+const notesOf = async (ext: Page, top: string): Promise<InkNote[]> => {
+  const key = pageKeyOf(top);
+  return ((await readStorage(ext, [key]))[key] as { notes: InkNote[] } | undefined)?.notes ?? [];
+};
+
+/** The frame whose element has this id, at any depth. */
+async function frameById(page: Page, id: string): Promise<Frame> {
+  for (const f of page.frames()) {
+    if (f === page.mainFrame()) continue;
+    const el = await f.frameElement().catch(() => null);
+    if ((await el?.getAttribute('id')) === id) return f;
+  }
+  throw new Error(`no frame #${id}`);
+}
+
+/** The page box of a frame, at any depth. */
+async function boxOfFrame(page: Page, id: string): Promise<{ x: number; y: number; w: number; h: number }> {
+  const b = (await (await (await frameById(page, id)).frameElement()).boundingBox())!;
+  return { x: b.x, y: b.y, w: b.width, h: b.height };
+}
+
+/** A small scribble around a point. */
+const scribble = (c: Pt): Pt[] => [
+  ...line({ x: c.x - 40, y: c.y - 10 }, { x: c.x + 30, y: c.y + 12 }),
+  { x: c.x + 40, y: c.y - 8 },
+];
+
+/** Centres of every note drawn now, by the top page or by any frame, in page coordinates. */
+async function drawn(page: Page): Promise<Pt[]> {
+  const out: Pt[] = [];
+  for (const f of page.frames()) {
+    // The top page by its page, and a frame of the top page by its element: a blank frame a script
+    // wrote has the top page's address too.
+    const id = f === page.mainFrame() ? '' : await (await f.frameElement()).getAttribute('id');
+    const info = await layerInfo(f === page.mainFrame() ? page : id === 'blank' ? { page, iframe: id } : f).catch(
+      () => null,
+    );
+    if (!info) continue;
+    let dx = 0;
+    let dy = 0;
+    if (f !== page.mainFrame()) {
+      const b = (await (await f.frameElement()).boundingBox())!;
+      // The frames on these pages have a 1 px border.
+      dx = b.x + 1;
+      dy = b.y + 1;
+    }
+    for (const n of info.notes) out.push({ x: n.box.x + n.box.w / 2 + dx, y: n.box.y + n.box.h / 2 + dy });
+  }
+  return out;
+}
+
+/** The note drawn over a box, if one is. */
+const over = (pts: Pt[], b: { x: number; y: number; w: number; h: number }): Pt | undefined =>
+  pts.find((p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+
+/** Every frame's stub has run. */
+async function ready(page: Page): Promise<void> {
+  await stubDone(page);
+  await page.waitForTimeout(600);
+}
+
+const bars = (page: Page) => inLayer(page, (r) => r.querySelectorAll('.iu').length).then((n) => n ?? 0);
+
+const setDraw = (ext: Page, tab: number, on: boolean) =>
+  ext.evaluate(([t, o]) => chrome.tabs.sendMessage(t as number, { ink: 'draw', on: o }, { frameId: 0 }), [
+    tab,
+    on,
+  ] as const);
+
+/** The frames of kinds.html that run PageInk, and the frame inside the other origin's frame. */
+const LIVE = ['blank', 'srcdoc', 'sandbox', 'sandboxsrc', 'blob', 'data', 'cross', 'inner'];
+
+test('a pen stroke over every kind of frame writes, and is back in place after three reloads', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  test.setTimeout(180_000);
+  const top = kindsUrl(origin, await silentUrl(ext));
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  const tab = await tabId(ext, `${origin.a}/kinds.html*`);
+
+  // A pen, with Draw off, in every frame that runs PageInk.
+  for (const [i, id] of LIVE.entries()) {
+    const b = await boxOfFrame(page, id);
+    await stroke(page, scribble({ x: b.x + b.w / 2, y: b.y + b.h / 2 }));
+    await expect.poll(async () => (await notesOf(ext, top)).length, { message: id }).toBe(i + 1);
+  }
+  // The frame no extension gets into: covered once Draw is on, so a pen and a mouse write there.
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const sb = await boxOfFrame(page, 'silent');
+  await expect
+    .poll(async () => {
+      const n = (await notesOf(ext, top)).length;
+      await stroke(page, scribble({ x: sb.x + sb.w / 2, y: sb.y + sb.h / 2 }));
+      await page.waitForTimeout(400);
+      return (await notesOf(ext, top)).length > n;
+    })
+    .toBe(true);
+  const silentNote = (await notesOf(ext, top)).at(-1)!;
+  // A note of the top page, held by the frame's box.
+  expect(silentNote.anchor.frame).toBeUndefined();
+  expect((silentNote.anchor as { box?: unknown }).box).toBeTruthy();
+  await setDraw(ext, tab, false);
+  const total = (await notesOf(ext, top)).length;
+  expect(total).toBe(LIVE.length + 1);
+
+  const where = async () => {
+    const pts = await drawn(page);
+    const out: Record<string, Pt | undefined> = {};
+    for (const id of [...LIVE, 'silent']) out[id] = over(pts, await boxOfFrame(page, id));
+    return out;
+  };
+  await expect
+    .poll(async () => {
+      const w = await where();
+      return Object.keys(w).filter((k) => !w[k]);
+    })
+    .toEqual([]);
+  const first = await where();
+
+  for (let r = 0; r < 3; r++) {
+    await page.reload();
+    await ready(page);
+    await expect
+      .poll(
+        async () => {
+          const w = await where();
+          return Object.keys(w).filter((k) => !w[k]);
+        },
+        { message: `reload ${r + 1}` },
+      )
+      .toEqual([]);
+    const now = await where();
+    for (const id of [...LIVE, 'silent']) {
+      const a = first[id]!;
+      const b = now[id]!;
+      expect(Math.hypot(a.x - b.x, a.y - b.y), `${id} after reload ${r + 1}`).toBeLessThan(8);
+    }
+    expect(await bars(page)).toBeLessThanOrEqual(1);
+  }
+  expect((await notesOf(ext, top)).length).toBe(total);
+});
+
+test('a frame no extension gets into: with Draw off a pen there never reaches the page, with Draw on it is covered', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = kindsUrl(origin, await silentUrl(ext));
+  const page = await context.newPage();
+  // The page's own count of the pointers it sees, in its own world.
+  await page.addInitScript(() => {
+    (window as { downs?: number }).downs = 0;
+    addEventListener('pointerdown', () => (window as { downs?: number }).downs!++, true);
+  });
+  await page.goto(top);
+  await ready(page);
+  const tab = await tabId(ext, `${origin.a}/kinds.html*`);
+  const sb = await boxOfFrame(page, 'silent');
+  const c = { x: sb.x + sb.w / 2, y: sb.y + sb.h / 2 };
+  // Draw off: the pen goes to the error page in the frame. The page round it never hears of it.
+  await stroke(page, scribble(c));
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => (window as { downs?: number }).downs)).toBe(0);
+  expect(await notesOf(ext, top)).toHaveLength(0);
+  // Draw on: the cover is there and the page round the frame takes the stroke.
+  await setDraw(ext, tab, true);
+  await expect
+    .poll(async () => {
+      await stroke(page, scribble(c), { kind: 'mouse' });
+      await page.waitForTimeout(300);
+      return (await notesOf(ext, top)).length;
+    })
+    .toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as { downs?: number }).downs)).toBeGreaterThan(0);
+  // Draw off takes the covers away.
+  await setDraw(ext, tab, false);
+  await expect
+    .poll(() => page.evaluate(() => document.querySelectorAll('ink-layer').length))
+    .toBe(1);
+});
+
+test('Draw on loads nothing in frames; the first stroke in a frame loads that frame only', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = kindsUrl(origin);
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  const tab = await tabId(ext, `${origin.a}/kinds.html*`);
+  const started = async () => {
+    const out: string[] = [];
+    for (const f of page.frames()) {
+      if (f === page.mainFrame()) continue;
+      const on = await f
+        .evaluate(() => performance.getEntriesByName('ink:view-start').length > 0)
+        .catch(() => false);
+      if (on) out.push((await (await f.frameElement()).getAttribute('id')) ?? '?');
+    }
+    return out.sort();
+  };
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await page.waitForTimeout(1500);
+  expect(await started()).toEqual([]);
+  // A mouse in a frame that never loaded: the stroke is kept while the frame loads, and drawn.
+  // The frame of the other origin: no other frame has its address.
+  const b = await boxOfFrame(page, 'cross');
+  await stroke(page, scribble({ x: b.x + b.w / 2, y: b.y + b.h / 2 }), { kind: 'mouse' });
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  await expect.poll(async () => (await layerInfo(await frameById(page, 'cross')))?.notes.length).toBe(1);
+  expect(await started()).toEqual(['cross']);
+  // A page with frame notes wakes its frames to show them: the pixel and the hidden frame load nothing.
+  await page.reload();
+  await ready(page);
+  await expect.poll(async () => (await started()).includes('cross')).toBe(true);
+  await page.waitForTimeout(800);
+  // Only the frame at the address the note was written at loads.
+  expect(await started()).toEqual(['cross']);
+});
+
+test('the first pen strokes in frames before the top page has its bar are kept, drawn and undone in order', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = kindsUrl(origin);
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  // At once, before anything of PageInk loaded anywhere: two strokes in two frames, close together.
+  const a = await boxOfFrame(page, 'cross');
+  const b = await boxOfFrame(page, 'blob');
+  await stroke(page, scribble({ x: a.x + a.w / 2, y: a.y + a.h / 2 }));
+  await stroke(page, scribble({ x: b.x + b.w / 2, y: b.y + b.h / 2 }));
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(2);
+  await expect.poll(async () => (await layerInfo(await frameById(page, 'cross')))?.notes.length).toBe(1);
+  await expect.poll(async () => (await layerInfo(await frameById(page, 'blob')))?.notes.length).toBe(1);
+  // The bar came up in the top page, and Undo takes them back last first.
+  await expect.poll(() => bars(page)).toBe(1);
+  await barClick(page, 'Undo');
+  await expect.poll(async () => (await layerInfo(await frameById(page, 'blob')))?.notes.length).toBe(0);
+  expect((await layerInfo(await frameById(page, 'cross')))?.notes.length).toBe(1);
+  await barClick(page, 'Undo');
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(0);
+});
+
+test('Join, Split, Delete and Done on the bar act on a selection in a frame, and undo in order', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = kindsUrl(origin);
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  const tab = await tabId(ext, `${origin.a}/kinds.html*`);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const fb = await boxOfFrame(page, 'cross');
+  const cross = await frameById(page, 'cross');
+  const mouse = { kind: 'mouse' as const };
+  // Two notes in the frame, written apart in time.
+  await stroke(page, line({ x: fb.x + 40, y: fb.y + 40 }, { x: fb.x + 110, y: fb.y + 60 }), mouse);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  await page.waitForTimeout(1700);
+  await stroke(page, line({ x: fb.x + 160, y: fb.y + 90 }, { x: fb.x + 240, y: fb.y + 110 }), mouse);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(2);
+  // A note in the top page, last of all.
+  const t = (await page.locator('#outro').boundingBox())!;
+  await stroke(page, ring({ x: t.x + 120, y: t.y + t.height / 2 }, 60, 14), mouse);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(3);
+
+  // Lasso round both frame notes: the bar offers Join.
+  await barClick(page, 'Lasso');
+  await page.waitForTimeout(300);
+  await stroke(page, ring({ x: fb.x + 140, y: fb.y + 75 }, 130, 65, 40), mouse);
+  const selShown = () =>
+    inLayer(page, (r) => {
+      const s = r.querySelector<HTMLElement>('.iu .sel');
+      return !!s && !s.hidden;
+    });
+  await expect.poll(selShown).toBe(true);
+  await barClick(page, 'Join');
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(1);
+  await expect.poll(async () => (await layerInfo(cross))?.notes.length).toBe(1);
+  // Undo takes the join back first, as the last change.
+  await barClick(page, 'Undo');
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(2);
+  expect((await notesOf(ext, top)).filter((n) => !n.anchor.frame)).toHaveLength(1);
+  // Select again and Delete.
+  await stroke(page, ring({ x: fb.x + 140, y: fb.y + 75 }, 130, 65, 40), mouse);
+  await expect.poll(selShown).toBe(true);
+  await barClick(page, 'Delete');
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(0);
+  await expect.poll(selShown).toBe(false);
+  await barClick(page, 'Undo');
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(2);
+  // Select one stroke of a joined note and Split it out.
+  await stroke(page, ring({ x: fb.x + 140, y: fb.y + 75 }, 130, 65, 40), mouse);
+  await expect.poll(selShown).toBe(true);
+  await barClick(page, 'Join');
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(1);
+  await stroke(page, ring({ x: fb.x + 200, y: fb.y + 100 }, 55, 25, 40), mouse);
+  await expect.poll(selShown).toBe(true);
+  await barClick(page, 'Split');
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => n.anchor.frame).length).toBe(2);
+  // Done ends it, in the frame too.
+  await barClick(page, 'Done');
+  await expect.poll(selShown).toBe(false);
+  // A selection in the top page ends the frame's.
+  await stroke(page, ring({ x: fb.x + 140, y: fb.y + 75 }, 130, 65, 40), mouse);
+  await expect.poll(selShown).toBe(true);
+  await stroke(page, ring({ x: t.x + 120, y: t.y + t.height / 2 }, 90, 30, 40), mouse);
+  await expect.poll(selShown).toBe(true);
+  await barClick(page, 'Delete');
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => !n.anchor.frame).length).toBe(0);
+  expect((await notesOf(ext, top)).filter((n) => n.anchor.frame)).toHaveLength(2);
+});
+
+test('Undo, Redo, Escape and the tool keys work with the focus in a frame, and not in its text fields', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = kindsUrl(origin);
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  const tab = await tabId(ext, `${origin.a}/kinds.html*`);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const fb = await boxOfFrame(page, 'cross');
+  const cross = await frameById(page, 'cross');
+  await stroke(page, line({ x: fb.x + 40, y: fb.y + 40 }, { x: fb.x + 140, y: fb.y + 70 }), { kind: 'mouse' });
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  // The focus in the frame.
+  await cross.evaluate(() => {
+    const i = document.createElement('input');
+    i.id = 'field';
+    document.body.append(i);
+    document.body.tabIndex = -1;
+    document.body.focus();
+  });
+  await expect.poll(() => cross.evaluate(() => document.hasFocus())).toBe(true);
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await page.keyboard.press(`${mod}+z`);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(0);
+  await page.keyboard.press(`${mod}+Shift+z`);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  // A tool's letter.
+  await page.keyboard.press('h');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Highlighter');
+  // In the frame's own text field the keys are the field's.
+  await cross.focus('#field');
+  await page.keyboard.press('e');
+  await page.keyboard.press(`${mod}+z`);
+  await page.waitForTimeout(500);
+  expect(await cross.inputValue('#field')).toBe('');
+  expect((await layerInfo(page))?.bar?.tool).toBe('Highlighter');
+  expect((await notesOf(ext, top)).length).toBe(1);
+  await cross.evaluate(() => document.body.focus());
+  // Escape turns Draw off.
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(false);
+});
