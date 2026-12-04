@@ -15,12 +15,13 @@
  * since its words and address change. The box is found by its id, its path and its tag, and the text outside it must
  * agree. Two boxes that agree as well are a guess, and a guess goes to the tray. When the box
  * itself is gone, the note climbs to the wrapper or the stable ancestor that is left, at its saved
- * place there. Pictures do not climb. A box of no size, such as an ad slot that folded away,
- * keeps its note hidden in place until the box is back.
+ * place there. Pictures do not climb. The ink scales only with a box of the same shape; a box
+ * that shows other content keeps the ink at its own size where it was on the page. A box of no
+ * size, such as an ad slot that folded away, leaves its note shown where it was.
  *
- * In the top page, a note written inside a frame is drawn over that frame's element when the
- * frame cannot place it: `Anchor.frame.box` (FORMAT "Frames"). The top page measures the frame
- * element when the frame tells it of a new note (frameBoxOf, frameAt).
+ * Ink over a frame is a note of the page on the frame's box. In the top page, a note an earlier
+ * version wrote inside a frame is drawn over that frame's element: `Anchor.frame.box` (FORMAT
+ * "Frames").
  */
 import type {
   Anchor,
@@ -96,6 +97,12 @@ function posOf(m: TextModel, el: Element): Span | null {
   const s = m.spanOf(el);
   if (s) return s;
   for (const x of m.media) if (x.el === el || el.contains(x.el)) return { start: x.at, end: x.at };
+  // Nothing in it, as an empty ad slot: where the text after it starts.
+  for (let e: Element | null = el; e && e !== m.doc.body; e = flatParent(e))
+    for (let n = e.nextElementSibling; n; n = n.nextElementSibling) {
+      const sp = m.spanOf(n);
+      if (sp) return { ...sp, end: sp.start };
+    }
   return null;
 }
 
@@ -157,30 +164,6 @@ export function boxPart(ctx: AnchorContext, el: Element, o: Point): BoxAnchor {
   return { up, n: wraps.length, pre: t?.pre ?? '', post: t?.post ?? '', path: pathOf(el) };
 }
 
-/**
- * The box part of a frame element in this page, for the frame's own notes. Its first level is the
- * frame's content box, which is the frame's page; the others hold where that content box starts
- * on them. A note in the frame adds its place on it (frameAt).
- */
-export function frameBoxOf(ctx: AnchorContext, el: Element): BoxAnchor {
-  const r = el.getBoundingClientRect();
-  const v = viewOf(ctx.doc);
-  const b = boxPart(ctx, el, { x: r.left + el.clientLeft + v.sx, y: r.top + el.clientTop + v.sy });
-  b.up[0] = { ...b.up[0]!, x: 0, y: 0, w: el.clientWidth, h: el.clientHeight };
-  return b;
-}
-
-/** A frame's box part with a note's place: o is the note origin in the frame's own document. */
-export function frameAt(b: BoxAnchor, o: Point, v: View): BoxAnchor {
-  const px = o.x - v.sx;
-  const py = o.y - v.sy;
-  return {
-    ...b,
-    up: b.up.map((L) => ({ ...L, x: r4(L.x + px / (L.w || 1)), y: r4(L.y + py / (L.h || 1)) })),
-  };
-}
-
-/** The outermost svg of an svg element. */
 const outerSvg = (e: Element): Element => {
   let top = e;
   for (let p = flatParent(e); p && p.localName === 'svg'; p = flatParent(p)) top = p;
@@ -290,7 +273,7 @@ export function boxed(ctx: AnchorContext): (d: Described, box: Rect) => Describe
             media: { src: srcOf(el), alt: '', caption: '' },
             box: b,
           };
-          for (const k of ['frac', 'scroller', 'frame'] as const)
+          for (const k of ['frac', 'scroller'] as const)
             if (d.anchor[k]) Object.assign(a, { [k]: d.anchor[k] });
           out = { anchor: a, frame: { ...d.frame, w: r.width, h: r.height }, origin };
         }
@@ -320,6 +303,21 @@ const painted = (el: Element): boolean =>
     visibilityProperty: true,
   }) ??
     true);
+
+/** A box that changed shape by less than this share counts as the same shape, grown or shrunk evenly. */
+const EVEN = 0.04;
+/** A level whose width changed by at most this many CSS px kept its size. */
+const SAME_PX = 2;
+
+/**
+ * The element of level j of b, for el found as level k: one of the wrappers, or the stable
+ * ancestor above them, which is the nearest one with its tag and id.
+ */
+function levelEl(el: Element, b: BoxAnchor, k: number, j: number): Element | null {
+  if (j < b.n) return upFrom(el, j - k);
+  const L = b.up[j]!;
+  return upFrom(el, b.n - 1 - k)?.parentElement?.closest(L.id ? `#${CSS.escape(L.id)}` : L.tag) ?? null;
+}
 
 /** The ancestor `k` steps above el. */
 function upFrom(el: Element, k: number): Element | null {
@@ -362,11 +360,17 @@ function score(m: TextModel, b: BoxAnchor, k: number, el: Element, onPath: boole
       }
     }
   } else {
-    // The box and its wrappers are gone: the text that was round them is now in this ancestor.
+    // The box and its wrappers are gone: the text that was round them is now in this ancestor, or,
+    // for an ancestor that held only the box, as an empty ad slot, still right round it.
     const sp = m.spanOf(el);
     const t = sp ? norm(m.text.slice(sp.start, sp.end)) : '';
-    for (const x of [norm(b.pre).slice(-16), norm(b.post).slice(0, 16)])
-      if (words(x) >= 3) t.includes(x) ? ev++ : against++;
+    const a = around(m, el);
+    const xs = [norm(b.pre).slice(-16), norm(b.post).slice(0, 16)];
+    xs.forEach((x, i) => {
+      if (words(x) < 3) return;
+      const by = a ? side(i ? a.post : a.pre, i ? b.post : b.pre, !i) : 0;
+      t.includes(x) || by > 0 ? ev++ : against++;
+    });
   }
   if (against && !(loose && ev && (onPath || L.id))) return -1;
   s += 2 * ev - against;
@@ -433,7 +437,7 @@ type Memo = {
  * frame's, not this page's. A note on a box from outside the page looks for the box first, a
  * picture after its own ladder.
  */
-export function boxStep(ctx: AnchorContext, top: boolean, url?: string): ResolveStep {
+export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
   const seen = new WeakMap<BoxAnchor, Element>();
   const place = (b: BoxAnchor, memo: Memo, inFrame: boolean): Resolved | null => {
     const climb = inFrame || FOREIGN.has(b.up[0]!.tag);
@@ -456,11 +460,30 @@ export function boxStep(ctx: AnchorContext, top: boolean, url?: string): Resolve
       w = el.clientWidth;
       h = el.clientHeight;
     }
-    // Scaled by width alone: an ancestor that grew or shrank in height as the box left it keeps
-    // the note at its saved distance from the top.
-    const k2 = w > 0 && L.w > 0 ? w / L.w : 1;
+    // The ink scales only with a box that grew or shrank evenly, as with the page's width, a turn
+    // of the device or a zoom: the same shape. A box of another shape or size, as when a slot shows
+    // another ad, a smaller one or none, never squeezes or stretches it. The ink keeps its size and
+    // its place on the page, measured from the nearest level, this one or one above it, that kept
+    // its size: the slot, its wrappers, the stable part of the page round them.
+    // A side of no size makes the ratio 0 or not a number, which is never the same shape.
+    const even = Math.abs((w * L.h) / (h * L.w) - 1) < EVEN;
+    const k2 = even ? w / L.w : 1;
+    let ox = x + L.x * L.w * k2;
+    let oy = y + L.y * L.h * k2;
+    if (!even) {
+      for (let j = k; j < b.up.length; j++) {
+        const e = levelEl(el, b, k, j);
+        if (!e) break;
+        const q = e.getBoundingClientRect();
+        const Lj = b.up[j]!;
+        if (Math.abs(q.width - Lj.w) > SAME_PX) continue;
+        ox = q.left + Lj.x * Lj.w;
+        oy = q.top + Lj.y * Lj.h;
+        break;
+      }
+    }
     const out: Resolved = {
-      origin: { x: x + L.x * L.w * k2 + v.sx, y: y + L.y * L.h * k2 + v.sy },
+      origin: { x: ox + v.sx, y: oy + v.sy },
       scale: k2,
       box: { x: r.left + v.sx, y: r.top + v.sy, w: r.width, h: r.height },
       el,
@@ -470,22 +493,15 @@ export function boxStep(ctx: AnchorContext, top: boolean, url?: string): Resolve
     const sc = memo.scroller(el);
     if (sc) out.scroller = sc;
     if (memo.pinned(el)) out.pinned = true;
-    const clips = [...memo.clips(el)];
-    // A box folded away for now keeps its note in place, hidden, until it is back.
-    if (!(w > 0 && h > 0)) clips.push({ el, x: true, y: true });
+    // A box folded away for now, as a slot between two ads, leaves the note shown where it was:
+    // a note never goes and comes back as ads are swapped.
+    const clips = memo.clips(el);
     if (clips.length) out.clips = clips;
     return out;
   };
   return (a, _f, ladder, memo) => {
     const m = memo as Memo;
     if (top && a.frame) return a.frame.box ? place(a.frame.box, m, true) : null;
-    // In a frame at another address than the note's, as an ad's frame is on every load: its words
-    // are taken only where they are as they were. Anything looser is another document's words, and
-    // the note goes back to the top page, which draws it over the frame.
-    if (a.frame?.box && a.frame.url !== url) {
-      const r = ladder();
-      return r && (r.method === 'path' || r.method === 'exact') ? r : null;
-    }
     const b = a.box;
     if (!b?.up.length) return ladder();
     // A box from outside the page is found by its box alone: a frame or a video with the same file
@@ -501,7 +517,7 @@ export function boxStep(ctx: AnchorContext, top: boolean, url?: string): Resolve
 }
 
 /** Adds the box rung to a viewer's resolver, and the describe half to its context. `frame`: the viewer is in a subframe. */
-export function useBox(resolver: Resolver, ctx: AnchorContext, frame?: { url: string }): void {
+export function useBox(resolver: Resolver, ctx: AnchorContext, frame?: unknown): void {
   ctx.boxed = boxed(ctx);
-  resolver.use?.(() => boxStep(ctx, !frame, frame?.url));
+  resolver.use?.(() => boxStep(ctx, !frame));
 }

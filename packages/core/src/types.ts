@@ -926,16 +926,10 @@ export interface InkCommands {
   print(): void;
   setSiteOff(off: boolean): void;
   /**
-   * A change a frame of this page made, with the notes it changed as they were before it. It
-   * becomes an undo step here, in the order of all changes (ViewerOptions.guest). `save` is a
-   * change this page saves with it that is not an undo step of its own.
+   * A gesture made in a frame of this page, in this page's document space. Ink, the eraser and the
+   * lasso over a frame belong to the page the reader is on (ViewerOptions.guest).
    */
-  took?(patch: Patch, before: Note[], save?: Patch): void;
-  /**
-   * Show these notes as the selection, for a selection a frame of this page holds. The bar then
-   * offers what it offers for a selection; a host that links frames sends those to the frame.
-   */
-  showSelected?(ids: string[]): void;
+  gesture?(g: Gesture): void;
 }
 
 export interface UiHost {
@@ -994,8 +988,11 @@ export interface HostHooks {
   onWarn?(w: InkWarning): void;
   /** The tools are in. Their commands, for a host that links frames to one bar. */
   onTools?(cmd: InkCommands): void;
-  /** A change the reader can undo, with the record before it. A guest sends it to the bar. */
-  onStep?(patch: Patch, before: PageRecord, known?: Record<string, { origin: Point; scale: number }>): void;
+  /**
+   * In a guest: a gesture the reader made in the frame, in the frame's document space. The host
+   * hands it to the top page (InkCommands.gesture). The ink stays drawn in the frame until it settles.
+   */
+  onGesture?(g: Gesture): Promise<unknown>;
   /** In a guest: a pen or a stroke that would wake the bar. */
   onWake?(): void;
   /** In a guest: the notes it was given that it cannot place now. */
@@ -1007,13 +1004,17 @@ export interface ViewerOptions {
   kv: KV;
   /** Fixed identity. Default: pageIdentity(location.href, document), tracked across in-page navigation. */
   identity?: PageIdentity;
-  /** Set when running inside a subframe. Notes are filtered and written with this frame. */
+  /**
+   * Set when running inside a subframe: the notes shown are those written at this frame. New ink is
+   * the page's: a frame's viewer is a guest, which hands its gestures to the top page.
+   */
   frame?: { url: string; path: ElementPath };
   /**
-   * A guest: a viewer in a subframe that shows no controls of its own. No bar, tips, tray, badge,
-   * markers or handle. The one bar in the top page drives its tools (setDraw, setTool, setColor,
-   * setTouchDraw), its changes go to that bar as undo steps (HostHooks.onStep), its notes that
-   * it cannot place go there too (HostHooks.onLost), and it saves no settings.
+   * A guest: a viewer in a subframe that shows no notes and no controls of its own. No bar, tips,
+   * tray, badge, markers or handle. The one bar in the top page drives its tools (setDraw, setTool,
+   * setColor, setTouchDraw). It writes nothing: each gesture goes to the top page
+   * (HostHooks.onGesture), which keeps the ink as a note of the page over the frame's box. It
+   * saves no settings.
    */
   guest?: boolean;
   /**

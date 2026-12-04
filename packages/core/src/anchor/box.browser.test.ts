@@ -13,8 +13,8 @@ import { memoryKV } from '../store/memory';
 import { emptyRecord } from '../store/patch';
 import { createStore } from '../store/store';
 import { makeStroke } from '../strokes/stroke';
-import type { Note, PageRecord, Rect } from '../types';
-import { boxed, boxUnder, frameAt, frameBoxOf, side } from './box';
+import type { AnchorContext, BoxAnchor, Note, PageRecord, Point, Rect } from '../types';
+import { boxed, boxPart, boxUnder, side } from './box';
 import { describe as describeInk } from './describe';
 import { pageIdentity } from './identity';
 import { dropModel } from './text';
@@ -356,6 +356,38 @@ describe('finding the box again', () => {
     await until(() => rig.viewer.state().tray === 1, 'in the tray');
   });
 });
+
+/** The frame box an earlier version saved with a note written inside a frame (FORMAT "Frames"). */
+type View = { sx: number; sy: number };
+const viewOf = (doc: Document): View => ({
+  sx: doc.defaultView?.scrollX ?? 0,
+  sy: doc.defaultView?.scrollY ?? 0,
+});
+const r4 = (n: number): number => Math.round(n * 1e4) / 1e4;
+/**
+ * The box part of a frame element in this page, for the frame's own notes. Its first level is the
+ * frame's content box, which is the frame's page; the others hold where that content box starts
+ * on them. A note in the frame adds its place on it (frameAt).
+ */
+function frameBoxOf(ctx: AnchorContext, el: Element): BoxAnchor {
+  const r = el.getBoundingClientRect();
+  const v = viewOf(ctx.doc);
+  const b = boxPart(ctx, el, { x: r.left + el.clientLeft + v.sx, y: r.top + el.clientTop + v.sy });
+  b.up[0] = { ...b.up[0]!, x: 0, y: 0, w: el.clientWidth, h: el.clientHeight };
+  return b;
+}
+
+/** A frame's box part with a note's place: o is the note origin in the frame's own document. */
+function frameAt(b: BoxAnchor, o: Point, v: View): BoxAnchor {
+  const px = o.x - v.sx;
+  const py = o.y - v.sy;
+  return {
+    ...b,
+    up: b.up.map((L) => ({ ...L, x: r4(L.x + px / (L.w || 1)), y: r4(L.y + py / (L.h || 1)) })),
+  };
+}
+
+/** The outermost svg of an svg element. */
 
 describe('a frame note in the top page', () => {
   test('a note written in a frame that no frame can show is drawn over that frame, at its place', async () => {

@@ -682,7 +682,9 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
       let got: { m: TextModel; f: Found } | undefined;
       if (anchor.type === 'viewport') {
         got = { m: new TextModel(ctx, { lazy: true }), f: findViewport(ctx, null, anchor) };
-      } else if (anchor.type === 'media') got = quickMedia(ctx, anchor, local);
+        // A note on a box is placed by the box rung alone, which keeps its size and place as the
+        // box shows other content. The quick rung would stretch it with the box.
+      } else if (anchor.type === 'media') got = anchor.box ? undefined : quickMedia(ctx, anchor, local);
       else got = quickQuoted(ctx, anchor, local);
       if (!got) return undefined;
       const r = finish(got.m, memo, anchor, frame, got.f, viewOf(ctx.doc));

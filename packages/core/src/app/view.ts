@@ -229,25 +229,26 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   if (opts.now) ctx.now = now;
   const resolver = createResolver(ctx);
 
-  // A subframe shows the notes the top page gave it and those written at its own address and
-  // place; before the top page answers, every note written at its address. The top document
-  // places notes with no frame. An ink note the merge left with no strokes shows nothing and is
-  // not counted.
+  // Every note belongs to the top page. A guest (a frame) shows none: what is written over a frame
+  // is the page's, drawn by the top page over the frame's box. A note written inside a frame by an
+  // earlier version is drawn the same way when it knows the frame's box and the box chunk is in
+  // (overFrame); the others wait in the top page's tray, where they can be placed or deleted.
+  // Without ViewerOptions.guest, a frame shows the notes written at its own address, as before.
+  // An ink note the merge left with no strokes shows nothing and is not counted.
   const f = opts.frame;
   let claims = opts.claims && new Set(opts.claims);
-  // In the top document, a frame note no frame shows is drawn over its frame when it knows the
-  // frame's box and the box chunk is in (overFrame). Others of them wait in the tray.
-  const overFrame = (n: Note): boolean => !!(ctx.boxed && claims && n.anchor.frame?.box && !claims.has(n.id));
+  const overFrame = (n: Note): boolean => !!(ctx.boxed && n.anchor.frame?.box);
   const mine = (n: Note): boolean => {
     const a = n.anchor.frame;
+    if (opts.guest) return false;
     return f
       ? !!a && (!!claims?.has(n.id) || (a.url === f.url && (!claims || a.path?.xpath === f.path.xpath)))
       : !a || overFrame(n);
   };
   const visible = (n: Note): boolean => showsInk(n) && mine(n);
-  /** In the top document: the frame notes no frame shows and none is drawn over. They wait in the tray. */
+  /** In the top document: the frame notes none is drawn over. They wait in the tray. */
   const strays = (): Note[] =>
-    f ? [] : rec.notes.filter((n) => n.anchor.frame && showsInk(n) && !claims?.has(n.id) && !overFrame(n));
+    f ? [] : rec.notes.filter((n) => n.anchor.frame && showsInk(n) && !overFrame(n));
 
   let rec: PageRecord = loaded ?? emptyRecord(id, doc.title);
   let destroyed = false;

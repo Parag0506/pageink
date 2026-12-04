@@ -14,7 +14,6 @@ import { erasePatch, showsInk } from '../store/patch';
 import { decodePts } from '../strokes/codec';
 import { hitStroke, makeStroke, strokeBBox } from '../strokes/stroke';
 import type {
-  Anchor,
   AttachTools,
   Described,
   Gesture,
@@ -24,10 +23,10 @@ import type {
   InkConfig,
   LassoItem,
   Note,
-  PageRecord,
   Patch,
   Placed,
   Point,
+  PointerKind,
   Rect,
   Sample,
   Stroke,
@@ -165,12 +164,10 @@ export const attachTools: AttachTools = (v) => {
   v.setState({ tool: session.tool, color: colorFor(session.tool) });
 
   const notesById = (): Map<string, Note> => new Map(v.record().notes.map((n) => [n.id, n]));
-  const withFrame = (a: Anchor): Anchor => (v.opts.frame ? { ...a, frame: v.opts.frame } : a);
   /** What ink over this box is written on. The box chunk, once in, ties it to an embedded box. */
   const described = (box: Rect, tool?: StrokeTool): Described => {
     const d = describe(ctx, box, { tool });
-    const f = { ...d, anchor: withFrame(d.anchor) };
-    return ctx.boxed?.(f, box) ?? f;
+    return ctx.boxed?.(d, box) ?? d;
   };
 
   const syncHistory = (): void => {
@@ -185,7 +182,6 @@ export const attachTools: AttachTools = (v) => {
     const before = v.record();
     v.commit(patch, known);
     history.record(patch, before);
-    hooks.onStep?.(patch, before, known);
     syncHistory();
   };
 
@@ -244,7 +240,7 @@ export const attachTools: AttachTools = (v) => {
         updatedAt: now,
         device: config.device,
         kind: 'textmark',
-        anchor: withFrame(d.anchor),
+        anchor: d.anchor,
         frame: d.frame,
         strokes: [],
         mark: { style: tm.style, color },
@@ -674,28 +670,22 @@ export const attachTools: AttachTools = (v) => {
   const isUi = (t: EventTarget | null): boolean => t === layer.host;
   const ignore = v.opts.ignore;
 
-  const capture = createCapture({
-    doc,
-    mount: layer.root,
-    enabled: () => !v.state().off,
-    draw: () => v.state().draw,
-    tool: () => v.state().tool,
-    liveStyle: () => {
-      const t = v.state().tool;
-      const tool = strokeTool(t);
-      return { tool, color: layer.cssColor(colorFor(t), tool), w: tool === 'hi' ? config.hiW : config.penW };
-    },
-    modifier: config.modifier,
-    isUi,
-    penNeedsToggle: !!(v.opts.penNeedsToggle ?? config.penNeedsToggle),
-    fingerDraws: () => fingersDraw(config),
-    stylusKnown: !!config.stylusSeen,
-    onStylus,
-    ...(v.opts.front ? { front: v.opts.front } : {}),
-    ...(v.opts.real ? { real: v.opts.real } : {}),
-    ...(v.opts.hooks?.probe ? { probe: v.opts.hooks.probe } : {}),
-    ...(ignore ? { ignore: (el: Element) => ignore(el) } : {}),
-    onStart(g) {
+  /**
+   * In a frame: a gesture belongs to the page the reader is on, not to the frame. The bar in the top
+   * page writes, erases or selects with it (InkCommands.gesture), over the frame's box. The live
+   * canvas keeps the ink painted until the top page has every gesture sent, so nothing goes blank
+   * while the top page loads its tools.
+   */
+  let sent = 0;
+  const up = (g: Gesture): void => {
+    sent++;
+    const done = (): void => {
+      if (!--sent) capture.clearLive();
+    };
+    void hooks.onGesture?.(g).then(done, done);
+  };
+  const on = {
+    onStart(g: { tool: Tool; pointerType: PointerKind; at: Point }) {
       lastKind = g.pointerType;
       ui.wake();
       dismissTip();
@@ -705,15 +695,16 @@ export const attachTools: AttachTools = (v) => {
       else if (selNotes.length) clearSelection();
     },
     // Pen-down to the first pixel of the live stroke, for the host's timing hook.
-    onFirstPaint(t0) {
+    onFirstPaint(t0: number) {
       v.opts.hooks?.onTiming?.('live.first', performance.now() - t0);
     },
-    onMove(g) {
+    onMove(g: Gesture) {
       if (g.tool === 'eraser') eraseAlong(g.samples);
       else if (g.tool === 'lasso') dragMove(g);
     },
-    onEnd(g) {
+    onEnd(g: Gesture) {
       if (dead) return;
+      if (guest) return up(g);
       if (v.state().placing) {
         const s = g.samples[0];
         if (s) placeAt({ x: s.x, y: s.y });
@@ -747,6 +738,30 @@ export const attachTools: AttachTools = (v) => {
       if (drag) for (const it of drag.notes) undrag(it);
       drag = null;
     },
+  };
+
+  const capture = createCapture({
+    doc,
+    mount: layer.root,
+    enabled: () => !v.state().off,
+    draw: () => v.state().draw,
+    tool: () => v.state().tool,
+    liveStyle: () => {
+      const t = v.state().tool;
+      const tool = strokeTool(t);
+      return { tool, color: layer.cssColor(colorFor(t), tool), w: tool === 'hi' ? config.hiW : config.penW };
+    },
+    modifier: config.modifier,
+    isUi,
+    penNeedsToggle: !!(v.opts.penNeedsToggle ?? config.penNeedsToggle),
+    fingerDraws: () => fingersDraw(config),
+    stylusKnown: !!config.stylusSeen,
+    onStylus,
+    ...(v.opts.front ? { front: v.opts.front } : {}),
+    ...(v.opts.real ? { real: v.opts.real } : {}),
+    ...(v.opts.hooks?.probe ? { probe: v.opts.hooks.probe } : {}),
+    ...(ignore ? { ignore: (el: Element) => ignore(el) } : {}),
+    ...on,
     onPenNear: () => ui.wake(),
   });
 
@@ -986,8 +1001,9 @@ export const attachTools: AttachTools = (v) => {
     clearSelection,
     clearPage() {
       // For good: not an undo step, and the steps before it go too, since they would bring ink back.
-      // The store's own erase writes the tombstones, as the library's Delete does.
-      const patch = erasePatch(v.record(), v.mine);
+      // The store's own erase writes the tombstones, as the library's Delete does. Every note of the
+      // page goes, those written over or inside its frames and those waiting in the tray too.
+      const patch = erasePatch(v.record());
       clearSelection();
       v.setState({ placing: undefined });
       recent.clear();
@@ -1029,12 +1045,11 @@ export const attachTools: AttachTools = (v) => {
       win.print();
     },
     setSiteOff,
-    took(patch, before, save) {
-      history.record(patch, { notes: before } as PageRecord);
-      if (save) v.commit(save);
-      syncHistory();
+    gesture(g) {
+      on.onStart({ ...g, at: g.samples[0]! });
+      on.onMove(g);
+      on.onEnd(g);
     },
-    showSelected: (ids) => select(ids, []),
   };
 
   // The bar's one-line note goes away with anything the reader does.
