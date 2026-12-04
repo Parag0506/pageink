@@ -498,7 +498,7 @@ code is not public, so this is read from WebKit and from what the simulator show
 | Script on scroll, normal pages               | none                                                                                                                              | `docs/RESULTS.md`                                                       |
 | Long task caused by ink, 200 notes           | none over 50 ms that would be within it without its ink part, or with over 50 ms of ink; ink part of any one task at most 16.7 ms | `docs/RESULTS.md`, beside the page's longest task without the extension |
 
-Sizes are of the release builds. The bench build adds the performance marks: its stub is 3,366 B.
+Sizes are of the release builds. The bench build adds the performance marks: its stub is 3,361 B.
 The PDF chunk (`content/pdf.js`, not in Safari) is 3,026 B. The library's own view bundle has its
 budget in `packages/core/src/app/size.test.ts`.
 

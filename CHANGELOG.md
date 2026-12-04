@@ -22,6 +22,25 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   changes size or the device turns.
 - The code for this loads only on pages that need it.
 - Agent link: a mark on live text says so in its words (`words.live`).
+- One bar per tab. A page with frames, such as a page that shows another page in a box or has ads,
+  showed a pen bar and its tip inside every frame, ads included. Now only the top page shows a bar, a
+  tip, the moved notes tray, the corner count and the markers. The one bar works inside every frame:
+  the pen and its colour, the highlighter, the eraser, the lasso, the finger button, Draw off, and
+  Undo and Redo, which follow the order you wrote in across the page and its frames. A pen that
+  writes in a frame brings the bar up in the top page, and never turns Draw on.
+- A note over an ad, a video player, a frame, a picture, a canvas or a map belongs to that box, not
+  to the words it shows, such as a video timer or an ad's text. It comes back in the same place over
+  the box after a reload, while the ad changes or the video plays, and when the box is filled late.
+  When the box folds away for a moment, the note is hidden and comes back with it. When the box is
+  gone for good but the part of the page round it is there, the note stays where you wrote it. It
+  goes to the moved notes tray only when that part of the page is gone too. Of two look-alike slots
+  or cards, a note never moves to the other one.
+- A note written inside an ad frame, which has a new address and new words on every load, is drawn
+  by the top page over that frame, where you wrote it. Before, it went to the tray.
+- Notes saved before this version on the words of a video or an ad cannot be found by their box.
+  They stay in the tray, where you can delete them or place them again.
+- The code for boxes and for the one bar loads only on pages that need it. To make room, the code
+  for a site where ink is off loads only there.
 
 ## 0.2.2 (2026-12-02)
 
