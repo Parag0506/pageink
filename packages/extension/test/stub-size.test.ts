@@ -287,7 +287,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   });
 
   // Ink over frames is the page's: a frame hands each gesture to the top page, and keys pressed in
-  // a frame reach the one bar (reach.js, 1,632 B in Chrome). A frame no extension gets into is
+  // a frame reach the one bar (reach.js, 1,682 B in Chrome). A frame no extension gets into is
   // covered while Draw is on (cover.js, 1,488 B). Each has a limit a little above. The frames chunk
   // went: no frame shows notes. That took the viewer to 120,966 B, the tools to 91,263 B, box.js,
   // which keeps ink its size when a slot shows another ad, to 7,099 B, and bar.js to 2,843 B. Those
