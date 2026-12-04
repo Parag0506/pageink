@@ -291,9 +291,10 @@ describe('navigation and frames', () => {
     expect(framed.v!.placer.all().map((p) => p.id)).toEqual([inFrame.id]);
     framed.viewer.destroy();
 
-    // The top page: new ink is the page's. Clear page's erase (erasePatch with no `only`) names every
-    // note of the page, those written inside frames included. The extension's end to end tests run
-    // Clear page itself over notes kept inside frames (e2e/frame-kinds.spec.ts).
+    // The top page: new ink is the page's. Clear page takes every note of the page, those written
+    // inside frames by an earlier version included, which the page does not draw. The frame's
+    // viewer is gone, but its store still holds the record as it was: Clear page must not set the
+    // two stores fighting over the site index.
     const topView = await openViewer(kv);
     await topView.viewer.ready;
     expect(topView.viewer.state().notes).toBe(1);
@@ -305,6 +306,19 @@ describe('navigation and frames', () => {
     expect(mine.anchor.frame).toBeUndefined();
     const want = erasePatch(topView.v!.record()).del ?? [];
     expect(want).toEqual(expect.arrayContaining([top.id, inFrame.id, other.id, mine.id]));
+    tcmd.clearPage();
+    await until(() => topView.v!.record()!.notes.length === 0, 'the page cleared');
+    expect(topView.viewer.state().notes).toBe(0);
+    const dead = new Set(topView.v!.record()!.deleted.map((d) => d.id));
+    for (const id of [top.id, inFrame.id, other.id, mine.id]) expect(dead.has(id), id).toBe(true);
+    // Saved, and the site index no longer names the page.
+    for (let i = 0; i < 50 && (await kv.keys('idx:')).length; i++) await wait(50);
+    expect(await kv.keys('idx:')).toEqual([]);
+    const keys = await kv.keys('p:');
+    const saved = Object.values(await kv.get(keys)) as PageRecord[];
+    expect(saved.flatMap((r) => r.notes)).toEqual([]);
+    await wait(300);
+    expect(await kv.keys('idx:')).toEqual([]);
   });
   test('a frame note no frame shows waits in the top page tray with its marker, and can be deleted or placed', async () => {
     setPage(articleHtml());

@@ -260,7 +260,13 @@ export function storeOver(kv: KV, opts: StoreOptions = {}) {
           mine.delete(k);
           continue;
         }
-        if (!covers(v, m)) {
+        if (covers(v, m)) {
+          // Another context wrote all this one holds and more, as a Clear page in another viewer
+          // does. This copy takes it, or it would put back in the index the ink the other one
+          // erased, and the two would undo each other's index for ever.
+          const c = cleanRecord(v);
+          if (c.rec) mine.set(k, c.rec);
+        } else {
           run(async () => {
             const cur = mine.get(k);
             if (!cur) return;

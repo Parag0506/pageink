@@ -5,7 +5,7 @@ import { toMarkdown } from './markdown';
 import { memoryFolder, memoryKV } from './memory';
 import { laterId, merge } from './merge';
 import { moveNotes } from './ops';
-import { applyPatch, emptyRecord, showsInk } from './patch';
+import { applyPatch, emptyRecord, erasePatch, showsInk } from './patch';
 import { createStore, storeOver } from './store';
 import { identity, note, rng, stroke } from './testkit';
 
@@ -321,6 +321,43 @@ describe('concurrent saves', () => {
     await settle(...stores);
     return stores;
   }
+
+  it('a context that erased every note and one with the old copy agree on the index, and stop', async () => {
+    const id = identity();
+    const base = memoryKV();
+    let writes = 0;
+    // Each write takes a turn of the event loop, as real storage does, so a fight shows as writes.
+    const turn = () => new Promise((r) => setTimeout(r, 0));
+    const kv: KV = {
+      ...base,
+      async set(items) {
+        writes++;
+        await turn();
+        return base.set(items);
+      },
+      async remove(keys) {
+        writes++;
+        await turn();
+        return base.remove(keys);
+      },
+    };
+    const a = storeOver(kv);
+    const b = storeOver(kv);
+    const rec = withNote(withNote(emptyRecord(id, 'T'), 'n1'), 'n2');
+    await b.save(rec, id);
+    const mineA = (await a.load(id))!;
+    // A clears the page, as Clear page does. B, like a viewer that went or another tab, still holds
+    // the notes and writes nothing more.
+    await a.save(applyPatch(mineA, erasePatch(mineA), 2000), id);
+    await settle(a, b);
+    const before = writes;
+    await settle(a, b);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(writes).toBe(before);
+    expect(await kv.keys('idx:')).toEqual([]);
+    const key = pageKeyOf(id.key);
+    expect(((await kv.get([key]))[key] as PageRecord).notes).toEqual([]);
+  });
 
   it('never loses a stroke with interleaved saves', async () => {
     const kv = memoryKV();
