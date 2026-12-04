@@ -14,6 +14,8 @@
  *
  * When the words under a note change while the page is open, its anchor gets `live`.
  */
+
+import approxSearch from 'approx-string-match';
 import type {
   Anchor,
   AnchorContext,
@@ -22,6 +24,7 @@ import type {
   PageRecord,
   Patch,
   Point,
+  Quote,
   Rect,
   Resolved,
   Resolver,
@@ -43,6 +46,14 @@ const MAX_HITS = 500;
 const NEAR_CONTEXT = 0.8;
 /** Context lead the best match needs over the next one that agrees as well. */
 const MARGIN = 0.1;
+/**
+ * A long quote may hold words that change too, a weekday beside a clock. Such a quote is matched
+ * with this share of its masked characters changed at most, and only beside the whole saved
+ * context of one side, in one place on the page.
+ */
+const NEAR_EDITS = 0.25;
+/** Shortest masked quote matched that way. */
+const NEAR_LEN = 12;
 
 /**
  * A number, with its decimal and thousands marks, and am, pm or a time unit right after it. Each
@@ -218,6 +229,7 @@ function masked(m: TextModel, a: Anchor): Hit | null {
     if (ev < 1) continue;
     hits.push({ s, e, el: el!, ev, ctx: contextScore(T, i, j, mctx) });
   }
+  if (!hits.length && mq.length >= NEAR_LEN) return near(m, M, a, mq, mctx);
   hits.sort((x, y) => y.ev - x.ev || y.ctx - x.ctx);
   const best = hits[0];
   if (!best) return null;
@@ -232,6 +244,41 @@ function masked(m: TextModel, a: Anchor): Hit | null {
   if (best.ctx >= NEAR_CONTEXT) return best;
   // The rest of the page moved. The row saved with a live anchor must agree.
   return a.live && rowAgrees(m, best.el, a.live) ? best : null;
+}
+
+/**
+ * A long masked quote with some of its other words changed (a clock and the date under it, a day
+ * later). Taken only where the saved context of one side is all there, round its own row, and
+ * nowhere else on the page.
+ */
+function near(m: TextModel, M: Masked, a: Anchor, mq: string, mctx: Quote): Hit | null {
+  const q = a.quote;
+  const T = M.t;
+  // One look per place: of the matches that start close together, the one with fewest changes.
+  const places: { start: number; end: number; errors: number; from: number }[] = [];
+  const found = approxSearch(T, mq, Math.floor(mq.length * NEAR_EDITS)).sort((x, y) => x.start - y.start);
+  for (const f of found) {
+    const p = places[places.length - 1];
+    if (!p || f.start - p.from >= mq.length / 2) places.push({ ...f, from: f.start });
+    else if (f.errors < p.errors) Object.assign(p, { start: f.start, end: f.end, errors: f.errors });
+  }
+  let best: Hit | null = null;
+  let runnerUp = false;
+  for (const f of places) {
+    const s = M.at[f.start]!;
+    const e = M.at[f.end]!;
+    const el = elementOf(m, s, e);
+    const sd = el && sides(m, el, s, e);
+    if (!sd) continue;
+    const ev = both(
+      agree(sd.pre, sd.preWhole, q.prefix, false, true),
+      agree(sd.post, sd.postWhole, q.suffix, false, false),
+    );
+    if (ev < 2) continue;
+    if (best) runnerUp = true;
+    else best = { s, e, el: el!, ev, ctx: contextScore(T, f.start, f.end, mctx) };
+  }
+  return best && !runnerUp ? best : null;
 }
 
 /** Where a note is measured from on el: its text start, or the corner a block anchor uses. */

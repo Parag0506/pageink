@@ -119,6 +119,23 @@ group('numbers masked', () => {
     near(got.origin, textBox($('#clock')));
   });
 
+  test('a note over the clock and the date under it comes back the next day', () => {
+    clockPage('08:07:28pm');
+    const b = textBox($('#clock'));
+    const dd = textBox($('#dd'));
+    // A large note: the ink reaches down over the date.
+    const d = describe(ctx, { x: b.x, y: b.y, w: Math.max(b.w, dd.w), h: dd.y + dd.h - b.y - 2 });
+    expect(d.anchor.quote.exact).toContain('Thursday');
+    clockPage('09:41:02am', 'Friday, December 4, 2026');
+    const got = liveResolver().r.resolve(d.anchor, d.frame)!;
+    expect(got?.method).toBe('live');
+    near(got.origin, textBox($('#clock')));
+    // Where neither side of the saved context is all there, it is not taken.
+    $('#msg').textContent = 'Time in Lisbon now:';
+    $('#side').remove();
+    expect(liveResolver().r.resolve(d.anchor, d.frame)).toBeNull();
+  });
+
   test('a note on part of the clock lands on the same part', () => {
     clockPage('08:07:28pm');
     // The minutes only.
