@@ -260,7 +260,6 @@ const PAGE_SCRIPTS = [
   'content/loader.js',
   'content/tools.js',
   'content/brief.js',
-  'content/frames.js',
   'content/live.js',
   'content/box.js',
   'content/bar.js',

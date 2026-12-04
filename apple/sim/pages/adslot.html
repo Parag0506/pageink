@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Clock with ads</title>
+<style>
+  body { font: 18px/1.5 sans-serif; margin: 120px 16px 20px; }
+  .clocks { display: flex; gap: 10px; margin: 12px 0; flex-wrap: wrap; }
+  .clocks div { background: #eee; padding: 6px 14px; }
+  #slot { width: 740px; max-width: 100%; }
+  #slot iframe { border: 0; display: block; max-width: 100%; }
+  #blank { border: 0; display: block; width: 300px; height: 120px; margin-top: 16px; }
+  #nest { border: 0; display: block; width: 300px; height: 150px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<h1>Your time is exact</h1>
+<p id="clock">01:31:01 pm</p>
+<div class="clocks"><div>Los Angeles 10:31am</div><div>London 06:31pm</div><div>Paris 07:31pm</div><div>Tokyo 03:31am</div></div>
+<div id="slot"></div>
+<iframe id="blank" title="blank ad"></iframe>
+<iframe id="nest" title="nested ad"></iframe>
+<p id="after">Popular time zones and the cities in them, and the time in each of them now.</p>
+<script src="report.js"></script>
+<script>
+  // Ads from another origin of this Mac (127.0.0.1 and localhost are two origins). Each load
+  // serves the next of: a 300 by 250 box, a 728 by 90 banner, two by two product cards, nothing.
+  // The address keeps no state: #reset starts the round again.
+  const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  const ads = `${location.protocol}//${other}:${location.port}`;
+  if (location.hash === '#reset') {
+    localStorage.removeItem('adslot');
+    history.replaceState(null, '', location.pathname);
+  }
+  const n = Number(localStorage.getItem('adslot') || 0);
+  localStorage.setItem('adslot', String(n + 1));
+  const serve = ['box', 'wide', 'cards', 'none'][n % 4];
+  const sizes = { box: [300, 250], wide: [728, 90], cards: [600, 400] };
+  if (sizes[serve]) {
+    const [w, h] = sizes[serve];
+    const f = document.createElement('iframe');
+    f.id = 'ad';
+    f.width = w;
+    f.height = h;
+    f.src = `${ads}/ad.html?n=${Math.floor(Math.random() * 1e6)}`;
+    document.getElementById('slot').append(f);
+  }
+  // A blank frame an ad script writes.
+  const d = document.getElementById('blank').contentDocument;
+  d.open();
+  d.write('<!doctype html><body style="margin:6px;font:15px sans-serif;background:#f4efe6"><p>Blank ad frame written by a script.</p></body>');
+  d.close();
+  // Two deep: a frame of the other origin that holds a blank frame its own script writes.
+  document.getElementById('nest').src = `${ads}/nest.html`;
+  const rect = (id) => {
+    const e = document.getElementById(id);
+    if (!e) return '-';
+    const r = e.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)).join(',');
+  };
+  window.reportMore = () => [`serve=${serve}`, `slot=${rect('slot')}`, `ad=${rect('ad')}`, `bl=${rect('blank')}`, `ne=${rect('nest')}`,
+    // Clear covers over frames PageInk is not in are ink-layer elements too: more than one is covers.
+    `layers=${document.querySelectorAll('ink-layer').length}`];
+</script>
+</body>
+</html>

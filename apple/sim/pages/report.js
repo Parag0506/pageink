@@ -64,6 +64,10 @@
     `boot=${performance.getEntriesByName('ink:boot').length}`,
     `inj=${ms(last('ink:inject')?.duration)}`,
     `dcl=${ms(nav && nav.domContentLoadedEventStart > 0 ? nav.domContentLoadedEventStart - from : undefined)}`,
+    // Gestures frames handed to this page, by depth, and those whose frame it could not find.
+    `fi1=${performance.getEntriesByName('ink:frame-ink-1').length}`,
+    `fi2=${performance.getEntriesByName('ink:frame-ink-2').length}`,
+    `fl=${performance.getEntries().filter((e) => e.name.startsWith('ink:frame-ink-lost')).length}`,
   ];
   const tick = () => {
     const open = document.querySelector('details')?.open;
@@ -93,6 +97,8 @@
       `anycoarse=${matchMedia('(any-pointer: coarse)').matches ? 1 : 0}`,
       `touchpts=${navigator.maxTouchPoints ?? 0}`,
       ...timing(),
+      // A page may add its own values (window.reportMore).
+      ...(window.reportMore?.() ?? []),
       'end',
     ].join(' ');
   };

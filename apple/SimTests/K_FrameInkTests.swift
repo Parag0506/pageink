@@ -1,0 +1,156 @@
+import XCTest
+
+/// Ink over ads in Mobile Safari. A page like a clock site has an ad slot of another origin under
+/// its row of city clocks, and a blank ad frame a script writes. Ink written over them is the
+/// page's: it is drawn at once and stays drawn, it is back at the same place on every load while
+/// the slot serves a box, a banner, product cards or nothing, and Clear page takes it. Then the
+/// same on the real https://time.is, when the simulator can reach it.
+final class K_FrameInkTests: XCTestCase {
+  override func setUp() {
+    continueAfterFailure = true
+    XCUIDevice.shared.orientation = .portrait
+    if Sim.safari.state != .runningForeground { Sim.safari.activate() }
+  }
+
+  override func tearDown() {
+    attach(self, name)
+  }
+
+  /// A rect of the page's report, on the screen.
+  func onScreen(_ r: Report, _ k: String) -> CGRect? {
+    guard let v = r.rect(k), v.width > 0 else { return nil }
+    return CGRect(origin: r.screen(v.origin), size: v.size)
+  }
+
+  /// One finger across a small part of a box: a short slanted stroke round its middle.
+  func scribble(in box: CGRect) -> CGRect {
+    let a = CGPoint(x: box.midX - 50, y: box.midY - 20)
+    let b = CGPoint(x: box.midX + 50, y: box.midY + 20)
+    Touch.drag(a, b)
+    return CGRect(x: a.x - 6, y: a.y - 6, width: b.x - a.x + 12, height: b.y - a.y + 12)
+  }
+
+  func inkIn(_ r: CGRect) -> Int { Shot().inkCount(in: r) }
+
+  /// Clear page from the bar's menu, and its confirmation.
+  func clearPage() -> Bool {
+    let web = Sim.safari.webViews
+    // The bar hides after a while without ink: its handle brings it back.
+    let handle = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'Show ink tools'")).firstMatch
+    if handle.exists && handle.isHittable { handle.tap() }
+    let tap = { (label: String) -> Bool in
+      // The bar's buttons, as the finger button is found (Fingers in Support.swift).
+      let b = web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+      guard b.waitForExistence(timeout: 5) else { return false }
+      if b.isHittable { b.tap() } else { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+      return true
+    }
+    return tap("More") && tap("Clear page") && tap("Remove")
+  }
+
+  func test01_InkOverAdsIsThePagesAndStaysPut() throws {
+    Page.currentPath = "adslot.html"
+    Page.open("adslot.html#reset")
+    guard let r0 = Page.report(within: 15, where: { $0.values["serve"] == "box" && $0.rect("ad") != nil }),
+      let ad = onScreen(r0, "ad"), let blank = onScreen(r0, "bl"), let nest = onScreen(r0, "ne")
+    else { return XCTFail("adslot.html did not load with its 300 by 250 ad") }
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    // The first strokes on the page: over the ad of another origin, then over the blank frame.
+    let s1 = scribble(in: ad)
+    let seen1 = waitFor(3) { inkIn(s1) > 10 }
+    XCTAssertTrue(seen1, "The ink over the ad was not drawn")
+    let s2 = scribble(in: blank)
+    XCTAssertTrue(waitFor(3) { inkIn(s2) > 10 }, "The ink over the blank frame was not drawn")
+    // Two deep: over the blank frame inside the other origin's frame.
+    let s3 = scribble(in: nest.insetBy(dx: 0, dy: 20).offsetBy(dx: 0, dy: 20))
+    XCTAssertTrue(waitFor(3) { inkIn(s3) > 10 }, "The ink over the frame two deep was not drawn")
+    let rr = Page.report()
+    note("adroute", "ink-layer elements \(rr?.values["layers"] ?? "?") (more than 1: covers); gestures from frames one deep \(rr?.values["fi1"] ?? "?"), two deep \(rr?.values["fi2"] ?? "?"), frame not found \(rr?.values["fl"] ?? "?")")
+    // It stays drawn: sampled for three seconds.
+    var gone = 0
+    for _ in 0..<12 {
+      Thread.sleep(forTimeInterval: 0.25)
+      let shot = Shot()
+      if shot.inkCount(in: s1) <= 10 || shot.inkCount(in: s2) <= 10 || shot.inkCount(in: s3) <= 10 { gone += 1 }
+    }
+    XCTAssertEqual(gone, 0, "The ink went blank \(gone) times in three seconds")
+    XCTAssertEqual(Popup.notes(), "3 notes on this page", "The notes are not the page's")
+    note("adink", "ink over the ad \(inkIn(s1)) px and the blank frame \(inkIn(s2)) px, stayed drawn")
+
+    // Each load serves the next: a banner, product cards, nothing, then the box again. The ink
+    // over the slot is where it was, at its size; the blank frame's ink follows that frame.
+    var seen: [String] = []
+    for _ in 0..<4 {
+      Page.reload()
+      guard let r = Page.report(within: 15, where: { $0.values["load"] != r0.values["load"] && $0.values["serve"] != nil })
+      else { XCTFail("The page did not load again"); continue }
+      let serve = r.values["serve"] ?? "?"
+      XCTAssertTrue(waitFor(5) { inkIn(s1) > 10 }, "\(serve): the ink over the slot is not where it was")
+      let b = onScreen(r, "bl")
+      let s2now = b.map { s2.offsetBy(dx: $0.minX - blank.minX, dy: $0.minY - blank.minY) } ?? s2
+      XCTAssertTrue(waitFor(5) { inkIn(s2now) > 10 }, "\(serve): the ink over the blank frame is not on it")
+      let n = onScreen(r, "ne")
+      let s3now = n.map { s3.offsetBy(dx: $0.minX - nest.minX, dy: $0.minY - nest.minY) } ?? s3
+      XCTAssertTrue(waitFor(5) { inkIn(s3now) > 10 }, "\(serve): the ink over the frame two deep is not on it")
+      seen.append("\(serve) \(inkIn(s1))/\(inkIn(s2now))/\(inkIn(s3now)) layers \(r.values["layers"] ?? "?")")
+    }
+    note("adslots", "ink in place on each load: \(seen.joined(separator: ", "))")
+    XCTAssertEqual(Popup.notes(), "3 notes on this page")
+
+    XCTAssertTrue(clearPage(), "Clear page was not found on the bar")
+    XCTAssertTrue(waitFor(5) { inkIn(s1) == 0 }, "Clear page left ink over the ad")
+    XCTAssertEqual(Popup.notes(), "No notes on this page", "Clear page left notes")
+    XCTAssertTrue(Popup.setDraw(false))
+  }
+
+  /// The real site, with the ads it serves today. Skipped when the simulator cannot reach it.
+  func test02_RealTimeIs() throws {
+    Sim.safari.open(URL(string: "https://time.is/")!)
+    let la = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Los Angeles'")).firstMatch
+    guard la.waitForExistence(timeout: 30) else { throw XCTSkip("https://time.is did not load in the simulator") }
+    Thread.sleep(forTimeInterval: 6)
+    let web = Sim.safari.webViews.firstMatch.frame
+    // Under the row of city clocks, on the left: where the site shows its first ad.
+    let at = CGRect(x: web.minX + web.width * 0.2 - 60, y: la.frame.maxY + 110, width: 120, height: 120)
+    attach(self, "time.is before")
+    XCTAssertTrue(Popup.setDraw(true))
+    // A control first: a stroke on the page's own words, over the big clock.
+    let clock = CGRect(x: web.midX - 60, y: la.frame.minY - 320, width: 120, height: 120)
+    let c = scribble(in: clock)
+    let onWords = waitFor(4) { inkIn(c) > 10 }
+    attach(self, "time.is clock stroke")
+    let s = scribble(in: at)
+    let first = waitFor(4) { inkIn(s) > 10 }
+    attach(self, "time.is ad stroke")
+    // Once more over the same ad, after its frame has loaded what it needs.
+    let s2 = scribble(in: at.offsetBy(dx: 0, dy: 60))
+    let second = waitFor(4) { inkIn(s2) > 10 }
+    note("timeisfirst", "clock stroke drawn \(onWords); first stroke over the ad drawn \(first); a second one \(second); notes: \(Popup.notes())")
+    XCTAssertTrue(first, "The ink under the clocks was not drawn on time.is")
+    var gone = 0
+    for _ in 0..<12 {
+      Thread.sleep(forTimeInterval: 0.25)
+      if inkIn(s) <= 10 { gone += 1 }
+    }
+    XCTAssertEqual(gone, 0, "On time.is the ink went blank \(gone) times in three seconds")
+    attach(self, "time.is written")
+    var seen: [Int] = []
+    for i in 0..<3 {
+      Page.currentPath = nil
+      Sim.safari.open(URL(string: "https://time.is/")!)
+      _ = la.waitForExistence(timeout: 30)
+      Thread.sleep(forTimeInterval: 6)
+      // The clocks row may sit elsewhere after a reload: the ink goes with the page round the ad.
+      let dy = la.frame.maxY + 110 - at.minY
+      let here = s.offsetBy(dx: 0, dy: dy)
+      XCTAssertTrue(waitFor(6) { inkIn(here) > 10 }, "On time.is the ink is not back after load \(i + 1)")
+      seen.append(inkIn(here))
+      attach(self, "time.is load \(i + 1)")
+    }
+    note("timeis", "ink under the clocks on time.is after 3 loads: \(seen)")
+    XCTAssertTrue(clearPage(), "Clear page was not found on the bar")
+    XCTAssertEqual(Popup.notes(), "No notes on this page", "Clear page left notes on time.is")
+    XCTAssertTrue(Popup.setDraw(false))
+  }
+}
