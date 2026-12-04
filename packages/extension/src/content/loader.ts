@@ -20,6 +20,7 @@ import type { Api } from '../api';
 import type { ToBackground } from '../messages';
 import { agentViewer } from './agent';
 import { probeFor } from './diag';
+import { placeLog } from './diag-place';
 import { diagOf, type LoaderStart, world } from './modules';
 import { watchNavigation } from './nav';
 
@@ -164,6 +165,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
     ...hooksFor(api),
     onTiming: benchMarks(),
     ...(__INK_DIAG__ ? { probe: probeFor(api, 'page') } : {}),
+    ...(__INK_DIAG__ && top ? { onPass: placeLog(api, () => viewer?.record()) } : {}),
     onState(s) {
       if (__INK_DIAG__) diagOf().line?.state(s);
       if (s.off) {

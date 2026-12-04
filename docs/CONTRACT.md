@@ -328,7 +328,12 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
     simulator tests use it, because they read the marks.
   - Diagnostics (`INK_DIAG_ORIGIN=http://<this Mac>:<port>`, Safari only, `.output/diag`): capture
     reports each gesture through a probe for the device check in `apple/device`, to that one origin
-    only. Strokes in the PDF viewer reach the check page through the background. The switch is a
+    only. Strokes in the PDF viewer reach the check page through the background. The top page's
+    viewer also logs what placed each note after each pass (`HostHooks.onPass`,
+    `content/diag-place.ts`): the rung (words, live text, box, media, screen), the box and why the
+    ink has its size, or that the note is hidden, waiting, in the tray or gone, each time that
+    changes, with a number for the load. The line at the top of the page shows the latest, and the
+    check page gets the log with the gesture records (`diag:place`). The switch is a
     compile-time constant, so other builds carry none of the code; store zips, `INK_RELEASE=1` and the
     app's Release configuration refuse such a build, and a test checks the shipped builds.
   - Test (`INK_CLOUD_FAKE=1`, `.output/test-<target>-mv3`): talks to local fakes of the clouds, for the

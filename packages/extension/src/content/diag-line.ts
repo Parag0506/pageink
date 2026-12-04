@@ -65,6 +65,8 @@ export interface LineState {
 export interface DiagLine {
   state(s: InkState): void;
   record(r: DiagRecord): void;
+  /** The latest placing decisions (diag-place.ts). */
+  place(text: string): void;
   /** The line as shown now. */
   text(): string;
 }
@@ -111,6 +113,7 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     zoom: 1,
   };
   const done: Gesture[] = [];
+  let placeText = '';
   const records: DiagRecord[] = [];
   let open: Open | null = null;
   /** Touch types of a touchstart that came before its pointerdown. */
@@ -150,7 +153,8 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
       `${NAME} ${st.version} ${st.build} | saved touchDraw=${st.touchDraw} penNeedsToggle=${yes(st.penNeedsToggle)} ` +
       `stylusSeen=${yes(st.stylusSeen)} | Draw ${yes(st.draw)}, fingers ${st.fingers === null ? '?' : st.fingers ? 'write' : 'scroll'}, zoom ${st.zoom}`;
     const last = done.slice(-SHOW).reverse().map(describe);
-    box.textContent = `${head} | ${last.length ? last.join(' | ') : 'no touches yet'}`;
+    const placing = placeText ? ` | ${placeText}` : '';
+    box.textContent = `${head} | ${last.length ? last.join(' | ') : 'no touches yet'}${placing}`;
     mount();
     post('line', { state: { ...st }, gestures: done.slice(-SHOW) });
   };
@@ -354,6 +358,10 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     record(r) {
       records.push(r);
       if (records.length > 50) records.shift();
+    },
+    place(text) {
+      placeText = text;
+      render();
     },
     text: () => box.textContent ?? '',
   };

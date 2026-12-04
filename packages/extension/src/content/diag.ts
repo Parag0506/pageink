@@ -16,6 +16,7 @@
 import { createProbe } from 'pageink-core/capture';
 import type { Probe, StrokeProbe } from 'pageink-core/types';
 import type { Api } from '../api';
+import { PLACE_KEY } from './diag-place';
 import { diagOf } from './modules';
 
 /** Storage key of the record list. */
@@ -121,9 +122,14 @@ export function startRelay(win: Window, api: Api, build: Record<string, unknown>
       all: typeof all === 'boolean' ? all : null,
     });
   };
+  // The placing decisions of the top pages (diag-place.ts) go with the gesture records.
   const sendLog = () =>
-    api.storage.local.get(DIAG_KEY).then(
-      (r) => post(win, 'log', { records: Array.isArray(r[DIAG_KEY]) ? r[DIAG_KEY] : [] }),
+    api.storage.local.get([DIAG_KEY, PLACE_KEY]).then(
+      (r) =>
+        post(win, 'log', {
+          records: Array.isArray(r[DIAG_KEY]) ? r[DIAG_KEY] : [],
+          place: Array.isArray(r[PLACE_KEY]) ? r[PLACE_KEY] : [],
+        }),
       () => {},
     );
   win.addEventListener('message', (e) => {
@@ -131,10 +137,10 @@ export function startRelay(win: Window, api: Api, build: Record<string, unknown>
     const ask = (e.data as Record<string, unknown> | null)?.[ASK_TAG];
     if (ask === 'hello') void hello();
     else if (ask === 'log') void sendLog();
-    else if (ask === 'clear') void api.storage.local.remove(DIAG_KEY).then(sendLog, () => {});
+    else if (ask === 'clear') void api.storage.local.remove([DIAG_KEY, PLACE_KEY]).then(sendLog, () => {});
   });
   api.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && DIAG_KEY in changes) void sendLog();
+    if (area === 'local' && (DIAG_KEY in changes || PLACE_KEY in changes)) void sendLog();
   });
   // A record from the PDF viewer, passed on by the background as it happens.
   api.runtime.onMessage.addListener((m: { ink?: unknown; record?: unknown }, s) => {
