@@ -2,7 +2,7 @@
 // is committed or fetched on demand.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIXTURES, loadSources, type Pair, pairDir, ROOT, splitOf } from './sources.ts';
+import { FIXTURES, isOwn, loadSources, type Pair, pairDir, ROOT, splitOf } from './sources.ts';
 
 /**
  * Where the shared stylesheets in `fixtures/_css/` come from, per site, and their licences.
@@ -124,19 +124,14 @@ export function writeSourcesMd(): void {
     const sums = existsSync(meta)
       ? (JSON.parse(readFileSync(meta, 'utf8')) as { a: { sha256: string }; b: { sha256: string } })
       : null;
-    const where =
-      p.kind === 'synthetic' || p.kind === 'dynamic'
-        ? 'committed, written for this set'
-        : p.commit
-          ? 'committed'
-          : 'fetch on demand';
+    const where = isOwn(p) ? 'committed, written for this set' : p.commit ? 'committed' : 'fetch on demand';
     const link = (v: { url: string; label: string }) =>
       v.url.startsWith('http') ? `[${v.label}](${v.url})` : `\`${v.url}\``;
     const sum = sums ? `${sums.a.sha256.slice(0, 12)} / ${sums.b.sha256.slice(0, 12)}` : 'not fetched';
     return `| ${p.id} | ${p.kind} | ${splitOf(p) === 'heldout' ? 'held out' : 'tuning'} | ${link(p.a)} | ${link(p.b)} | ${p.license} | ${p.attribution.replace(/\|/g, '/')} | ${where} | ${sum} |`;
   });
   const committed = s.pairs.filter((p) => p.commit).length;
-  const own = s.pairs.filter((p) => p.kind === 'synthetic' || p.kind === 'dynamic').length;
+  const own = s.pairs.filter(isOwn).length;
   const md = [
     '# Test set sources',
     '',

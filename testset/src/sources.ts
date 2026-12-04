@@ -10,7 +10,11 @@ export const CACHE = join(ROOT, 'cache');
 export const CACHE_FIXTURES = join(CACHE, 'fixtures');
 export const RESULTS = join(ROOT, 'results');
 
-export type PairKind = 'wikipedia' | 'arxiv' | 'docs' | 'wayback' | 'synthetic' | 'dynamic';
+export type PairKind = 'wikipedia' | 'arxiv' | 'docs' | 'wayback' | 'synthetic' | 'dynamic' | 'live';
+
+/** Pairs written for this set rather than frozen from the web. */
+export const isOwn = (p: Pick<Pair, 'kind'>): boolean =>
+  p.kind === 'synthetic' || p.kind === 'dynamic' || p.kind === 'live';
 
 export interface Version {
   url: string;
@@ -78,7 +82,7 @@ export function saveSources(s: Sources): void {
 
 /** Folder that holds the frozen copies of a pair, committed or cached. */
 export function pairDir(p: Pick<Pair, 'id' | 'commit' | 'kind'>): string {
-  if (p.kind === 'synthetic' || p.kind === 'dynamic') return join(FIXTURES, p.kind, p.id);
+  if (isOwn(p)) return join(FIXTURES, p.kind, p.id);
   return join(p.commit ? FIXTURES : CACHE_FIXTURES, p.id);
 }
 

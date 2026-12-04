@@ -21,13 +21,23 @@ and each one is checked against the truth: the content it was written on.
   colour scheme, and a dark stylesheet laid over the page), for 16 fixtures across every kind of page.
 - **Dynamic pages.** A lazy-loading article, an infinite list and a page app whose route change recycles
   nodes. Scored twice: right after load and after the page settles.
+- **Live text.** Pages whose words change while they are open: a clock drawn digit by digit, counters, a
+  ticker, a score board, relative times, a feed, a price table whose rows trade places, several clocks named
+  by their cities, a clock drawn again as a new element, a clock that is gone, and headlines that change
+  their words. Each element to write on carries `data-ink-note`, with the same key on A and B, and that
+  element is the truth, not its words. Version A defines `window.__inkTick`, which changes the words as
+  the page's own script would. The harness resolves every note on A, ticks, and resolves them again, as
+  a viewer would while the page is open, so an anchor module with a live text step can mark the words as
+  live. Version B is the page on a later visit. A note is right when it keeps its offset from the start of
+  its element's text.
 
 About 20 notes per page: on words, on a whole line, in the left and right margins, between paragraphs,
 on figures, on tables and on headings. Each note is a box in document space passed to `describe`.
 
 Each note records its truth: the words, the line, the paragraph, the picture or the table it was written
 on. On version B the scorer finds that content with its own text search (not the module's), computes the
-origin FORMAT "Units" asks for, and classifies the result of `resolve`:
+origin FORMAT "Units" asks for, and classifies the result of `resolve`. When the module has a live text step,
+every resolver the scorer makes has it, on every page, as the viewer has it once notes are missing:
 
 | outcome      | meaning                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------- |
@@ -94,18 +104,18 @@ corepack pnpm --filter pageink-testset run score --anchor core   # score package
 
 Flags for `score`:
 
-| flag                                     | meaning                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------ |
-| `--anchor baseline\|core\|<path>`        | module that exports `describe` and `createResolver`. Default `baseline`. |
-| `--only id,id` / `--kind wikipedia,docs` | subset of pairs                                                          |
-| `--widths 390,820,1280`                  | also resolve every content pair at these widths                          |
-| `--no-layout`                            | skip the layout pairs                                                    |
-| `--notes 20`                             | notes per page                                                           |
-| `--quick`                                | synthetic, dynamic and three real pairs, two layout conditions each      |
-| `--gate`                                 | exit 1 when a target is missed (for CI)                                  |
-| `--split all\|tuning\|heldout`           | only the tuning pairs or only the held-out pairs. Default `all`          |
-| `--out <path>`                           | output path without extension. Default `results/latest`                  |
-| `--headed`                               | show the browser                                                         |
+| flag                                     | meaning                                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `--anchor baseline\|core\|<path>`        | module that exports `describe` and `createResolver`, and `liveStep` when it has one. Default `baseline`. |
+| `--only id,id` / `--kind wikipedia,docs` | subset of pairs                                                                                          |
+| `--widths 390,820,1280`                  | also resolve every content pair at these widths                                                          |
+| `--no-layout`                            | skip the layout pairs                                                                                    |
+| `--notes 20`                             | notes per page                                                                                           |
+| `--quick`                                | synthetic, dynamic, live text and three real pairs, two layout conditions each                           |
+| `--gate`                                 | exit 1 when a target is missed (for CI)                                                                  |
+| `--split all\|tuning\|heldout`           | only the tuning pairs or only the held-out pairs. Default `all`                                          |
+| `--out <path>`                           | output path without extension. Default `results/latest`                                                  |
+| `--headed`                               | show the browser                                                                                         |
 
 `score` runs headless Chromium fully offline: fixtures are served from disk, images are answered with
 blank pictures of the recorded size, and every other request is blocked (the count is in the report).

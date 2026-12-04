@@ -3,7 +3,8 @@
 // All text here is original and released with the repo under its licence, AGPL-3.0-only.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIXTURES, loadSources, type Pair, saveSources } from './sources.ts';
+import { LIVE, livePair } from './live.ts';
+import { FIXTURES, isOwn, loadSources, type Pair, saveSources } from './sources.ts';
 
 type Block =
   | { t: 'p'; text: string }
@@ -718,7 +719,7 @@ const LICENSE = 'AGPL-3.0-only (original text written for this test set)';
 /** Writes every synthetic and dynamic fixture and keeps sources.json in step. Returns the number of pairs. */
 export function writeSynthetic(): number {
   const src = loadSources();
-  const keep = src.pairs.filter((p) => p.kind !== 'synthetic' && p.kind !== 'dynamic');
+  const keep = src.pairs.filter((p) => !isOwn(p));
   const add: Pair[] = [];
   const a = renderArticle(ARTICLE);
   for (const [name, c] of Object.entries(CHANGES)) {
@@ -759,6 +760,13 @@ export function writeSynthetic(): number {
       b: { url: `fixtures/dynamic/dyn-${name}/b.html`, label: 'live' },
       note: c.note,
     });
+  }
+  for (const [name, c] of Object.entries(LIVE)) {
+    const dir = join(FIXTURES, 'live', `live-${name}`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'a.html'), c.a());
+    writeFileSync(join(dir, 'b.html'), c.b());
+    add.push(livePair(name, c.note));
   }
   src.pairs = [...keep, ...add];
   saveSources(src);

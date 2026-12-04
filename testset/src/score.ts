@@ -20,6 +20,7 @@ import {
   type Condition,
   FIXTURES,
   hasFixture,
+  isOwn,
   loadSources,
   type Pair,
   pairDir,
@@ -171,8 +172,7 @@ async function main(): Promise<number> {
   }
   if (values.split !== 'all') pairs = pairs.filter((p) => splitOf(p) === values.split);
   const quickIds = new Set(['wiki-photosynthesis-month', 'py-controlflow-312-313', 'mdn-css-flex-basis']);
-  if (values.quick)
-    pairs = pairs.filter((p) => p.kind === 'synthetic' || p.kind === 'dynamic' || quickIds.has(p.id));
+  if (values.quick) pairs = pairs.filter((p) => isOwn(p) || quickIds.has(p.id));
   const missing = pairs.filter((p) => !hasFixture(p)).map((p) => p.id);
   pairs = pairs.filter((p) => hasFixture(p));
   loadImages(pairs);

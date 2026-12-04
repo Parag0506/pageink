@@ -1856,6 +1856,204 @@
         "label": "live"
       },
       "note": "B opens on another route, then changes route. Nodes are recycled in a different order."
+    },
+    {
+      "id": "live-clock",
+      "kind": "live",
+      "change": "live-clock",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-clock/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-clock/b.html",
+        "label": "a later visit"
+      },
+      "note": "A clock drawn digit by digit. B is the next morning: another time, from pm to am, and another date."
+    },
+    {
+      "id": "live-counter",
+      "kind": "live",
+      "change": "live-counter",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-counter/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-counter/b.html",
+        "label": "a later visit"
+      },
+      "note": "Two counters. B shows other numbers, one of them with another number of digits."
+    },
+    {
+      "id": "live-ticker",
+      "kind": "live",
+      "change": "live-ticker",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-ticker/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-ticker/b.html",
+        "label": "a later visit"
+      },
+      "note": "A ticker of prices. B shows other prices and other arrows, and the rows in another order."
+    },
+    {
+      "id": "live-score",
+      "kind": "live",
+      "change": "live-score",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-score/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-score/b.html",
+        "label": "a later visit"
+      },
+      "note": "A score board. On B both scores are the same number: only the team names tell them apart."
+    },
+    {
+      "id": "live-relative",
+      "kind": "live",
+      "change": "live-relative",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-relative/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-relative/b.html",
+        "label": "a later visit"
+      },
+      "note": "Relative times. B says \"1 hour ago\" for both items: the unit changed and the words are alike."
+    },
+    {
+      "id": "live-feed",
+      "kind": "live",
+      "change": "live-feed",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-feed/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-feed/b.html",
+        "label": "a later visit"
+      },
+      "note": "A feed with like counts. B has a new item at the top and other counts."
+    },
+    {
+      "id": "live-rows",
+      "kind": "live",
+      "change": "live-rows",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-rows/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-rows/b.html",
+        "label": "a later visit"
+      },
+      "note": "A price table of look-alike rows. B lists the rows in another order, with other prices."
+    },
+    {
+      "id": "live-cities",
+      "kind": "live",
+      "change": "live-cities",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-cities/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-cities/b.html",
+        "label": "a later visit"
+      },
+      "note": "Several clocks on one page, named by their cities. B shows other times."
+    },
+    {
+      "id": "live-rerender",
+      "kind": "live",
+      "change": "live-rerender",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-rerender/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-rerender/b.html",
+        "label": "a later visit"
+      },
+      "note": "A clock that B draws again as a new element once the page has loaded, with another time."
+    },
+    {
+      "id": "live-removed",
+      "kind": "live",
+      "change": "live-removed",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-removed/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-removed/b.html",
+        "label": "a later visit"
+      },
+      "note": "A page whose clock is gone on B, while its counter stays. The note on the clock belongs in the tray."
+    },
+    {
+      "id": "live-headline",
+      "kind": "live",
+      "change": "live-headline",
+      "shape": "app",
+      "license": "AGPL-3.0-only (original text written for this test set)",
+      "attribution": "Ink test set authors",
+      "commit": true,
+      "a": {
+        "url": "fixtures/live/live-headline/a.html",
+        "label": "open, then its words change"
+      },
+      "b": {
+        "url": "fixtures/live/live-headline/b.html",
+        "label": "a later visit"
+      },
+      "note": "Headlines that change their words, not only their numbers. B shows other headlines."
     }
   ],
   "layouts": [

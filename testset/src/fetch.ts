@@ -7,7 +7,7 @@ import { dirname, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { freezeUrl, sha } from './freeze.ts';
-import { loadSources, type Pair, pairDir, versionFile } from './sources.ts';
+import { isOwn, loadSources, type Pair, pairDir, versionFile } from './sources.ts';
 import { writeSourcesMd } from './sources-md.ts';
 import { writeSynthetic } from './synthetic.ts';
 
@@ -75,9 +75,9 @@ async function main(): Promise<void> {
     },
   });
   const n = writeSynthetic();
-  console.log(`synthetic and dynamic fixtures written: ${n}`);
+  console.log(`synthetic, dynamic and live text fixtures written: ${n}`);
   const src = loadSources();
-  let pairs = src.pairs.filter((p) => p.kind !== 'synthetic' && p.kind !== 'dynamic');
+  let pairs = src.pairs.filter((p) => !isOwn(p));
   if (values.only) {
     const ids = new Set(values.only.split(','));
     pairs = pairs.filter((p) => ids.has(p.id));

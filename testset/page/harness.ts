@@ -1,7 +1,19 @@
 // Runs in the page. Writes notes on version A and checks where they land on version B.
 // The truth here is independent of the anchor module under test: it finds the content
 // by its own text search and computes where FORMAT "Units" says the origin must be.
-import type { Anchor, CreateResolver, Describe, Described, Point, Rect, Resolved } from 'pageink-core/types';
+import type {
+  Anchor,
+  AnchorContext,
+  CreateResolver,
+  Describe,
+  Described,
+  LiveAnchor,
+  Point,
+  Rect,
+  Resolved,
+  Resolver,
+  ResolveStep,
+} from 'pageink-core/types';
 import {
   allIndexes,
   blockOf,
@@ -22,10 +34,18 @@ export type NoteKind =
   | 'gap'
   | 'figure'
   | 'table'
-  | 'heading';
+  | 'heading'
+  | 'live';
 
 export interface Truth {
-  kind: 'text' | 'block' | 'gap' | 'media' | 'table';
+  kind: 'text' | 'block' | 'gap' | 'media' | 'table' | 'live';
+  /**
+   * Live text: the value of the data-ink-note attribute of the element the note was written on.
+   * Its words change between A and B, so the element is the truth, not the words.
+   */
+  live?: string;
+  /** Live text: the note's origin less the start of that element's text on A, set by write(). */
+  liveOff?: Point;
   /** Text written on (text) or the line the note is level with (block). */
   exact?: string;
   prefix?: string;
@@ -295,8 +315,50 @@ function currentBox(n: GenNote): Rect {
   return { ...n.box, x: b.left + scrollX + r.dx, y: b.top + scrollY + r.dy };
 }
 
+/** The box of an element's text, as a pen loop round it would cover it. */
+function loopBox(el: Element): Rect {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const b = range.getBoundingClientRect();
+  return { x: b.left + scrollX - 2, y: b.top + scrollY - 1, w: b.width + 4, h: b.height + 2 };
+}
+
+/** Start of the first line of an element's text, document space. Null when it shows no text. */
+function textStart(el: Element): Point | null {
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const t = n as Text;
+    const i = t.data.search(/\S/);
+    if (i < 0) continue;
+    const range = document.createRange();
+    range.setStart(t, i);
+    range.setEnd(t, i + 1);
+    const r = range.getBoundingClientRect();
+    if (r.width || r.height) return { x: r.left + scrollX, y: r.top + scrollY };
+  }
+  return null;
+}
+
+const liveEl = (key: string): Element | null =>
+  document.querySelector(`[data-ink-note="${CSS.escape(key)}"]`);
+
 export function generate(seed: string, count = 20): GenNote[] {
   refs.clear();
+  // A live text page marks what to write on: one note over the text of each marked element.
+  const marked = [...document.querySelectorAll('[data-ink-note]')];
+  if (marked.length) {
+    const total = Math.max(1, document.body.textContent?.length ?? 1);
+    return marked.map((el, i) => ({
+      id: `live-${i}`,
+      kind: 'live' as const,
+      box: loopBox(el),
+      truth: {
+        kind: 'live' as const,
+        live: el.getAttribute('data-ink-note') ?? '',
+        relY: (document.body.textContent ?? '').indexOf(el.textContent ?? '') / total,
+      },
+    }));
+  }
   const r = rng(seed);
   const ix = buildIndex(document);
   const total = Math.max(1, ix.text.length);
@@ -603,6 +665,8 @@ export function generate(seed: string, count = 20): GenNote[] {
     figure: makeFigure,
     table: makeTable,
     heading: makeHeading,
+    // Live notes come only from the elements a live text page marks.
+    live: () => false,
   };
   for (const k of scaled) {
     if (makers[k]()) continue;
@@ -927,6 +991,10 @@ export function locate(ix: TextIndex, t: Truth, anchor?: Anchor): Located {
       return locateMedia(t.media!);
     case 'table':
       return locateTable(ix, t.table!, t.relY);
+    case 'live': {
+      const el = liveEl(t.live ?? '');
+      return el ? { present: true, how: 'live', el } : { present: false, how: 'gone' };
+    }
   }
 }
 
@@ -975,9 +1043,21 @@ function quoteNear(
  * When the anchor's own quote is no longer there (the words were edited), its start is taken
  * at the same distance from the truth's words as it had on A (`textOff`).
  */
-export function expectedPoints(ix: TextIndex, anchor: Anchor, loc: Located, textOff = 0): Point[] {
+export function expectedPoints(
+  ix: TextIndex,
+  anchor: Anchor,
+  loc: Located,
+  textOff = 0,
+  liveOff?: Point,
+): Point[] {
   if (!loc.present || !loc.el) return [];
   const out: Point[] = [];
+  if (loc.how === 'live') {
+    // The note keeps its place on its element: the same offset from the start of its text.
+    const s = textStart(loc.el);
+    if (s && liveOff) out.push({ x: s.x + liveOff.x, y: s.y + liveOff.y });
+    return out;
+  }
   const shifted = loc.start === undefined ? undefined : Math.max(0, loc.start + textOff);
   if (anchor.type === 'text') {
     const s = quoteNear(ix, anchor, loc.el, loc.start) ?? shifted;
@@ -1049,6 +1129,25 @@ export function truthHere(
 interface AnchorModule {
   describe: Describe;
   createResolver: CreateResolver;
+  /** The live text step, when the module has one (packages/core/src/anchor/live.ts). */
+  liveStep?: (
+    ctx: AnchorContext,
+    parts: never,
+    onLive?: (a: Anchor, live: LiveAnchor) => void,
+  ) => ResolveStep;
+}
+
+/**
+ * A resolver of the module under test, with its live text step when it has one, as the viewer
+ * has it once notes are missing. `onLive` hears of words that changed while the page was open.
+ */
+function resolverOf(onLive?: (a: Anchor, live: LiveAnchor) => void): Resolver {
+  const m = mod();
+  const ctx = { doc: document };
+  const r = m.createResolver(ctx);
+  const step = m.liveStep;
+  if (step && r.use) r.use((parts: never) => step(ctx, parts, onLive));
+  return r;
 }
 
 function mod(): AnchorModule {
@@ -1084,6 +1183,11 @@ export async function write(seed: string, count: number): Promise<Written[]> {
     }
     out.push(w);
     if (!w.described) continue;
+    if (w.truth.kind === 'live') {
+      const el = liveEl(w.truth.live ?? '');
+      const s = el && textStart(el);
+      if (s) w.truth.liveOff = { x: w.described.origin.x - s.x, y: w.described.origin.y - s.y };
+    }
     // Truth on A in the same layout describe saw.
     const loc = locate(ix, w.truth, w.described.anchor);
     const pts = expectedPoints(ix, w.described.anchor, loc);
@@ -1105,6 +1209,19 @@ export async function write(seed: string, count: number): Promise<Written[]> {
       w.aCand = near.i;
       w.aDelta = { x: w.described.origin.x - pts[near.i]!.x, y: w.described.origin.y - pts[near.i]!.y };
     }
+  }
+  // A live text page changes its words while it is open (__inkTick). The viewer sees that, and
+  // the anchors it saves say their words are live, as the module's step tells it.
+  const tick = (window as unknown as { __inkTick?: () => void | Promise<void> }).__inkTick;
+  if (tick && mod().liveStep && out.some((w) => w.truth.kind === 'live')) {
+    const r = resolverOf((a, live) => {
+      a.live = live;
+    });
+    for (const w of out) if (w.described) r.resolve(w.described.anchor, w.described.frame);
+    await tick();
+    await frames();
+    r.invalidate();
+    for (const w of out) if (w.described) r.resolve(w.described.anchor, w.described.frame);
   }
   scrollTo(0, 0);
   return JSON.parse(JSON.stringify(out)) as Written[];
@@ -1204,9 +1321,8 @@ export function score(
   notes: Written[],
   reuse = false,
 ): { results: NoteResult[]; firstMs: number; totalMs: number } {
-  const { createResolver } = mod();
   if (reuse && shared) shared.invalidate();
-  else shared = createResolver({ doc: document });
+  else shared = resolverOf();
   const resolver = shared;
   const ix = buildIndex(document);
   let ixAll: ReturnType<typeof buildIndex> | null = null;
@@ -1240,7 +1356,7 @@ export function score(
     if (!results.length) firstMs = ms;
     totalMs += ms;
     const loc = locate(ix, n.truth, anchor);
-    let pts = expectedPoints(ix, anchor, loc, n.aTextOff);
+    let pts = expectedPoints(ix, anchor, loc, n.aTextOff, n.truth.liveOff);
     // Edited words move a little inside their sentence, so the tolerance is wider there.
     const tol = tolFor(loc.el) * (loc.how === 'edited' ? 3 : 1);
     // When describe on A disagreed with the truth rule, carry the same offset over to B.
