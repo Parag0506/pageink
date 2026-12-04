@@ -90,12 +90,21 @@ final class K_FrameInkTests: XCTestCase {
       else { XCTFail("The page did not load again"); continue }
       let serve = r.values["serve"] ?? "?"
       XCTAssertTrue(waitFor(5) { inkIn(s1) > 10 }, "\(serve): the ink over the slot is not where it was")
-      let b = onScreen(r, "bl")
-      let s2now = b.map { s2.offsetBy(dx: $0.minX - blank.minX, dy: $0.minY - blank.minY) } ?? s2
-      XCTAssertTrue(waitFor(5) { inkIn(s2now) > 10 }, "\(serve): the ink over the blank frame is not on it")
-      let n = onScreen(r, "ne")
-      let s3now = n.map { s3.offsetBy(dx: $0.minX - nest.minX, dy: $0.minY - nest.minY) } ?? s3
-      XCTAssertTrue(waitFor(5) { inkIn(s3now) > 10 }, "\(serve): the ink over the frame two deep is not on it")
+      // Where the frames are now, read again while the slot's ad settles the layout.
+      let moved = { (k: String, s: CGRect, was: CGRect) -> CGRect in
+        guard let now = Page.report().flatMap({ self.onScreen($0, k) }) else { return s }
+        return s.offsetBy(dx: now.minX - was.minX, dy: now.minY - was.minY)
+      }
+      var s2now = s2
+      XCTAssertTrue(waitFor(8) {
+        s2now = moved("bl", s2, blank)
+        return inkIn(s2now) > 10
+      }, "\(serve): the ink over the blank frame is not on it")
+      var s3now = s3
+      XCTAssertTrue(waitFor(8) {
+        s3now = moved("ne", s3, nest)
+        return inkIn(s3now) > 10
+      }, "\(serve): the ink over the frame two deep is not on it")
       seen.append("\(serve) \(inkIn(s1))/\(inkIn(s2now))/\(inkIn(s3now)) layers \(r.values["layers"] ?? "?")")
     }
     note("adslots", "ink in place on each load: \(seen.joined(separator: ", "))")
