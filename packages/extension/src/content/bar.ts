@@ -52,6 +52,7 @@ export const penOf = (v: {
 /** The bar's side, in the top page, once its tools are in. `share` sends the pen when it changed. */
 export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): void; stop(): void } {
   let last = '';
+  let drawing = false;
   // Steps from frames are taken one after another, in the order they came.
   let queue: Promise<unknown> = Promise.resolve();
   const share = (): void => {
@@ -60,6 +61,10 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
     if (k === last) return;
     last = k;
     void send(api, { ink: 'down', m: { k: 'pen', s } }).catch(() => {});
+    // Draw on: a finger or a mouse writes in frames too, so every frame's viewer and tools load now.
+    // With Draw off only a pen writes there, and a pen loads a frame's tools by itself.
+    if (s.draw && !drawing) void send(api, { ink: 'wakeFrames' }).catch(() => {});
+    drawing = s.draw;
   };
   /** The frame element that holds the frame at place i among this page's frames. */
   const frameEl = (i: number): Element | null => {
@@ -103,8 +108,6 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
   };
   api.runtime.onMessage.addListener(onMsg);
   share();
-  // Frames load their viewers now, so each one writes with this pen from its first stroke.
-  void send(api, { ink: 'wakeFrames' }).catch(() => {});
   return { share, stop: () => api.runtime.onMessage.removeListener(onMsg) };
 }
 

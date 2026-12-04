@@ -639,8 +639,9 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     reload,
     destroy,
     claim(ids) {
+      // The same notes as before: nothing to place again. Frames ask often, as ads load.
+      if (destroyed || (claims && ids.join() === [...claims].join())) return;
       claims = new Set(ids);
-      if (destroyed) return;
       if (!f) needLive();
       void show();
       relist();
