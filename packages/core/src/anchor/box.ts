@@ -37,7 +37,7 @@ import type {
   Resolver,
   ResolveStep,
 } from '../types';
-import { isStableId, pathOf, resolvePath } from './path';
+import { isStableId, pathOf, resolvePath, trimPath } from './path';
 import { flatParent, fold, getModel, type Span, type TextModel } from './text';
 
 /** Content the page does not control. Ink over it belongs to the box, and the box is looked for first. */
@@ -176,8 +176,9 @@ export function boxUnder(ctx: AnchorContext, box: Rect): Element | null {
   const win = doc.defaultView;
   if (!win) return null;
   const v = viewOf(doc);
-  const nx = Math.max(3, Math.min(7, Math.round(box.w / 16)));
-  const ny = Math.max(3, Math.min(7, Math.round(box.h / 14)));
+  const steps = (v: number): number => Math.max(3, Math.min(7, Math.round(v)));
+  const nx = steps(box.w / 16);
+  const ny = steps(box.h / 14);
   const pts: Point[] = [{ x: box.x + box.w / 2, y: box.y + box.h / 2 }];
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++)
@@ -221,7 +222,10 @@ export function boxUnder(ctx: AnchorContext, box: Rect): Element | null {
       best = e;
       most = n;
     }
-  return best && most * 2 >= inView + 1 ? best : null;
+  // A frame, a video or another box from outside the page takes the note from a quarter of its
+  // samples: a note half over an ad and half over the page beside it is tied to the page's own part
+  // round the ad (boxStep), never to the ad's frame by its address or its id.
+  return best && (FOREIGN.has(best.localName) ? 4 : 2) * most > inView ? best : null;
 }
 
 const srcOf = (el: Element): string =>
@@ -283,18 +287,6 @@ export function boxed(ctx: AnchorContext): (d: Described, box: Rect) => Describe
   };
 }
 
-/** The path of the element `k` steps above the one p names. */
-function trim(p: ElementPath, k: number): ElementPath | null {
-  if (!k) return p;
-  const css = p.css.split(' > ');
-  const xp = p.xpath.split('/');
-  if (css.length <= k && xp.length <= k + 1) return null;
-  return {
-    css: css.length > k ? css.slice(0, -k).join(' > ') : '',
-    xpath: xp.length > k + 1 ? xp.slice(0, -k).join('/') : '',
-  };
-}
-
 /** Painted now: not hidden, transparent or of no size. */
 const painted = (el: Element): boolean =>
   area(el.getBoundingClientRect()) > 0 &&
@@ -343,10 +335,13 @@ function score(m: TextModel, b: BoxAnchor, k: number, el: Element, onPath: boole
   for (let j = k + 1; j < b.n; j++) if (upFrom(el, j - k)?.localName === b.up[j]!.tag) s++;
   const stable = b.up[b.n];
   if (stable?.id && k < b.n) {
-    let found = false;
+    // One less, or one more when the stable ancestor is round it.
+    s--;
     for (let e = flatParent(el), i = 0; e && i < 12; e = flatParent(e), i++)
-      if (e.id === stable.id) found = true;
-    s += found ? 1 : -1;
+      if (e.id === stable.id) {
+        s += 2;
+        break;
+      }
   }
   let ev = 0;
   let against = 0;
@@ -372,7 +367,10 @@ function score(m: TextModel, b: BoxAnchor, k: number, el: Element, onPath: boole
       t.includes(x) || by > 0 ? ev++ : against++;
     });
   }
-  if (against && !(loose && ev && (onPath || L.id))) return -1;
+  // The stable ancestor, at its own path and with its own id, is the part of the page round the box:
+  // it keeps the ink where it was written whatever the text round it says now, as round an empty
+  // ad slot or one another ad network filled with its own frame.
+  if (against && !(loose && (ev || (onPath && L.id && k >= b.n)) && (onPath || L.id))) return -1;
   s += 2 * ev - against;
   // Found by tag alone, with nothing round it to agree: not enough.
   if (!onPath && !L.id && !ev) return -1;
@@ -386,6 +384,19 @@ function against(m: TextModel, b: BoxAnchor, el: Element): boolean {
   return !!a && (side(a.pre, b.pre, true) < 0 || side(a.post, b.post, false) < 0);
 }
 
+/**
+ * The stable ancestor of a box from outside the page: the page's own element round it, by its id,
+ * or round the place the box's wrappers sat in. It holds the note at the distance it was written
+ * at, so the note never waits for the frame, never follows it and never goes when it does.
+ */
+function stableOf(ctx: AnchorContext, b: BoxAnchor): { el: Element; k: number } | null {
+  const L = b.up[b.n];
+  const p = L && trimPath(b.path, b.n);
+  const el =
+    L && ((L.id && ctx.doc.getElementById(L.id)) || (p && resolvePath(ctx, p).next().value?.closest(L.tag)));
+  return el && el.localName === L.tag ? { el, k: b.n } : null;
+}
+
 /** Which level of b is on the page now, and its element. Null when none, or when two agree as well. */
 function find(ctx: AnchorContext, b: BoxAnchor, climb: boolean): { el: Element; k: number } | null {
   const m = getModel(ctx);
@@ -394,7 +405,7 @@ function find(ctx: AnchorContext, b: BoxAnchor, climb: boolean): { el: Element; 
   for (let k = 0; k < levels; k++) {
     const L = b.up[k]!;
     const cands = new Map<Element, boolean>();
-    const p = trim(b.path, k);
+    const p = trimPath(b.path, k);
     if (p) for (const e of resolvePath(ctx, k ? p : { ...p, id: undefined })) cands.set(e, true);
     if (L.id) {
       const e = doc.getElementById(L.id);
@@ -441,9 +452,12 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
   const seen = new WeakMap<BoxAnchor, Element>();
   const place = (b: BoxAnchor, memo: Memo, inFrame: boolean): Resolved | null => {
     const climb = inFrame || FOREIGN.has(b.up[0]!.tag);
-    // The same box as before, still in the page: nothing to look for.
+    // The same box as before, still in the page: nothing to look for. A box from outside the page
+    // is placed by the page's own part round it when that is there, whatever the box holds or when.
     const was = seen.get(b);
-    const hit = was?.isConnected && painted(was) ? { el: was, k: 0 } : find(ctx, b, climb);
+    const hit =
+      (climb && stableOf(ctx, b)) ||
+      (was?.isConnected && painted(was) ? { el: was, k: 0 } : find(ctx, b, climb));
     if (!hit) return null;
     if (!hit.k) seen.set(b, hit.el);
     const { el, k } = hit;

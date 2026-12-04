@@ -35,6 +35,13 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   there, the note stays where you wrote it, shown. It never goes and comes back while ads are
   swapped. It goes to the moved notes tray only when that part of the page is gone too. Of two
   look-alike slots or cards, a note never moves to the other one.
+- A note over an ad, a video or a frame is held by the page's own part round it, at the distance you
+  wrote it at. It shows at once with the page's other notes on every load: whether the ad comes, comes
+  late, comes as another ad or another size, moves elsewhere, or never comes. It never waits for an
+  ad, never follows one and never goes when one does. A note half over an ad and half over the page
+  beside it, or across two ads, is one note held the same way. It goes to the tray only when the part
+  of the page round it is gone. Before, on reload such a note waited for the ad, and with another ad
+  it could go to the tray.
 - Ink never squeezes or stretches. It grows or shrinks only with a box that kept its shape, as when
   the page gets wider or the iPad turns. When a slot serves an ad of another size, such as a wide
   banner where a square ad was, or nothing, the ink keeps its size and its place on the page.

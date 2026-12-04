@@ -40,7 +40,9 @@ the caret and element hit tests.
 - **Box.** Once the box chunk is in (it comes with the live text chunk, and with the tools), ink that
   lies mostly over an embedded box whose content the page does not control is tied to that box: a
   frame, a video, a canvas, an embed or an object, a picture, or a player or ad slot that is mainly one
-  of them. Over a frame, a video, a canvas, an embed or an object, the timer, title and buttons over it
+  of them. For a frame, a video, a canvas, an embed or an object a quarter of the samples is enough,
+  so a note half over an ad and half over the page beside it, or across two ads, gets this one anchor
+  and is placed by the page's own part round the box (below), never by the ad's address or id. Over a frame, a video, a canvas, an embed or an object, the timer, title and buttons over it
   in its player or slot count for the box, so a running timer or a video title never becomes the quote.
   The anchor is `media` on the box, with a `box` part that finds the box without its content (FORMAT
   "Boxes"). Ink over the words of an article beside a picture stays on the words.
@@ -104,8 +106,14 @@ because it was found.
    stored part.
 5. **Box.** A note with a `box` part is found by its box (`anchor/box.ts`, a chunk of its own that
    comes with the live text chunk). A box from outside the page (a frame, a video, a canvas, an embed,
-   an object) is found by its box alone, before any words, since its address and words change; a
-   picture after its own ladder. The box is found by its id, its path or its tag, and the text just
+   an object) is placed first by the page's own element round it: the stable ancestor of its
+   wrappers, found by its id, or round the place the wrappers sat in by its path and tag. The note is
+   drawn at the distance it was written at from that element. So it never depends on the box: not on
+   whether the ad came, when, which ad, its size, its place, or whether it went. The site moving
+   that element moves the note; the site moving the slot elsewhere leaves the note where it was
+   written on the page. Only when the anchor has no stable ancestor, or the page has none at its
+   place, is the box looked for itself, as follows; a picture after its own ladder. The box is found
+   by its id, its path or its tag, and the text just
    outside it and its wrappers must agree on each side that has words. Two boxes that agree as well
    are a guess, and a guess goes to the tray, so a note never moves to a look-alike slot or card. A box
    from outside the page that is gone for good lets the note climb to the wrapper or the stable section
@@ -115,7 +123,13 @@ because it was found.
    over a frame is the page's and is found this way over the frame element (FORMAT "Frames"). A note an
    earlier version wrote inside a frame is found the same way; its words are the frame's, so it never
    goes on the top page's words. One ladder: words, then live text, then the box, then the tray.
-6. **Tray.** If nothing passes, the note goes to the moved notes tray (section 7).
+6. **Tray.** If nothing passes, the note goes to the moved notes tray (section 7). For a note over a
+   box from outside the page that means the page's own part round it is gone, never that an ad is
+   missing, late or another.
+
+Notes on boxes and on live text wait for their chunk before their first pass, not in the tray. The
+loader starts both chunks as it starts when the page's record has such notes, so they are placed
+with the page's other notes.
 
 A note beside a block is measured from that block's box, so every step must end at the block that was
 described. That block can be built from smaller blocks, as a formula is built from its symbols, and

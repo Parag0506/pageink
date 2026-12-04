@@ -230,30 +230,77 @@ describe('finding the box again', () => {
     expect(rig.viewer.state().tray).toBe(0);
   });
 
-  test('two look-alike slots: a new slot ahead of them does not take the note', async () => {
-    adPage(1);
-    // The second slot, with no id: only its place and the text round it tell it apart.
-    const second = document.querySelectorAll('.slot')[1]!.querySelector('iframe')!;
-    const note = noteOver(rectOf(second));
-    expect(note.anchor.box!.post).toContain('Mulch');
+  test('another ad network fills the slot with its own frame, or none, and the words after it change: the note stays where it was written', async () => {
+    // As on a clock site: the slot sits in a block of its own with a stable id, under a row of
+    // clocks with no words, and the words after it are a city's weather that changes.
+    const clockPage = (fill: string, after: string) => {
+      document.body.innerHTML = `${STYLE}<main><h1>World clocks</h1>
+        <p>The exact time now in your zone, kept right by an atomic clock.</p>
+        <p class="clocks">10:42:17 - 22:42:17 - 03:42:17 - 18:42:17 - 07:42:17</p>
+        <div id="ads" style="width:700px;padding:20px 0">${fill}</div>
+        <p>${after}</p></main>`;
+    };
+    const google = `<div class="slot"><div class="wrap">${ad(1)}</div></div>`;
+    clockPage(google, 'Los Angeles is sunny and warm this afternoon by the sea');
+    const note = noteOver(rectOf($('#ads iframe')));
+    const at = $('#ads iframe').getBoundingClientRect();
     const kv = await seed([note]);
-    adPage(2);
-    // One more slot at the top: paths of the slots after it shift.
-    $('main').insertAdjacentHTML('afterbegin', `<div class="slot">${ad(99)}</div>`);
-    const rig = await load(kv);
-    const want = document.querySelectorAll('.slot')[2]!.querySelector('iframe')!;
-    await until(() => onBox(rig, note.id, want), 'on the same slot');
+    const fills = [
+      // Another network: its own frame, with an id of its own, in other wrappers.
+      `<div class="fs"><section><iframe id="fs-ad-7f3a" width="300" height="250" style="border:0;display:block" srcdoc="<p>Shoes</p>"></iframe></section></div>`,
+      // No ad at all on this load.
+      '',
+      google,
+    ];
+    for (const [i, fill] of fills.entries()) {
+      closeAll();
+      clockPage(fill, 'Reykjavik has light snow and a strong north wind tonight');
+      const rig = await load(kv);
+      await until(() => rig.placed(note.id)?.method === 'box', `placed by its box, load ${i + 1}`);
+      expect(rig.viewer.state().tray, `load ${i + 1}`).toBe(0);
+      const p = rig.placed(note.id)!;
+      // Where it was written on the page, with the ink at its size.
+      expect(Math.abs(p.origin.x - (at.left + scrollX)), `x, load ${i + 1}`).toBeLessThan(3);
+      expect(Math.abs(p.origin.y - (at.top + scrollY)), `y, load ${i + 1}`).toBeLessThan(3);
+      expect(p.scale).toBe(1);
+    }
   });
 
-  test('a slot whose words round it are gone goes to the tray, never to the other slot', async () => {
+  test('two look-alike slots, and a new slot ahead of them: the note stays where it was written on the page, not with a slot', async () => {
+    adPage(1);
+    // The second slot, with no id: the page's own part round it is the main column.
+    const second = document.querySelectorAll('.slot')[1]!.querySelector('iframe')!;
+    const note = noteOver(rectOf(second));
+    const at = second.getBoundingClientRect();
+    const kv = await seed([note]);
+    adPage(2);
+    // One more slot at the top: the slots after it move down. The note is the page's, at its place.
+    $('main').insertAdjacentHTML('afterbegin', `<div class="slot">${ad(99)}</div>`);
+    const rig = await load(kv);
+    await until(() => rig.placed(note.id)?.method === 'box', 'placed');
+    const p = rig.placed(note.id)!;
+    expect(Math.abs(p.origin.x - (at.left + scrollX))).toBeLessThan(3);
+    expect(Math.abs(p.origin.y - (at.top + scrollY))).toBeLessThan(3);
+    expect(rig.viewer.state().tray).toBe(0);
+  });
+
+  test('a slot whose words round it are gone stays where it was written while the page round it is there, and goes to the tray when that is gone', async () => {
     adPage(1);
     const second = document.querySelectorAll('.slot')[1]!.querySelector('iframe')!;
     const note = noteOver(rectOf(second));
+    const at = second.getBoundingClientRect();
     const kv = await seed([note]);
     document.body.innerHTML = `${STYLE}<main><h1>Gardening weekly</h1>
       <p>Roses need sun for six hours a day and water at the roots in the morning.</p>
       <div class="slot" id="ad-right">${ad(3)}</div><p>A new paragraph now follows the first slot here.</p></main>`;
-    const rig = await openViewer(kv);
+    let rig = await load(kv);
+    await until(() => rig.placed(note.id)?.method === 'box', 'placed');
+    expect(Math.abs(rig.placed(note.id)!.origin.y - (at.top + scrollY))).toBeLessThan(3);
+    expect(rig.viewer.state().tray).toBe(0);
+    // Another page at this address, with nothing of the column the note was written in.
+    closeAll();
+    document.body.innerHTML = `${STYLE}<div class="shop"><p>Seeds and tools for every garden, sent the next day.</p></div>`;
+    rig = await openViewer(kv);
     await rig.viewer.ready;
     await until(() => rig.viewer.state().tray === 1, 'in the tray');
     expect(rig.placed(note.id)).toBeUndefined();
@@ -455,4 +502,121 @@ describe('a frame note in the top page', () => {
     document.body.insertAdjacentHTML('beforeend', '<p>Offer number 1: buy 7 widgets today</p>');
     await until(() => rig.viewer.state().tray === 1, 'in the tray once the section is gone');
   });
+});
+
+describe('notes over ad slots are the page’s, shown at once whatever the slot does', () => {
+  const ROW =
+    '<style>#row{display:grid;grid-template-columns:300px 100px 300px;height:250px}#left{grid-column:1}#right{grid-column:3}.slot{width:auto;margin:0}</style>';
+  const frame = (id: string, w = 300, h = 250) =>
+    `<iframe id="${id}" width="${w}" height="${h}" style="border:0;display:block" srcdoc="<p style='font:20px Arial'>Offer ${id}</p>"></iframe>`;
+  const page = (left: string, right = frame('r-1'), moved = false) => {
+    document.body.innerHTML = `${STYLE}${ROW}<main><h1>World clocks</h1>
+      <p>The exact time now in your zone, kept right by an atomic clock in the lab.</p>
+      <div id="row">${moved ? '' : `<div class="slot" id="left">${left}</div>`}<div class="slot" id="right">${right}</div></div>
+      <p id="after">Sunrise and sunset times for every city of the world are listed below the clocks.</p>
+      ${moved ? `<div class="slot" id="left">${left}</div>` : ''}</main>`;
+  };
+  /** The notes of the owner's test: inside, over each edge, across both slots, and on the words next to them. */
+  const write = (): Note[] => {
+    page(frame('l-1'));
+    const l = $('#left iframe').getBoundingClientRect();
+    const r = $('#right iframe').getBoundingClientRect();
+    const a = $('#after').getBoundingClientRect();
+    const box = (x: number, y: number, w: number, h: number): Rect => ({
+      x: x + scrollX,
+      y: y + scrollY,
+      w,
+      h,
+    });
+    return [
+      noteOver(box(l.left + 60, l.top + 60, 120, 80)),
+      noteOver(box(l.right - 70, l.top + 80, 140, 60)),
+      noteOver(box(r.left - 70, r.top + 120, 140, 60)),
+      noteOver(box(l.right - 40, l.top + 180, r.left - l.right + 80, 40)),
+      noteOver(box(a.left + 20, a.top, 160, a.height)),
+    ];
+  };
+  const variants: [string, () => void][] = [
+    ['present', () => page(frame('l-2'))],
+    [
+      'after 2 s',
+      () => {
+        page('');
+        setTimeout(() => ($('#left').innerHTML = frame('l-3')), 2000);
+      },
+    ],
+    [
+      'after 5 s',
+      () => {
+        page('');
+        setTimeout(() => ($('#left').innerHTML = frame('l-4')), 5000);
+      },
+    ],
+    ['never', () => page('')],
+    ['another creative', () => page(`<div class="other"><section>${frame('fs-ad-9c1e')}</section></div>`)],
+    ['another size', () => page(frame('l-5', 728, 90))],
+    [
+      'collapsed',
+      () => {
+        page(frame('l-6'));
+        setTimeout(() => (($('#left') as HTMLElement).style.display = 'none'), 300);
+      },
+    ],
+    ['moved', () => page(frame('l-7'), frame('r-1'), true)],
+    [
+      'removed',
+      () => {
+        page(frame('l-8'));
+        setTimeout(() => $('#left').remove(), 300);
+      },
+    ],
+  ];
+
+  test('every note is shown with the page, never waits, moves or goes, and the tray stays empty, for every way the slot loads', async () => {
+    const notes = write();
+    const kv = await seed(notes);
+    const ids = notes.map((n) => n.id);
+    // Where each note is when the slot is as it was written: the page position to keep.
+    page(frame('l-1'));
+    let rig = await load(kv);
+    await until(() => ids.every((id) => rig.placed(id)), 'all placed as written');
+    const want = new Map(ids.map((id) => [id, rig.placed(id)!.origin]));
+    const report: string[] = [];
+    for (const [name, make] of variants) {
+      closeAll();
+      make();
+      const t0 = performance.now();
+      rig = await openViewer(kv);
+      // The placer is read through the tools' internals, so they load at once.
+      void rig.cmd();
+      // When each note is first placed after the viewer starts.
+      const firstAt = new Map<string, number>();
+      while (firstAt.size < ids.length && performance.now() - t0 < 3000) {
+        for (const id of ids) if (!firstAt.has(id) && rig.placed(id)) firstAt.set(id, performance.now() - t0);
+        await wait(5);
+      }
+      expect([...firstAt.keys()].sort(), `${name}: all shown`).toEqual([...ids].sort());
+      // Then every 50 ms for six seconds: shown, at the same page position, and never in the tray.
+      let gaps = 0;
+      let moved = 0;
+      let tray = 0;
+      for (let i = 0; i < 120; i++) {
+        for (const id of ids) {
+          const p = rig.placed(id);
+          if (!p) gaps++;
+          else if (Math.hypot(p.origin.x - want.get(id)!.x, p.origin.y - want.get(id)!.y) > 2) moved++;
+        }
+        if (rig.viewer.state().tray) tray++;
+        await wait(50);
+      }
+      const times = [...firstAt.values()];
+      report.push(`${name}: shown ${Math.round(Math.min(...times))} to ${Math.round(Math.max(...times))} ms`);
+      expect({ name, gaps, moved, tray }).toEqual({ name, gaps: 0, moved: 0, tray: 0 });
+      // The note on the page's own words and the notes over the slots come together.
+      const words = firstAt.get(ids[4]!)!;
+      for (const id of ids.slice(0, 4))
+        expect(firstAt.get(id)! - words, `${name}: with the page note`).toBeLessThan(50);
+    }
+    console.log(`slot variants: ${report.join('; ')}`);
+  }, 120_000);
 });

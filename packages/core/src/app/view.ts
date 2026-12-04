@@ -447,7 +447,8 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
         b.useBox(resolver, ctx, f);
         void show();
       },
-      () => {},
+      // Without the chunks, the notes that waited for them are tried as they are.
+      () => void show(),
     );
   };
 
@@ -781,12 +782,16 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
 
   // ---- first paint -------------------------------------------------------------------
 
-  const first = rec.notes.filter(visible);
-  st = { ...st, notes: first.length };
-  // A note an earlier version wrote inside a frame is drawn here once the box chunk is in.
-  if (rec.notes.some((n) => (visible(n) && (n.anchor.live || n.anchor.box)) || (!f && n.anchor.frame?.box)))
-    needLive();
+  // Notes on boxes and live text wait for their chunk, not in the tray: the rest are placed now, and
+  // they come with the chunk's first pass (needLive). A note an earlier version wrote inside a frame
+  // is drawn here once the box chunk is in.
+  const later = (n: Note): boolean => !!(n.anchor.live || n.anchor.box || (!f && n.anchor.frame?.box));
+  const shown = rec.notes.filter(visible);
+  const first = shown.filter((n) => !later(n));
+  st = { ...st, notes: shown.length };
+  if (rec.notes.some((n) => later(n) && (visible(n) || n.anchor.frame))) needLive();
   if (first.length) ensure().placer.setNotes(first);
+  else if (shown.length) ensure();
   else {
     firstPass?.();
     firstPass = null;

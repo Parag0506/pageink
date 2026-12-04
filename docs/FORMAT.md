@@ -115,9 +115,9 @@ out, as they do any unknown field, and find the note by its words as before.
 Ink over an embedded box whose content the page does not control belongs to that box, not to the
 words it shows now. Such a box is a frame, a video, a canvas, an embed or an object, or a picture, or
 an element round one of them that is mostly the box, as a player or an ad slot is. When at least half
-the samples under new ink land on one box, or, for a frame, a video, a canvas, an embed or an object,
-on the timer, title or buttons over it inside its player or slot, the anchor is `media` on that box and
-gets `box`. Its quote has no words of its own: `exact` is empty, and `prefix` and `suffix` are the text
+the samples under new ink land on one box (a quarter for a frame, a video, a canvas, an embed or an
+object), or, for those, on the timer, title or buttons over it inside its player or slot, the anchor is
+`media` on that box and gets `box`. Its quote has no words of its own: `exact` is empty, and `prefix` and `suffix` are the text
 just outside the box. A picture keeps its address, alt text and caption in `media`.
 
 **`box`.** It finds the box again without its content:
@@ -131,8 +131,12 @@ just outside the box. A picture keeps its address, alt text and caption in `medi
 | `post` | the text just after it, inside its row, at most 32 characters                                                                                                                           |
 | `path` | the structural address of the box itself, as `path` is for the anchor                                                                                                                   |
 
-**Finding it.** A box from outside the page (a frame, a video, a canvas, an embed, an object) is found
-by its box alone, before any words: its address and words change. A picture is found by its own ladder
+**Finding it.** A box from outside the page (a frame, a video, a canvas, an embed, an object) is placed
+by the stable ancestor in `up` (the last entry, when there are more than `n`), the page's own element
+round it: by its id, else as the nearest element with its tag round the element at `path` less `n`
+steps. The note keeps the distance it was written at from it. Only without one is the box itself
+found, by its box alone, before any words: its address and words change. Records saved before this
+version have the same fields and are placed the same way. A picture is found by its own ladder
 first (its address, file name, caption or alt text); a picture found only by the text round it must not
 sit where the text right round its box now disagrees, or the box decides. Candidates for `up[0]` come
 from its id, its path, and the elements with its tag. The text round `up[n - 1]` must agree with `pre`
