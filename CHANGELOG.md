@@ -3,6 +3,26 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
+## Unreleased
+
+- A note written over words that change by themselves, such as a clock, a counter, a price, a score
+  or "3 minutes ago", stays on them. While the page is open, the note stays where you wrote it as the
+  words change. After a reload it comes back on the same place by itself. Before, it showed as a moved
+  note, and you had to place it again by hand.
+- Numbers count as any number when a note is looked for, with "am", "pm" or a time unit after them,
+  and the label of the row decides: the price of Herring stays with Herring when the rows trade
+  places, and the Tokyo clock with Tokyo. When two rows have the same label, the note goes to the tray
+  rather than to a guess.
+- Words that change into other words, such as a headline, keep the note on their element once the
+  words were seen to change while the page was open. The note then saves which element held them.
+- Notes written before this version come back on a clock or a counter by themselves when only its
+  numbers changed and its label is still there.
+- A note becomes a moved note only when the part of the page that held its words is gone.
+- This works on the page and in frames, in scrolling areas and pinned bars, and after the window
+  changes size or the device turns.
+- The code for this loads only on pages that need it.
+- Agent link: a mark on live text says so in its words (`words.live`).
+
 ## 0.2.2 (2026-12-02)
 
 - On a page that never stops changing, such as one with a clock, a ticker or a live feed, notes

@@ -40,6 +40,7 @@ Anchor {
   frame?: { url, path }                  // the anchor lives in an embedded frame
   frac?:  { x, y }                       // note position as a fraction of the document when written
   link?:  string                         // address of the link the anchor block contains or sits in
+  live?:  { tag, x, y, pre, post }       // the words are live text (see "Live text")
 }
 
 Stroke {
@@ -74,6 +75,35 @@ The origin depends on the anchor:
 `<body>` in document order, shadow trees included, with `script`, `style`, `noscript`, `template` and
 hidden elements skipped, and every run of white space folded to one space. A space is added at block
 boundaries and at `<br>`, so words in neighbouring blocks never run together.
+
+## Live text
+
+Some words change while the page is open: a clock, a counter, a price, a score, "3 minutes ago". A
+note written on them must stay on them. Two things find such a note once its words are gone.
+
+**Numbers.** Every number in the quote and in its context counts as any number, with "am", "pm" or a
+time unit right after it ("9:59pm" is like "10:00am", "$9.99" like "$10.00", "3 minutes" like "1
+hour"). A match counts only when the words of its own row agree with the saved context: the row is the
+nearest element round the match that holds other words, such as a table row with its label or a line
+that names a city. When two rows agree as well, the note goes to the tray. This needs no new field, so
+it works for notes saved before live text was known.
+
+**`live`.** Set once the words under a note were seen to change while the page was open. It holds:
+
+| field  | meaning                                                                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tag`  | tag of the smallest element round the words (the block itself for a block anchor), at most 40 characters                                                   |
+| `x, y` | note origin less the element's base point, note-local units: the start of its text, or, for a block anchor, the corner the Units table names for its place |
+| `pre`  | the text just before the element, inside its row, at most 32 characters, as the document text has it                                                       |
+| `post` | the text just after the element, inside its row, at most 32 characters                                                                                     |
+
+A side shorter than 32 characters is all of its row, so the row must hold exactly that. A side of 32
+characters is the part of the row next to the element. Numbers are masked when the sides are compared.
+On a later load the element is looked for in the element `path` names, then anywhere on the page, and
+exactly one element with that tag and a row that agrees on a side with words must be found. The note is
+then placed at its base point plus `x, y` times the scale. An anchor with `live` is looked for with its
+numbers masked first, then by the ladder, then by its element. Readers that do not know `live` leave it
+out, as they do any unknown field, and find the note by its words as before.
 
 ## Stroke points
 

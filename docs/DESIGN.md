@@ -143,7 +143,11 @@ For each note, in order, stopping at the first that passes a quote check:
 3. Approximate quote search (tolerates edits inside and around the passage), scored with prefix and suffix.
    A match must clear a similarity bar; the bar is set on the test set so wrong-place results stay under 2%.
 4. For media: same `src`, then same file name, then caption or alt text, then position among siblings.
-5. No match: the note goes to the tray. It is listed in the tray with its saved words and where on the
+5. Live text (a clock, a counter, a price, a score, "3 minutes ago"): the quote with its numbers masked,
+   in the row whose label agrees, then the element that held the words, found by its row. While the page
+   is open, a note whose words change stays where it is, and its anchor is marked as live text, so the
+   next load finds it by its element. Look-alike rows never take a note: a row label must decide.
+6. No match: the note goes to the tray. It is listed in the tray with its saved words and where on the
    page it was. One tap puts it into "place me" mode; the next tap on the page re-anchors it.
 
 Then place the note: anchor box now, plus the stored offset, times the scale factor. If a margin note would
@@ -183,6 +187,7 @@ of it costs less than walking the blocks around each note.
 | Shadow DOM, including closed roots                  | Walk shadow trees with the extension-only accessors (`chrome.dom.openOrClosedShadowRoot`, Firefox `openOrClosedShadowRoot`). Fallback: anchor to the host element by fraction.                                                                                                                                                                           |
 | Logged-in and personal pages                        | Same method. Records never leave the device or the place the reader chose. A per-site off switch exists.                                                                                                                                                                                                                                                 |
 | Pages that change every day (news fronts, feeds)    | Anchors follow the item (its text and link), not the slot. Items that left the page go to the tray with their quote and link.                                                                                                                                                                                                                            |
+| Live text (clocks, counters, prices, scores)        | Numbers are masked and the row label decides; then the element that held the words, found by its row. A note stays on live text while it changes and comes back on it by itself; only an element that is gone sends it to the tray.                                                                                                                      |
 | Canvas and WebGL apps (maps, design tools)          | Anchor to the canvas element by fraction, with a thumbnail. Ink is correct for the view it was written on; the tray entry shows the thumbnail when the view differs.                                                                                                                                                                                     |
 | PDFs                                                | The extension opens PDFs in its own bundled viewer page (PDF.js). Ink is anchored by page number and PDF coordinates, which never move. arXiv PDF addresses offer the HTML version when one exists.                                                                                                                                                      |
 | A document with several addresses                   | Section 7.6.                                                                                                                                                                                                                                                                                                                                             |

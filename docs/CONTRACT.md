@@ -8,27 +8,27 @@ together. When they disagree, `types.ts` wins, then this file.
 Each folder has one job and a small public surface. A change to one folder should not need a change in
 another. A change to the shared files is a change to the contract, so it gets its own review.
 
-| Folder                                                                    | Holds                                                                    |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `packages/core/src/types.ts`, `hash.ts`, `brand.ts`, `css.ts`, `index.ts` | Shared types, storage key helpers, the product name, style sheet helper  |
-| `packages/core/src/strokes/`                                              | Outline, highlighter path, encode and decode, hit test                   |
-| `packages/core/src/capture/`                                              | Pointer and touch routing, live canvas                                   |
-| `packages/core/src/anchor/`                                               | Describe, resolve (the ladder), text search, text marks, page identity   |
-| `packages/core/src/place/`                                                | Placement, scaling, docking, batching, observers                         |
-| `packages/core/src/render/`                                               | Layer, shadow root, SVG, theme mapping, badge, SVG and PNG export        |
-| `packages/core/src/ui/`                                                   | Floating bar, tray panel, menus                                          |
-| `packages/core/src/notes/`                                                | Grouping, lasso, history, move, split, join                              |
-| `packages/core/src/store/`                                                | Store over a KV, merge, patches, folder sync, archive, Markdown          |
-| `packages/core/src/app/`                                                  | `view.ts` and `tools.ts`: the controller that wires the folders together |
-| `packages/core/src/brief/`                                                | The ink brief for agents: gestures, intents, targets, pictures, text     |
-| `packages/extension/`                                                     | Stub, loader, background, popup, options, PDF viewer page, adapters      |
-| `packages/extension/src/background/register.ts`                           | Registers the viewer on hosts with ink; injects modules where asked      |
-| `packages/extension/src/cloud/`                                           | Google Drive and OneDrive as a FolderIO, built alone as `cloud.js`       |
-| `packages/extension/src/content/diag.ts`, `src/background/diag-relay.ts`  | Stroke records for the device check, in diagnostics builds only          |
-| `packages/embed/`                                                         | One script build of pageink-core with a pluggable store                  |
-| `apple/`                                                                  | Xcode wrapper for Safari on Mac and iPad                                 |
-| `testset/`                                                                | Page pairs, note generator, scorer, results                              |
-| `bench/`                                                                  | Load cost and latency harness                                            |
+| Folder                                                                    | Holds                                                                             |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `packages/core/src/types.ts`, `hash.ts`, `brand.ts`, `css.ts`, `index.ts` | Shared types, storage key helpers, the product name, style sheet helper           |
+| `packages/core/src/strokes/`                                              | Outline, highlighter path, encode and decode, hit test                            |
+| `packages/core/src/capture/`                                              | Pointer and touch routing, live canvas                                            |
+| `packages/core/src/anchor/`                                               | Describe, resolve (the ladder), text search, text marks, page identity, live text |
+| `packages/core/src/place/`                                                | Placement, scaling, docking, batching, observers                                  |
+| `packages/core/src/render/`                                               | Layer, shadow root, SVG, theme mapping, badge, SVG and PNG export                 |
+| `packages/core/src/ui/`                                                   | Floating bar, tray panel, menus                                                   |
+| `packages/core/src/notes/`                                                | Grouping, lasso, history, move, split, join                                       |
+| `packages/core/src/store/`                                                | Store over a KV, merge, patches, folder sync, archive, Markdown                   |
+| `packages/core/src/app/`                                                  | `view.ts` and `tools.ts`: the controller that wires the folders together          |
+| `packages/core/src/brief/`                                                | The ink brief for agents: gestures, intents, targets, pictures, text              |
+| `packages/extension/`                                                     | Stub, loader, background, popup, options, PDF viewer page, adapters               |
+| `packages/extension/src/background/register.ts`                           | Registers the viewer on hosts with ink; injects modules where asked               |
+| `packages/extension/src/cloud/`                                           | Google Drive and OneDrive as a FolderIO, built alone as `cloud.js`                |
+| `packages/extension/src/content/diag.ts`, `src/background/diag-relay.ts`  | Stroke records for the device check, in diagnostics builds only                   |
+| `packages/embed/`                                                         | One script build of pageink-core with a pluggable store                           |
+| `apple/`                                                                  | Xcode wrapper for Safari on Mac and iPad                                          |
+| `testset/`                                                                | Page pairs, note generator, scorer, results                                       |
+| `bench/`                                                                  | Load cost and latency harness                                                     |
 
 Each pageink-core folder has an `index.ts` that exports exactly the names in section 3, typed with the
 function types from `types.ts` (`export const describe: Describe = ...`). Extra exports are allowed.
@@ -101,6 +101,7 @@ pen is down.
 ```
 createResolver: CreateResolver    describe: Describe    describeRange: DescribeRange
 recognizeTextMark: RecognizeTextMark    pageIdentity: PageIdentityFn
+liveStep    useLive    mask
 ```
 `describe` and `resolve` are two halves of one mapping. For the same page state,
 `resolve(describe(box).anchor).origin` equals `describe(box).origin`. Origins are in FORMAT "Units".
@@ -110,6 +111,16 @@ Resolving 200 notes on a 50,000 word page must fit in one frame budget after the
 `quick()` is step 1 of the ladder on a model of the anchor's own block. It builds no document text and
 returns undefined when only the full ladder can decide. `prepare(ms)` builds the document text in slices,
 `ready()` says when it is built, and `locate()` returns the element a path points at, unchecked.
+`use(make)` wraps `resolve()` in a step (`ResolveStep`): the step gets the ladder as a function and
+returns the final result. `make` receives the resolver's own `finish` and `blockFor`, so a chunk that
+adds a step imports nothing from `resolve.ts` or `geom.ts`: the bundler would otherwise split the
+viewer's shared code into a chunk of its own.
+`live.ts` is that step for live text (FORMAT "Live text"), a chunk of its own. For a text or block
+anchor it runs the ladder, then the quote with its numbers masked in the row whose words agree, then
+the element the words were in. An anchor with `live` takes the masked numbers first. Two rows that
+agree as well are a guess, and a guess is null. The step keeps what it saw of each note while the
+page is open. When the words under a placed note changed and a row with words round them is known, it
+tells `onLive` once, with the anchor's live part. `useLive` stores that part as a note update.
 
 ### render/  (imports: nothing)
 
@@ -218,6 +229,9 @@ tools.ts:  attachTools: AttachTools
 ```
 `view.ts` must not import `capture`, `ui`, `notes`, or the describe half of `anchor` statically.
 They arrive with `tools.ts` through a dynamic import. This split is the lazy loading of DESIGN 5.
+`anchor/live.ts` arrives the same way, the first time notes are missing after a pass, when a note
+on the page has `live`, or when the tools load (so the words under a note just written are watched).
+The viewer then adds its step to the resolver and places every note again.
 
 ## 4. Storage and loading
 
@@ -305,6 +319,10 @@ They arrive with `tools.ts` through a dynamic import. This split is the lazy loa
   shows waits in the top page's tray, with its marker and badge once the page has settled, so the
   action badge never counts a note the page does not offer. A subframe whose top frame has no viewer
   to answer shows every note written at its address, as before.
+- Live text (`content/live.js`, `anchor/live.ts`): the viewer asks for it through `need`, as it asks
+  for the tools, the first time notes are missing after a pass, when a note has `live`, or when the
+  tools load. A subframe with a viewer asks for it on its own. A page whose notes are all found by
+  their words, and where nobody writes, never loads it.
 
 ## 4.1 Settings
 
@@ -412,9 +430,11 @@ code is not public, so this is read from WebKit and from what the simulator show
 | Stub main-thread time on a page with no ink | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser          | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,051 B in Chrome, Edge and Firefox, 3,066 B in Safari                  |
 | First read (`content/boot.js`)              | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,169 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified      | under 119,680 B (`test/stub-size.test.ts`)                                                                                        | 119,621 B (44,201 B gzip) in Chrome                                     |
-| Tools (`content/tools.js`), minified        | under 87,520 B (`test/stub-size.test.ts`)                                                                                         | 87,420 B (33,536 B gzip) in Chrome                                      |
-| Ink brief (`content/brief.js`), minified    | under 62,030 B (`test/stub-size.test.ts`)                                                                                         | 61,924 B (23,282 B gzip) in Chrome                                      |
+| Viewer (`content/loader.js`), minified      | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,773 B (45,020 B gzip) in Chrome                                     |
+| Tools (`content/tools.js`), minified        | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 91,076 B (34,734 B gzip) in Chrome                                      |
+| Ink brief (`content/brief.js`), minified    | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,576 B (24,850 B gzip) in Chrome                                      |
+| Frame notes (`content/frames.js`), minified | under 2,700 B (`test/stub-size.test.ts`)                                                                                          | 2,485 B (1,181 B gzip) in Chrome                                        |
+| Live text (`content/live.js`), minified     | under 5,700 B (`test/stub-size.test.ts`)                                                                                          | 5,512 B (2,629 B gzip) in Chrome                                        |
 | Ink visible after its anchor content exists | within 50 ms, when the page's first layout allows                                                                                 | `docs/RESULTS.md`, with the page's own time to first paint it           |
 | Ink visible after its content's first paint | same frame, or within one frame (16.7 ms), in every case                                                                          | `docs/RESULTS.md`                                                       |
 | Script on scroll, normal pages              | none                                                                                                                              | `docs/RESULTS.md`                                                       |
@@ -492,7 +512,8 @@ JSON plus pictures, in the format `pageink.brief/1`. The types are in
 - One mark per note, rarely two when a note holds a shape and writing. Each mark has a number that
   matches a disc on the picture, its gesture with the rule that named it and a confidence, its ink
   as simplified points, its box, the words its anchor knows, and up to three page elements it points
-  at (four for an arrow). Each element has a unique selector, its text, its box, a few computed
+  at (four for an arrow). `words.live` is true when those words are live text (FORMAT "Live text"):
+  they changed while the page was open, so the quote is what they said when the note was written. Each element has a unique selector, its text, its box, a few computed
   styles and hints that lead to the source code.
 - Intents: marks grouped into one request, such as a ring and the word written beside it.
 - Pictures: the visible area with numbered discs, and an ink-only crop of each handwriting or

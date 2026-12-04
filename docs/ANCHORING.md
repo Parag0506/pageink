@@ -81,7 +81,18 @@ because it was found.
    passage. It allows up to one error per five characters, at most 48. Quotes under 4 characters are not
    searched this way. On long pages it first looks near the stored position and accepts a match there
    only at a high score.
-4. **Tray.** If nothing passes, the note goes to the moved notes tray (section 7).
+4. **Live text.** Words that change while the page is open (a clock, a counter, a price, a score,
+   "3 minutes ago") are looked for with every number masked, together with "am", "pm" or a time unit
+   after it. A match must sit in a row whose own words agree with the saved prefix or suffix: the row is
+   the nearest element round the match that holds other words, such as a table row and its label, or the
+   line that names a city. When two rows agree as well, nothing is taken. Then the element that held the
+   words: the same node while the page is open, and on a later load, for a note whose words were seen to
+   change, the element whose row agrees with the row saved in the anchor's `live` part. The note keeps its
+   offset from the start of that element's text. This step is a chunk of its own (`anchor/live.ts`). It
+   runs after the ladder, except for an anchor known to be live, where the masked numbers come first: a
+   number alone can match a look-alike, and the row label tells them apart. FORMAT "Live text" has the
+   stored part.
+5. **Tray.** If nothing passes, the note goes to the moved notes tray (section 7).
 
 A note beside a block is measured from that block's box, so every step must end at the block that was
 described. That block can be built from smaller blocks, as a formula is built from its symbols, and

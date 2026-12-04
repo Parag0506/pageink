@@ -20,6 +20,26 @@ final class RecordTests: XCTestCase {
         XCTAssertEqual(live[0].strokes[0].tool, "hi")
     }
 
+    func testANoteOnLiveTextIsReadAndItsLivePartTravelsUntouched() throws {
+        var n = note("n1", quote: "08:07:28pm", start: 12)
+        var anchor = n["anchor"] as! [String: Any]
+        anchor["live"] = ["tag": "time", "x": 0, "y": 0, "pre": "United States now: ", "post": " Thursday"]
+        n["anchor"] = anchor
+        let data = recordJSON(key: "https://time.is/", notes: [n])
+        let r = try RecordParser.parse(data)
+        XCTAssertEqual(r.liveNotes.map(\.id), ["n1"])
+        XCTAssertEqual(r.liveNotes[0].quote, "08:07:28pm")
+        // The app never writes a note back: a file it seals or copies keeps the live part as it was.
+        let key = Data(repeating: 7, count: 32)
+        let sealed = try LockCrypto.seal(key, name: "x.ink.json", data)
+        let opened = try LockCrypto.unseal(key, LockCrypto.envelope(sealed)!)
+        XCTAssertEqual(opened, data)
+        let o = try JSONSerialization.jsonObject(with: opened) as! [String: Any]
+        let live = (((o["notes"] as! [[String: Any]])[0]["anchor"]) as! [String: Any])["live"] as! [String: Any]
+        XCTAssertEqual(live["tag"] as? String, "time")
+        XCTAssertEqual(live["pre"] as? String, "United States now: ")
+    }
+
     func testRejectsNonRecords() {
         XCTAssertThrowsError(try RecordParser.parse(Data("not json".utf8)))
         XCTAssertThrowsError(try RecordParser.parse(Data("[1,2]".utf8)))

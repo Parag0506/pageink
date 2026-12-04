@@ -250,9 +250,17 @@ for (const f of ['LICENSE', 'NOTICE', 'pdf.html', 'pdf/worker.js', 'pdf/LICENSE-
   'pdf/wasm/jbig2_nowasm_fallback.js']) {
   if (!has(f)) fail(`${f} is missing`);
 }
-// The page scripts: a small stub on every page, and the viewer, the tools and the ink brief that
-// the background registers or injects. A stub with the viewer inside is an old build.
-const PAGE_SCRIPTS = ['content/loader.js', 'content/tools.js', 'content/brief.js', 'content/frames.js', 'content/boot.js'];
+// The page scripts: a small stub on every page, and the viewer, the tools, the ink brief, the frame
+// notes and the live text chunk that the background registers or injects. A stub with the viewer
+// inside is an old build.
+const PAGE_SCRIPTS = [
+  'content/loader.js',
+  'content/tools.js',
+  'content/brief.js',
+  'content/frames.js',
+  'content/live.js',
+  'content/boot.js',
+];
 for (const f of ['stub.js', ...PAGE_SCRIPTS]) {
   if (!has(f)) fail(`${f} is missing`);
 }

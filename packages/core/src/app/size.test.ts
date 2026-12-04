@@ -114,9 +114,12 @@ export const BRIEF_BUDGET = 66_230;
 /**
  * Live text (anchor/live.ts): numbers masked, the element that held the words, and the live
  * part of an anchor. A chunk of its own, which the view loads only when notes are missing, when
- * one sits on live text, or when the tools load.
+ * one sits on live text, or when the tools load. Measured at 5,406 B. The few lines that load it
+ * fit in the view because its listeners and the placer's now go with an abort signal when they
+ * are destroyed: view 113,757 B, split view 118,566 B, tools 90,695 B. Saying in the brief that
+ * words are live took it to 66,160 B. The other limits did not change.
  */
-export const LIVE_BUDGET = 9_000;
+export const LIVE_BUDGET = 5_600;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
