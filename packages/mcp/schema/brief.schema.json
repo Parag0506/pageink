@@ -315,6 +315,10 @@
               "place": {
                 "type": "string",
                 "enum": ["on", "left", "right", "above", "below"]
+              },
+              "live": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": ["quote", "place"]

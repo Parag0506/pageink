@@ -111,7 +111,7 @@ const mark = z.object({
   in_view: z.boolean(),
   path: z.array(z.array(z.tuple([num, num]))),
   gesture,
-  words: z.object({ quote: z.string().max(200), place }).optional(),
+  words: z.object({ quote: z.string().max(200), place, live: z.literal(true).optional() }).optional(),
   targets: z.array(target).max(4),
   crop: str.optional(),
   raw: classifyInput.optional(),
