@@ -1260,6 +1260,8 @@ export const createPlacer: CreatePlacer = (host) => {
             !e.known &&
             !r.scroller &&
             !r.pinned &&
+            // A note on an embedded box stays where it was written on the box.
+            r.method !== 'box' &&
             // In the layout it was written in, a note is where the reader put it: nothing to read.
             (!asWritten(e.note.frame, r.box, r.scale, winW) ||
               offDoc(placeBox(e.local, r.origin, r.scale), docW))
