@@ -197,7 +197,7 @@ export function startStub(env: StubEnv): void {
   };
 
   api.runtime.onMessage.addListener((m: ToContent, _s, reply: (r?: unknown) => void) => {
-    if (!m || typeof m.ink !== 'string') return;
+    if (typeof m?.ink !== 'string') return;
     if (m.ink === 'state') {
       const r: StateReply = { loaded: false, off, draw: false, notes: 0 };
       if (!viewer || off) return reply(r);
@@ -226,10 +226,10 @@ export function startStub(env: StubEnv): void {
       // With t, in the top frame: a pen wrote in a frame, so the one bar shows here.
       m.t ? tools() : view();
     } else if (m.ink === 'framePath') {
+      // Only Firefox can name a frame element: elsewhere nothing matches and nothing answers.
       const getFrameId = (api.runtime as { getFrameId?: (el: Element) => number }).getFrameId;
-      if (!getFrameId) return;
       for (const el of win.document.querySelectorAll('iframe,frame')) {
-        if (getFrameId(el) === m.frameId) {
+        if (getFrameId?.(el) === m.frameId) {
           load('loader').then(
             (l) => reply(l.pathOf(el)),
             () => reply(),
