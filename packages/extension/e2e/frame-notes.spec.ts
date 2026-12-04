@@ -219,7 +219,7 @@ test('of two frames with the same address, only the one it was written in shows 
   await expect.poll(() => badgeOf(ext, tab)).toBe('1');
 });
 
-test('a note written in a frame of another origin never shows in a frame of this origin in its place', async ({
+test('a note written in a frame of another origin never shows in a frame of this origin, and the top page draws it over that frame', async ({
   context,
   origin,
   ext,
@@ -242,8 +242,9 @@ test('a note written in a frame of another origin never shows in a frame of this
 
   await open(page, top, [['same', `${origin.a}/child.html`]]);
   const tab = await tabId(ext, `${origin.a}/frames.html*`);
-  // The top page shows it as a moved note, the frame of the other origin shows nothing.
-  await expect.poll(() => shown(page)).toEqual({ drawn: 0, moved: 1 });
+  // The top page draws it over the frame element in its place, where it was written, and the
+  // frame of the other origin shows nothing.
+  await expect.poll(() => shown(page)).toEqual({ drawn: 1, moved: 0 });
   await expect.poll(() => badgeOf(ext, tab)).toBe('1');
   const ids = await frameIds(ext, tab);
   await expect.poll(async () => (await inkState(ext, tab, ids.same!))?.loaded).toBe(true);

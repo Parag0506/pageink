@@ -236,31 +236,18 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   const f = opts.frame;
   let claims = opts.claims && new Set(opts.claims);
   // In the top document, a frame note no frame shows is drawn over its frame when it knows the
-  // frame's box and the box chunk is in (overFrame). Others of them wait in the tray. In a
-  // subframe, a note given to it that was written at another address of the frame, as an ad's
-  // frame has on every load, goes back to the top page to be drawn over the frame (moved): the
-  // words here are another document's.
+  // frame's box and the box chunk is in (overFrame). Others of them wait in the tray.
   const overFrame = (n: Note): boolean => !!(ctx.boxed && claims && n.anchor.frame?.box && !claims.has(n.id));
-  const moved = (n: Note): boolean => !!n.anchor.frame?.box && n.anchor.frame.url !== f?.url;
   const mine = (n: Note): boolean => {
     const a = n.anchor.frame;
     return f
-      ? !!a &&
-          (claims?.has(n.id) ? !moved(n) : a.url === f.url && (!claims || a.path?.xpath === f.path.xpath))
+      ? !!a && (!!claims?.has(n.id) || (a.url === f.url && (!claims || a.path?.xpath === f.path.xpath)))
       : !a || overFrame(n);
   };
   const visible = (n: Note): boolean => showsInk(n) && mine(n);
-  /**
-   * In the top document: the frame notes no frame shows and none is drawn over. They wait in the
-   * tray. In a subframe: the notes given to it that go back to the top page.
-   */
+  /** In the top document: the frame notes no frame shows and none is drawn over. They wait in the tray. */
   const strays = (): Note[] =>
-    rec.notes.filter(
-      (n) =>
-        n.anchor.frame &&
-        showsInk(n) &&
-        (f ? !!claims?.has(n.id) && moved(n) : !claims?.has(n.id) && !overFrame(n)),
-    );
+    f ? [] : rec.notes.filter((n) => n.anchor.frame && showsInk(n) && !claims?.has(n.id) && !overFrame(n));
 
   let rec: PageRecord = loaded ?? emptyRecord(id, doc.title);
   let destroyed = false;
@@ -793,7 +780,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
 
   const first = rec.notes.filter(visible);
   st = { ...st, notes: first.length };
-  if (first.some((n) => n.anchor.live || n.anchor.box)) needLive();
+  if (first.some((n) => n.anchor.live || n.anchor.box || n.anchor.frame?.box)) needLive();
   if (first.length) ensure().placer.setNotes(first);
   else {
     firstPass?.();

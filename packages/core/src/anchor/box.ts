@@ -415,7 +415,7 @@ type Memo = {
  * frame's, not this page's. A note on a box from outside the page looks for the box first, a
  * picture after its own ladder.
  */
-export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
+export function boxStep(ctx: AnchorContext, top: boolean, url?: string): ResolveStep {
   const seen = new WeakMap<BoxAnchor, Element>();
   const place = (b: BoxAnchor, memo: Memo, inFrame: boolean): Resolved | null => {
     const climb = inFrame || FOREIGN.has(b.up[0]!.tag);
@@ -462,6 +462,13 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
   return (a, _f, ladder, memo) => {
     const m = memo as Memo;
     if (top && a.frame) return a.frame.box ? place(a.frame.box, m, true) : null;
+    // In a frame at another address than the note's, as an ad's frame is on every load: its words
+    // are taken only where they are as they were. Anything looser is another document's words, and
+    // the note goes back to the top page, which draws it over the frame.
+    if (a.frame?.box && a.frame.url !== url) {
+      const r = ladder();
+      return r && (r.method === 'path' || r.method === 'exact') ? r : null;
+    }
     const b = a.box;
     if (!b?.up.length) return ladder();
     // A box from outside the page is found by its box alone: a frame or a video with the same file
@@ -477,7 +484,7 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
 }
 
 /** Adds the box rung to a viewer's resolver, and the describe half to its context. `frame`: the viewer is in a subframe. */
-export function useBox(resolver: Resolver, ctx: AnchorContext, frame?: object): void {
+export function useBox(resolver: Resolver, ctx: AnchorContext, frame?: { url: string }): void {
   ctx.boxed = boxed(ctx);
-  resolver.use?.(() => boxStep(ctx, !frame));
+  resolver.use?.(() => boxStep(ctx, !frame, frame?.url));
 }

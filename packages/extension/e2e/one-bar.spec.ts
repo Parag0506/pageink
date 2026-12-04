@@ -173,7 +173,7 @@ test("the one bar's pen, eraser, Draw, Undo and Redo work inside every frame", a
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
   const red = (await notesOf(ext, top))[0]!;
   expect(red.anchor.frame?.url).toContain(origin.b);
-  expect(red.strokes[0]!.color).toBe('ink-2');
+  expect((red.strokes[0] as { color?: string }).color).toBe('ink-2');
 
   // The top eraser over it.
   await barClick(page, 'Eraser');

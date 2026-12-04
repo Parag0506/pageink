@@ -63,8 +63,14 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
     void send(api, { ink: 'down', m: { k: 'pen', s } }).catch(() => {});
     // Draw on: a finger or a mouse writes in frames too, so every frame's viewer and tools load now.
     // With Draw off only a pen writes there, and a pen loads a frame's tools by itself.
-    if (s.draw && !drawing) void send(api, { ink: 'wakeFrames' }).catch(() => {});
+    if (s.draw && !drawing) wake();
     drawing = s.draw;
+  };
+  const wake = (): void => void send(api, { ink: 'wakeFrames' }).catch(() => {});
+  // A frame that loads while Draw is on, as an ad does, is woken too. Frame loads do not bubble.
+  const onLoad = (e: Event): void => {
+    const n = (e.target as Element | null)?.localName;
+    if (drawing && (n === 'iframe' || n === 'frame')) wake();
   };
   /** The frame element that holds the frame at place i among this page's frames. */
   const frameEl = (i: number): Element | null => {
@@ -107,8 +113,15 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
     return;
   };
   api.runtime.onMessage.addListener(onMsg);
+  document.addEventListener('load', onLoad, true);
   share();
-  return { share, stop: () => api.runtime.onMessage.removeListener(onMsg) };
+  return {
+    share,
+    stop() {
+      api.runtime.onMessage.removeListener(onMsg);
+      document.removeEventListener('load', onLoad, true);
+    },
+  };
 }
 
 /** A step a frame keeps until the bar has it. */
