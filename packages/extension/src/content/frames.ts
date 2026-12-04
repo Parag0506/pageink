@@ -33,7 +33,12 @@ export function framePlace(win: Window = window): ElementPath {
  * The answer is the notes it shows, when the top has a viewer.
  */
 export const tellTop = (api: Api, place: FramePlace, lost?: string[]): Promise<FrameReply> =>
-  send<FrameReply>(api, { ink: 'frame', url: place.url, path: place.path, ...(lost?.length ? { lost } : {}) }).then(
+  send<FrameReply>(api, {
+    ink: 'frame',
+    url: place.url,
+    path: place.path,
+    ...(lost?.length ? { lost } : {}),
+  }).then(
     (ids) => (Array.isArray(ids) ? ids : undefined),
     () => undefined,
   );

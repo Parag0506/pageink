@@ -61,7 +61,18 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const want =
     b.target === 'safari'
       ? ['bar.js', 'boot.js', 'box.js', 'brief.js', 'frames.js', 'live.js', 'loader.js', 'off.js', 'tools.js']
-      : ['bar.js', 'boot.js', 'box.js', 'brief.js', 'frames.js', 'live.js', 'loader.js', 'off.js', 'pdf.js', 'tools.js'];
+      : [
+          'bar.js',
+          'boot.js',
+          'box.js',
+          'brief.js',
+          'frames.js',
+          'live.js',
+          'loader.js',
+          'off.js',
+          'pdf.js',
+          'tools.js',
+        ];
 
   test('the content folder holds plain scripts only: the first read, loader, tools, brief and PDF', () => {
     expect(readdirSync(dir).sort()).toEqual(want);

@@ -273,6 +273,16 @@ describe('Safari and older browsers', () => {
 
   test('Safari injects the viewer, the tools and the brief only: it keeps PDFs in its own viewer', () => {
     expect(modulesFor('safari')).toEqual(['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'off']);
-    expect(modulesFor('chrome')).toEqual(['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'off', 'pdf']);
+    expect(modulesFor('chrome')).toEqual([
+      'loader',
+      'tools',
+      'brief',
+      'frames',
+      'live',
+      'box',
+      'bar',
+      'off',
+      'pdf',
+    ]);
   });
 });

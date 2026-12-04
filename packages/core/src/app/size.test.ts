@@ -62,6 +62,11 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * markers on a page that never goes quiet: view 113,575 B, split view 118,357 B. The limits did not
  * change. Frame notes that no frame shows waiting in the top page's tray, and a frame showing the
  * notes the top page gives it: view 113,809 B, split view 118,571 B. The limits did not change.
+ * A subframe's viewer as a guest with no controls of its own, frame notes drawn over their frame by
+ * the top page, the box chunk loaded with the live text chunk, resolver steps that wrap each other,
+ * the check of a box part, and notes on boxes that never dock: view 113,696 B, split view 118,537 B.
+ * To make room, the viewer of a site where ink is off went to a chunk of its own (app/off.ts, 703 B).
+ * The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -98,7 +103,8 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * tip that says fingers scroll kept up: 90,518 B. The limit did not change. The finger as an icon
  * after the pen tools, with a title that says what a tap does: 90,768 B. The limit did not change.
  * The frame rule taken from the viewer instead of written out again: 90,658 B. The limit did not
- * change.
+ * change. A guest with no bar, its changes sent to the bar as undo steps, the bar taking a frame's
+ * step, and new ink passed to the box chunk: 90,865 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**
@@ -123,9 +129,10 @@ export const LIVE_BUDGET = 6_700;
 /**
  * Boxes (anchor/box.ts): ink over an ad, a video, a frame, a canvas or a picture tied to that box,
  * found again without its content, and a frame note drawn over its frame. A chunk of its own,
- * loaded together with the live text chunk. Measured at BOX_MEASURED B.
+ * loaded together with the live text chunk. Measured at 6,529 B. The live text chunk is 6,683 B
+ * beside it; its limit did not change.
  */
-export const BOX_BUDGET = 9_999;
+export const BOX_BUDGET = 6_650;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
