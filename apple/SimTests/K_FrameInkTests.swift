@@ -113,14 +113,16 @@ final class K_FrameInkTests: XCTestCase {
     let la = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Los Angeles'")).firstMatch
     guard la.waitForExistence(timeout: 30) else { throw XCTSkip("https://time.is did not load in the simulator") }
     Thread.sleep(forTimeInterval: 6)
-    let web = Sim.safari.webViews.firstMatch.frame
-    // Under the row of city clocks, on the left: where the site shows its first ad.
-    let at = CGRect(x: web.minX + web.width * 0.2 - 60, y: la.frame.maxY + 110, width: 120, height: 120)
+    // Places on the screen, not from the page's text: the site has more than one element with a
+    // city's name. In portrait the big clock is at about a third of the height, and the first ad
+    // under the row of city clocks, on the left, at about two thirds.
+    let screen = Sim.safari.frame
+    let at = CGRect(x: screen.width * 0.18 - 60, y: screen.height * 0.67 - 60, width: 120, height: 120)
     attach(self, "time.is before")
     XCTAssertTrue(Popup.setDraw(true))
     XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen on time.is")
     // A control first: a stroke on the page's own words, over the big clock.
-    let clock = CGRect(x: web.midX - 60, y: la.frame.minY - 320, width: 120, height: 120)
+    let clock = CGRect(x: screen.midX - 60, y: screen.height * 0.30 - 60, width: 120, height: 120)
     let c = scribble(in: clock)
     let onWords = waitFor(4) { inkIn(c) > 10 }
     attach(self, "time.is clock stroke")
@@ -145,9 +147,7 @@ final class K_FrameInkTests: XCTestCase {
       Sim.safari.open(URL(string: "https://time.is/")!)
       _ = la.waitForExistence(timeout: 30)
       Thread.sleep(forTimeInterval: 6)
-      // The clocks row may sit elsewhere after a reload: the ink goes with the page round the ad.
-      let dy = la.frame.maxY + 110 - at.minY
-      let here = s.offsetBy(dx: 0, dy: dy)
+      let here = s
       XCTAssertTrue(waitFor(6) { inkIn(here) > 10 }, "On time.is the ink is not back after load \(i + 1)")
       seen.append(inkIn(here))
       attach(self, "time.is load \(i + 1)")
