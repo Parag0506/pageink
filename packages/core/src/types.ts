@@ -931,6 +931,11 @@ export interface InkCommands {
    * change this page saves with it that is not an undo step of its own.
    */
   took?(patch: Patch, before: Note[], save?: Patch): void;
+  /**
+   * Show these notes as the selection, for a selection a frame of this page holds. The bar then
+   * offers what it offers for a selection; a host that links frames sends those to the frame.
+   */
+  showSelected?(ids: string[]): void;
 }
 
 export interface UiHost {

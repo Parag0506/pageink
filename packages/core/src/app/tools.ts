@@ -1034,6 +1034,7 @@ export const attachTools: AttachTools = (v) => {
       if (save) v.commit(save);
       syncHistory();
     },
+    showSelected: (ids) => select(ids, []),
   };
 
   // The bar's one-line note goes away with anything the reader does.
