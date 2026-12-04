@@ -117,8 +117,10 @@ adds a step imports nothing from `resolve.ts` or `geom.ts`: the bundler would ot
 viewer's shared code into a chunk of its own.
 `live.ts` is that step for live text (FORMAT "Live text"), a chunk of its own. For a text or block
 anchor it runs the ladder, then the quote with its numbers masked in the row whose words agree, then
-the element the words were in. An anchor with `live` takes the masked numbers first. Two rows that
-agree as well are a guess, and a guess is null. The step keeps what it saw of each note while the
+the element the words were in. An anchor with `live` takes the masked numbers first. When the ladder
+found the words by exact or approximate search in another row than the masked match, the masked
+match wins when its surroundings agree better with numbers masked. Two rows that agree as well are a
+guess, and a guess is null. The step keeps what it saw of each note while the
 page is open. When the words under a placed note changed and a row with words round them is known, it
 tells `onLive` once, with the anchor's live part. `useLive` stores that part as a note update.
 

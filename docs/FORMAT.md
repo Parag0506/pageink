@@ -85,8 +85,12 @@ note written on them must stay on them. Two things find such a note once its wor
 time unit right after it ("9:59pm" is like "10:00am", "$9.99" like "$10.00", "3 minutes" like "1
 hour"). A match counts only when the words of its own row agree with the saved context: the row is the
 nearest element round the match that holds other words, such as a table row with its label or a line
-that names a city. When two rows agree as well, the note goes to the tray. This needs no new field, so
-it works for notes saved before live text was known.
+that names a city. When two rows agree as well, the note goes to the tray. A quote of 12 masked
+characters or more may also differ in up to a quarter of them (a weekday beside a clock), but only where
+the whole saved context of one side is there and nowhere else on the page. When the words alone are found
+in another row (one counter now shows what the other showed), the place whose surroundings agree better
+with numbers masked wins. This needs no new field, so it works for notes saved before live text was
+known.
 
 **`live`.** Set once the words under a note were seen to change while the page was open. It holds:
 

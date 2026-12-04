@@ -2,17 +2,20 @@
  * Live text (FORMAT "Live text"): words that change while the page is open, such as a clock, a
  * counter, a price, a score or "3 minutes ago". This is a chunk of its own. The viewer loads it
  * when a note's words are gone, when a note is known to sit on live text, and when the drawing
- * tools load. It adds a last step to the resolver (Resolver.use) with two rungs:
+ * tools load. It wraps the resolver's ladder (Resolver.use) with two rungs:
  *
  * 1. Numbers masked. Each number in the quote and in its context counts as any number, together
  *    with "am", "pm" or a time unit right after it. A match is taken only when the words of its
  *    own row agree with the saved context, and no other match agrees as well. Look-alike rows
- *    (a price list, two clocks) are told apart by their labels, never by a guess.
+ *    (a price list, two clocks) are told apart by their labels, never by a guess. A long quote may
+ *    differ in a few more words beside the whole context of one side. When the ladder found the
+ *    same number in another row, this rung wins if its surroundings agree better.
  * 2. The element. For a note this page placed earlier while it was open, the same element node
  *    keeps it. For an anchor known to be on live text (`Anchor.live`), the element is found again
  *    by its path, or anywhere on the page, by the words around it. The note keeps its place on it.
  *
- * When the words under a note change while the page is open, its anchor gets `live`.
+ * The ladder runs first, except for an anchor known to be live, where rung 1 does. When the words
+ * under a note change while the page is open, its anchor gets `live`.
  */
 
 import approxSearch from 'approx-string-match';
@@ -281,6 +284,29 @@ function near(m: TextModel, M: Masked, a: Anchor, mq: string, mctx: Quote): Hit 
   return best && !runnerUp ? best : null;
 }
 
+/** First masked character at or after the text offset k. */
+function maskedAt(M: Masked, k: number): number {
+  let lo = 0;
+  let hi = M.at.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (M.at[mid]! < k) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** How well the saved context agrees round the text span [s, e), numbers masked. */
+function maskedContext(m: TextModel, a: Anchor, s: number, e: number): number {
+  const M = maskOf(m);
+  const q = a.quote;
+  return contextScore(M.t, maskedAt(M, s), maskedAt(M, e), {
+    exact: mask(q.exact).t,
+    prefix: mask(q.prefix).t,
+    suffix: mask(q.suffix).t,
+  });
+}
+
 /** Where a note is measured from on el: its text start, or the corner a block anchor uses. */
 function baseOf(m: TextModel, a: Anchor, el: Element, v: View): Point | null {
   const rect = el.getBoundingClientRect();
@@ -421,10 +447,9 @@ export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive
     if (a.type !== 'text' && a.type !== 'block') return ladder();
     const v = viewOf(ctx.doc);
     const was = seen.get(a);
-    const byNumbers = (): Resolved | null => {
-      const m = getModel(ctx);
-      const hit = masked(m, a);
+    const done = (hit: Hit | null): Resolved | null => {
       if (!hit) return null;
+      const m = getModel(ctx);
       const f = finish(
         m,
         memo as StyleMemo,
@@ -443,8 +468,21 @@ export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive
     };
     // Words known to be live are looked for with their numbers masked first: their row's label
     // tells look-alikes apart, which the ladder's exact match on a number may not.
-    let out = a.live ? (byNumbers() ?? ladder()) : (ladder() ?? byNumbers());
+    let out = a.live ? (done(masked(getModel(ctx), a)) ?? ladder()) : ladder();
     const m = getModel(ctx);
+    if (!a.live) {
+      if (!out) out = done(masked(m, a));
+      else if (out.method !== 'path' && out.range) {
+        // The ladder found the same number elsewhere, as when one counter now shows what the
+        // other showed. With numbers masked, the surroundings of its own row may agree better.
+        const hit = masked(m, a);
+        const r = out.range;
+        const k = m.offsetOf(r.startContainer, r.startOffset);
+        const j = m.offsetOf(r.endContainer, r.endOffset);
+        if (hit && k >= 0 && j >= k && k !== hit.s && hit.ctx >= maskedContext(m, a, k, j) + MARGIN)
+          out = done(hit) ?? out;
+      }
+    }
     if (!out) {
       const held = element(ctx, m, a, was);
       if (held) out = holdOn(m, memo as StyleMemo, a, frame, held.el, held.off, v);

@@ -6,7 +6,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, describe as group, test } from 'vitest';
 import { page } from 'vitest/browser';
 import type { Anchor, AnchorContext, Described, LiveAnchor, Point, Rect, Resolver } from '../types';
-import { describe } from './describe';
+import { describe, describeRange } from './describe';
 import { liveStep } from './live';
 import type { Parts } from './resolve';
 import { createResolver } from './resolve';
@@ -194,6 +194,21 @@ group('numbers masked', () => {
     const got = liveResolver().r.resolve(d.anchor, d.frame)!;
     expect(got?.method).toBe('live');
     near(got.origin, textBox(span));
+  });
+
+  test('a text mark under a counter is drawn under the new number', () => {
+    document.body.innerHTML = `${STYLE}<main><h2>Today</h2><div class="row"><div>Births today</div><div id="b">316,915</div></div>
+      <div class="row"><div>Deaths today</div><div id="d">149,332</div></div></main>`;
+    dropModel(document);
+    const r = document.createRange();
+    r.selectNodeContents($('#b'));
+    const d = describeRange(ctx, r);
+    expect(d.anchor.quote.exact).toBe('316,915');
+    $('#b').textContent = '317,002';
+    $('#d').textContent = '316,915';
+    const got = liveResolver().r.resolve(d.anchor, d.frame)!;
+    expect(got?.range?.toString()).toBe('317,002');
+    near(got.origin, textBox($('#b')));
   });
 
   test('a counter and a score board', () => {

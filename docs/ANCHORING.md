@@ -85,8 +85,10 @@ because it was found.
    "3 minutes ago") are looked for with every number masked, together with "am", "pm" or a time unit
    after it. A match must sit in a row whose own words agree with the saved prefix or suffix: the row is
    the nearest element round the match that holds other words, such as a table row and its label, or the
-   line that names a city. When two rows agree as well, nothing is taken. Then the element that held the
-   words: the same node while the page is open, and on a later load, for a note whose words were seen to
+   line that names a city. When two rows agree as well, nothing is taken. A long quote may also differ in
+   a quarter of its masked characters where the whole saved context of one side is there. When the
+   ladder found the same number in another row, the masked match wins if its surroundings agree better.
+   Then the element that held the words: the same node while the page is open, and on a later load, for a note whose words were seen to
    change, the element whose row agrees with the row saved in the anchor's `live` part. The note keeps its
    offset from the start of that element's text. This step is a chunk of its own (`anchor/live.ts`). It
    runs after the ladder, except for an anchor known to be live, where the masked numbers come first: a
