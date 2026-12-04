@@ -172,6 +172,22 @@ describe('placement', () => {
     expect(r.layer.drawn()).toEqual([b.id]);
   });
 
+  test('setNotes right after an upsert of a drawn note takes its drawing off the layer', async () => {
+    para('a');
+    para('b');
+    const r = rig();
+    const a = inkNote('a');
+    const b = inkNote('b');
+    r.placer.setNotes([a, b]);
+    await settle(r, () => r.placer.all().length === 2);
+    // A note changed (a stroke added, a field updated), then the page moved on before any pass ran.
+    r.placer.upsert({ ...a, updatedAt: a.updatedAt + 1 });
+    r.placer.setNotes([]);
+    expect(r.layer.drawn()).toEqual([]);
+    await quiet();
+    expect(r.layer.drawn()).toEqual([]);
+  });
+
   test('text marks are drawn from the range rects in document space', async () => {
     addSpacer(500);
     const p = para('t', 'width:200px', 'one two three four five six seven eight nine ten eleven twelve');

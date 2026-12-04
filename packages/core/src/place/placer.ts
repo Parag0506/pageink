@@ -1535,9 +1535,11 @@ export const createPlacer: CreatePlacer = (host) => {
   const placer: Placer = {
     setNotes(notes) {
       const ids = new Set(notes.map((n) => n.id));
-      for (const [id, e] of entries) {
+      for (const id of [...entries.keys()]) {
         if (ids.has(id)) continue;
-        if (e.drawnKey !== undefined) layer.removeNote(id);
+        // Its drawing goes too, also when an upsert marked it for drawing again and no pass has
+        // run since: it is still on the layer.
+        layer.removeNote(id);
         entries.delete(id);
       }
       for (const n of notes) {
