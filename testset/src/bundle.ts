@@ -1,6 +1,6 @@
 // Bundles an anchor module and the in-page harness into one script for page injection.
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { ROOT } from './sources.ts';
 
@@ -17,10 +17,18 @@ export function anchorEntry(name: string): string {
 /** IIFE that sets window.__inkTest = { anchor, write, score, ... }. */
 export async function bundleHarness(entry: string): Promise<string> {
   if (!existsSync(entry)) throw new Error(`anchor entry not found: ${entry}`);
+  // The box step lives beside the module in a file of its own (anchor/box.ts), which the viewer
+  // loads as a chunk of its own. The anchor module does not export it, so that chunk stays apart.
+  const box = join(dirname(entry), 'box.ts');
   const contents = [
     `import * as anchor from ${JSON.stringify(entry)};`,
     `import * as harness from ${JSON.stringify(join(ROOT, 'page', 'harness.ts'))};`,
-    'window.__inkTest = Object.assign({ anchor }, harness);',
+    ...(existsSync(box)
+      ? [
+          `import { boxed, boxStep } from ${JSON.stringify(box)};`,
+          'window.__inkTest = Object.assign({ anchor: { ...anchor, boxed, boxStep } }, harness);',
+        ]
+      : ['window.__inkTest = Object.assign({ anchor }, harness);']),
   ].join('\n');
   const out = await build({
     stdin: { contents, resolveDir: ROOT, loader: 'ts', sourcefile: 'ink-test-entry.ts' },

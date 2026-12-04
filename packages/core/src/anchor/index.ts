@@ -1,4 +1,3 @@
-export { boxed, boxStep, useBox } from './box';
 export { describe, describeRange } from './describe';
 export { type FramePlace, pickFrames } from './frames';
 export { pageIdentity } from './identity';
