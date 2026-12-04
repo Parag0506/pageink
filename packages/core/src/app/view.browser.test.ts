@@ -274,7 +274,7 @@ describe('navigation and frames', () => {
     expect((await store.list()).map((p) => p.notes)).toEqual([1, 1]);
   });
 
-  test('the frame option shows only that frame notes and writes with the frame', async () => {
+  test('the frame option shows only that frame notes, and Clear page takes every note of the page', async () => {
     setPage(articleHtml());
     const f = { url: 'https://frame.example/doc', path: { css: 'iframe', xpath: '/html/body/iframe' } };
     const top = noteAt(toDocRect(el('w-target').getBoundingClientRect()));
@@ -289,24 +289,22 @@ describe('navigation and frames', () => {
     expect(framed.viewer.state().notes).toBe(1);
     await framed.cmd();
     expect(framed.v!.placer.all().map((p) => p.id)).toEqual([inFrame.id]);
-    await stroke(loop(textRect(el('p5'), 'Paragraph 5')));
-    await until(() => framed.viewer.state().notes === 2, 'frame note');
-    const mine = framed.notes().find((n) => ![top.id, inFrame.id, other.id].includes(n.id))!;
-    expect(mine.anchor.frame).toEqual(f);
-    // Clear page in a frame clears only that frame's ink, through the store's own erase.
-    const want = erasePatch(framed.v!.record(), (n) => n.anchor.frame?.url === f.url).del ?? [];
-    expect(want).toEqual(expect.arrayContaining([inFrame.id, mine.id]));
-    (await framed.cmd()).clearPage();
-    const after = framed.v!.record();
-    expect(after.notes.map((n) => n.id).sort()).toEqual([top.id, other.id].sort());
-    const dead = new Set(after.deleted.map((d) => d.id));
-    for (const id of want) expect(dead.has(id), id).toBe(true);
-    expect(dead.has(top.id) || dead.has(other.id)).toBe(false);
     framed.viewer.destroy();
 
+    // The top page: new ink is the page's. Clear page's erase (erasePatch with no `only`) names every
+    // note of the page, those written inside frames included. The extension's end to end tests run
+    // Clear page itself over notes kept inside frames (e2e/frame-kinds.spec.ts).
     const topView = await openViewer(kv);
     await topView.viewer.ready;
     expect(topView.viewer.state().notes).toBe(1);
+    const tcmd = await topView.cmd();
+    tcmd.setDraw(true);
+    await stroke(loop(textRect(el('p5'), 'Paragraph 5')));
+    await until(() => topView.viewer.state().notes === 2, 'a note of the page');
+    const mine = topView.notes().find((n) => ![top.id, inFrame.id, other.id].includes(n.id))!;
+    expect(mine.anchor.frame).toBeUndefined();
+    const want = erasePatch(topView.v!.record()).del ?? [];
+    expect(want).toEqual(expect.arrayContaining([top.id, inFrame.id, other.id, mine.id]));
   });
   test('a frame note no frame shows waits in the top page tray with its marker, and can be deleted or placed', async () => {
     setPage(articleHtml());
@@ -350,7 +348,7 @@ describe('navigation and frames', () => {
     expect(root.querySelectorAll('.mks .mk').length).toBe(0);
   });
 
-  test('a top page with only frame notes shows the badge for the ones no frame shows, and claim takes them out', async () => {
+  test('a top page with only notes written inside frames by an earlier version shows them in its tray', async () => {
     setPage(articleHtml());
     const f = { url: 'https://frame.example/doc', path: { css: 'iframe', xpath: '/html/body/iframe' } };
     const a = noteAt(toDocRect(textRect(el('p1'), 'Paragraph 1')), f);
@@ -364,11 +362,8 @@ describe('navigation and frames', () => {
     // The layer is there for the badge, though the top page has no ink of its own.
     const layer = document.querySelector('ink-layer');
     expect(layer).not.toBeNull();
-    viewer.claim!([a.id]);
-    expect(viewer.state().tray).toBe(1);
+    // No frame shows them any more, whatever a frame says it shows.
     viewer.claim!([a.id, b.id]);
-    expect(viewer.state().tray).toBe(0);
-    viewer.claim!([]);
     expect(viewer.state().tray).toBe(2);
     // The badge comes once the page settles, and a tap on it opens the tray.
     await tapUntil(
