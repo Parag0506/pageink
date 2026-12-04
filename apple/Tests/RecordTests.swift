@@ -40,6 +40,41 @@ final class RecordTests: XCTestCase {
         XCTAssertEqual(live["pre"] as? String, "United States now: ")
     }
 
+    func testANoteOnAnEmbeddedBoxAndAFrameNoteAreReadAndTheirBoxesTravelUntouched() throws {
+        let box: [String: Any] = [
+            "up": [
+                ["tag": "iframe", "x": 0.25, "y": 0.3, "w": 300, "h": 250],
+                ["tag": "div", "id": "ad-right", "x": 0.25, "y": 0.3, "w": 300, "h": 250],
+            ],
+            "n": 2, "pre": "Tokyo time now: ", "post": " More stories",
+            "path": ["css": "#ad-right > iframe:nth-of-type(1)", "xpath": "/html[1]/body[1]/div[1]/iframe[1]"],
+        ]
+        var onBox = note("b1", quote: "", start: 0)
+        var a = onBox["anchor"] as! [String: Any]
+        a["type"] = "media"
+        a["box"] = box
+        onBox["anchor"] = a
+        var inFrame = note("f1", quote: "Offer 12: boots", start: 0)
+        var f = inFrame["anchor"] as! [String: Any]
+        f["frame"] = ["url": "https://ads.example/a?n=1", "path": ["css": "", "xpath": "(//iframe|//frame)[1]"], "box": box]
+        inFrame["anchor"] = f
+        let data = recordJSON(key: "https://time.is/", notes: [onBox, inFrame])
+        let r = try RecordParser.parse(data)
+        XCTAssertEqual(r.liveNotes.map(\.id), ["b1", "f1"])
+        // The app never writes a note back: a file it seals or copies keeps both boxes as they were.
+        let key = Data(repeating: 7, count: 32)
+        let sealed = try LockCrypto.seal(key, name: "x.ink.json", data)
+        let opened = try LockCrypto.unseal(key, LockCrypto.envelope(sealed)!)
+        XCTAssertEqual(opened, data)
+        let o = try JSONSerialization.jsonObject(with: opened) as! [String: Any]
+        let notes = o["notes"] as! [[String: Any]]
+        let b = (notes[0]["anchor"] as! [String: Any])["box"] as! [String: Any]
+        XCTAssertEqual(b["n"] as? Int, 2)
+        XCTAssertEqual((b["up"] as! [[String: Any]])[1]["id"] as? String, "ad-right")
+        let fb = ((notes[1]["anchor"] as! [String: Any])["frame"] as! [String: Any])["box"] as! [String: Any]
+        XCTAssertEqual(fb["pre"] as? String, "Tokyo time now: ")
+    }
+
     func testRejectsNonRecords() {
         XCTAssertThrowsError(try RecordParser.parse(Data("not json".utf8)))
         XCTAssertThrowsError(try RecordParser.parse(Data("[1,2]".utf8)))
