@@ -45,10 +45,42 @@ describe('route', () => {
     });
   });
 
-  test('framePath is asked of every frame in the tab', async () => {
+  test('framePath is asked of every frame of the tab, where the browser can name a frame element', async () => {
     const f = fakeApi();
-    expect(await route({ api: f.api, syncer }, { ink: 'framePath', frameId: 4 }, sender)).toBe('from-tab');
-    expect(f.raw.tabs.sendMessage).toHaveBeenCalledWith(5, { ink: 'framePath', frameId: 4 });
+    // Chrome, Edge: no runtime.getFrameId, so no path, and no frame is asked.
+    expect(await route({ api: f.api, syncer }, { ink: 'framePath', frameId: 4 }, sender)).toBeUndefined();
+    const path = { css: 'body > iframe', xpath: '/html[1]/body[1]/iframe[1]' };
+    const executeScript = vi.fn(async () => [
+      { frameId: 0, result: path },
+      { frameId: 4, result: null },
+    ]);
+    Object.assign(f.raw, { scripting: { executeScript } });
+    Object.assign(f.raw.runtime, { getFrameId: () => 0 });
+    expect(await route({ api: f.api, syncer }, { ink: 'framePath', frameId: 4 }, sender)).toEqual(path);
+    expect(executeScript).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { tabId: 5, allFrames: true }, args: [4] }),
+    );
+    expect(f.raw.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
+  test('to goes from the top frame to one subframe as down, and from nowhere else', async () => {
+    const f = fakeApi();
+    const m = { k: 'do', a: 'join' } as const;
+    await route({ api: f.api, syncer }, { ink: 'to', frameId: 7, m }, { ...sender, frameId: 0 });
+    expect(f.raw.tabs.sendMessage).toHaveBeenCalledWith(5, { ink: 'down', m }, { frameId: 7 });
+    f.raw.tabs.sendMessage.mockClear();
+    await route({ api: f.api, syncer }, { ink: 'to', frameId: 7, m }, sender);
+    expect(f.raw.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+
+  test('cover is taken from the top frame only', async () => {
+    const f = fakeApi();
+    const executeScript = vi.fn(async () => []);
+    Object.assign(f.raw, { scripting: { executeScript } });
+    expect(await route({ api: f.api, syncer }, { ink: 'cover', on: true }, sender)).toBe(0);
+    expect(executeScript).not.toHaveBeenCalled();
+    await route({ api: f.api, syncer }, { ink: 'cover', on: true }, { ...sender, frameId: 0 });
+    expect(executeScript).toHaveBeenCalled();
   });
 
   test('frame goes to the top frame with the sender frame id, and its answer comes back', async () => {

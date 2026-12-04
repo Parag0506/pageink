@@ -34,8 +34,8 @@ export const GLOBAL = 'globalThis.__ink';
  */
 export const modulesFor = (t: Target): string[] =>
   t === 'safari'
-    ? ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'off']
-    : ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'off', 'pdf'];
+    ? ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'reach', 'off']
+    : ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'reach', 'off', 'pdf'];
 
 function base(t: Target, mode: string): InlineConfig {
   return {
@@ -189,11 +189,25 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
       rolldownOptions: { output: { entryFileNames: '[name].js', minify: true } },
     },
   });
+  // Covers over frames with no PageInk inside, while Draw is on. The background runs it in the
+  // page that holds such frames, which may have no viewer, so it is a plain script of its own.
+  await build({
+    ...base(t, mode),
+    build: {
+      outDir: resolve(outDir, 'content'),
+      emptyOutDir: false,
+      copyPublicDir: false,
+      minify: true,
+      target: 'es2022',
+      lib: { entry: src('cover.ts'), formats: ['iife'], name: 'inkCover', fileName: () => 'cover.js' },
+    },
+  });
+  files.push('content/cover.js');
   // The tools, and the brief they load the first time "Copy for agent" or the agent link needs it.
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))
     .sort();
-  if (chunks.join() !== 'bar.js,box.js,brief.js,frames.js,live.js,off.js,tools.js')
+  if (chunks.join() !== 'bar.js,box.js,brief.js,frames.js,live.js,off.js,reach.js,tools.js')
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
   const out = resolve(outDir, 'content');
@@ -218,8 +232,13 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     // One bar for the page: the top page's bar and its frames.
     bar: toScript(read('chunks/bar.js'), 'bar', {
       from: { spec: '../loader.js', name: 'loader' },
-      lazy: { spec: /^\.\/box\.js$/, name: 'box' },
+      lazy: [
+        { spec: /^\.\/box\.js$/, name: 'box' },
+        { spec: /^\.\/reach\.js$/, name: 'reach' },
+      ],
     }),
+    // Selections and keys in frames, for the one bar. The bar chunk asks for it.
+    reach: toScript(read('chunks/reach.js'), 'reach', { from: { spec: '../loader.js', name: 'loader' } }),
     // The viewer of a site where ink is off.
     off: toScript(read('chunks/off.js'), 'off', { from: { spec: '../loader.js', name: 'loader' } }),
     // Live text: notes whose words changed. The viewer asks for it when notes are missing, when one

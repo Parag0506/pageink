@@ -20,10 +20,12 @@ export type ToContent =
   /** Toggle draw, or set it when `on` is given. Sent to the top frame only. */
   | { ink: 'draw'; on?: boolean }
   /**
-   * Load the viewer in a subframe because the top page has ink or its bar is up. To the top frame
+   * Load the viewer in a subframe because the top page has notes written in frames. With `u`, only
+   * a frame whose address starts with one of them: the addresses those notes were written at, up
+   * to their query. To the top frame
    * with `t`: load the tools, so the one bar shows, because a pen wrote in a frame.
    */
-  | { ink: 'wake'; t?: 1 }
+  | { ink: 'wake'; t?: 1; u?: string[] }
   /** Ask the top frame for its state. Reply: StateReply. */
   | { ink: 'state' }
   /** Ask the frame that holds the frame element with this id for its path. Reply: ElementPath. */
@@ -60,10 +62,20 @@ export type BarUp =
    * `i`: the frame's place among its parent's frames, so the top page can keep the note's place on
    * the frame element (Anchor.frame.box). Reply: true once the bar has it.
    */
-  | { k: 'step'; patch: Patch; before: Note[]; o: Record<string, Point>; i: number };
+  | { k: 'step'; patch: Patch; before: Note[]; o: Record<string, Point>; i: number }
+  /** The lasso selection in the frame changed: the notes it holds now, none when it ended. */
+  | { k: 'sel'; ids: string[] }
+  /** A PageInk key pressed while the focus is in the frame (Key). */
+  | { k: 'key'; key: Key };
 
-/** From the bar in the top page to every frame. */
-export type BarDown = { k: 'pen'; s: Pen };
+/** A key the bar acts on: Escape, Undo, Redo, or a tool's letter. */
+export type Key = 'esc' | 'undo' | 'redo' | 'p' | 'h' | 'e' | 'l';
+
+/** From the bar in the top page: the pen to every frame, an action to the frame with the selection. */
+export type BarDown =
+  | { k: 'pen'; s: Pen }
+  /** Join, Split, Delete or Done on the bar, for the selection in this frame. */
+  | { k: 'do'; a: 'join' | 'split' | 'del' | 'clear' };
 
 export interface StateReply {
   loaded: boolean;
@@ -78,8 +90,8 @@ export type ToBackground =
   | { ink: 'top' }
   /** From a subframe. Relayed to every frame of the tab. Reply: ElementPath or undefined. */
   | { ink: 'framePath'; frameId: number }
-  /** From the top frame once its viewer is up. Relays `wake` to every frame. */
-  | { ink: 'wakeFrames' }
+  /** From the top frame with notes written in frames. Relays `wake` to every frame, with `u`. */
+  | { ink: 'wakeFrames'; u?: string[] }
   /**
    * From a subframe with a viewer: where it is, or, with no address, that it is gone. Relayed to
    * the top frame with the sender's frame id. Reply: FrameReply.
@@ -91,6 +103,13 @@ export type ToBackground =
   | { ink: 'up'; m: BarUp }
   /** From the top frame's bar: relayed to every frame of the tab. */
   | { ink: 'down'; m: BarDown }
+  /** From the top frame's bar: relayed as `down` to the subframe with this id. */
+  | { ink: 'to'; frameId: number; m: BarDown }
+  /**
+   * From the top frame when Draw turns on or off, or a frame loads while it is on: frames with no
+   * PageInk inside are covered while it is on (background/cover.ts). Reply: how many.
+   */
+  | { ink: 'cover'; on: boolean }
   /** From a subframe where a pen wrote: the top frame loads its tools, so the one bar shows. */
   | { ink: 'barUp' }
   /** Reply: data URL or undefined. */

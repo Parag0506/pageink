@@ -90,7 +90,14 @@ describe.each(stores.map((b) => [b.name, b] as const))('%s', (_n, b) => {
     expect(m.permissions).toEqual(perms);
     expect(m.host_permissions).toEqual(['<all_urls>']);
     expect(m.content_scripts).toEqual([
-      { matches: ['<all_urls>'], js: ['stub.js'], run_at: 'document_start', all_frames: true },
+      {
+        matches: ['<all_urls>'],
+        js: ['stub.js'],
+        run_at: 'document_start',
+        all_frames: true,
+        match_about_blank: true,
+        match_origin_as_fallback: true,
+      },
     ]);
     expect(read(b.dir, 'manifest.json')).not.toMatch(/agent/i);
   });

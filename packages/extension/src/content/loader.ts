@@ -20,13 +20,11 @@ import type { Api } from '../api';
 import type { ToBackground } from '../messages';
 import { agentViewer } from './agent';
 import { probeFor } from './diag';
-import { pathOf } from './frame-path';
 import { diagOf, type LoaderStart, world } from './modules';
 import { watchNavigation } from './nav';
 
 // The first read lives in boot.js, which runs before this file (./boot.ts). Kept here for tests.
 export { boot, bootKeys } from './boot';
-export { pathOf };
 
 const send = <R>(api: Api, m: ToBackground) => api.runtime.sendMessage(m) as Promise<R>;
 
@@ -72,6 +70,24 @@ export const inPrivate = (api: Api): boolean =>
 
 /** True when the record has notes written inside frames. */
 export const hasFrameNotes = (rec: PageRecord | null): boolean => !!rec?.notes.some((n) => n.anchor.frame);
+
+/**
+ * Frames load nothing until the top page with frame notes wakes them, and then only frames at an
+ * address a note was written at. A frame that is still loading misses the first wake, so each
+ * frame load sends another. Frames already awake ignore it.
+ */
+export function wakeFrames(api: Api, doc: Document, u: () => string[]): () => void {
+  const wake = () => void send(api, { ink: 'wakeFrames', u: u() }).catch(() => {});
+  if (doc.querySelector('iframe,frame')) wake();
+  const onLoad = (e: Event) => {
+    const n = (e.target as Element | null)?.localName;
+    if (n === 'iframe' || n === 'frame') wake();
+  };
+  // Frame load events do not bubble, so listen in the capture phase.
+  const cap = { capture: true };
+  doc.addEventListener('load', onLoad, cap);
+  return () => doc.removeEventListener('load', onLoad, cap);
+}
 
 /** Notes on the page, frames included. A note the merge left with no strokes shows nothing. */
 const total = (v: InkViewer | undefined, s: InkState): number => {
@@ -170,7 +186,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   // The one bar: in the top page once its tools are in; in a subframe, the guest's link to it.
   let bar: { share(): void } | undefined;
   let lost: ((ids: string[]) => void) | undefined;
-  const guest = top ? undefined : (await barChunk()).guestBar(api);
+  const guest = top ? undefined : (await barChunk()).guestBar(api, ctx.pen);
   let shown = 0;
   // The action badge. Sent only when the count changes, so a page that never
   // has ink never wakes the background for it.
@@ -193,6 +209,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
       if (viewer) badge(total(viewer, s));
       desk?.share();
       bar?.share();
+      guest?.state(s);
     },
     ...guest?.hooks,
     onTools(cmd) {
@@ -254,7 +271,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
         if (gone) return;
         const d = fr.frameDesk(api, v);
         desk = d;
-        stops.push(d.stop, fr.wakeFrames(api, document));
+        stops.push(d.stop, wakeFrames(api, document, () => fr.noteAddresses(v.record())));
       },
       () => {},
     );

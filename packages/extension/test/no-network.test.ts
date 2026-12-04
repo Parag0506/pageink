@@ -144,7 +144,14 @@ describe.each(all.map((b) => [b.name, b] as const))('%s', (_name, b) => {
       b.target === 'safari' ? "'none'" : b.test ? `${CLOUD_CONNECT} http://127.0.0.1:*` : CLOUD_CONNECT;
     expect(m.content_security_policy).toEqual({ extension_pages: csp(connect) });
     expect(m.content_scripts).toEqual([
-      { matches: ['<all_urls>'], js: ['stub.js'], run_at: 'document_start', all_frames: true },
+      {
+        matches: ['<all_urls>'],
+        js: ['stub.js'],
+        run_at: 'document_start',
+        all_frames: true,
+        match_about_blank: true,
+        match_origin_as_fallback: true,
+      },
     ]);
     expect(Object.keys(m.commands as object)).toEqual(['toggle-draw']);
   });

@@ -179,7 +179,6 @@ beforeAll(() => {
       });
       return viewer;
     },
-    pathOf: () => ({ css: '', xpath: '' }),
   };
   const load = (async () => loader) as unknown as Load;
   const api = {

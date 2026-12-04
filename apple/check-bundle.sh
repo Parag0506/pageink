@@ -252,7 +252,8 @@ for (const f of ['LICENSE', 'NOTICE', 'pdf.html', 'pdf/worker.js', 'pdf/LICENSE-
   if (!has(f)) fail(`${f} is missing`);
 }
 // The page scripts: a small stub on every page, and the viewer, the tools, the ink brief, the frame
-// notes, the live text and box chunks, the one bar and the viewer for a site where ink is off,
+// notes, the live text and box chunks, the one bar, its reach into frames, the covers over frames
+// with no PageInk inside, and the viewer for a site where ink is off,
 // that the background registers or injects. A stub with the viewer
 // inside is an old build.
 const PAGE_SCRIPTS = [
@@ -263,6 +264,8 @@ const PAGE_SCRIPTS = [
   'content/live.js',
   'content/box.js',
   'content/bar.js',
+  'content/reach.js',
+  'content/cover.js',
   'content/off.js',
   'content/boot.js',
 ];

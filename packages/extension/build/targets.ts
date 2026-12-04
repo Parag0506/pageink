@@ -289,6 +289,24 @@ export const AGENT_SCRIPT = {
   run_at: 'document_idle',
 };
 
+/**
+ * The stub, in every frame of every page. A frame with no address of its own, which a script fills
+ * (about:blank), whose page is written inline (srcdoc), or made from a blob or a data address,
+ * gets it too when the page that made it is one the stub runs on (match_origin_as_fallback;
+ * match_about_blank for browsers that know only that). Ads are often such frames. These keys add
+ * no permission and no warning: the stub already runs on every address. Chrome and Edge have them
+ * since 99, Firefox since 128 and Safari since 18.4. Older Safari ignores them, and those frames
+ * are then covered by the top page (content/cover.ts).
+ */
+export const STUB_SCRIPT = {
+  matches: ['<all_urls>'],
+  js: ['stub.js'],
+  run_at: 'document_start',
+  all_frames: true,
+  match_about_blank: true,
+  match_origin_as_fallback: true,
+};
+
 /** Manifest fields beyond what WXT derives from the entrypoints. */
 export function manifestFor(t: Target, mode?: string): Record<string, unknown> {
   checkAgent(t, mode);
@@ -304,10 +322,7 @@ export function manifestFor(t: Target, mode?: string): Record<string, unknown> {
     ...(perms.optional ? { optional_permissions: perms.optional } : {}),
     host_permissions: ['<all_urls>'],
     content_security_policy: { extension_pages: extensionCsp(t) },
-    content_scripts: [
-      { matches: ['<all_urls>'], js: ['stub.js'], run_at: 'document_start', all_frames: true },
-      ...(agent ? [AGENT_SCRIPT] : []),
-    ],
+    content_scripts: [{ ...STUB_SCRIPT }, ...(agent ? [AGENT_SCRIPT] : [])],
     web_accessible_resources: war,
     commands: {
       'toggle-draw': {

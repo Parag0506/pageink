@@ -6,8 +6,9 @@
  * loader's modules.
  */
 import type { AgentApi } from 'pageink-core/brief';
-import type { ElementPath, Front, InkConfig, Viewer } from 'pageink-core/types';
+import type { Front, InkConfig, Viewer } from 'pageink-core/types';
 import type { Api } from '../api';
+import type { Pen } from '../messages';
 import type { DiagLine } from './diag-line';
 
 export type { AgentApi };
@@ -25,12 +26,12 @@ export interface LoaderStart {
    * the settings and the record its address points at. The viewer's first reads use them.
    */
   pre?: Promise<Record<string, unknown>>;
+  /** In a subframe: the one bar's pen as the stub last heard it, so the first gesture uses it. */
+  pen?: Pen;
 }
 
 export interface LoaderModule {
   start(ctx: LoaderStart): Promise<Viewer>;
-  /** Structural path of a frame element in this document. */
-  pathOf(el: Element): ElementPath;
 }
 
 /** The PDF chunk. Started by the stub in the top frame of a PDF document. */

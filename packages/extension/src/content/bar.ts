@@ -11,12 +11,16 @@
  *   frame, and the top page keeps the note's place on the frame element (Anchor.frame.box).
  * - A pen that writes in a frame brings the bar up in the top page (`barUp`). It never turns
  *   Draw on.
+ * - Turning Draw on loads nothing in frames. Each frame's stub keeps the pen it was sent, and the
+ *   first pointer that goes down in a frame while Draw is on loads its viewer and tools there,
+ *   with the gesture kept for them. Frames with no PageInk inside are covered (content/cover.ts).
+ * - Selections and keys in frames: the reach chunk (./reach.ts).
  *
  * Messages go through the background (runtime.sendMessage and tabs.sendMessage with a frame id),
  * which every browser has, Safari included.
  */
 import { LAYER_TAG } from 'pageink-core/brand';
-import type { HostHooks, InkCommands, Note, PageRecord, Patch, Point } from 'pageink-core/types';
+import type { HostHooks, InkCommands, InkState, Note, PageRecord, Patch, Point } from 'pageink-core/types';
 import type { InkViewer } from 'pageink-core/view';
 import type { Api } from '../api';
 import type { BarUp, Pen, ToBackground, ToContent } from '../messages';
@@ -52,25 +56,21 @@ export const penOf = (v: {
 /** The bar's side, in the top page, once its tools are in. `share` sends the pen when it changed. */
 export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): void; stop(): void } {
   let last = '';
-  let drawing = false;
   // Steps from frames are taken one after another, in the order they came.
   let queue: Promise<unknown> = Promise.resolve();
+  const reach = import('./reach').then((r) =>
+    r.topReach(api, v, cmd, () => {
+      last = '';
+      share();
+    }),
+  );
   const share = (): void => {
+    void reach.then((r) => r.state(v.state()));
     const s = penOf(v);
     const k = JSON.stringify(s);
     if (k === last) return;
     last = k;
     void send(api, { ink: 'down', m: { k: 'pen', s } }).catch(() => {});
-    // Draw on: a finger or a mouse writes in frames too, so every frame's viewer and tools load now.
-    // With Draw off only a pen writes there, and a pen loads a frame's tools by itself.
-    if (s.draw && !drawing) wake();
-    drawing = s.draw;
-  };
-  const wake = (): void => void send(api, { ink: 'wakeFrames' }).catch(() => {});
-  // A frame that loads while Draw is on, as an ad does, is woken too. Frame loads do not bubble.
-  const onLoad = (e: Event): void => {
-    const n = (e.target as Element | null)?.localName;
-    if (drawing && (n === 'iframe' || n === 'frame')) wake();
   };
   /** The frame element that holds the frame at place i among this page's frames. */
   const frameEl = (i: number): Element | null => {
@@ -109,17 +109,16 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
     else if (m.k === 'step') {
       queue = queue.then(() => step(m).then(reply, () => reply(false)));
       return true;
-    }
+    } else void reach.then((r) => r.up(m, msg.id));
     return;
   };
   api.runtime.onMessage.addListener(onMsg);
-  document.addEventListener('load', onLoad, true);
   share();
   return {
     share,
     stop() {
       api.runtime.onMessage.removeListener(onMsg);
-      document.removeEventListener('load', onLoad, true);
+      void reach.then((r) => r.stop());
     },
   };
 }
@@ -131,10 +130,15 @@ type Held = Extract<BarUp, { k: 'step' }>;
  * A subframe's side: hooks for its guest viewer, and the link to the bar. `start` takes the viewer
  * once it is made.
  */
-export function guestBar(api: Api): { hooks: HostHooks; start(v: InkViewer): void; stop(): void } {
+export function guestBar(
+  api: Api,
+  first?: Pen,
+): { hooks: HostHooks; start(v: InkViewer): void; stop(): void; state(s: InkState): void } {
   let v: InkViewer | undefined;
   let cmd: InkCommands | undefined;
-  let pen: Pen | undefined;
+  // The pen the stub heard before this frame's viewer loaded, so the first gesture uses it.
+  let pen: Pen | undefined = first;
+  let reach: ReturnType<typeof import('./reach').guestReach> | undefined;
   let heard = false;
   let applying = false;
   let askedAt = Number.NEGATIVE_INFINITY;
@@ -162,7 +166,8 @@ export function guestBar(api: Api): { hooks: HostHooks; start(v: InkViewer): voi
     if (cmd) apply();
     // Draw on: this frame takes ink from a finger or a mouse too, so its tools load now. Not in a
     // frame too small to write in, such as a tracking pixel; a pen there still loads them.
-    else if (p.draw && innerWidth >= 40 && innerHeight >= 40) void v?.tools().catch(() => {});
+    // 24 px: as MIN_FRAME in ./stub.ts.
+    else if (p.draw && innerWidth >= 24 && innerHeight >= 24) void v?.tools().catch(() => {});
     flush();
   };
   /** Sends the held steps, oldest first. A step the bar did not take waits for the bar. */
@@ -180,13 +185,9 @@ export function guestBar(api: Api): { hooks: HostHooks; start(v: InkViewer): voi
   };
   const ask = (): void => void up<Pen | undefined>({ k: 'pen' }).then(take, () => {});
   const onMsg = (m: ToContent): void => {
-    if (m?.ink === 'down' && m.m?.k === 'pen') take(m.m.s);
-  };
-  // A frame that loads inside this one while Draw is on, as an ad inside its container does, is
-  // woken too. Frame loads do not bubble.
-  const onLoad = (e: Event): void => {
-    const n = (e.target as Element | null)?.localName;
-    if (pen?.draw && (n === 'iframe' || n === 'frame')) void send(api, { ink: 'wakeFrames' }).catch(() => {});
+    if (m?.ink !== 'down') return;
+    if (m.m?.k === 'pen') take(m.m.s);
+    else reach?.down(m.m);
   };
   const hooks: HostHooks = {
     onTools(c) {
@@ -216,12 +217,22 @@ export function guestBar(api: Api): { hooks: HostHooks; start(v: InkViewer): voi
     start(viewer) {
       v = viewer;
       api.runtime.onMessage.addListener(onMsg);
-      document.addEventListener('load', onLoad, true);
       ask();
+      void import('./reach').then((r) => {
+        reach = r.guestReach(
+          api,
+          () => cmd,
+          () => pen,
+        );
+        if (v) reach.state(v.state());
+      });
     },
     stop() {
       api.runtime.onMessage.removeListener(onMsg);
-      document.removeEventListener('load', onLoad, true);
+      reach?.stop();
+    },
+    state(s) {
+      reach?.state(s);
     },
   };
 }

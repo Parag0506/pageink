@@ -12,8 +12,9 @@ function setup(
     stored?: Record<string, unknown>;
     top?: boolean;
     penReady?: boolean;
-    frames?: number[];
     contentType?: string;
+    /** The frame's size, for a subframe. */
+    size?: number;
     /** Leave out the test seam: only trusted events count, as on a real page. */
     strict?: boolean;
   } = {},
@@ -22,21 +23,29 @@ function setup(
   const removed: Listener[] = [];
   const target = new EventTarget();
   const domReads: string[] = [];
-  const frameEls = (o.frames ?? []).map((id) => ({ id }));
   const document = new Proxy(
     {},
     {
       get(_t, p) {
         domReads.push(String(p));
-        if (p === 'querySelectorAll') return () => frameEls;
         // The one property the stub reads: is this the browser's PDF viewer.
         if (p === 'contentType') return o.contentType ?? 'text/html';
         throw new Error(`stub touched document.${String(p)}`);
       },
     },
   );
+  // A page that rewrites a blank frame with document.open() takes its listeners off.
+  let opened: (() => void) | undefined;
   const win = {
     performance,
+    innerWidth: o.size ?? 600,
+    innerHeight: o.size ?? 400,
+    MutationObserver: class {
+      constructor(fn: () => void) {
+        opened = fn;
+      }
+      observe() {}
+    },
     location: { hostname: 'a.test', href: 'https://a.test/x' },
     document,
     addEventListener(type: string, fn: EventListener, opts?: AddEventListenerOptions) {
@@ -57,7 +66,6 @@ function setup(
     storage: { local: { get } },
     runtime: {
       onMessage: { addListener: (fn: typeof onMessage) => (onMessage = fn) },
-      getFrameId: (el: { id: number }) => el.id,
     },
   } as unknown as Api;
 
@@ -75,7 +83,6 @@ function setup(
   };
   const loader: LoaderModule = {
     start: vi.fn(async () => viewer),
-    pathOf: vi.fn(() => ({ css: 'iframe', xpath: '/iframe' })),
   };
   const pdf = { start: vi.fn() };
   const load = vi.fn(async (name: string) =>
@@ -95,7 +102,29 @@ function setup(
     return e;
   };
   const flush = () => new Promise((r) => setTimeout(r, 0));
-  return { o, win, api, get, load, loader, pdf, viewer, cmd, added, removed, send, pointer, flush, domReads };
+  /** document.open() in the frame: every listener goes, and the page's nodes are replaced. */
+  const open = () => {
+    for (const a of [...added]) target.removeEventListener(a.type, () => {}, a.opts);
+    opened?.();
+  };
+  return {
+    o,
+    win,
+    api,
+    get,
+    load,
+    loader,
+    pdf,
+    viewer,
+    cmd,
+    added,
+    removed,
+    send,
+    pointer,
+    flush,
+    domReads,
+    open,
+  };
 }
 
 describe('stub', () => {
@@ -299,10 +328,64 @@ describe('stub', () => {
     expect(s.viewer.adopt).toHaveBeenCalled();
   });
 
-  test('answers framePath only for its own frame element', async () => {
-    const s = setup({ frames: [7] });
-    expect(await s.send({ ink: 'framePath', frameId: 3 })).toBe('sync');
-    expect(await s.send({ ink: 'framePath', frameId: 7 })).toEqual({ css: 'iframe', xpath: '/iframe' });
+  test('a subframe loads nothing when Draw turns on; the first pointer down then loads it with the pen', async () => {
+    const s = setup({ top: false });
+    await s.flush();
+    const pen = { draw: true, tool: 'hi', color: 'hi-1' };
+    expect(await s.send({ ink: 'down', m: { k: 'pen', s: pen } })).toBe('sync');
+    await s.flush();
+    expect(s.load).not.toHaveBeenCalled();
+    // A mouse with Draw on, with no modifier: the frame loads, and the gesture is kept.
+    s.pointer('pointerdown', 'mouse');
+    s.pointer('pointermove', 'mouse');
+    await s.flush();
+    expect(s.loader.start).toHaveBeenCalledWith(expect.objectContaining({ top: false, pen }));
+    expect(s.viewer.adopt.mock.calls[0]![0]).toHaveLength(2);
+  });
+
+  test('an action for a selection is not a pen: Draw stays as the bar sent it', async () => {
+    const s = setup({ top: false });
+    await s.send({ ink: 'down', m: { k: 'pen', s: { draw: true, tool: 'pen', color: 'ink-1' } } });
+    await s.send({ ink: 'down', m: { k: 'do', a: 'join' } });
+    s.pointer('pointerdown', 'mouse');
+    await s.flush();
+    expect(s.loader.start).toHaveBeenCalled();
+  });
+
+  test('with Draw off a mouse in a subframe loads nothing', async () => {
+    const s = setup({ top: false });
+    await s.send({ ink: 'down', m: { k: 'pen', s: { draw: false, tool: 'pen', color: 'ink-1' } } });
+    s.pointer('pointerdown', 'mouse');
+    await s.flush();
+    expect(s.load).not.toHaveBeenCalled();
+  });
+
+  test('a frame too small to write in, or hidden, loads nothing when woken', async () => {
+    for (const size of [0, 1, 23]) {
+      const s = setup({ top: false, size });
+      await s.send({ ink: 'wake' });
+      await s.flush();
+      expect(s.load).not.toHaveBeenCalled();
+    }
+    const s = setup({ top: false, size: 24 });
+    await s.send({ ink: 'wake' });
+    await s.flush();
+    expect(s.load).toHaveBeenCalled();
+  });
+
+  test('a blank frame a script rewrote with document.open() still takes a pen', async () => {
+    const s = setup({ top: false });
+    await s.flush();
+    const before = s.added.length;
+    s.open();
+    expect(s.added.length).toBeGreaterThan(before);
+    expect(s.added.slice(before).map((a) => a.type)).toEqual([
+      'pointerdown',
+      'pointermove',
+      'pointerup',
+      'pointercancel',
+      'click',
+    ]);
   });
 
   test('a release build leaves no performance entry on the page', async () => {

@@ -2,10 +2,30 @@
  * Background message handling. The background only wakes for pages with ink,
  * for frames, for the popup and for the options page.
  */
+import type { ElementPath } from 'pageink-core/types';
 import type { Api } from '../api';
+import { framePathIn } from '../content/frame-path';
 import type { PlaceReply, ToBackground, ToContent, ToPlace, TopReply } from '../messages';
 import { type Attention, BADGE } from './attention';
+import { coverTab } from './cover';
 import type { Syncer } from './syncer';
+
+/**
+ * The path of the frame element of frame `frameId`, asked of every frame of the tab. Only a
+ * browser that can name a frame element answers (framePathIn). Elsewhere, and when a frame
+ * refuses, it is undefined and the frame uses its place among its parent's frames.
+ */
+export async function framePathFrom(api: Api, tabId: number, frameId: number): Promise<ElementPath | undefined> {
+  const sc = api.scripting;
+  if (!sc?.executeScript || typeof (api.runtime as { getFrameId?: unknown }).getFrameId !== 'function')
+    return undefined;
+  try {
+    const res = await sc.executeScript({ target: { tabId, allFrames: true }, func: framePathIn, args: [frameId] });
+    return (res ?? []).map((r) => r.result as ElementPath | null).find((p) => !!p) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface RouterDeps {
   api: Api;
@@ -114,10 +134,10 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
     }
     case 'framePath':
       if (tabId === undefined) return Promise.resolve(undefined);
-      return toTab(api, tabId, { ink: 'framePath', frameId: m.frameId }).catch(() => undefined);
+      return framePathFrom(api, tabId, m.frameId);
     case 'wakeFrames':
       if (tabId === undefined) return Promise.resolve(undefined);
-      return toTab(api, tabId, { ink: 'wake' }).catch(() => undefined);
+      return toTab(api, tabId, m.u ? { ink: 'wake', u: m.u } : { ink: 'wake' }).catch(() => undefined);
     case 'frame':
       // A subframe tells the top frame, which gives out the frame notes, where it is.
       if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
@@ -139,6 +159,14 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
       // A pen wrote in a subframe: the top frame shows the bar. It never turns Draw on.
       if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
       return toTab(api, tabId, { ink: 'wake', t: 1 }, 0).catch(() => undefined);
+    case 'cover':
+      // Draw turned on or off in the top frame: frames with no PageInk inside are covered or not.
+      if (tabId === undefined || s.frameId) return Promise.resolve(0);
+      return coverTab(api, tabId, m.on);
+    case 'to':
+      // From the top frame's bar to one subframe.
+      if (tabId === undefined || s.frameId || !m.frameId) return Promise.resolve(undefined);
+      return toTab(api, tabId, { ink: 'down', m: m.m }, m.frameId).catch(() => undefined);
     case 'claims':
       // Only the top frame gives out frame notes, and only to a subframe.
       if (tabId === undefined || s.frameId || !m.frameId) return Promise.resolve(undefined);

@@ -7,7 +7,7 @@
 import { hashKey, idxKey } from 'pageink-core/hash';
 import type { Front, FrontType, InkCommands, InkConfig, Viewer } from 'pageink-core/types';
 import type { Api } from '../api';
-import type { StateReply, ToContent } from '../messages';
+import type { Pen, StateReply, ToContent } from '../messages';
 import { diagOf, type Load, world } from './modules';
 
 export interface StubEnv {
@@ -31,6 +31,12 @@ const FRONT: FrontType[] = ['pointerdown', 'pointermove', 'pointerup', 'pointerc
 const TOUCH = ['touchstart', 'touchmove'];
 
 /**
+ * A frame smaller than this on either side loads nothing when the top page wakes its frames:
+ * tracking pixels are 0 or 1 px, and the smallest ad unit in use (88 by 31) is larger.
+ */
+export const MIN_FRAME = 24;
+
+/**
  * True when a stored host list holds the host. Settings are read raw here, so a list of the
  * wrong type counts as empty: a string would match by substring.
  */
@@ -38,6 +44,7 @@ const listed = (v: unknown, host: string): boolean => Array.isArray(v) && v.incl
 
 export function startStub(env: StubEnv): void {
   const { win, api, load } = env;
+  const local = api.storage.local;
   const real = env.real ?? ((e: Event) => e.isTrusted);
   let spent = 0;
   const t0 = __INK_BENCH__ ? win.performance.now() : 0;
@@ -53,16 +60,19 @@ export function startStub(env: StubEnv): void {
   let viewer: Promise<Viewer> | undefined;
   let ready: Promise<[Viewer, InkCommands]> | undefined;
   let buf: PointerEvent[] | undefined;
+  /**
+   * In a subframe: the pen of the one bar in the top page, as it last sent it. With Draw on, any
+   * pointer that goes down here loads the viewer and the tools, and the gesture is kept for them.
+   * Until then the frame loads nothing, however many frames the page has.
+   */
+  let bar: Pen | undefined;
   const subs: Partial<Record<string, ((e: Event) => void)[]>> = {};
   const front: Front = {
     on(type, fn) {
-      const list = subs[type] ?? [];
-      subs[type] = list;
+      const list = (subs[type] ??= []);
       list.push(fn);
-      return () => {
-        const i = list.indexOf(fn);
-        if (i >= 0) list.splice(i, 1);
-      };
+      // Not found: -1 becomes a place past the end, and nothing goes.
+      return () => void list.splice(list.indexOf(fn) >>> 0, 1);
     },
   };
 
@@ -84,14 +94,11 @@ export function startStub(env: StubEnv): void {
     if (list) for (const f of [...list]) if (!e.cancelBubble) f(e);
   };
   const listen = (on: boolean, types: string[], fn: (e: never) => void, o: AddEventListenerOptions) => {
-    for (const t of types)
-      on
-        ? win.addEventListener(t, fn as EventListener, o)
-        : win.removeEventListener(t, fn as EventListener, o);
+    for (const t of types) win[on ? 'addEventListener' : 'removeEventListener'](t, fn as EventListener, o);
   };
 
   const view = (pre?: Promise<Record<string, unknown>>, withTools?: boolean) => {
-    viewer ??= load('loader', withTools).then((m) => m.start({ api, cfg, top, off: halt, front, pre }));
+    viewer ??= load('loader', withTools).then((m) => m.start({ api, cfg, top, off: halt, front, pre, pen: bar }));
     return viewer;
   };
 
@@ -120,7 +127,11 @@ export function startStub(env: StubEnv): void {
   function pen(e: PointerEvent) {
     if (off) return;
     const mod = cfg?.modifier ?? 'Alt';
-    if (e.pointerType === 'pen' || (e.pointerType === 'mouse' && mod !== 'none' && e.getModifierState(mod)))
+    if (
+      bar?.draw ||
+      e.pointerType === 'pen' ||
+      (e.pointerType === 'mouse' && mod !== 'none' && e.getModifierState(mod))
+    )
       tools(e);
   }
 
@@ -162,7 +173,7 @@ export function startStub(env: StubEnv): void {
       return;
     }
     const key = idxKey(host);
-    api.storage.local.get([key, 'cfg']).then((r) => {
+    local.get([key, 'cfg']).then((r) => {
       const t = __INK_BENCH__ ? win.performance.now() : 0;
       cfg = r.cfg as Partial<InkConfig> | undefined;
       if (listed(cfg?.off, host)) halt();
@@ -183,7 +194,7 @@ export function startStub(env: StubEnv): void {
         const e = world().early;
         if (ix)
           view(
-            (e?.key === sk ? e.items : api.storage.local.get(sk)).then((p) => ({
+            (e?.key === sk ? e.items : local.get(sk)).then((p) => ({
               [key]: ix,
               cfg,
               [sk]: p[sk],
@@ -196,8 +207,9 @@ export function startStub(env: StubEnv): void {
     });
   };
 
+  // Only this extension's own messages reach here, and each has `ink`.
   api.runtime.onMessage.addListener((m: ToContent, _s, reply: (r?: unknown) => void) => {
-    if (typeof m?.ink !== 'string') return;
+    if (!m?.ink) return;
     if (m.ink === 'state') {
       const r: StateReply = { loaded: false, off, draw: false, notes: 0 };
       if (!viewer || off) return reply(r);
@@ -222,24 +234,24 @@ export function startStub(env: StubEnv): void {
         () => reply(),
       );
       return true;
-    } else if (m.ink === 'wake') {
-      // With t, in the top frame: a pen wrote in a frame, so the one bar shows here.
-      m.t ? tools() : view();
-    } else if (m.ink === 'framePath') {
-      // Only Firefox can name a frame element: elsewhere nothing matches and nothing answers.
-      const getFrameId = (api.runtime as { getFrameId?: (el: Element) => number }).getFrameId;
-      for (const el of win.document.querySelectorAll('iframe,frame')) {
-        if (getFrameId?.(el) === m.frameId) {
-          load('loader').then(
-            (l) => reply(l.pathOf(el)),
-            () => reply(),
-          );
-          return true;
-        }
-      }
+    } else if (m.ink === 'down') bar = m.m.k === 'pen' ? m.m.s : bar;
+    else if (m.ink === 'wake') {
+      // With t, in the top frame: a pen wrote in a frame, so the one bar shows here. A frame too
+      // small to write in, or hidden, loads nothing, and nor does one at an address no note of
+      // the page was written at (u: the start of each such address).
+      if (m.t) tools();
+      else if (
+        win.innerWidth >= MIN_FRAME &&
+        win.innerHeight >= MIN_FRAME &&
+        (!m.u || m.u.some((u) => win.location.href.startsWith(u)))
+      )
+        view();
     }
   });
 
   begin();
+  // A script that writes a blank frame's page with document.open() takes every listener off its
+  // window, as ad scripts do. The page's nodes going is the sign: the listeners go on again.
+  if (!top) new win.MutationObserver(() => off || begin()).observe(win.document, { childList: true });
   done(t0);
 }

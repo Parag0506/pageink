@@ -104,7 +104,6 @@ beforeAll(() => {
         }),
       });
     },
-    pathOf: () => ({ css: '', xpath: '' }),
   };
   const load = (async () => loader) as unknown as Load;
   before = startLine(window, api, 'new', false)!;

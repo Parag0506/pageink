@@ -18,21 +18,18 @@ const send = <R>(api: Api, m: ToBackground) => api.runtime.sendMessage(m) as Pro
  * frames with itself across origins.
  */
 export function framePlace(win: Window = window): ElementPath {
-  try {
-    const all = win.parent.frames;
-    for (let i = 0; i < all.length; i++)
-      if (all[i] === win) return { css: '', xpath: `(//iframe|//frame)[${i + 1}]` };
-  } catch {
-    // No parent to look in.
-  }
-  return { css: '', xpath: '' };
+  // A parent's frames can be read across origins. The top page is not among its own: no place.
+  const all = win.parent?.frames ?? [];
+  let i = 0;
+  while (i < all.length && all[i] !== win) i++;
+  return { css: '', xpath: i < all.length ? `(//iframe|//frame)[${i + 1}]` : '' };
 }
 
 /**
  * Tells the top frame where this subframe is, and the notes it was given that it cannot place now.
  * The answer is the notes it shows, when the top has a viewer.
  */
-export const tellTop = (api: Api, place: FramePlace, lost?: string[]): Promise<FrameReply> =>
+const tellTop = (api: Api, place: FramePlace, lost?: string[]): Promise<FrameReply> =>
   send<FrameReply>(api, {
     ink: 'frame',
     url: place.url,
@@ -144,24 +141,14 @@ export async function frameParts(
   const path = await send<FramePathReply>(api, { ink: 'framePath', frameId: top.frameId }).catch(
     () => undefined,
   );
-  const frame = { url: location.href.split('#')[0]!, path: path ?? framePlace() };
+  // A data address holds the frame's whole page. The note keeps its start only; the frame's place
+  // tells two such frames apart.
+  const u = location.href.split('#')[0]!;
+  const frame = { url: u.startsWith('data:') ? u.slice(0, 300) : u, path: path ?? framePlace() };
   return { top: top.url, frame, claims: await tellTop(api, frame) };
 }
 
-/**
- * Frames load nothing until the top page with ink wakes them. A frame that
- * is still loading misses the first wake, so each frame load sends another.
- * Frames already awake ignore it.
- */
-export function wakeFrames(api: Api, doc: Document): () => void {
-  const wake = () => void send(api, { ink: 'wakeFrames' }).catch(() => {});
-  if (doc.querySelector('iframe,frame')) wake();
-  const onLoad = (e: Event) => {
-    const n = (e.target as Element | null)?.localName;
-    if (n === 'iframe' || n === 'frame') wake();
-  };
-  // Frame load events do not bubble, so listen in the capture phase.
-  const cap = { capture: true };
-  doc.addEventListener('load', onLoad, cap);
-  return () => doc.removeEventListener('load', onLoad, cap);
-}
+/** Where the page's frame notes were written, each address up to its query. */
+export const noteAddresses = (rec: PageRecord | null): string[] => [
+  ...new Set(rec?.notes.flatMap((n) => (n.anchor.frame ? [n.anchor.frame.url.split(/[?#]/)[0]!] : []))),
+];
