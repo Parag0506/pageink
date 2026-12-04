@@ -2,7 +2,16 @@
  * Messages between the parts of the extension. Every message has an `ink`
  * field so foreign messages are ignored cheaply.
  */
-import type { ElementPath, SyncReport } from 'pageink-core/types';
+import type {
+  ElementPath,
+  InkColor,
+  Note,
+  Patch,
+  Point,
+  SyncReport,
+  Tool,
+  TouchDraw,
+} from 'pageink-core/types';
 import type { Dest, Problem, ProviderId } from './connect/dest';
 import type { AuthDetail } from './connect/explain';
 
@@ -10,8 +19,11 @@ import type { AuthDetail } from './connect/explain';
 export type ToContent =
   /** Toggle draw, or set it when `on` is given. Sent to the top frame only. */
   | { ink: 'draw'; on?: boolean }
-  /** Load the viewer in a subframe because the top page has ink. */
-  | { ink: 'wake' }
+  /**
+   * Load the viewer in a subframe because the top page has ink or its bar is up. To the top frame
+   * with `t`: load the tools, so the one bar shows, because a pen wrote in a frame.
+   */
+  | { ink: 'wake'; t?: 1 }
   /** Ask the top frame for its state. Reply: StateReply. */
   | { ink: 'state' }
   /** Ask the frame that holds the frame element with this id for its path. Reply: ElementPath. */
@@ -22,9 +34,36 @@ export type ToContent =
    * To the top frame: subframe `id` runs a viewer at this address and place, or is gone when they
    * are left out. Reply: the ids of the notes that frame shows (FrameReply).
    */
-  | { ink: 'frame'; id: number; url?: string; path?: ElementPath }
+  | { ink: 'frame'; id: number; url?: string; path?: ElementPath; lost?: string[] }
   /** To a subframe, from the top frame: the notes it shows now. */
-  | { ink: 'claims'; ids: string[] };
+  | { ink: 'claims'; ids: string[] }
+  /** To the top frame, from subframe `id`: a message for the one bar. Reply: what it asks for. */
+  | { ink: 'up'; id: number; m: BarUp }
+  /** To every frame, from the top frame's bar. */
+  | { ink: 'down'; m: BarDown };
+
+/** The pen as the one bar chose it. Every frame writes with it. */
+export interface Pen {
+  draw: boolean;
+  tool: Tool;
+  color: InkColor;
+  touchDraw?: TouchDraw;
+}
+
+/** From a subframe to the bar in the top page. */
+export type BarUp =
+  /** Reply: Pen, or undefined while the top page has no bar. */
+  | { k: 'pen' }
+  /**
+   * A change the reader made in the frame, for undo in the order of all changes. `before`: the
+   * notes it changed as they were. `o`: where each new note starts on the frame's screen, and
+   * `i`: the frame's place among its parent's frames, so the top page can keep the note's place on
+   * the frame element (Anchor.frame.box). Reply: true once the bar has it.
+   */
+  | { k: 'step'; patch: Patch; before: Note[]; o: Record<string, Point>; i: number };
+
+/** From the bar in the top page to every frame. */
+export type BarDown = { k: 'pen'; s: Pen };
 
 export interface StateReply {
   loaded: boolean;
@@ -45,9 +84,15 @@ export type ToBackground =
    * From a subframe with a viewer: where it is, or, with no address, that it is gone. Relayed to
    * the top frame with the sender's frame id. Reply: FrameReply.
    */
-  | { ink: 'frame'; url?: string; path?: ElementPath }
+  | { ink: 'frame'; url?: string; path?: ElementPath; lost?: string[] }
   /** From the top frame: relays `claims` to the subframe with this id. */
   | { ink: 'claims'; frameId: number; ids: string[] }
+  /** From a subframe: relayed to the top frame's bar as `up`, with the sender's frame id. */
+  | { ink: 'up'; m: BarUp }
+  /** From the top frame's bar: relayed to every frame of the tab. */
+  | { ink: 'down'; m: BarDown }
+  /** From a subframe where a pen wrote: the top frame loads its tools, so the one bar shows. */
+  | { ink: 'barUp' }
   /** Reply: data URL or undefined. */
   | { ink: 'capture' }
   /** From the popup. */

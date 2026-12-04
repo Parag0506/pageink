@@ -1,0 +1,267 @@
+/**
+ * One bar per tab. A page with a same-origin frame, a cross-origin frame and two small ad frames
+ * shows one bar and one hint, in the top page, however Draw was turned on. Frames show no PageInk
+ * control. What the bar chooses works inside every frame: the pen and its colour, the eraser,
+ * the finger button, Draw off, and Undo and Redo in the order the strokes were written.
+ */
+import type { CDPSession, Frame, Page } from '@playwright/test';
+import { pageKeyOf } from 'pageink-core/hash';
+import {
+  type Box,
+  barClick,
+  centre,
+  expect,
+  type InkNote,
+  inLayer,
+  layerInfo,
+  line,
+  readStorage,
+  ring,
+  stroke,
+  stubDone,
+  tabId,
+  test,
+  textBox,
+  touch,
+} from './fixtures';
+
+// stubDone() reads the stub's mark, which only the bench build has.
+test.use({ build: 'bench' });
+
+const frameOf = (page: Page, part: string): Frame => page.frames().find((f) => f.url().includes(part))!;
+
+/** PageInk controls a frame or the page shows: bars, hints, trays, the corner count and markers. */
+const controls = (target: Page | Frame) =>
+  inLayer(target, (root) => {
+    const shown = (sel: string) =>
+      [...root.querySelectorAll<HTMLElement>(sel)].filter((e) => !e.hidden && e.getClientRects().length > 0)
+        .length;
+    return {
+      bars: root.querySelectorAll('.iu').length,
+      hints: shown('.iu .note'),
+      trays: shown('.iu .tray'),
+      badge: shown('.badge'),
+      markers: shown('.mks .mk'),
+    };
+  }).then((c) => c ?? { bars: 0, hints: 0, trays: 0, badge: 0, markers: 0 });
+
+/** Every frame of the page, the top page left out. */
+const subframes = (page: Page): Frame[] => page.frames().filter((f) => f !== page.mainFrame());
+
+/** No frame shows a control of its own. */
+async function framesShowNothing(page: Page): Promise<void> {
+  for (const f of subframes(page)) {
+    const c = await controls(f);
+    expect(c, f.url()).toEqual({ bars: 0, hints: 0, trays: 0, badge: 0, markers: 0 });
+  }
+}
+
+/** Draw on or off from the popup or the keyboard: the background tells the top frame only. */
+const setDraw = (ext: Page, tab: number, on: boolean) =>
+  ext.evaluate(([t, o]) => chrome.tabs.sendMessage(t as number, { ink: 'draw', on: o }, { frameId: 0 }), [
+    tab,
+    on,
+  ] as const);
+
+/** The page box of a frame element. */
+const boxOf = async (page: Page, sel: string): Promise<Box> => {
+  const b = (await page.locator(sel).boundingBox())!;
+  return { x: b.x, y: b.y, w: b.width, h: b.height };
+};
+
+/** A small scribble in the middle of a box, in page coordinates. */
+const scribble = (b: Box, dx = 0) => {
+  const c = { x: b.x + b.w / 2 + dx, y: b.y + b.h / 2 };
+  return [...line({ x: c.x - 30, y: c.y - 12 }, { x: c.x + 20, y: c.y + 14 }), { x: c.x + 30, y: c.y - 10 }];
+};
+
+const notesOf = async (ext: Page, top: string): Promise<InkNote[]> => {
+  const key = pageKeyOf(top);
+  return ((await readStorage(ext, [key]))[key] as { notes: InkNote[] } | undefined)?.notes ?? [];
+};
+
+/** Every frame's stub has run, so a frame that would draw a bar has had the chance. */
+async function framesReady(page: Page): Promise<void> {
+  await stubDone(page);
+  for (const f of subframes(page)) await stubDone(f);
+}
+
+test('one bar and one hint, in the top page only, whatever turns Draw on', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = `${origin.a}/bar.html?ads=${encodeURIComponent(origin.b)}&cross=${encodeURIComponent(`${origin.b}/child.html`)}`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await framesReady(page);
+  expect(subframes(page)).toHaveLength(4);
+  const tab = await tabId(ext, `${origin.a}/bar.html*`);
+
+  // The popup or the keyboard.
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  // Every frame takes Draw from the bar: their viewers and tools load, and show nothing.
+  await expect
+    .poll(async () => {
+      let n = 0;
+      for (const f of subframes(page))
+        if (await f.evaluate(() => performance.getEntriesByName('ink:view-start').length > 0)) n++;
+      return n;
+    })
+    .toBe(4);
+  await page.waitForTimeout(800);
+  expect((await controls(page)).bars).toBe(1);
+  await framesShowNothing(page);
+
+  // Draw left on at the site comes back on after a reload, with its hint, in the top page only.
+  await page.reload();
+  await framesReady(page);
+  await expect.poll(async () => (await controls(page)).hints).toBe(1);
+  expect((await layerInfo(page))?.bar?.draw).toBe(true);
+  await page.waitForTimeout(1500);
+  expect(await controls(page)).toMatchObject({ bars: 1, hints: 1 });
+  await framesShowNothing(page);
+
+  // A pen in a frame on a fresh page, with Draw off: the bar comes up in the top page.
+  await setDraw(ext, tab, false);
+  await page.reload();
+  await framesReady(page);
+  expect((await controls(page)).bars).toBe(0);
+  const cross = frameOf(page, `${origin.b}/child.html`);
+  const w = (await textBox(cross, 'Marginalia'))!;
+  const fb = await boxOf(page, '#cross');
+  await stroke(
+    page,
+    ring({ x: fb.x + 1 + w.x + w.w / 2, y: fb.y + 1 + w.y + w.h / 2 }, w.w / 2 + 8, w.h / 2 + 6),
+  );
+  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(1);
+  await expect.poll(async () => (await controls(page)).bars).toBe(1);
+  expect((await layerInfo(page))?.bar?.draw).toBe(false);
+  await framesShowNothing(page);
+  // The tiny ad frames too.
+  for (const sel of ['#ad1', '#ad2']) {
+    const b = await boxOf(page, sel);
+    await stroke(page, scribble({ ...b, w: Math.min(b.w, 120) }));
+  }
+  await page.waitForTimeout(800);
+  await framesShowNothing(page);
+  expect((await controls(page)).bars).toBe(1);
+});
+
+test("the one bar's pen, eraser, Draw, Undo and Redo work inside every frame", async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = `${origin.a}/bar.html?ads=${encodeURIComponent(origin.b)}&cross=${encodeURIComponent(`${origin.b}/child.html`)}`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await framesReady(page);
+  const tab = await tabId(ext, `${origin.a}/bar.html*`);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const cross = frameOf(page, `${origin.b}/child.html`);
+  const same = frameOf(page, `${origin.a}/child.html`);
+  const mouse = { kind: 'mouse' as const };
+
+  // Red on the top bar, then a mouse stroke in the cross-origin frame: the stroke is red.
+  await barClick(page, 'Pen, second colour');
+  await page.waitForTimeout(300);
+  await stroke(page, scribble(await boxOf(page, '#cross')), mouse);
+  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(1);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  const red = (await notesOf(ext, top))[0]!;
+  expect(red.anchor.frame?.url).toContain(origin.b);
+  expect(red.strokes[0]!.color).toBe('ink-2');
+
+  // The top eraser over it.
+  await barClick(page, 'Eraser');
+  await page.waitForTimeout(300);
+  const cb = await boxOf(page, '#cross');
+  await stroke(
+    page,
+    line({ x: cb.x + 40, y: cb.y + cb.h / 2 }, { x: cb.x + cb.w - 40, y: cb.y + cb.h / 2 }, 3),
+    mouse,
+  );
+  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(0);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(0);
+
+  // Strokes in the top page, the same-origin frame and the cross-origin frame, in that order.
+  await barClick(page, 'Pen, first colour');
+  await page.waitForTimeout(300);
+  const out = (await textBox(page, 'Writing on this line'))!;
+  await stroke(page, ring(centre(out), out.w / 2 + 6, out.h / 2 + 6), mouse);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  await stroke(page, scribble(await boxOf(page, '#same')), mouse);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(2);
+  await stroke(page, scribble(await boxOf(page, '#cross'), 40), mouse);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(3);
+  const byWhere = async () => {
+    const ns = await notesOf(ext, top);
+    return {
+      top: ns.filter((n) => !n.anchor.frame).length,
+      same: ns.filter((n) => n.anchor.frame?.url.startsWith(origin.a)).length,
+      cross: ns.filter((n) => n.anchor.frame?.url.startsWith(origin.b)).length,
+    };
+  };
+  expect(await byWhere()).toEqual({ top: 1, same: 1, cross: 1 });
+
+  // Undo goes back through them in the true order, across the page and its frames.
+  await barClick(page, 'Undo');
+  await expect.poll(byWhere).toEqual({ top: 1, same: 1, cross: 0 });
+  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(0);
+  await barClick(page, 'Undo');
+  await expect.poll(byWhere).toEqual({ top: 1, same: 0, cross: 0 });
+  await expect.poll(async () => (await layerInfo(same))?.notes.length ?? 0).toBe(0);
+  await barClick(page, 'Undo');
+  await expect.poll(byWhere).toEqual({ top: 0, same: 0, cross: 0 });
+  // One more takes the eraser back: the red note returns to its frame.
+  await barClick(page, 'Undo');
+  await expect.poll(byWhere).toEqual({ top: 0, same: 0, cross: 1 });
+  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(1);
+  // Redo the eraser, then the three strokes, in order.
+  await barClick(page, 'Redo');
+  await expect.poll(byWhere).toEqual({ top: 0, same: 0, cross: 0 });
+  await barClick(page, 'Redo');
+  await expect.poll(byWhere).toEqual({ top: 1, same: 0, cross: 0 });
+  await barClick(page, 'Redo');
+  await expect.poll(byWhere).toEqual({ top: 1, same: 1, cross: 0 });
+  await expect.poll(async () => (await layerInfo(same))?.notes.length ?? 0).toBe(1);
+
+  // Draw off on the bar: a mouse in a frame writes nothing.
+  await barClick(page, 'Draw');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(false);
+  await page.waitForTimeout(300);
+  await stroke(page, scribble(await boxOf(page, '#ad1')), mouse);
+  await page.waitForTimeout(800);
+  expect(await byWhere()).toEqual({ top: 1, same: 1, cross: 0 });
+  await framesShowNothing(page);
+});
+
+test('the finger button on the bar reaches a frame', async ({ context, origin, ext }) => {
+  const top = `${origin.a}/bar.html?cross=${encodeURIComponent(`${origin.b}/child.html`)}`;
+  const page = await context.newPage();
+  const cdp: CDPSession = await context.newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await page.goto(top);
+  await framesReady(page);
+  const tab = await tabId(ext, `${origin.a}/bar.html*`);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const cross = frameOf(page, `${origin.b}/child.html`);
+  await page.waitForTimeout(500);
+  const cb = await boxOf(page, '#cross');
+  const finger = () =>
+    touch(page, [line({ x: cb.x + 60, y: cb.y + 60 }, { x: cb.x + 260, y: cb.y + 90 }, 8)]);
+  // Fingers scroll: one finger in the frame writes nothing.
+  await finger();
+  await page.waitForTimeout(800);
+  expect((await layerInfo(cross))?.notes.length ?? 0).toBe(0);
+  // The finger on the top bar: one finger writes, in the frame too.
+  await barClick(page, 'One finger writes');
+  await page.waitForTimeout(400);
+  await finger();
+  await expect.poll(async () => (await layerInfo(cross))?.notes.length ?? 0).toBe(1);
+  await framesShowNothing(page);
+});

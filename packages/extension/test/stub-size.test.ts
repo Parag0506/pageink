@@ -53,12 +53,15 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const brief = read(b.dir, 'content/brief.js');
   const frames = read(b.dir, 'content/frames.js');
   const live = read(b.dir, 'content/live.js');
+  const box = read(b.dir, 'content/box.js');
+  const bar = read(b.dir, 'content/bar.js');
+  const off = read(b.dir, 'content/off.js');
 
   // Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
   const want =
     b.target === 'safari'
-      ? ['boot.js', 'brief.js', 'frames.js', 'live.js', 'loader.js', 'tools.js']
-      : ['boot.js', 'brief.js', 'frames.js', 'live.js', 'loader.js', 'pdf.js', 'tools.js'];
+      ? ['bar.js', 'boot.js', 'box.js', 'brief.js', 'frames.js', 'live.js', 'loader.js', 'off.js', 'tools.js']
+      : ['bar.js', 'boot.js', 'box.js', 'brief.js', 'frames.js', 'live.js', 'loader.js', 'off.js', 'pdf.js', 'tools.js'];
 
   test('the content folder holds plain scripts only: the first read, loader, tools, brief and PDF', () => {
     expect(readdirSync(dir).sort()).toEqual(want);
@@ -242,6 +245,20 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
     expect(Buffer.byteLength(frames)).toBeLessThan(2_700);
     expect(Buffer.byteLength(live)).toBeLessThan(6_800);
+  });
+
+  // One bar per page, and notes on embedded boxes. The box chunk ties ink over an ad, a video, a
+  // frame, a canvas or a picture to that box and finds the box again without its content; it
+  // comes with the live text chunk. Measured at 6,243 B. The bar chunk links the top page's one
+  // bar to the frames, which show no controls of their own: 2,525 B. To make room in the viewer,
+  // the viewer of a site where ink is off went to a chunk of its own: 780 B. The viewer is
+  // 121,826 B, the tools 91,247 B, frames.js 2,680 B and live.js 6,768 B. Those limits did not change.
+  test('the box, bar and off chunks fit their budgets', () => {
+    expect(Buffer.byteLength(box)).toBeLessThan(6_400);
+    expect(Buffer.byteLength(bar)).toBeLessThan(2_700);
+    expect(Buffer.byteLength(off)).toBeLessThan(900);
+    // The frames show no bar: the bar chunk carries none of the bar's words.
+    expect(bar).not.toContain('Moved notes');
   });
 });
 

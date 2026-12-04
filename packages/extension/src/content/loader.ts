@@ -53,6 +53,8 @@ export function hooksFor(api: Api): HostHooks {
 
 /** The frames chunk, loaded the first time this frame needs it (./frames.ts). */
 const framesChunk = (): Promise<typeof import('./frames')> => import('./frames');
+/** The bar chunk: one bar for the page and its frames (./bar.ts). */
+const barChunk = (): Promise<typeof import('./bar')> => import('./bar');
 
 /**
  * Options for a subframe: the top page's identity, this frame's place in its parent, and the notes
@@ -165,6 +167,10 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   const kv: KV = pre ? primedKV(localKV(api), pre) : localKV(api);
   let viewer: InkViewer | undefined;
   let desk: { share(): void } | undefined;
+  // The one bar: in the top page once its tools are in; in a subframe, the guest's link to it.
+  let bar: { share(): void } | undefined;
+  let lost: ((ids: string[]) => void) | undefined;
+  const guest = top ? undefined : (await barChunk()).guestBar(api);
   let shown = 0;
   // The action badge. Sent only when the count changes, so a page that never
   // has ink never wakes the background for it.
@@ -186,7 +192,20 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
       }
       if (viewer) badge(total(viewer, s));
       desk?.share();
+      bar?.share();
     },
+    ...guest?.hooks,
+    onTools(cmd) {
+      guest?.hooks.onTools?.(cmd);
+      if (top)
+        void barChunk().then((b) => {
+          if (!viewer || bar) return;
+          const t = b.topBar(api, viewer, cmd);
+          bar = t;
+          stops.push(t.stop);
+        });
+    },
+    onLost: (ids) => lost?.(ids),
   };
   const opts: ViewerOptions = {
     kv,
@@ -196,7 +215,8 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   // A private window: the viewer keeps ink in memory unless the reader chose to keep it.
   if (inPrivate(api)) opts.private = true;
   if (ctx.front) opts.front = ctx.front;
-  if (!top) Object.assign(opts, await frameOptions(api));
+  // A subframe shows no controls of its own: the top page's bar drives it.
+  if (!top) Object.assign(opts, await frameOptions(api), { guest: true });
   // The agent build attaches its agent link. Other builds carry none of it: the constant is false there.
   const v = __INK_AGENT__ ? await agentViewer(api, opts, top, createInkViewer) : await createInkViewer(opts);
   viewer = v;
@@ -205,7 +225,13 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
     for (const f of stops.splice(0)) f();
   };
   if (!top) {
-    if (opts.frame) stops.push((await framesChunk()).joinTop(api, v, opts.frame));
+    guest?.start(v);
+    if (guest) stops.push(guest.stop);
+    if (opts.frame) {
+      const j = (await framesChunk()).joinTop(api, v, opts.frame);
+      lost = j.lost;
+      stops.push(j.stop);
+    }
     return {
       ...v,
       destroy() {

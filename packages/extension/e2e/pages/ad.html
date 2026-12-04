@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Ad</title>
+<style>body { margin: 0; font: 15px/1.4 sans-serif; background: #f4efe6; } .t { font-size: 18px; font-weight: bold; padding: 10px; } .c { padding: 0 10px; } #timer { position: absolute; bottom: 6px; left: 10px; }</style>
+</head>
+<body>
+<!-- An ad: new words on every load, and a timer that runs. -->
+<div class="t" id="title"></div>
+<div class="c" id="copy"></div>
+<div id="timer">0:00</div>
+<script>
+  const n = Number(new URLSearchParams(location.search).get('n')) || Math.floor(Math.random() * 1e6);
+  const things = ['hot dogs', 'garden tools', 'winter boots', 'river cruises', 'coffee beans', 'bicycles', 'lamps'];
+  document.getElementById('title').textContent = `Offer ${n}: ${things[n % things.length]}`;
+  document.getElementById('copy').textContent = `Save ${n % 90}% on ${things[(n + 3) % things.length]} this week only.`;
+  let t = 0;
+  setInterval(() => {
+    t++;
+    document.getElementById('timer').textContent = `0:${String(t % 60).padStart(2, '0')}`;
+  }, 250);
+</script>
+</body>
+</html>

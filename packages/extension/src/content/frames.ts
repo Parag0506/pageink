@@ -28,9 +28,12 @@ export function framePlace(win: Window = window): ElementPath {
   return { css: '', xpath: '' };
 }
 
-/** Tells the top frame where this subframe is. The answer is the notes it shows, when the top has a viewer. */
-export const tellTop = (api: Api, place: FramePlace): Promise<FrameReply> =>
-  send<FrameReply>(api, { ink: 'frame', ...place }).then(
+/**
+ * Tells the top frame where this subframe is, and the notes it was given that it cannot place now.
+ * The answer is the notes it shows, when the top has a viewer.
+ */
+export const tellTop = (api: Api, place: FramePlace, lost?: string[]): Promise<FrameReply> =>
+  send<FrameReply>(api, { ink: 'frame', url: place.url, path: place.path, ...(lost?.length ? { lost } : {}) }).then(
     (ids) => (Array.isArray(ids) ? ids : undefined),
     () => undefined,
   );
@@ -39,11 +42,17 @@ export const tellTop = (api: Api, place: FramePlace): Promise<FrameReply> =>
  * A subframe's side of the frame notes. It tells the top page where it is once it listens, and
  * again each time the top page wakes its frames, when a frame loads or a frame note arrives. The
  * top page sends the notes this frame shows when they change. Leaving the page tells the top page
- * the frame is gone.
+ * the frame is gone. `lost` tells it which of them this frame cannot place, so the top page draws
+ * them over the frame instead.
  */
-export function joinTop(api: Api, v: InkViewer, place: FramePlace): () => void {
+export function joinTop(
+  api: Api,
+  v: InkViewer,
+  place: FramePlace,
+): { stop(): void; lost(ids: string[]): void } {
+  let out: string[] = [];
   const ask = (): void =>
-    void tellTop(api, place).then((ids) => {
+    void tellTop(api, place, out).then((ids) => {
       if (ids) v.claim?.(ids);
     });
   const onMsg = (m: ToContent): void => {
@@ -58,9 +67,16 @@ export function joinTop(api: Api, v: InkViewer, place: FramePlace): () => void {
   window.addEventListener('pagehide', bye);
   // The notes may have been given out again, to a frame that came later, before this one listened.
   ask();
-  return () => {
-    api.runtime.onMessage.removeListener(onMsg);
-    window.removeEventListener('pagehide', bye);
+  return {
+    stop() {
+      api.runtime.onMessage.removeListener(onMsg);
+      window.removeEventListener('pagehide', bye);
+    },
+    lost(ids) {
+      if (ids.join() === out.join()) return;
+      out = ids;
+      ask();
+    },
   };
 }
 
@@ -72,6 +88,8 @@ export function joinTop(api: Api, v: InkViewer, place: FramePlace): () => void {
 export function frameDesk(api: Api, v: InkViewer): { share(): void; stop(): void } {
   const places = new Map<number, FramePlace>();
   const told = new Map<number, string>();
+  // Notes each frame was given and cannot place. This page draws them over their frame.
+  const lost = new Map<number, string[]>();
   let seen: PageRecord | null = null;
   const give = (asker?: number): string[] => {
     const rec = v.record();
@@ -86,12 +104,14 @@ export function frameDesk(api: Api, v: InkViewer): { share(): void; stop(): void
       told.set(id, key);
       if (id !== asker) void send(api, { ink: 'claims', frameId: id, ids }).catch(() => {});
     }
-    v.claim?.([...pick.values()].flat());
+    const out = new Set([...lost.values()].flat());
+    v.claim?.([...pick.values()].flat().filter((i) => !out.has(i)));
     return pick.get(asker ?? -1) ?? [];
   };
   const onMsg = (m: ToContent, _s: unknown, reply: (r: FrameReply) => void): true | undefined => {
     if (m?.ink !== 'frame') return;
     told.delete(m.id);
+    lost.set(m.id, m.lost ?? []);
     if (m.url && m.path) places.set(m.id, { url: m.url, path: m.path });
     else places.delete(m.id);
     reply(give(m.id));

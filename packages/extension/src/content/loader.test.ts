@@ -180,9 +180,18 @@ describe('start', () => {
     expect(o.identity?.host).toBe('top.test');
     expect(o.frame).toEqual({ url: 'https://a.test/x', path });
     expect(o.claims).toEqual(['n']);
+    // A guest: no controls of its own. The top page's bar drives it.
+    expect(o.guest).toBe(true);
     const here = { ink: 'frame', url: 'https://a.test/x', path };
-    // Asked again once the frame listens, in case the notes were given out again meanwhile.
-    expect(f.sent).toEqual([{ ink: 'top' }, { ink: 'framePath', frameId: 3 }, here, here]);
+    // Asked again once the frame listens, in case the notes were given out again meanwhile. It
+    // asks the bar for its pen too.
+    expect(f.sent).toEqual([
+      { ink: 'top' },
+      { ink: 'framePath', frameId: 3 },
+      here,
+      { ink: 'up', m: { k: 'pen' } },
+      here,
+    ]);
     v.destroy();
     expect(f.heard.size).toBe(0);
     expect(destroy).toHaveBeenCalled();
@@ -250,7 +259,7 @@ describe('joinTop', () => {
     const path = { css: '', xpath: '(//iframe|//frame)[1]' };
     const f = fakeApi({ frame: ['x'] });
     const v = { claim } as unknown as Parameters<typeof joinTop>[1];
-    const stop = joinTop(f.api, v, { url: 'https://f.test/', path });
+    const j = joinTop(f.api, v, { url: 'https://f.test/', path });
     await flush();
     expect(claim).toHaveBeenLastCalledWith(['x']);
     f.deliver({ ink: 'claims', ids: ['y'] });
@@ -264,7 +273,13 @@ describe('joinTop', () => {
     expect(f.sent).toHaveLength(2);
     win.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false }));
     expect(f.sent.at(-1)).toEqual({ ink: 'frame' });
-    stop();
+    // Notes it cannot place go to the top page with its place, once per change.
+    j.lost(['x']);
+    j.lost(['x']);
+    await flush();
+    const told = f.sent.filter((m) => (m as { lost?: string[] }).lost?.length);
+    expect(told).toEqual([{ ink: 'frame', url: 'https://f.test/', path, lost: ['x'] }]);
+    j.stop();
     expect(f.heard.size).toBe(0);
   });
 });

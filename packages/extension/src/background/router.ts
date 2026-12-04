@@ -121,9 +121,24 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
     case 'frame':
       // A subframe tells the top frame, which gives out the frame notes, where it is.
       if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
-      return toTab(api, tabId, { ink: 'frame', id: s.frameId, url: m.url, path: m.path }, 0).catch(
-        () => undefined,
-      );
+      return toTab(
+        api,
+        tabId,
+        { ink: 'frame', id: s.frameId, url: m.url, path: m.path, ...(m.lost ? { lost: m.lost } : {}) },
+        0,
+      ).catch(() => undefined);
+    case 'up':
+      // A subframe's message for the one bar, which only the top frame has.
+      if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
+      return toTab(api, tabId, { ink: 'up', id: s.frameId, m: m.m }, 0).catch(() => undefined);
+    case 'down':
+      // The bar's pen, from the top frame only, to every frame of its tab.
+      if (tabId === undefined || s.frameId) return Promise.resolve(undefined);
+      return toTab(api, tabId, { ink: 'down', m: m.m }).catch(() => undefined);
+    case 'barUp':
+      // A pen wrote in a subframe: the top frame shows the bar. It never turns Draw on.
+      if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
+      return toTab(api, tabId, { ink: 'wake', t: 1 }, 0).catch(() => undefined);
     case 'claims':
       // Only the top frame gives out frame notes, and only to a subframe.
       if (tabId === undefined || s.frameId || !m.frameId) return Promise.resolve(undefined);

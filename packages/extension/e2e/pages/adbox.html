@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Ads and a player</title>
+<style>
+  body { font: 16px/1.5 sans-serif; margin: 20px; width: 760px; }
+  .slot { width: 300px; height: 250px; margin: 10px 0; }
+  .slot iframe { border: 0; display: block; }
+  .player { position: relative; width: 480px; height: 270px; margin: 10px 0; }
+  .player video { width: 480px; height: 270px; background: #223; display: block; }
+  .player .title { position: absolute; top: 8px; left: 10px; color: #fff; font-size: 20px; }
+  .player .timer { position: absolute; bottom: 8px; left: 10px; color: #fff; font-size: 18px; }
+</style>
+</head>
+<body>
+<h1>World clocks and news</h1>
+<p>Tokyo time now is shown at the top of every hour, with the date under it.</p>
+<div class="slot" id="slot-a"></div>
+<p>Weather in the mountains turns cold after the first week of the month.</p>
+<div class="slot" id="slot-b"></div>
+<p>The video below changes with every visit and runs on its own.</p>
+<div id="spot"></div>
+<p>More stories follow below this line every day of the week.</p>
+<script>
+  // ?ads=<origin of the ads>. Every load: new ad addresses and words, and a new video title.
+  const q = new URLSearchParams(location.search);
+  const ads = q.get('ads');
+  const n = () => Math.floor(Math.random() * 1e6);
+  const fill = (id) => {
+    const f = document.createElement('iframe');
+    f.width = 300;
+    f.height = 250;
+    f.src = `${ads}/ad.html?n=${n()}`;
+    document.getElementById(id).replaceChildren(f);
+  };
+  // Filled late, as ad slots are.
+  setTimeout(() => fill('slot-a'), 150);
+  setTimeout(() => fill('slot-b'), 250);
+  const titles = ["China: Weihe River's Role in Shaping Chinese Civilization", 'Ten bridges of Paris at night', 'Lighthouses of the north', 'How glass is made'];
+  const player = () => {
+    const d = document.createElement('div');
+    d.className = 'player';
+    d.innerHTML = `<video muted></video><div class="title">${titles[n() % titles.length]}</div><div class="timer">0:00 / 0:15</div>`;
+    document.getElementById('spot').replaceChildren(d);
+  };
+  player();
+  // The player replaces itself a moment later, as players do when the ad ends.
+  setTimeout(player, 1200);
+  let t = 0;
+  setInterval(() => {
+    t++;
+    const el = document.querySelector('.timer');
+    if (el) el.textContent = `0:${String(t % 15).padStart(2, '0')} / 0:15`;
+  }, 200);
+</script>
+</body>
+</html>

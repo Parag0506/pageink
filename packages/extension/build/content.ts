@@ -27,13 +27,15 @@ export const GLOBAL = 'globalThis.__ink';
  * brief for "Copy for agent", which the tools load the first time it is used. The frames chunk
  * gives out the notes written inside frames; the viewer loads it in a subframe and in a top page
  * with frame notes. The live text chunk finds notes whose words changed; the viewer loads it when
- * notes are missing, when one sits on live text, or with the tools. Safari keeps PDFs in its own
- * viewer, so its build has no PDF chunk.
+ * notes are missing, when one sits on live text, or with the tools. The box chunk comes with it:
+ * notes on an ad, a video or a frame, found again without their content. The bar chunk links the
+ * top page's one bar to the frames. The off chunk is the viewer of a site where ink is off.
+ * Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
  */
 export const modulesFor = (t: Target): string[] =>
   t === 'safari'
-    ? ['loader', 'tools', 'brief', 'frames', 'live']
-    : ['loader', 'tools', 'brief', 'frames', 'live', 'pdf'];
+    ? ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'off']
+    : ['loader', 'tools', 'brief', 'frames', 'live', 'box', 'bar', 'off', 'pdf'];
 
 function base(t: Target, mode: string): InlineConfig {
   return {
@@ -191,7 +193,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))
     .sort();
-  if (chunks.join() !== 'brief.js,frames.js,live.js,tools.js')
+  if (chunks.join() !== 'bar.js,box.js,brief.js,frames.js,live.js,off.js,tools.js')
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
   const out = resolve(outDir, 'content');
@@ -206,8 +208,20 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
         { spec: /^\.\/chunks\/tools\.js$/, name: 'tools' },
         { spec: /^\.\/chunks\/frames\.js$/, name: 'frames' },
         { spec: /^\.\/chunks\/live\.js$/, name: 'live' },
+        { spec: /^\.\/chunks\/box\.js$/, name: 'box' },
+        { spec: /^\.\/chunks\/bar\.js$/, name: 'bar' },
+        { spec: /^\.\/chunks\/off\.js$/, name: 'off' },
       ],
     }),
+    // Notes on embedded boxes, which come with live text, and the top page's frame boxes.
+    box: toScript(read('chunks/box.js'), 'box', { from: { spec: '../loader.js', name: 'loader' } }),
+    // One bar for the page: the top page's bar and its frames.
+    bar: toScript(read('chunks/bar.js'), 'bar', {
+      from: { spec: '../loader.js', name: 'loader' },
+      lazy: { spec: /^\.\/box\.js$/, name: 'box' },
+    }),
+    // The viewer of a site where ink is off.
+    off: toScript(read('chunks/off.js'), 'off', { from: { spec: '../loader.js', name: 'loader' } }),
     // Live text: notes whose words changed. The viewer asks for it when notes are missing, when one
     // sits on live text, or when the tools load.
     live: toScript(read('chunks/live.js'), 'live', { from: { spec: '../loader.js', name: 'loader' } }),

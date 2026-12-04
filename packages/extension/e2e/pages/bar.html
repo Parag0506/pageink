@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>One bar</title>
+<style>
+  body { font: 16px/1.5 sans-serif; margin: 20px; }
+  .row { display: flex; gap: 16px; align-items: flex-start; }
+  iframe { border: 1px solid #888; display: block; }
+  aside iframe { margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<h1>Top page with frames and ads</h1>
+<p id="intro">The frames below come from this origin and from another one. The ads on the right come from another origin too.</p>
+<div class="row">
+  <main id="content"></main>
+  <aside id="ads"></aside>
+</div>
+<p id="outro">Writing on this line of the top page makes a note of the top page.</p>
+<script>
+  // ?cross=<address of a content frame of another origin>&ads=<origin of the ads>
+  const q = new URLSearchParams(location.search);
+  const add = (where, id, src, w, h) => {
+    const f = document.createElement('iframe');
+    f.id = id;
+    f.width = w;
+    f.height = h;
+    f.src = src;
+    document.getElementById(where).append(f);
+  };
+  add('content', 'same', '/child.html', 520, 220);
+  if (q.get('cross')) add('content', 'cross', q.get('cross'), 520, 220);
+  const ads = q.get('ads');
+  if (ads) {
+    const n = () => Math.floor(Math.random() * 1e6);
+    add('ads', 'ad1', `${ads}/ad.html?n=${n()}`, 300, 250);
+    add('ads', 'ad2', `${ads}/ad.html?n=${n()}`, 160, 90);
+  }
+</script>
+</body>
+</html>

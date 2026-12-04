@@ -223,7 +223,8 @@ export function startStub(env: StubEnv): void {
       );
       return true;
     } else if (m.ink === 'wake') {
-      view();
+      // With t, in the top frame: a pen wrote in a frame, so the one bar shows here.
+      m.t ? tools() : view();
     } else if (m.ink === 'framePath') {
       const getFrameId = (api.runtime as { getFrameId?: (el: Element) => number }).getFrameId;
       if (!getFrameId) return;
