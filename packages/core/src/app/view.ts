@@ -24,6 +24,7 @@ import type {
   Note,
   PageIdentity,
   PageRecord,
+  Placed,
   Placer,
   Point,
   TrayItem,
@@ -450,11 +451,12 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     );
   };
 
-  const onChange = (_placed: unknown, un: Note[]): void => {
+  const onChange = (placed: Placed[], un: Note[]): void => {
     lost = un;
     if (un.length) needLive();
     // The page may have grown or shrunk, so the markers follow its new height.
     if (!relist(layer?.theme() !== st.theme) && unplaced.length && settled) updateMarkers();
+    hooks.onPass?.(placed, placer?.hidden?.() ?? [], unplaced);
     // A pass is complete for its waiters once every note is decided.
     if (placer?.waiting?.()) return;
     firstPass?.();

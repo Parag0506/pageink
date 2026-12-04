@@ -997,6 +997,11 @@ export interface HostHooks {
   onWake?(): void;
   /** In a guest: the notes it was given that it cannot place now. */
   onLost?(ids: string[]): void;
+  /**
+   * After each placing pass: the notes placed, with the rung that found each, the notes hidden
+   * with their element, and the notes in the tray. For diagnostics builds.
+   */
+  onPass?(placed: readonly Placed[], hidden: readonly Note[], tray: readonly Note[]): void;
 }
 
 export interface ViewerOptions {
