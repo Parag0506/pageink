@@ -52,6 +52,8 @@ const results = {
   extension: null as unknown,
   steps: {} as Record<string, StepResult>,
   events: [] as { at: string; type: string; text: string }[],
+  /** What placed each note on each load, from a diagnostics build (diag-place.ts). */
+  place: [] as unknown[],
 };
 
 const TYPES: Record<string, string> = {
@@ -219,6 +221,9 @@ const server = createServer(async (req, res) => {
         if (b.type === 'hello' && !results.extension) {
           results.extension = b.data ?? true;
           say('The extension reported in from the check page.');
+        } else if (b.type === 'place') {
+          const list = (b.data as { place?: unknown[] } | undefined)?.place;
+          if (Array.isArray(list)) results.place.push(...list);
         } else if (b.type === 'open') {
           results.device = { ...results.device, ...(b.data as object) };
           say(`The iPad opened the check page (${text}).`);

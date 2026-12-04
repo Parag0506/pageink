@@ -508,6 +508,24 @@ struct Shot {
     return n
   }
 
+  /// The middle of the ink in a rectangle (in points), one sample per point, or nil with none.
+  func inkCenter(in rect: CGRect) -> CGPoint? {
+    guard rect.width.isFinite, rect.height.isFinite, rect.width < 5000, rect.height < 5000 else { return nil }
+    var n: CGFloat = 0
+    var sx: CGFloat = 0
+    var sy: CGFloat = 0
+    for y in stride(from: rect.minY, through: rect.maxY, by: 1) {
+      for x in stride(from: rect.minX, through: rect.maxX, by: 1) {
+        if let (px, py) = pixel(CGPoint(x: x, y: y)), let c = rgb(px, py), Shot.isInk(c) {
+          n += 1
+          sx += x
+          sy += y
+        }
+      }
+    }
+    return n > 0 ? CGPoint(x: sx / n, y: sy / n) : nil
+  }
+
   /// How many sampled points in a rectangle are dark grey or black, like printed text.
   func textCount(in rect: CGRect) -> Int {
     var n = 0

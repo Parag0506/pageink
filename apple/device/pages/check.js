@@ -52,6 +52,8 @@
   // gestures and line come from the line a diagnostics build shows on every page: each touch as
   // it ended, and the saved settings and Draw as they are now.
   const diag = { hello: null, records: new Map(), subs: new Set(), gestures: [], line: null };
+  /** The time of the last placing decision sent to the Mac. */
+  let placeSent = 0;
   const changed = () => {
     for (const f of [...diag.subs]) f();
   };
@@ -75,6 +77,12 @@
       diag.records.set(e.data.record.id, e.data.record);
     } else if (kind === 'log' && Array.isArray(e.data.records)) {
       for (const r of e.data.records) if (r?.id) diag.records.set(r.id, r);
+      // What placed each note on each load, on any page (diag-place.ts): each entry once, to the Mac.
+      const fresh = (Array.isArray(e.data.place) ? e.data.place : []).filter((p) => p && p.at > placeSent);
+      if (fresh.length) {
+        placeSent = Math.max(...fresh.map((p) => p.at));
+        event('place', `${fresh.length} placing decisions`, { place: fresh });
+      }
     } else if (kind === 'gesture' && e.data.gesture) {
       diag.gestures.push(e.data.gesture);
     } else if (kind === 'line' && e.data.state) {

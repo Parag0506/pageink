@@ -253,7 +253,9 @@ simulator, `INK_SIM_ID=<udid>` uses one you made, and `INK_SIM_ONLY=B`, `C`, `E`
 runs setup and one phase (`A` runs the setup alone). `INK_SIM_DIAG=1` instead builds the
 diagnostics variant that the device check uses, with the test server as its one origin, and runs
 `F_DiagnosticsTests`: the check page channel and the website check in Mobile Safari. Strokes in
-the PDF viewer still need an iPad and a Pencil.
+the PDF viewer still need an iPad and a Pencil. `INK_SIM_DIAG=1 INK_SIM_ONLY=K` runs the time.is
+part of phase K with the diagnostics build instead, `INK_SIM_K_RUNS` times in a row, and keeps
+the placing log of each run (`place-*.json`) in `apple/build/sim`.
 
 ### How the extension is turned on by automation
 
@@ -451,7 +453,9 @@ of the last five touches its `pointerType`, its `Touch.touchType`, and whether i
 or as a scroll, and why. For a Pencil stroke it reads the live canvas a few frames after each
 move where the event put the tip, and says in how many of those frames there was ink under the
 tip. It is there to be read off the screen or kept in a screenshot. On the check page it hands
-each touch to the page, which uses it for the steps with Draw on.
+each touch to the page, which uses it for the steps with Draw on. It ends with the latest placing
+decisions of the page's notes: for each, what placed it (words, live text, a box), and the box,
+or that it is hidden, waiting or in the tray (`content/diag-place.ts`).
 
 The switch cannot reach a release. It works only for Safari and only for a plain http address
 on the local network. `INK_RELEASE=1` refuses it, store zips refuse it, and the Release build

@@ -6,6 +6,15 @@ import XCTest
 /// the slot serves a box, a banner, product cards or nothing, and Clear page takes it. Then the
 /// same on the real https://time.is, when the simulator can reach it.
 final class K_FrameInkTests: XCTestCase {
+  /// A fresh Safari, so its accessibility is loaded: the phases before this one leave it in a state
+  /// where queries can fail with "has not loaded accessibility".
+  override class func setUp() {
+    super.setUp()
+    Sim.safari.terminate()
+    Sim.safari.launch()
+    _ = Sim.safari.wait(for: .runningForeground, timeout: 20)
+  }
+
   override func setUp() {
     continueAfterFailure = true
     XCUIDevice.shared.orientation = .portrait
@@ -150,7 +159,15 @@ final class K_FrameInkTests: XCTestCase {
     }
     XCTAssertEqual(gone, 0, "On time.is the ink went blank \(gone) times in three seconds")
     attach(self, "time.is written")
+    // Where the ink is: the middle of the ink round the stroke, with room for it to have moved.
+    let around = s.insetBy(dx: -40, dy: -40)
+    let c0 = Shot().inkCenter(in: around)
+    // The diagnostics build's line says what placed each note on this load (diag-place.ts).
+    let diag = ProcessInfo.processInfo.environment["INK_DIAG"] == "1"
+    let line = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "\(Sim.name) ")).firstMatch
     var seen: [Int] = []
+    var moved: [String] = []
+    var blinks: [Int] = []
     for i in 0..<3 {
       Page.currentPath = nil
       Sim.safari.open(URL(string: "https://time.is/")!)
@@ -158,8 +175,39 @@ final class K_FrameInkTests: XCTestCase {
       Thread.sleep(forTimeInterval: 6)
       let here = s
       XCTAssertTrue(waitFor(6) { inkIn(here) > 10 }, "On time.is the ink is not back after load \(i + 1)")
+      // It never goes out while the ads settle: sampled for four seconds.
+      var out = 0
+      for _ in 0..<16 {
+        Thread.sleep(forTimeInterval: 0.25)
+        if inkIn(here) <= 10 { out += 1 }
+      }
+      blinks.append(out)
       seen.append(inkIn(here))
+      if let a = c0, let b = Shot().inkCenter(in: around) {
+        moved.append(String(format: "%.1f", hypot(b.x - a.x, b.y - a.y)))
+      } else {
+        moved.append("none")
+      }
+      if diag { note("timeisplace\(i + 1)", line.exists ? line.label : "no line") }
       attach(self, "time.is load \(i + 1)")
+    }
+    note("timeismoved", "ink moved by \(moved) pt over 3 loads, blank samples \(blinks)")
+    XCTAssertEqual(blinks.reduce(0, +), 0, "On time.is the ink went out between loads: \(blinks)")
+    for m in moved {
+      // The tolerance: 6 pt, two thirds of the pen's own width at the iPad's zoom, well under the
+      // 40 pt a note would move if it were placed by another box.
+      XCTAssertTrue((Double(m) ?? 99) <= 6, "On time.is the ink moved by \(moved) pt")
+    }
+    if diag {
+      // The whole log goes to the Mac, beside the run's other logs.
+      Page.open("placelog.html")
+      let saved = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'place entries='")).firstMatch
+      _ = waitFor(10) { saved.exists && saved.label.contains("saved=yes") }
+      note("timeisplacelog", saved.exists ? saved.label : "the log page did not answer")
+      XCTAssertTrue(saved.exists && saved.label.contains("tray=0"), "A note went to the tray on time.is: \(saved.exists ? saved.label : "")")
+      Sim.safari.open(URL(string: "https://time.is/")!)
+      _ = la.waitForExistence(timeout: 30)
+      Thread.sleep(forTimeInterval: 4)
     }
     note("timeis", "ink under the clocks on time.is after 3 loads: \(seen)")
     XCTAssertTrue(clearPage(), "Clear page was not found on the bar")

@@ -18,7 +18,10 @@
 #                     tests. INK_SIM_ONLY=A runs the setup alone.
 #   INK_SIM_ID=<udid> use this simulator instead of making one, and keep it
 #   INK_SIM_DIAG=1    instead of B to E, build the diagnostics variant for the device check and
-#                     run phase F: the check page channel and the website check in Mobile Safari
+#                     run phase F: the check page channel and the website check in Mobile Safari.
+#                     With INK_SIM_ONLY=K it runs the time.is part of phase K with that build
+#                     instead, INK_SIM_K_RUNS times (default 1), and keeps its placing log
+#                     (place-*.json) in apple/build/sim.
 #
 # Logs, result bundles and summary.txt go to apple/build/sim.
 set -euo pipefail
@@ -140,7 +143,17 @@ fi
 status=0
 only="${INK_SIM_ONLY:-}"
 phase A_SetupTests || status=1
-if [ "${INK_SIM_DIAG:-}" = 1 ]; then
+if [ "${INK_SIM_DIAG:-}" = 1 ] && [ "$only" = K ]; then
+  # The real https://time.is with the diagnostics build, whose placing log the test sends here
+  # (place-*.json), INK_SIM_K_RUNS times in a row.
+  for n in $(seq 1 "${INK_SIM_K_RUNS:-1}"); do
+    say "Phase K on time.is, run $n"
+    TEST_RUNNER_INK_PORT="$port" TEST_RUNNER_INK_DIAG=1 TEST_RUNNER_INK_CLOUD_IDS="$cloud_ids" xcodebuild -project "$proj" \
+      -derivedDataPath "$dd" -scheme SimTests -destination "id=$id" "${sign[@]}" \
+      -only-testing:SimTests/K_FrameInkTests/test02_RealTimeIs -resultBundlePath "$out/K_run$n.xcresult" \
+      -collect-test-diagnostics never test-without-building > "$out/K_run$n.log" 2>&1 || status=1
+  done
+elif [ "${INK_SIM_DIAG:-}" = 1 ]; then
   [ $status -eq 0 ] && { phase F_DiagnosticsTests || status=1; }
 elif [ $status -eq 0 ]; then
   if [ -z "$only" ] || [ "$only" = B ]; then phase B_SafariTests || status=1; fi
@@ -153,8 +166,13 @@ elif [ $status -eq 0 ]; then
     phase C_AfterRebootTests || status=1
   fi
   if [ -z "$only" ] || [ "$only" = H ]; then phase H_TimingTests || status=1; fi
-  # Writing over ads, on a served page and on the real https://time.is.
-  if [ -z "$only" ] || [ "$only" = K ]; then phase K_FrameInkTests || status=1; fi
+  # Writing over ads, on a served page and on the real https://time.is. After the phases before
+  # it, Safari in the simulator may not answer accessibility queries ("has not loaded
+  # accessibility"): it starts afresh, and the phase launches it.
+  if [ -z "$only" ] || [ "$only" = K ]; then
+    xcrun simctl terminate "$id" com.apple.mobilesafari > /dev/null 2>&1 || true
+    phase K_FrameInkTests || status=1
+  fi
   # These two change a Safari setting and put it back, so they run after the others.
   if [ -z "$only" ] || [ "$only" = I ]; then phase I_ToolbarTests || status=1; fi
   if [ -z "$only" ] || [ "$only" = E ]; then phase E_SiteAccessTests || status=1; fi

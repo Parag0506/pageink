@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Placement log</title>
+<style>
+  body { font: 20px/1.7 Georgia, serif; margin: 0; padding: 48px 40px; color: #8a8a8a; background: #fff; }
+  #out { font: 14px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>Placement log</h1>
+<p>A diagnostics build hands this page what placed each note on each load. The page sends it to the Mac.</p>
+<p id="out">place waiting end</p>
+<script>
+  // Test only. Asks the diagnostics build for its log and posts the placing decisions to the
+  // simulator page server, which keeps them beside the run's logs.
+  const out = document.getElementById('out');
+  let sent = -1;
+  addEventListener('message', async (e) => {
+    if (e.origin !== location.origin || !e.data || e.data['ink-diag'] !== 'log' || !Array.isArray(e.data.place)) return;
+    if (e.data.place.length === sent) return;
+    sent = e.data.place.length;
+    const r = await fetch('/place', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e.data.place) }).catch(() => null);
+    const tray = e.data.place.filter((p) => p && p.step === 'tray').length;
+    const hidden = e.data.place.filter((p) => p && (p.step === 'hidden' || p.step === 'gone')).length;
+    out.textContent = `place entries=${sent} tray=${tray} hidden=${hidden} saved=${r && r.ok ? 'yes' : 'no'} end`;
+    // Each run starts its log afresh.
+    if (r && r.ok) {
+      clearInterval(timer);
+      postMessage({ 'ink-check': 'clear' }, location.origin);
+    }
+  });
+  const ask = () => postMessage({ 'ink-check': 'log' }, location.origin);
+  const timer = setInterval(ask, 1000);
+  ask();
+</script>
+</body>
+</html>
