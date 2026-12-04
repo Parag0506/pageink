@@ -57,9 +57,10 @@ export function keyOf(e: KeyboardEvent, draw: boolean, doc: Document = document)
  * and looked for again when a frame loads, as an ad does. A frame that loads then gets the pen too.
  */
 export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => void) {
-  let drawing = false;
+  /** The covers asked for: Draw on (true), Draw off ('light'), or none yet. */
+  let sent: boolean | 'light' = false;
   // A frame the stub had missed gets it while the covers are set up: it then needs the pen too.
-  const cover = (on: boolean): void =>
+  const cover = (on: boolean | 'light'): void =>
     void (api.runtime.sendMessage({ ink: 'cover', on } as ToBackground) as Promise<unknown>)?.then?.(
       () => on && again(),
       () => {},
@@ -67,9 +68,9 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
   // Frame loads do not bubble.
   const onLoad = (e: Event): void => {
     const n = (e.target as Element | null)?.localName;
-    if (!drawing || (n !== 'iframe' && n !== 'frame')) return;
+    if (!sent || (n !== 'iframe' && n !== 'frame')) return;
     again();
-    cover(true);
+    cover(sent);
   };
   document.addEventListener('load', onLoad, true);
   const key = (k: Key): void => {
@@ -88,12 +89,12 @@ export function topReach(api: Api, v: InkViewer, cmd: InkCommands, again: () => 
       if (m.k === 'key') key(m.key);
     },
     state(s: InkState): void {
-      if (s.draw !== drawing) cover(s.draw);
-      drawing = s.draw;
+      const m = s.draw || 'light';
+      if (m !== sent) cover((sent = m));
     },
     stop(): void {
       document.removeEventListener('load', onLoad, true);
-      if (drawing) cover(false);
+      if (sent) cover(false);
     },
   };
 }

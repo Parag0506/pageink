@@ -92,9 +92,10 @@ export type ToBackground =
   | { ink: 'offset'; p: number[] }
   /**
    * From the top frame when Draw turns on or off, or a frame loads while it is on: frames with no
-   * PageInk inside are covered while it is on (background/cover.ts). Reply: how many.
+   * PageInk inside are covered while it is on (background/cover.ts). 'light': Draw is off and a pen
+   * was seen in the tab, so the covers take only the pen. Reply: how many.
    */
-  | { ink: 'cover'; on: boolean }
+  | { ink: 'cover'; on: boolean | 'light' }
   /** From a subframe where a pen wrote: the top frame loads its tools, so the one bar shows. */
   | { ink: 'barUp' }
   /** Reply: data URL or undefined. */

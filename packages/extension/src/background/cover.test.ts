@@ -65,8 +65,12 @@ test('coverTab takes old covers away, puts the stub where it did not run, then r
     ['files', { tabId: 5, frameIds: [8] }, ['stub.js']],
     ['here', { tabId: 5, allFrames: true }, null],
     ['files', { tabId: 5, frameIds: [0] }, ['content/cover.js']],
-    ['stop-or-start', { tabId: 5, frameIds: [0] }, [[1]]],
+    ['stop-or-start', { tabId: 5, frameIds: [0] }, [[1], false]],
   ]);
+  // Draw off: light covers, the same frames.
+  calls.length = 0;
+  expect(await coverTab(api, 5, 'light')).toBe(1);
+  expect(calls.at(-1)?.args).toEqual([[1], true]);
   calls.length = 0;
   expect(await coverTab(api, 5, false)).toBe(0);
   expect(calls).toHaveLength(1);

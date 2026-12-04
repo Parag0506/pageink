@@ -21,6 +21,7 @@ import {
   stubDone,
   tabId,
   test,
+  touch,
 } from './fixtures';
 
 test.use({ build: 'bench' });
@@ -225,7 +226,7 @@ test('the first pen stroke on a picture in a link writes, in a frame and on the 
   }
 });
 
-test('a frame no extension gets into: with Draw off a pen there never reaches the page, with Draw on it is covered', async ({
+test('a frame no extension gets into: a pen writes there with Draw off and Draw on, and a mouse, a wheel and a finger still reach it', async ({
   context,
   origin,
   ext,
@@ -242,24 +243,69 @@ test('a frame no extension gets into: with Draw off a pen there never reaches th
   const tab = await tabId(ext, `${origin.a}/kinds.html*`);
   const sb = await boxOfFrame(page, 'silent');
   const c = { x: sb.x + sb.w / 2, y: sb.y + sb.h / 2 };
-  // Draw off: the pen goes to the error page in the frame. The page round it never hears of it.
-  await stroke(page, scribble(c));
-  await page.waitForTimeout(800);
-  expect(await page.evaluate(() => (window as { downs?: number }).downs)).toBe(0);
-  expect(await notesOf(ext, top)).toHaveLength(0);
-  // Draw on: the cover is there and the page round the frame takes the stroke.
-  await setDraw(ext, tab, true);
+  const silent = await frameById(page, 'silent');
+  // What reaches the page in the frame, counted in its own world.
+  await silent.evaluate(() => {
+    const w = window as unknown as { seen: Record<string, number> };
+    w.seen = {};
+    for (const t of ['mousemove', 'click', 'wheel', 'pointerdown'])
+      addEventListener(t, (e) => {
+        const k = e.type === 'pointerdown' ? `down-${(e as PointerEvent).pointerType}` : e.type;
+        w.seen[k] = (w.seen[k] ?? 0) + 1;
+      }, true);
+  });
+  const seen = () => silent.evaluate(() => ({ ...(window as unknown as { seen: Record<string, number> }).seen }));
+
+  // Draw off. A pen on the page's own words: a pen is seen, and the frame gets a light cover.
+  const intro = (await page.locator('#intro').boundingBox())!;
+  await stroke(page, scribble({ x: intro.x + 200, y: intro.y + intro.height / 2 }));
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  // A pen over the frame is the page's: it writes there too.
   await expect
     .poll(async () => {
-      await stroke(page, scribble(c), { kind: 'mouse' });
+      await stroke(page, scribble(c));
       await page.waitForTimeout(300);
       return (await notesOf(ext, top)).length;
     })
-    .toBeGreaterThan(0);
-  expect(await page.evaluate(() => (window as { downs?: number }).downs)).toBeGreaterThan(0);
-  // Draw off takes the covers away.
+    .toBe(2);
+  expect((await seen())['down-pen'] ?? 0).toBe(0);
+
+  // A mouse: the cover steps aside at its first move, and the click and the wheel reach the frame.
+  const downs = await page.evaluate(() => (window as { downs?: number }).downs!);
+  await page.mouse.move(c.x - 30, c.y);
+  await page.mouse.move(c.x, c.y, { steps: 3 });
+  await page.mouse.click(c.x, c.y);
+  await page.mouse.wheel(0, 40);
+  await expect.poll(async () => (await seen()).click ?? 0).toBe(1);
+  await expect.poll(async () => (await seen()).wheel ?? 0).toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as { downs?: number }).downs)).toBe(downs);
+  // A finger tap reaches the frame too while the cover is aside.
+  await touch(page, [[c]]);
+  await expect.poll(async () => (await seen())['down-touch'] ?? 0).toBe(1);
+  expect((await notesOf(ext, top)).length).toBe(2);
+
+  // Draw on: the cover takes the mouse too.
+  await setDraw(ext, tab, true);
+  await expect
+    .poll(async () => {
+      await stroke(page, scribble({ x: c.x, y: c.y + 20 }), { kind: 'mouse' });
+      await page.waitForTimeout(300);
+      return (await notesOf(ext, top)).length;
+    })
+    .toBe(3);
+  // Draw off: back to a light cover, down until a pen is seen on the page again.
   await setDraw(ext, tab, false);
-  await expect.poll(() => page.evaluate(() => document.querySelectorAll('ink-layer').length)).toBe(1);
+  await page.mouse.click(c.x, c.y);
+  await expect.poll(async () => (await seen()).click ?? 0).toBe(2);
+  await stroke(page, scribble({ x: intro.x + 300, y: intro.y + intro.height / 2 }));
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(4);
+  await expect
+    .poll(async () => {
+      await stroke(page, scribble({ x: c.x, y: c.y - 20 }));
+      await page.waitForTimeout(300);
+      return (await notesOf(ext, top)).length;
+    })
+    .toBe(5);
 });
 
 test('Draw on loads nothing in frames; the first stroke in a frame loads that frame only', async ({

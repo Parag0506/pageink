@@ -357,14 +357,20 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   record of its own address, so a note an earlier version kept under a frame's address never shows
   in a frame; the library lists it, where it can be deleted.
 - A frame no extension gets into (an error page, another extension's page, a frame on a site the
-  reader did not allow in Safari, a blank frame in a Safari before 18.4) never takes a stroke while
-  Draw is on. When Draw turns on, and when a frame loads while it is on, the top frame asks the
-  background (`{ ink: 'cover', on }`), which asks every frame where it is (`scripting.executeScript`
-  into all frames). A frame where the stub runs answers with its place and how many frames it holds;
-  one the browser keeps extensions out of gives no answer. The page that holds silent frames gets a
-  clear cover over each, at least 24 px each way (`content/cover.js`, a plain script of 1.5 KB). A
-  stroke on a cover is a stroke on that page, over the frame's box. Draw off takes every cover away.
-  With Draw off, a pen over such a frame reaches only that frame: no page around it hears it.
+  reader did not allow in Safari, a blank frame in a Safari before 18.4) never takes a pen stroke
+  once the top page has its tools, nor any stroke while Draw is on. When the tools load, when Draw
+  turns on or off, and when a frame loads, the top frame asks the background
+  (`{ ink: 'cover', on }`, `on` true with Draw on and `'light'` with Draw off), which asks every frame
+  where it is (`scripting.executeScript` into all frames). A frame where the stub runs answers with
+  its place and how many frames it holds; one the browser keeps extensions out of gives no answer.
+  The page that holds silent frames gets a clear cover over each, at least 24 px each way
+  (`content/cover.js`, a plain script of 1.5 KB). A stroke on a cover is a stroke on that page, over
+  the frame's box. With Draw on a cover takes every pointer. With Draw off it is light: it takes the
+  pen, and steps aside (`pointer-events: none`) at the first mouse, finger or wheel event on that
+  page or on it, so a mouse moves, clicks and scrolls in the frame and a finger taps and scrolls as
+  without PageInk. A pen on that page puts it back. The first finger tap on the frame right after a
+  pen lands on the cover and only puts it aside; the next tap reaches the frame. Nothing loads in a
+  frame for a cover, and no frame's PageInk wakes.
 - Frames too small to write in (under 24 px either way, as a tracking pixel) or hidden load nothing,
   and no frame loads anything when Draw turns on.
 - Live text (`content/live.js`, `anchor/live.ts`) and boxes (`content/box.js`, `anchor/box.ts`): the

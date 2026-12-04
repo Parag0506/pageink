@@ -52,8 +52,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   time.is about half of the first strokes over ads wrote nothing. Now none is lost.
 - Every frame takes ink: blank ad frames a script fills, frames with their page written inline, blob
   and data frames, sandboxed frames, and frames inside frames. A frame PageInk cannot get into, such as
-  an error page or a site you did not allow in Safari, is covered while Draw is on, so a stroke over
-  it is the page's too.
+  an error page or a site you did not allow in Safari, is covered, so a stroke over it is the page's
+  too. With Draw on the cover takes every stroke. With Draw off it takes only a pen, once PageInk is
+  awake in the tab: a mouse, a wheel and a finger still click, scroll and play what is in the frame.
+  The first finger tap there right after a pen only moves the cover aside.
 - Undo, Redo, Escape and the tool keys work with the focus in a frame, but never in its text fields.
 - Turning Draw on loads nothing in frames. A frame loads PageInk only when you write in it.
   Tracking pixels and hidden frames never load it.

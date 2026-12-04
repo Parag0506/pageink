@@ -12,7 +12,11 @@
  * holds them, with their places among its frames. It is a plain script with no imports, so it
  * runs in a frame whose viewer never loaded. Draw off takes every cover away.
  */
-import { LAYER_TAG } from 'pageink-core/brand';
+/**
+ * The layer's own tag, as pageink-core/brand names it (LAYER_TAG; a test checks they agree). Not
+ * imported: that module's other names would come into this small chunk with it.
+ */
+export const COVER_TAG = 'ink-layer';
 
 /** A frame smaller than this on either side is not covered: no one writes there. As stub.ts MIN_FRAME. */
 const MIN = 24;
@@ -21,8 +25,13 @@ const MIN = 24;
 const Z = 2147483646;
 
 export interface Cover {
-  /** Covers the frames at these places among this page's frames. The list replaces the last one. */
-  start(places: number[]): number;
+  /**
+   * Covers the frames at these places among this page's frames. The list replaces the last one.
+   * `light`: Draw is off. A light cover takes only the pen. It steps aside for the first mouse,
+   * finger or wheel event on this page or on it, so they reach the frame, and comes back when a pen
+   * is seen on this page again. The tools, which ask for covers, are in mostly because a pen wrote.
+   */
+  start(places: number[], light?: boolean): number;
   stop(): void;
 }
 
@@ -48,17 +57,26 @@ export function makeCover(win: Window = window): Cover {
     if (!raf) raf = win.requestAnimationFrame(place);
   };
   const opts = { capture: true, passive: true };
+  // Light covers: up for a pen, aside for anything else. Covers' own events reach the window too.
+  const pass = (e: Event): void => {
+    const up = (e as PointerEvent).pointerType === 'pen';
+    for (const { c } of shown) c.style.pointerEvents = up ? 'auto' : 'none';
+  };
+  const listen = (m: 'addEventListener' | 'removeEventListener', light?: boolean): void => {
+    win[m]('scroll', soon, opts);
+    win[m]('resize', soon, opts);
+    if (light) for (const t of ['pointerdown', 'pointermove', 'wheel']) win[m](t, pass, opts);
+  };
   const stop = (): void => {
     for (const { c } of shown) c.remove();
     shown = [];
-    win.removeEventListener('scroll', soon, opts);
-    win.removeEventListener('resize', soon, opts);
+    listen('removeEventListener', true);
     win.clearInterval(timer);
     win.cancelAnimationFrame(raf);
     timer = raf = 0;
   };
   return {
-    start(places) {
+    start(places, light) {
       stop();
       const frames = [...doc.querySelectorAll<HTMLIFrameElement>('iframe,frame')];
       for (const i of places) {
@@ -66,18 +84,18 @@ export function makeCover(win: Window = window): Cover {
         const el = w && frames.find((f) => f.contentWindow === w);
         if (!el) continue;
         // The layer's own tag: PageInk looks through it to the frame when it finds what ink is on.
-        const c = doc.createElement(LAYER_TAG);
+        const c = doc.createElement(COVER_TAG);
         c.setAttribute('aria-hidden', 'true');
+        // A light cover lets a finger scroll the page and shows the page's own pointer.
         c.style.cssText =
           `all:initial;position:fixed;display:none;z-index:${Z};margin:0;padding:0;border:0;` +
-          'background:transparent;pointer-events:auto;touch-action:none;cursor:crosshair';
+          `background:transparent;${light ? '' : 'touch-action:none;cursor:crosshair'}`;
         doc.documentElement.append(c);
         shown.push({ el, c });
       }
       if (!shown.length) return 0;
       place();
-      win.addEventListener('scroll', soon, opts);
-      win.addEventListener('resize', soon, opts);
+      listen('addEventListener', light);
       // A frame moves when the page around it changes, as ads push the words down.
       timer = win.setInterval(soon, 500);
       return shown.length;

@@ -51,8 +51,11 @@ export function silentFrames(found: { frameId: number; here: Here | null }[]): M
   return out;
 }
 
-/** Covers the silent frames of a tab, or takes every cover away. Resolves to how many it covered. */
-export async function coverTab(api: Api, tabId: number, on: boolean): Promise<number> {
+/**
+ * Covers the silent frames of a tab, or takes every cover away. Resolves to how many it covered.
+ * `light`: Draw is off and a pen was seen in the tab, so the covers take only the pen.
+ */
+export async function coverTab(api: Api, tabId: number, on: boolean | 'light'): Promise<number> {
   const sc = api.scripting;
   if (!sc?.executeScript) return 0;
   const all = { tabId, allFrames: true };
@@ -86,9 +89,12 @@ export async function coverTab(api: Api, tabId: number, on: boolean): Promise<nu
       await sc.executeScript({ target, files: ['content/cover.js'] });
       const [r] = await sc.executeScript({
         target,
-        func: (p: number[]) =>
-          (globalThis as { __ink?: { cover?: { start(p: number[]): number } } }).__ink?.cover?.start(p) ?? 0,
-        args: [places],
+        func: (p: number[], light: boolean) =>
+          (globalThis as { __ink?: { cover?: { start(p: number[], l: boolean): number } } }).__ink?.cover?.start(
+            p,
+            light,
+          ) ?? 0,
+        args: [places, on === 'light'],
       });
       n += Number(r?.result) || 0;
     } catch {
