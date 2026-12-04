@@ -61,6 +61,43 @@ function written(n: Note | undefined): { w: number; h: number } | undefined {
   return (a?.box ?? a?.frame?.box)?.up?.[0];
 }
 
+type Level = { tag: string; id?: string; w: number; h: number };
+type BoxLike = { up?: Level[]; n?: number; pre?: string; post?: string; path?: { css?: string } };
+
+/**
+ * For a note on a box that no rung found: what the page holds at each level of its box, from the
+ * box up. p: elements at its path less that many steps, id: its id is in the page, t: elements of
+ * its tag of about its width, shown. Then whether the words before and after it are in the page.
+ * Counts only, never the page's words.
+ */
+export function trayWhy(n: Note | undefined, doc: Document | undefined = globalThis.document): string {
+  const a = n?.anchor as { box?: BoxLike; frame?: { box?: BoxLike } } | undefined;
+  const b = a?.box ?? a?.frame?.box;
+  if (!b?.up?.length || !doc) return 'no rung found it';
+  const css = (b.path?.css ?? '').split(' > ');
+  const count = (sel: string): number => {
+    try {
+      return sel ? doc.querySelectorAll(sel).length : 0;
+    } catch {
+      return -1;
+    }
+  };
+  const levels = b.up.map((L, k) => {
+    const p = k < css.length ? count(css.slice(0, css.length - k).join(' > ')) : 0;
+    const id = L.id ? (doc.getElementById(L.id) ? 'y' : 'n') : '-';
+    let t = 0;
+    for (const e of doc.getElementsByTagName(L.tag)) {
+      const r = e.getBoundingClientRect();
+      if (r.height > 0 && Math.abs(r.width - L.w) <= L.w / 4) t++;
+    }
+    return `${k}:${L.tag}${k === b.n ? '(stable)' : ''} p${p} id${id} t${t}`;
+  });
+  const text = doc.body?.textContent ?? '';
+  const pre = b.pre ? (text.includes(b.pre) ? 'y' : 'n') : '-';
+  const post = b.post ? (text.includes(b.post) ? 'y' : 'n') : '-';
+  return `no rung found it; ${levels.join(', ')}; words before ${pre}, after ${post}`;
+}
+
 /** Why the ink of a placed note is where it is and at its size. */
 export function whyOf(p: Placed, n: Note | undefined): string {
   const how = p.method === 'path' ? 'by its element' : p.method === 'exact' ? 'by its words' : p.method;
@@ -98,7 +135,7 @@ export function placeLog(
     }
     for (const n of hidden)
       now.set(n.id, { step: 'hidden', why: 'its element is in the page but not shown' });
-    for (const n of tray) now.set(n.id, { step: 'tray', why: 'no rung found it' });
+    for (const n of tray) now.set(n.id, { step: 'tray', why: trayWhy(notes.get(n.id)) });
     for (const id of last.keys()) {
       if (now.has(id)) continue;
       // In no list: still being decided, or no longer a note of the page.
