@@ -13,6 +13,7 @@ import type {
   Rect,
   Resolved,
   Resolver,
+  ResolveStep,
 } from '../types';
 import {
   blockHash,
@@ -44,7 +45,7 @@ import {
   TextModel,
 } from './text';
 
-interface Found {
+export interface Found {
   el: Element;
   method: Resolved['method'];
   score: number;
@@ -53,7 +54,17 @@ interface Found {
 
 const STALE = Symbol('stale');
 
-function finish(
+/**
+ * What a step added with Resolver.use takes from the resolver. They come through `use`, so the
+ * live text chunk imports nothing from this file and shares it with the viewer as it is.
+ */
+export interface Parts {
+  /** The Resolved for a found element and match. A symbol when the page changed under the match. */
+  finish: typeof finish;
+  blockFor: typeof blockFor;
+}
+
+export function finish(
   m: TextModel,
   memo: StyleMemo,
   a: Anchor,
@@ -235,7 +246,7 @@ function findQuoted(ctx: AnchorContext, m: TextModel, a: Anchor): Found | null {
  * was described: the one with the same text, else the nearest one of the same kind. Describe and
  * resolve must name the same element, or the note lands elsewhere.
  */
-function blockFor(m: TextModel, a: Anchor, start: number, pathEl?: Element): Element {
+export function blockFor(m: TextModel, a: Anchor, start: number, pathEl?: Element): Element {
   const b = m.blockAt(start) ?? m.doc.body;
   if (a.type === 'text') return b;
   if (pathEl) return pathEl;
@@ -640,6 +651,8 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
   let locals = new Map<Element, TextModel>();
   let until = 0;
   const local: Local = (base, need) => localModel(ctx, base, need, locals, until);
+  // The live text step (Resolver.use). With it, an anchor on live text skips the ladder.
+  let step: ResolveStep | undefined;
   const invalidate = () => {
     dropModel(ctx.doc);
     memo = new StyleMemo(ctx.doc);
@@ -647,13 +660,18 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
   };
   return {
     resolve(anchor: Anchor, frame: NoteFrame): Resolved | null {
-      let r = attempt(ctx, getModel(ctx), memo, anchor, frame);
+      const go = () => (step && anchor.live ? null : attempt(ctx, getModel(ctx), memo, anchor, frame));
+      let r = go();
       if (r === STALE) {
         // The page changed under a cached node. Rebuild once and try again.
         invalidate();
-        r = attempt(ctx, getModel(ctx), memo, anchor, frame);
+        r = go();
       }
-      return r === STALE ? null : r;
+      r = r === STALE ? null : r;
+      return step ? step(anchor, frame, r, memo) : r;
+    },
+    use(make: (parts: never) => ResolveStep) {
+      step = (make as (p: Parts) => ResolveStep)({ finish, blockFor });
     },
     quick(anchor: Anchor, frame: NoteFrame): Resolved | undefined {
       until = (ctx.now?.() ?? performance.now()) + LOCAL_MS;

@@ -455,7 +455,15 @@ function toMark(d: Draft, label: number, theme: 'light' | 'dark', view: ReturnTy
     in_view: box.viewport !== null,
     path: d.strokes.map(pathOf),
     gesture,
-    ...(quote ? { words: { quote, place: d.note.anchor.place } } : {}),
+    ...(quote
+      ? {
+          words: {
+            quote,
+            place: d.note.anchor.place,
+            ...(d.note.anchor.live ? { live: true as const } : {}),
+          },
+        }
+      : {}),
     targets: d.targets,
     ...(crop ? { crop: `crop-${id}` } : {}),
   };
@@ -608,7 +616,12 @@ function markProblems(m: InkMark, i: number, out: string[]): void {
     if (end.target !== undefined && !m.targets[end.target]) out.push(`${at}.gesture end points at no target`);
     if (end.item !== undefined && !m.targets[end.item]) out.push(`${at}.gesture end item is no target`);
   }
-  if (m.words && (m.words.quote.length > 200 || !PLACES.includes(m.words.place)))
+  if (
+    m.words &&
+    (m.words.quote.length > 200 ||
+      !PLACES.includes(m.words.place) ||
+      ![undefined, true].includes(m.words.live))
+  )
     out.push(`${at}.words is wrong`);
   const most = g.kind === 'arrow' ? MAX_ARROW_TARGETS : MAX_TARGETS;
   if (m.targets.length > most) out.push(`${at}.targets has more than ${most}`);

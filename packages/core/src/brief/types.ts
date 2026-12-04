@@ -161,6 +161,11 @@ export interface InkMark {
     quote: string;
     /** Where the ink sits relative to them. */
     place: Place;
+    /**
+     * The words are live text (a clock, a counter, a price): they changed while the page was open,
+     * so the quote is what they said when the note was written, and the mark is on their element.
+     */
+    live?: true;
   };
   /** Page elements the mark points at, best first, at most 3, or 4 for an arrow. May be empty. */
   targets: Target[];

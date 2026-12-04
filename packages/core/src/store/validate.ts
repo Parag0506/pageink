@@ -121,6 +121,7 @@ const note = obj<Note>({
     'frame?': obj({ url: str(), path }),
     'frac?': obj({ x: num(-10, 10), y: num(-10, 10) }),
     'link?': str(),
+    'live?': obj({ tag: str(40), x: num(), y: num(), pre: str(), post: str() }),
   }),
   frame: obj({ w: num(0), h: num(0), fontPx: num(0), viewportW: num(0) }),
   strokes: list(

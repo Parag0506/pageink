@@ -108,7 +108,8 @@ export function touchFirst(win: Window): boolean {
 export const isQuotaError = (err: unknown): boolean => {
   const e = err as { name?: string; message?: string } | null;
   const text = `${e?.name ?? ''} ${e?.message ?? String(err)}`;
-  return /quota|QUOTA_BYTES|storage is full|disk is full|NS_ERROR_DOM_QUOTA_REACHED/i.test(text);
+  // QUOTA_BYTES and NS_ERROR_DOM_QUOTA_REACHED are matched by "quota", case ignored.
+  return /quota|storage is full|disk is full/i.test(text);
 };
 /** The page counts as settled after its load event and this long without DOM changes. */
 export const QUIET_MS = 1000;
@@ -422,8 +423,25 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     return true;
   };
 
+  // Live text (anchor/live.ts): a chunk loaded when notes are missing, when one sits on live text,
+  // or when the tools load. It finds notes whose words changed and marks those words as live.
+  let live = false;
+  const needLive = (): void => {
+    if (live) return;
+    live = true;
+    import('../anchor/live').then(
+      (m) => {
+        if (destroyed) return;
+        m.useLive(resolver, ctx, () => rec, commit);
+        placer?.refresh();
+      },
+      () => {},
+    );
+  };
+
   const onChange = (_placed: unknown, un: Note[]): void => {
     lost = un;
+    if (un.length) needLive();
     // The page may have grown or shrunk, so the markers follow its new height.
     if (!relist(layer?.theme() !== st.theme) && unplaced.length && settled) updateMarkers();
     // A pass is complete for its waiters once every note is decided.
@@ -553,10 +571,13 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     if (doc.visibilityState === 'hidden') void flush();
     else resync();
   };
-  win.addEventListener('pagehide', onHide);
-  win.addEventListener('pageshow', onShow);
-  doc.addEventListener('visibilitychange', onVis);
-  doc.addEventListener('resume', resync);
+  // These listeners go with the signal when the viewer is destroyed.
+  const gone = new AbortController();
+  const on = { signal: gone.signal };
+  win.addEventListener('pagehide', onHide, on);
+  win.addEventListener('pageshow', onShow, on);
+  doc.addEventListener('visibilitychange', onVis, on);
+  doc.addEventListener('resume', resync, on);
 
   const commit: ViewerInternals['commit'] = (patch, known) => {
     if (destroyed) return;
@@ -635,10 +656,12 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   }
 
   function loadTools(): Promise<Tools> {
-    if (destroyed) return Promise.reject(new Error('ink: viewer is gone'));
+    const gone = new Error('ink: viewer is gone');
+    if (destroyed) return Promise.reject(gone);
     tools ??= (opts.loadTools ?? (() => import('./tools')))().then((m) => {
-      if (destroyed) throw new Error('ink: viewer is gone');
+      if (destroyed) throw gone;
       toolsNow = m.attachTools(internals());
+      needLive();
       dropHandle();
       if (unplaced.length) updateTray();
       return toolsNow;
@@ -727,10 +750,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     unCfg?.();
     langMo.disconnect();
     stopSettle();
-    win.removeEventListener('pagehide', onHide);
-    win.removeEventListener('pageshow', onShow);
-    doc.removeEventListener('visibilitychange', onVis);
-    doc.removeEventListener('resume', resync);
+    gone.abort();
     toolsNow?.destroy();
     toolsNow = null;
     placer?.destroy();
@@ -748,6 +768,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
 
   const first = rec.notes.filter(visible);
   st = { ...st, notes: first.length };
+  if (first.some((n) => n.anchor.live)) needLive();
   if (first.length) ensure().placer.setNotes(first);
   else {
     firstPass?.();

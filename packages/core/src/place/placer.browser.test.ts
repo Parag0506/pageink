@@ -930,7 +930,11 @@ describe('cost', () => {
     const add = proto.addEventListener;
     const rem = proto.removeEventListener;
     proto.addEventListener = function (this: EventTarget, type: string, ...rest: unknown[]) {
-      live.add(tag(this, type));
+      const k = tag(this, type);
+      live.add(k);
+      // A listener added with a signal goes when the signal aborts.
+      const o = rest[1] as { signal?: AbortSignal } | undefined;
+      if (o?.signal) add.call(o.signal, 'abort', () => live.delete(k));
       return (add as (...a: unknown[]) => void).call(this, type, ...rest);
     } as typeof proto.addEventListener;
     proto.removeEventListener = function (this: EventTarget, type: string, ...rest: unknown[]) {

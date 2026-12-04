@@ -94,6 +94,24 @@ export interface Anchor {
   frac?: Point;
   /** Address of the link the anchor block contains or sits in, when there is one. */
   link?: string;
+  /**
+   * Set once the words under the note changed while the page was open: live text, such as a
+   * clock, a counter, a price or "3 minutes ago". It finds the element that holds the words
+   * without them (FORMAT "Live text").
+   */
+  live?: LiveAnchor;
+}
+
+/** The element of an anchor on live text (FORMAT "Live text"). */
+export interface LiveAnchor {
+  /** Tag of the element that holds the words: the smallest one round them (a block for a block anchor). */
+  tag: string;
+  /** Note origin less the element's base point (its text start, or the corner a block anchor uses), note-local units. */
+  x: number;
+  y: number;
+  /** Text just before and just after the element, inside the nearest ancestor that holds other words. At most 32 characters each. */
+  pre: string;
+  post: string;
 }
 
 export interface NoteFrame {
@@ -344,7 +362,8 @@ export interface Described {
   origin: Point;
 }
 
-export type ResolveMethod = 'path' | 'exact' | 'fuzzy' | 'media' | 'viewport';
+/** `live`: found by the live text rungs, with the words changed (anchor/live.ts). */
+export type ResolveMethod = 'path' | 'exact' | 'fuzzy' | 'media' | 'viewport' | 'live';
 
 export interface Resolved {
   /** Note-local origin in document space. */
@@ -399,7 +418,22 @@ export interface Resolver {
   ready?(): boolean;
   /** Build the document text for about `ms`. True when it is complete. */
   prepare?(ms: number): boolean;
+  /**
+   * Add a last step to resolve(). `make` gets parts of the resolver (`Parts` in anchor/resolve.ts)
+   * and returns the step. The step gets the ladder's result, null when the ladder found nothing
+   * or was skipped for an anchor on live text, and returns the final one. The live text chunk
+   * sets it (anchor/live.ts).
+   */
+  use?(make: (parts: never) => ResolveStep): void;
 }
+
+/** A last step of resolve() (Resolver.use). `memo` is the resolver's style cache. */
+export type ResolveStep = (
+  anchor: Anchor,
+  frame: NoteFrame,
+  found: Resolved | null,
+  memo: unknown,
+) => Resolved | null;
 
 export type CreateResolver = (ctx: AnchorContext) => Resolver;
 

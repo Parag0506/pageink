@@ -577,7 +577,10 @@ export const createPlacer: CreatePlacer = (host) => {
     if (holds) raiseTop = true;
     schedule(holds ? 'mutation' : 'resize');
   };
-  for (const type of TOGGLE_EVENTS) doc.addEventListener(type, onToggle, true);
+  // Every window and document listener goes with this signal when the placer is destroyed.
+  const gone = new AbortController();
+  const { signal } = gone;
+  for (const type of TOGGLE_EVENTS) doc.addEventListener(type, onToggle, { capture: true, signal });
 
   // Theme switches and root font size changes usually live on html or body attributes.
   const attrMo = new MutationObserver(() => schedule('attr'));
@@ -598,11 +601,11 @@ export const createPlacer: CreatePlacer = (host) => {
   const onFonts = (): void => schedule('fonts');
   const onLoad = (): void => schedule('load');
   const onViewport = (): void => schedule('viewport');
-  doc.fonts?.addEventListener?.('loadingdone', onFonts);
-  doc.addEventListener('load', onLoad, true);
-  win.addEventListener('orientationchange', onViewport);
-  win.addEventListener('resize', onViewport);
-  win.visualViewport?.addEventListener('resize', onViewport);
+  doc.fonts?.addEventListener?.('loadingdone', onFonts, { signal });
+  doc.addEventListener('load', onLoad, { capture: true, signal });
+  win.addEventListener('orientationchange', onViewport, { signal });
+  win.addEventListener('resize', onViewport, { signal });
+  win.visualViewport?.addEventListener('resize', onViewport, { signal });
 
   // ---- scrollers and pinned notes ----------------------------------------
 
@@ -664,11 +667,11 @@ export const createPlacer: CreatePlacer = (host) => {
       if (scrollers.has(el)) continue;
       const rec = { handler: () => followScroller(el), raf: 0 };
       scrollers.set(el, rec);
-      el.addEventListener('scroll', rec.handler, { passive: true });
+      el.addEventListener('scroll', rec.handler, { passive: true, signal });
     }
     if (anyPinned !== pinnedOn) {
       pinnedOn = anyPinned;
-      if (anyPinned) win.addEventListener('scroll', onWinScroll, { passive: true });
+      if (anyPinned) win.addEventListener('scroll', onWinScroll, { passive: true, signal });
       else win.removeEventListener('scroll', onWinScroll);
     }
     // Clipping ancestors in use, and the notes each one cuts.
@@ -750,7 +753,7 @@ export const createPlacer: CreatePlacer = (host) => {
     if (soon) urgent = true;
     if (destroyed) return;
     if (doc.readyState === 'loading') {
-      if (!afterParse) doc.addEventListener('DOMContentLoaded', onParsed, { once: true });
+      if (!afterParse) doc.addEventListener('DOMContentLoaded', onParsed, { once: true, signal });
       afterParse = true;
       return;
     }
@@ -1644,22 +1647,12 @@ export const createPlacer: CreatePlacer = (host) => {
         else win.cancelIdleCallback?.(idle);
       }
       if (moTimer) win.clearTimeout(moTimer);
-      if (afterParse) doc.removeEventListener('DOMContentLoaded', onParsed);
       ro.disconnect();
       mo.disconnect();
       attrMo.disconnect();
-      doc.fonts?.removeEventListener?.('loadingdone', onFonts);
-      doc.removeEventListener('load', onLoad, true);
-      for (const type of TOGGLE_EVENTS) doc.removeEventListener(type, onToggle, true);
-      win.removeEventListener('orientationchange', onViewport);
-      win.removeEventListener('resize', onViewport);
-      win.visualViewport?.removeEventListener('resize', onViewport);
-      for (const [el, rec] of scrollers) {
-        el.removeEventListener('scroll', rec.handler);
-        if (rec.raf) win.cancelAnimationFrame(rec.raf);
-      }
+      gone.abort();
+      for (const rec of scrollers.values()) if (rec.raf) win.cancelAnimationFrame(rec.raf);
       scrollers.clear();
-      if (pinnedOn) win.removeEventListener('scroll', onWinScroll);
       pinnedOn = false;
       for (const e of entries.values()) if (e.drawnKey !== undefined) layer.removeNote(e.note.id);
       entries.clear();

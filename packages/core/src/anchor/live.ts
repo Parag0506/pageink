@@ -1,0 +1,438 @@
+/**
+ * Live text (FORMAT "Live text"): words that change while the page is open, such as a clock, a
+ * counter, a price, a score or "3 minutes ago". This is a chunk of its own. The viewer loads it
+ * when a note's words are gone, when a note is known to sit on live text, and when the drawing
+ * tools load. It adds a last step to the resolver (Resolver.use) with two rungs:
+ *
+ * 1. Numbers masked. Each number in the quote and in its context counts as any number, together
+ *    with "am", "pm" or a time unit right after it. A match is taken only when the words of its
+ *    own row agree with the saved context, and no other match agrees as well. Look-alike rows
+ *    (a price list, two clocks) are told apart by their labels, never by a guess.
+ * 2. The element. For a note this page placed earlier while it was open, the same element node
+ *    keeps it. For an anchor known to be on live text (`Anchor.live`), the element is found again
+ *    by its path, or anywhere on the page, by the words around it. The note keeps its place on it.
+ *
+ * When the words under a note change while the page is open, its anchor gets `live`.
+ */
+import type {
+  Anchor,
+  AnchorContext,
+  LiveAnchor,
+  NoteFrame,
+  PageRecord,
+  Patch,
+  Point,
+  Rect,
+  Resolved,
+  Resolver,
+  ResolveStep,
+} from '../types';
+import type { StyleMemo, View } from './geom';
+import { resolvePath } from './path';
+import type { Parts } from './resolve';
+import { contextScore } from './search';
+import { flatParent, fold, getModel, isWordChar, type Span, type TextModel } from './text';
+
+/** Characters of context kept on each side, as quoteAt keeps them. */
+export const SIDE = 32;
+/** Characters of a row read on each side of a match. */
+const READ = 256;
+/** Most matches of a masked quote that are weighed. */
+const MAX_HITS = 500;
+/** Lowest context score that lets a row agree only as far as it reaches. */
+const NEAR_CONTEXT = 0.8;
+/** Context lead the best match needs over the next one that agrees as well. */
+const MARGIN = 0.1;
+
+/**
+ * A number, with its decimal and thousands marks, and am, pm or a time unit right after it. Each
+ * one becomes "0", so 9:59pm and 10:00am, $9.99 and $10.00, "3 minutes" and "1 hour" are alike.
+ */
+const NUM =
+  /\d+(?:[.,]\d+)*(?:\s?(?:[ap]\.?m\.?|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|years?|yrs?|[smhdwy])(?![\p{L}\p{N}]))?/giu;
+const LETTERS = /\p{L}/gu;
+
+export interface Masked {
+  /** The text with every number as "0". */
+  t: string;
+  /** For each character of t, its offset in the text; one more entry for the end. */
+  at: Int32Array;
+}
+
+/** The text with each number masked, and where each masked character came from. */
+export function mask(s: string): Masked {
+  const at = new Int32Array(s.length + 1);
+  const parts: string[] = [];
+  let n = 0;
+  let i = 0;
+  NUM.lastIndex = 0;
+  for (let m = NUM.exec(s); m; m = NUM.exec(s)) {
+    parts.push(s.slice(i, m.index), '0');
+    for (let k = i; k < m.index; k++) at[n++] = k;
+    at[n++] = m.index;
+    i = m.index + m[0].length;
+  }
+  parts.push(s.slice(i));
+  for (let k = i; k < s.length; k++) at[n++] = k;
+  at[n] = s.length;
+  return { t: parts.join(''), at: at.subarray(0, n + 1) };
+}
+
+const masks = new WeakMap<TextModel, Masked>();
+const maskOf = (m: TextModel): Masked => {
+  let k = masks.get(m);
+  if (!k) {
+    k = mask(m.text);
+    masks.set(m, k);
+  }
+  return k;
+};
+
+const letters = (s: string): number => s.match(LETTERS)?.length ?? 0;
+
+// Small facts that geom.ts also has. Written here so this chunk imports nothing from geom.ts or
+// resolve.ts: a chunk that did would make the bundler split the viewer's shared code apart.
+const viewOf = (doc: Document): View => ({
+  sx: doc.defaultView?.scrollX ?? 0,
+  sy: doc.defaultView?.scrollY ?? 0,
+});
+const toDoc = (r: DOMRect, v: View): Rect => ({ x: r.left + v.sx, y: r.top + v.sy, w: r.width, h: r.height });
+/** The first line box of a range. */
+const firstRect = (r: Range): DOMRect | undefined => [...r.getClientRects()].find((q) => q.height > 0);
+
+/** The words of a row on each side of a span, and whether each side ends where the row does. */
+interface Sides {
+  pre: string;
+  post: string;
+  /** The row starts within READ characters before the span, and ends within READ after it. */
+  preWhole: boolean;
+  postWhole: boolean;
+}
+
+/**
+ * The row of a span: the nearest element round it that holds words outside it. A price cell's
+ * row holds its label, a clock's row holds the line that names the city. Numbers, with am, pm
+ * or a unit after them, are not words. Null when no element below <html> does.
+ */
+export function sides(m: TextModel, el: Element | null, s: number, e: number): Sides | null {
+  const t = m.text;
+  for (let a = el; a && a !== m.doc.documentElement; a = flatParent(a)) {
+    const sp = m.spanOf(a);
+    if (!sp || sp.start > s || sp.end < e) continue;
+    const pre = t.slice(Math.max(sp.start, s - READ), s);
+    const post = t.slice(e, Math.min(sp.end, e + READ));
+    // Words, not "pm" or "minutes" after a number.
+    if (letters(mask(pre).t) || letters(mask(post).t) || a === m.doc.body)
+      return { pre, post, preWhole: sp.start >= s - READ, postWhole: sp.end <= e + READ };
+  }
+  return null;
+}
+
+/**
+ * How well one side of a row agrees with a saved side. 2: the saved words are all there. 1: the
+ * row is shorter than the saved words, and the row's words are their end (before) or start
+ * (after), cut at a space. 0: the saved side holds no words to tell by. -1: it disagrees.
+ * `whole` says the saved side is all of its row, so the row must be exactly it.
+ */
+export function agree(
+  cur: string,
+  curWhole: boolean,
+  saved: string,
+  whole: boolean,
+  before: boolean,
+): number {
+  const ms = mask(saved).t;
+  if (letters(ms) < 2) return 0;
+  const mc = mask(cur).t;
+  if (whole) return curWhole && mc === ms ? 2 : -1;
+  if (mc.length >= ms.length) return (before ? mc.endsWith(ms) : mc.startsWith(ms)) ? 2 : -1;
+  if (!curWhole || letters(mc) < 2) return -1;
+  const ok = before ? ms.endsWith(mc) : ms.startsWith(mc);
+  const edge = before ? ms[ms.length - mc.length - 1] : ms[mc.length];
+  return ok && (edge === ' ' || mc[before ? 0 : mc.length - 1] === ' ') ? 1 : -1;
+}
+
+/** Evidence from two sides: the better one, unless neither has words. */
+const both = (p: number, n: number): number => Math.max(p, n);
+
+/** The deepest element that holds a model span. */
+function elementOf(m: TextModel, s: number, e: number): Element | null {
+  const r = m.range(s, e);
+  const n = r?.commonAncestorContainer;
+  return !n ? null : n.nodeType === 1 ? (n as Element) : n.parentElement;
+}
+
+/** The saved row of a live anchor agrees with the row round el. */
+function rowAgrees(m: TextModel, el: Element, live: LiveAnchor): boolean {
+  const span = m.spanOf(el);
+  const sd = span && sides(m, el, span.start, span.end);
+  if (!sd) return false;
+  return (
+    both(
+      agree(sd.pre, sd.preWhole, live.pre, live.pre.length < SIDE, true),
+      agree(sd.post, sd.postWhole, live.post, live.post.length < SIDE, false),
+    ) === 2
+  );
+}
+
+interface Hit {
+  s: number;
+  e: number;
+  /** The smallest element round the match. */
+  el: Element;
+  ev: number;
+  ctx: number;
+}
+
+/** Rung 1: the quote with its numbers masked, in the row whose words agree. */
+function masked(m: TextModel, a: Anchor): Hit | null {
+  const q = a.quote;
+  if (!q.exact) return null;
+  const mq = mask(q.exact).t;
+  // Only numbers are masked. A quote with none was already looked for as it is.
+  if (mq === q.exact) return null;
+  const mp = mask(q.prefix).t;
+  const mx = mask(q.suffix).t;
+  const M = maskOf(m);
+  const T = M.t;
+  const mctx = { exact: mq, prefix: mp, suffix: mx };
+  const hits: Hit[] = [];
+  let seen = 0;
+  for (let i = T.indexOf(mq); i >= 0 && seen < MAX_HITS; i = T.indexOf(mq, i + 1)) {
+    const j = i + mq.length;
+    // Whole words only.
+    if (isWordChar(T[i - 1]) && isWordChar(T[i])) continue;
+    if (isWordChar(T[j]) && isWordChar(T[j - 1])) continue;
+    // A row that agrees shows it right next to the match. Others are not worth a closer look.
+    if (T.slice(Math.max(0, i - 3), i) !== mp.slice(-3) && T.slice(j, j + 3) !== mx.slice(0, 3)) continue;
+    seen++;
+    const s = M.at[i]!;
+    const e = M.at[j]!;
+    const el = elementOf(m, s, e);
+    const sd = el && sides(m, el, s, e);
+    if (!sd) continue;
+    const ev = both(
+      agree(sd.pre, sd.preWhole, q.prefix, false, true),
+      agree(sd.post, sd.postWhole, q.suffix, false, false),
+    );
+    if (ev < 1) continue;
+    hits.push({ s, e, el: el!, ev, ctx: contextScore(T, i, j, mctx) });
+  }
+  hits.sort((x, y) => y.ev - x.ev || y.ctx - x.ctx);
+  const best = hits[0];
+  if (!best) return null;
+  const next = hits[1];
+  if (best.ev === 2) {
+    // The saved context is all there. Two such places are told apart only by what lies beyond.
+    return next?.ev === 2 && best.ctx - next.ctx < MARGIN ? null : best;
+  }
+  // Rows that agree only as far as they reach. Two of them have the same label: a guess, and a
+  // guess goes to the tray.
+  if (next) return null;
+  if (best.ctx >= NEAR_CONTEXT) return best;
+  // The rest of the page moved. The row saved with a live anchor must agree.
+  return a.live && rowAgrees(m, best.el, a.live) ? best : null;
+}
+
+/** Where a note is measured from on el: its text start, or the corner a block anchor uses. */
+function baseOf(m: TextModel, a: Anchor, el: Element, v: View): Point | null {
+  const rect = el.getBoundingClientRect();
+  if (a.type === 'block') {
+    return {
+      x: (a.place === 'right' ? rect.right : rect.left) + v.sx,
+      y: (a.place === 'below' ? rect.bottom : rect.top) + v.sy,
+    };
+  }
+  const span = m.spanOf(el);
+  const r = span && m.range(span.start, Math.min(span.end, span.start + 8));
+  const f = r ? firstRect(r) : null;
+  return f ? { x: f.left + v.sx, y: f.top + v.sy } : { x: rect.left + v.sx, y: rect.top + v.sy };
+}
+
+/** A note held on el at `off` from its base point. */
+function holdOn(
+  m: TextModel,
+  memo: StyleMemo,
+  a: Anchor,
+  frame: NoteFrame,
+  el: Element,
+  off: Point,
+  v: View,
+): Resolved | null {
+  const b = baseOf(m, a, el, v);
+  if (!b) return null;
+  const scale = frame.fontPx > 0 ? memo.fontPx(el) / frame.fontPx : 1;
+  const out: Resolved = {
+    origin: { x: b.x + off.x * scale, y: b.y + off.y * scale },
+    scale,
+    box: toDoc(el.getBoundingClientRect(), v),
+    el,
+    method: 'live',
+    score: 0.7,
+  };
+  const span = m.spanOf(el);
+  const range = span && m.range(span.start, span.end);
+  if (range) out.range = range;
+  const sc = memo.scroller(el);
+  if (sc) out.scroller = sc;
+  if (memo.pinned(el)) out.pinned = true;
+  const clips = memo.clips(el);
+  if (clips.length) out.clips = clips;
+  return out;
+}
+
+/** What this page saw of a note while it was open. */
+interface Seen {
+  el: Element;
+  /** The element's words. */
+  text: string;
+  /** The anchor's live part as it would be saved now. */
+  live: LiveAnchor;
+}
+
+const r1 = (n: number): number => Math.round(n * 10) / 10;
+
+function see(m: TextModel, a: Anchor, r: Resolved, v: View): Seen | null {
+  // The smallest element round the words: a price cell, not its table; a clock, not its page.
+  const n = a.type === 'text' ? r.range?.commonAncestorContainer : r.el;
+  const el = !n ? null : n.nodeType === 1 ? (n as Element) : n.parentElement;
+  const b = el && baseOf(m, a, el, v);
+  if (!b || !(r.scale > 0)) return null;
+  const span = m.spanOf(el);
+  const sd = span && sides(m, el, span.start, span.end);
+  return {
+    el,
+    text: span ? m.text.slice(span.start, span.end) : '',
+    live: {
+      tag: el.localName,
+      x: r1((r.origin.x - b.x) / r.scale),
+      y: r1((r.origin.y - b.y) / r.scale),
+      pre: sd ? sd.pre.slice(-SIDE) : '',
+      post: sd ? sd.post.slice(0, SIDE) : '',
+    },
+  };
+}
+
+/** True when a live part has words on either side to tell its row by. */
+const hasWords = (l: LiveAnchor): boolean => letters(l.pre) >= 2 || letters(l.post) >= 2;
+
+/** Rung 2: the element that held the words. */
+function element(
+  ctx: AnchorContext,
+  m: TextModel,
+  a: Anchor,
+  was: Seen | undefined,
+): { el: Element; off: Point } | null {
+  // The same node, still in the page, in the same row: its words changed under the note.
+  const same = was?.el;
+  if (same?.isConnected && (!hasWords(was!.live) || rowAgrees(m, same, was!.live)))
+    return { el: same, off: was!.live };
+  const live = a.live ?? was?.live;
+  if (!live || !hasWords(live)) return null;
+  const tag = live.tag;
+  // Found again in the element its path names, then anywhere by the row round it. Exactly one
+  // may agree.
+  const found = new Set<Element>();
+  const pre = mask(live.pre).t.slice(-3);
+  const post = mask(live.post).t.slice(0, 3);
+  const t = m.text;
+  // A row that agrees shows it right next to the element. Others are not worth a closer look.
+  const near = (sp: Span): boolean =>
+    (pre.length === 3 && mask(t.slice(Math.max(0, sp.start - 12), sp.start)).t.endsWith(pre)) ||
+    (post.length === 3 && mask(t.slice(sp.end, sp.end + 12)).t.startsWith(post)) ||
+    (pre.length < 3 && post.length < 3);
+  const look = (el: Element, all: boolean): void => {
+    if (found.has(el) || el.localName !== tag || !el.isConnected || ctx.isOurs?.(el)) return;
+    const sp = m.spanOf(el);
+    if (!sp || (all && !near(sp))) return;
+    if (rowAgrees(m, el, live)) found.add(el);
+  };
+  for (const b of resolvePath(ctx, a.path)) {
+    look(b, false);
+    for (const el of b.getElementsByTagName(tag)) look(el, false);
+  }
+  if (!found.size) for (const el of ctx.doc.getElementsByTagName(tag)) look(el, true);
+  if (found.size !== 1) return null;
+  const [el] = found;
+  return { el: el!, off: live };
+}
+
+/** Called with an anchor whose words changed while the page was open, and its live part. */
+export type OnLive = (anchor: Anchor, live: LiveAnchor) => void;
+
+/**
+ * The live text step for a resolver. It runs the two rungs when the ladder found nothing, keeps
+ * what it saw of each note, and tells `onLive` once the words under a note changed.
+ */
+export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive?: OnLive): ResolveStep {
+  const seen = new WeakMap<Anchor, Seen>();
+  const told = new WeakSet<Anchor>();
+  return (a, frame, r, memo) => {
+    if (a.type !== 'text' && a.type !== 'block') return r;
+    const m = getModel(ctx);
+    const v = viewOf(ctx.doc);
+    const was = seen.get(a);
+    let out = r;
+    if (!out) {
+      const hit = masked(m, a);
+      if (hit) {
+        const f = finish(
+          m,
+          memo as StyleMemo,
+          a,
+          frame,
+          {
+            el: blockFor(m, a, hit.s),
+            method: 'live',
+            score: 0.6 + 0.4 * hit.ctx,
+            match: { start: hit.s, end: hit.e, score: hit.ctx, quote: 1, context: hit.ctx },
+          },
+          v,
+        );
+        // A symbol: the page changed under the match. The next pass tries again.
+        if (typeof f !== 'symbol') out = f;
+      }
+      const held = out ? null : element(ctx, m, a, was);
+      if (held) out = holdOn(m, memo as StyleMemo, a, frame, held.el, held.off, v);
+    }
+    if (!out) return null;
+    const now = see(m, a, out, v);
+    if (now) {
+      seen.set(a, now);
+      // The words under the note changed while the page was open: they are live. Other words
+      // of its element may change without that, a clock's seconds beside its minutes.
+      const moved = out.method === 'live' || (!!out.range && fold(out.range.toString()) !== a.quote.exact);
+      if (moved && was && was.text !== now.text && !a.live && !told.has(a)) {
+        told.add(a);
+        onLive?.(a, now.live);
+      }
+    }
+    return out;
+  };
+}
+
+/** Adds the live text step to a viewer's resolver. Live parts are stored in the viewer's record. */
+export function useLive(
+  resolver: Resolver,
+  ctx: AnchorContext,
+  record: () => PageRecord,
+  commit: (p: Patch) => void,
+): void {
+  resolver.use?.((p: Parts) => liveStep(ctx, p, storeLive(record, commit)));
+}
+
+/**
+ * An OnLive that stores the live part in the note that holds the anchor, once, as a note update.
+ * It waits for the placement pass to end.
+ */
+export function storeLive(record: () => PageRecord, commit: (p: Patch) => void): OnLive {
+  const told = new WeakSet<Anchor>();
+  return (a, live) => {
+    if (told.has(a)) return;
+    told.add(a);
+    setTimeout(() => {
+      const n = record().notes.find((x) => x.anchor === a);
+      if (n && !n.anchor.live) commit({ update: [{ ...n, anchor: { ...n.anchor, live } }] });
+    });
+  };
+}

@@ -111,6 +111,12 @@ export const TOOLS_BUDGET = 90_924;
  * order that the text names added 1,889 B: 66,117 B. The limit rose by the same.
  */
 export const BRIEF_BUDGET = 66_230;
+/**
+ * Live text (anchor/live.ts): numbers masked, the element that held the words, and the live
+ * part of an anchor. A chunk of its own, which the view loads only when notes are missing, when
+ * one sits on live text, or when the tools load.
+ */
+export const LIVE_BUDGET = 9_000;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
@@ -142,10 +148,11 @@ async function bundle(entry: string, external: (id: string) => boolean) {
 }
 
 const isTools = (id: string) => id === './tools' || /[\\/]app[\\/]tools(\.ts)?$/.test(id);
+const isLive = (id: string) => id === '../anchor/live' || /[\\/]anchor[\\/]live(\.ts)?$/.test(id);
 
 describe('chunks', () => {
   test('the view chunk has no capture, ui or notes code and fits its budget', async () => {
-    const [view, ...rest] = await bundle('./view.ts', isTools);
+    const [view, ...rest] = await bundle('./view.ts', (id) => isTools(id) || isLive(id));
     expect(rest).toEqual([]);
     const banned = view!.modules.filter((m) =>
       /[\\/](capture|ui|notes)[\\/]|anchor[\\/](describe|mark)\.ts|store[\\/](sync|markdown)\.ts|fflate/.test(
@@ -154,6 +161,7 @@ describe('chunks', () => {
     );
     expect(banned).toEqual([]);
     expect(view!.code).toContain('./tools');
+    expect(view!.code).toContain('../anchor/live');
     console.info(`view chunk: ${view!.size} bytes minified, ${view!.gz} gzipped`);
     expect(view!.size).toBeLessThan(VIEW_BUDGET);
   }, 60_000);
@@ -164,7 +172,13 @@ describe('chunks', () => {
     // What the view loads up front: the entry and the shared chunks it imports statically.
     const up = new Set([entry.name, ...entry.imports]);
     const viewSize = chunks.filter((c) => up.has(c.name)).reduce((n, c) => n + c.size, 0);
-    const later = chunks.filter((c) => !up.has(c.name));
+    const live = chunks.filter(
+      (c) => !up.has(c.name) && c.modules.some((m) => /anchor[\\/]live\.ts$/.test(m)),
+    );
+    expect(live).toHaveLength(1);
+    // Shared code stays with the view: the live chunk holds only what live text adds.
+    expect(live[0]!.modules.filter((m) => !/anchor[\\/]live\.ts$/.test(m))).toEqual([]);
+    const later = chunks.filter((c) => !up.has(c.name) && c !== live[0]);
     const main = later.find((c) => c.modules.some((m) => /app[\\/]tools\.ts$/.test(m)));
     expect(main).toBeTruthy();
     // The tools: their chunk and what it imports statically. The brief chunk loads only on its first use.
@@ -181,10 +195,11 @@ describe('chunks', () => {
     const gz = tools.reduce((n, c) => n + c.gz, 0);
     const briefSize = brief.reduce((n, c) => n + c.size, 0);
     console.info(
-      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes`,
+      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes`,
     );
     expect(viewSize).toBeLessThan(VIEW_SPLIT_BUDGET);
     expect(size).toBeLessThan(TOOLS_BUDGET);
     expect(briefSize).toBeLessThan(BRIEF_BUDGET);
+    expect(live[0]!.size).toBeLessThan(LIVE_BUDGET);
   }, 60_000);
 });

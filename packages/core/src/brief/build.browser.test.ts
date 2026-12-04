@@ -259,6 +259,30 @@ test('the default selection is the lasso selection', async () => {
   expect(b.scope.left_out).toBe(1);
 });
 
+test('words on live text say so, and the brief still validates', async () => {
+  const rig = await rigOn(PAGE);
+  const id = await addInk(rig, [loopRound(pageRect($('#title')))]);
+  const plain = await buildBrief(rig.v!, { scope: 'all' });
+  expect(plain.marks[0]!.words?.live).toBeUndefined();
+  const note = rig.notes().find((n) => n.id === id)!;
+  rig.v!.commit({
+    // As the live text step saves it: the words after the title, outside it, 32 characters.
+    update: [
+      {
+        ...note,
+        anchor: {
+          ...note.anchor,
+          live: { tag: 'h1', x: 0, y: 0, pre: '', post: ` ${$('#lede').textContent!.slice(0, 31)}` },
+        },
+      },
+    ],
+  });
+  await settle();
+  const b = await buildBrief(rig.v!, { scope: 'all' });
+  expect(b.marks[0]!.words).toMatchObject({ quote: note.anchor.quote.exact, live: true });
+  expect(briefProblems(b)).toEqual([]);
+});
+
 test('a note from another page or another frame never appears and is not counted', async () => {
   const kv = memoryKV();
   const store = createStore(kv);
