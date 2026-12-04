@@ -19,7 +19,9 @@ final class K_FrameInkTests: XCTestCase {
   /// A rect of the page's report, on the screen.
   func onScreen(_ r: Report, _ k: String) -> CGRect? {
     guard let v = r.rect(k), v.width > 0 else { return nil }
-    return CGRect(origin: r.screen(v.origin), size: v.size)
+    let o = r.screen(v.origin)
+    guard o.x.isFinite, o.y.isFinite else { return nil }
+    return CGRect(origin: o, size: v.size)
   }
 
   /// One finger across a small part of a box: a short slanted stroke round its middle.
@@ -51,11 +53,12 @@ final class K_FrameInkTests: XCTestCase {
   func test01_InkOverAdsIsThePagesAndStaysPut() throws {
     Page.currentPath = "adslot.html"
     Page.open("adslot.html#reset")
-    guard let r0 = Page.report(within: 15, where: { $0.values["serve"] == "box" && $0.rect("ad") != nil }),
-      let ad = onScreen(r0, "ad"), let blank = onScreen(r0, "bl"), let nest = onScreen(r0, "ne")
-    else { return XCTFail("adslot.html did not load with its 300 by 250 ad") }
     XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
     XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    // Read where things are once the popup is gone and the report line is on the screen again.
+    guard let r0 = Page.report(within: 15, where: { $0.values["serve"] == "box" && onScreen($0, "ad") != nil && $0.frame.minY.isFinite }),
+      let ad = onScreen(r0, "ad"), let blank = onScreen(r0, "bl"), let nest = onScreen(r0, "ne")
+    else { return XCTFail("adslot.html did not load with its 300 by 250 ad") }
     // The first strokes on the page: over the ad of another origin, then over the blank frame.
     let s1 = scribble(in: ad)
     let seen1 = waitFor(3) { inkIn(s1) > 10 }
@@ -115,6 +118,7 @@ final class K_FrameInkTests: XCTestCase {
     let at = CGRect(x: web.minX + web.width * 0.2 - 60, y: la.frame.maxY + 110, width: 120, height: 120)
     attach(self, "time.is before")
     XCTAssertTrue(Popup.setDraw(true))
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen on time.is")
     // A control first: a stroke on the page's own words, over the big clock.
     let clock = CGRect(x: web.midX - 60, y: la.frame.minY - 320, width: 120, height: 120)
     let c = scribble(in: clock)
