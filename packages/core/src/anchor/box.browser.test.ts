@@ -152,6 +152,24 @@ describe('writing on a box', () => {
     expect(n.anchor.box).toBeUndefined();
   });
 
+  test('a surface the host marked, such as a PDF page drawn on a canvas, keeps its own anchor', async () => {
+    document.body.innerHTML = `${STYLE}<main><div id="pg" data-ink-media="page-1" style="position:relative;width:400px;height:500px">
+      <canvas width="400" height="500" style="display:block"></canvas></div></main>`;
+    const n = noteOver(rectOf($('#pg'), 60));
+    expect(n.anchor.type).toBe('media');
+    expect(n.anchor.path.id).toBe('pg');
+    expect(n.anchor.box).toBeUndefined();
+  });
+
+  test('a paragraph laid over a canvas behind the text stays on its words', async () => {
+    document.body.innerHTML = `${STYLE}<main><div style="position:relative;width:700px;height:300px">
+      <canvas width="700" height="300" style="position:absolute;left:0;top:0"></canvas>
+      <p id="t" style="position:relative;margin:0;padding:20px">Roses need sun for six hours a day and water at the roots in the morning, before the heat of the day dries the soil and the leaves.</p></div></main>`;
+    const n = noteOver(rectOf($('#t'), 12));
+    expect(n.anchor.type).toBe('text');
+    expect(n.anchor.box).toBeUndefined();
+  });
+
   test('a side agrees, says nothing or disagrees, with numbers as any number', () => {
     expect(side('Tokyo time now: 12:38am', 'Tokyo time now: 11:02pm', true)).toBe(1);
     expect(side('x', '12', true)).toBe(0);

@@ -129,10 +129,10 @@ export const LIVE_BUDGET = 6_700;
 /**
  * Boxes (anchor/box.ts): ink over an ad, a video, a frame, a canvas or a picture tied to that box,
  * found again without its content, and a frame note drawn over its frame. A chunk of its own,
- * loaded together with the live text chunk. Measured at 6,529 B. The live text chunk is 6,683 B
+ * loaded together with the live text chunk. Measured at 6,700 B. The live text chunk is 6,683 B
  * beside it; its limit did not change.
  */
-export const BOX_BUDGET = 6_650;
+export const BOX_BUDGET = 6_800;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

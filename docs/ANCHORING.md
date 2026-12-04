@@ -37,6 +37,13 @@ the caret and element hit tests.
   on text, fit in one quote, at least three quarters of them lie inside the note's box, and the box
   reaches no more than two line heights past them. Such a note follows its words when rows grow or a
   label wraps. A mark over several cells, or over part of a long cell, is on the table. So is the caption.
+- **Box.** Once the box chunk is in (it comes with the live text chunk, and with the tools), ink that
+  lies mostly over an embedded box whose content the page does not control is tied to that box: a
+  frame, a video, a canvas, an embed or an object, a picture, or a player or ad slot that is mainly one
+  of them. Over a frame, a video, a canvas, an embed or an object, the timer, title and buttons over it
+  in its player or slot count for the box, so a running timer or a video title never becomes the quote.
+  The anchor is `media` on the box, with a `box` part that finds the box without its content (FORMAT
+  "Boxes"). Ink over the words of an article beside a picture stays on the words.
 - **Text.** If the centre lands on a glyph, or at least 15% of the samples in view do, the anchor is
   `text`. The quote is the text under the note, widened to whole words and capped at 200 characters.
 - **Block.** Otherwise the note sits beside text: in a margin or between paragraphs. It is tied to the
@@ -58,6 +65,7 @@ Every anchor stores all the locators that exist, so later steps have several ind
 | `link`              | The address of the link the anchor sits in or contains                  |
 | `frac`              | The note's position as a fraction of the document when it was written   |
 | `scroller`, `frame` | The inner scrolling area or the embedded frame the anchor lives in      |
+| `box`               | The embedded box the ink is on, its wrappers and the text round them    |
 
 The note's strokes are stored relative to the anchor's origin (FORMAT.md, "Units"), never relative to the
 page. `describe` and `resolve` are two halves of one mapping: on an unchanged page, resolving a fresh
@@ -94,7 +102,18 @@ because it was found.
    runs after the ladder, except for an anchor known to be live, where the masked numbers come first: a
    number alone can match a look-alike, and the row label tells them apart. FORMAT "Live text" has the
    stored part.
-5. **Tray.** If nothing passes, the note goes to the moved notes tray (section 7).
+5. **Box.** A note with a `box` part is found by its box (`anchor/box.ts`, a chunk of its own that
+   comes with the live text chunk). A box from outside the page (a frame, a video, a canvas, an embed,
+   an object) is found by its box alone, before any words, since its address and words change; a
+   picture after its own ladder. The box is found by its id, its path or its tag, and the text just
+   outside it and its wrappers must agree on each side that has words. Two boxes that agree as well
+   are a guess, and a guess goes to the tray, so a note never moves to a look-alike slot or card. A box
+   from outside the page that is gone for good lets the note climb to the wrapper or the stable section
+   that is left, at the same place. A box of no size keeps its note hidden in place until it is back.
+   In the top page, a note written in a frame that no frame can show, or that its frame cannot place,
+   is found this way over the frame element (FORMAT "Frames"); its words are the frame's, so it never
+   goes on the top page's words. One ladder: words, then live text, then the box, then the tray.
+6. **Tray.** If nothing passes, the note goes to the moved notes tray (section 7).
 
 A note beside a block is measured from that block's box, so every step must end at the block that was
 described. That block can be built from smaller blocks, as a formula is built from its symbols, and
@@ -181,8 +200,8 @@ next to its line. A docked note keeps its place on small layout changes: it hold
 nine tenths of the usual limit, and an earlier place in the order must clear its limit by as much to
 take over. Docked notes never overlap each other or other ink. Docking changes where a note is drawn,
 never its anchor, so a note docked on a narrow window is back where it was written when the window is
-wide again. Text marks, notes written on the content itself, notes in inner scrolling areas and notes
-on fixed or sticky elements do not dock.
+wide again. Text marks, notes written on the content itself, notes in inner scrolling areas, notes
+on fixed or sticky elements and notes on embedded boxes do not dock.
 
 **Collapsed and hidden content.** A note is painted only where its content is. The resolver lists
 the ancestors that clip the anchor (overflow other than visible on an axis, or paint containment;
@@ -271,7 +290,9 @@ every anchoring change. [testset/README.md](../testset/README.md) has the full m
 arXiv HTML v1 and v2, documentation across releases, and blog and news pages across web archive
 snapshots. Hand-made synthetic pairs each make one kind of change. Layout pairs show the same page at
 390, 820 and 1280 px, at 150% zoom, and in dark themes. Dynamic pages cover lazy loading, an infinite
-list and a page app route change. About 20 notes per page are written by script on version A, of every
+list and a page app route change. Live text pages and box pages (an ad frame, look-alike ad slots, a
+video player, pictures in cards, and boxes that are gone) have one note per marked element. About 20
+notes per page are written by script on version A, of every
 kind: on words, on lines, in both margins, between paragraphs, on headings, figures and tables. Each
 records its truth, the content it was written on. On version B the scorer finds that content with its
 own text search, not the module's, and classifies each note as right place, in the tray and truly gone,

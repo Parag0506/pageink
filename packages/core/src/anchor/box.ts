@@ -51,6 +51,8 @@ const WRAP = 1.5;
 const MIN = 24;
 /** Most wrappers kept, the box included. */
 const MAX_WRAP = 4;
+/** Longest text of an element over a box that still counts for the box: a title, a timer, a button. */
+const OVERLAY_TEXT = 120;
 /** Most elements of a tag weighed when a box is looked for by its tag alone. */
 const MAX_TAG = 400;
 
@@ -214,8 +216,9 @@ export function boxUnder(ctx: AnchorContext, box: Rect): Element | null {
       const r = e.getBoundingClientRect();
       if (r.width < MIN || r.height < MIN) continue;
       let ok = e === top || e.contains(top);
-      // Over a player or a slot: its timer, title and buttons count for its box. Not for pictures.
-      if (!ok && FOREIGN.has(e.localName)) {
+      // Over a player or a slot: its timer, title and buttons count for its box. Not for pictures,
+      // and not a paragraph laid over a video or a canvas behind the text: that is prose.
+      if (!ok && FOREIGN.has(e.localName) && (top.textContent ?? '').trim().length <= OVERLAY_TEXT) {
         let w = wraps.get(e);
         if (!w) {
           const all = wrapsOf(e);
@@ -254,7 +257,8 @@ export function boxed(ctx: AnchorContext): (d: Described, box: Rect) => Describe
     let out = d;
     const v = viewOf(ctx.doc);
     const el = boxUnder(ctx, box);
-    if (el) {
+    // A surface the host marked (data-ink-media), such as a page of the PDF viewer, keeps its own anchor.
+    if (el && !el.closest('[data-ink-media]')) {
       const p = pathOf(el);
       const mine = d.anchor.type === 'media' && d.anchor.path.xpath === p.xpath;
       if (mine || FOREIGN.has(el.localName)) {

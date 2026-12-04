@@ -37,10 +37,11 @@ Anchor {
   media?: { src, alt, caption }
   place:  "on" | "left" | "right" | "above" | "below"
   scroller?: path                        // the anchor lives in an inner scrolling area
-  frame?: { url, path }                  // the anchor lives in an embedded frame
+  frame?: { url, path, box? }            // the anchor lives in an embedded frame (see "Frames")
   frac?:  { x, y }                       // note position as a fraction of the document when written
   link?:  string                         // address of the link the anchor block contains or sits in
   live?:  { tag, x, y, pre, post }       // the words are live text (see "Live text")
+  box?:   { up, n, pre, post, path }     // the ink is on an embedded box (see "Boxes")
 }
 
 Stroke {
@@ -108,6 +109,58 @@ exactly one element with that tag and a row that agrees on a side with words mus
 then placed at its base point plus `x, y` times the scale. An anchor with `live` is looked for with its
 numbers masked first, then by the ladder, then by its element. Readers that do not know `live` leave it
 out, as they do any unknown field, and find the note by its words as before.
+
+## Boxes
+
+Ink over an embedded box whose content the page does not control belongs to that box, not to the
+words it shows now. Such a box is a frame, a video, a canvas, an embed or an object, or a picture, or
+an element round one of them that is mostly the box, as a player or an ad slot is. When at least half
+the samples under new ink land on one box, or, for a frame, a video, a canvas, an embed or an object,
+on the timer, title or buttons over it inside its player or slot, the anchor is `media` on that box and
+gets `box`. Its quote has no words of its own: `exact` is empty, and `prefix` and `suffix` are the text
+just outside the box. A picture keeps its address, alt text and caption in `media`.
+
+**`box`.** It finds the box again without its content:
+
+| field  | meaning                                                                                                                                                                                 |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `up`   | the box, then each element round it whose area is at most 1.5 times the box's, at most 4 in all, then the nearest ancestor with a stable id or a landmark tag, if one is within 8 steps |
+| `up[]` | `{ tag, id?, x, y, w, h }`: the tag, the id when it looks stable, the note origin on that element as fractions of its width and height, and its width and height in CSS px when written |
+| `n`    | how many of `up`, from the box, are the box and the elements round it that are mostly the box                                                                                           |
+| `pre`  | the text just before `up[n - 1]`, inside its row, at most 32 characters. The row is the nearest element round it that holds words outside it                                            |
+| `post` | the text just after it, inside its row, at most 32 characters                                                                                                                           |
+| `path` | the structural address of the box itself, as `path` is for the anchor                                                                                                                   |
+
+**Finding it.** A box from outside the page (a frame, a video, a canvas, an embed, an object) is found
+by its box alone, before any words: its address and words change. A picture is found by its own ladder
+first (its address, file name, caption or alt text); a picture found only by the text round it must not
+sit where the text right round its box now disagrees, or the box decides. Candidates for `up[0]` come
+from its id, its path, and the elements with its tag. The text round `up[n - 1]` must agree with `pre`
+and `post` on each side that has words, with numbers as any number; only a box from outside the page,
+at its own path or id, may have one side that disagrees when the other agrees. When two candidates
+agree as well, it is a guess, and a guess goes to the tray. When a box from outside the page is gone,
+the note climbs `up`: to a wrapper, then to the stable ancestor, whose text must still hold `pre` and
+`post`. Pictures do not climb. The note is placed at the element's corner plus `x, y` times the size
+written, scaled by the element's width now over `w`. A box of no size, such as an ad slot that folded
+away, keeps its note hidden in place until the box has a size again. A note on a box does not dock.
+
+Notes saved without `box` cannot be placed by their box: they are found by their words or go to the
+tray, as before. Readers that do not know `box` leave it out and find the note as a `media` note. An
+older version that saves the page again writes it without `box`, as it does with any field it does not
+know.
+
+## Frames
+
+A note written inside a frame has `frame`: the frame's address without its hash, and its place among
+its parent's frames. The top page gives each frame note to the frame at its address and place first
+(DESIGN 7.5). `frame.box` is the frame element in the top page, in the shape of `box` above: `up[0]` is
+the frame's content box, and every `x, y` is where the note starts on that element. The top page adds it
+when the frame tells it of the new note. A frame finds the note by its words first. In a frame at
+another address than the note's (an ad frame has a new one on every load), the words count only where
+the path or an exact search finds them: a looser match is another document's words. When no frame can
+show the note, or the frame it went to cannot find it, the top page draws the note over the frame
+element at that place, by the rules of "Finding it" for a box from outside the page. Without
+`frame.box`, such a note waits in the top page's tray, as before.
 
 ## Stroke points
 
