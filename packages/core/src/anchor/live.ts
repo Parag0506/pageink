@@ -284,6 +284,8 @@ function holdOn(
 /** What this page saw of a note while it was open. */
 interface Seen {
   el: Element;
+  /** The page's address then. */
+  at: string;
   /** The element's words. */
   text: string;
   /** The anchor's live part as it would be saved now. */
@@ -302,6 +304,7 @@ function see(m: TextModel, a: Anchor, r: Resolved, v: View): Seen | null {
   const sd = span && sides(m, el, span.start, span.end);
   return {
     el,
+    at: m.doc.defaultView?.location.href ?? '',
     text: span ? m.text.slice(span.start, span.end) : '',
     live: {
       tag: el.localName,
@@ -404,9 +407,19 @@ export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive
     if (now) {
       seen.set(a, now);
       // The words under the note changed while the page was open: they are live. Other words
-      // of its element may change without that, a clock's seconds beside its minutes.
+      // of its element may change without that, a clock's seconds beside its minutes. Words that
+      // changed with the page's address are a single-page app showing another page in the same
+      // elements, not live text.
       const moved = out.method === 'live' || (!!out.range && fold(out.range.toString()) !== a.quote.exact);
-      if (moved && was && was.text !== now.text && !a.live && !told.has(a) && hasWords(now.live)) {
+      if (
+        moved &&
+        was &&
+        was.at === now.at &&
+        was.text !== now.text &&
+        !a.live &&
+        !told.has(a) &&
+        hasWords(now.live)
+      ) {
         told.add(a);
         onLive?.(a, now.live);
       }

@@ -293,6 +293,24 @@ group('while the page is open', () => {
     expect(liveResolver().r.resolve(anchor, d.frame)).toBeNull();
   });
 
+  test('words that change with the address (a single-page app reusing its elements) are not flagged', () => {
+    document.body.innerHTML = `${STYLE}<main><h2>Breaking</h2><div class="row"><span class="lbl">Top story:</span>
+      <div id="head">Harbour lights switched on for the winter</div></div><p>Other news follows below this line.</p></main>`;
+    const d = write($('#head'), 8, 14);
+    const { r, told } = liveResolver();
+    r.resolve(d.anchor, d.frame);
+    const before = location.href;
+    history.pushState(null, '', `${location.pathname}?route=two${location.hash}`);
+    try {
+      $('#head').textContent = 'Bridge closed for repairs until spring';
+      r.invalidate();
+      r.resolve(d.anchor, d.frame);
+      expect(told).toHaveLength(0);
+    } finally {
+      history.replaceState(null, '', before);
+    }
+  });
+
   test('a note that is not on live text is never flagged', () => {
     clockPage('08:07:28pm');
     const d = write($('#msg'), 8, 14);

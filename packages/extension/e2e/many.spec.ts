@@ -51,7 +51,7 @@ for (const n of [150, 300]) {
   });
 }
 
-test('on a page that never goes quiet, a note whose words changed shows a marker, and the rest are drawn', async ({
+test('on a page that never goes quiet, a note on its clock stays drawn on the clock, and so do the rest', async ({
   context,
   origin,
   ext,
@@ -62,7 +62,7 @@ test('on a page that never goes quiet, a note whose words changed shows a marker
   await page.goto(`${origin.a}/long.html?tick=1`);
   const n = 150;
   await writeMany(page, n - 1);
-  // One more note across the clock, whose words change at once.
+  // One more note across the clock, whose number changes at once.
   const clock = (await textBox(page, 'Time:'))!;
   const y = centre(clock).y;
   await stroke(page, line({ x: clock.x - 4, y }, { x: clock.x + clock.w + 30, y }));
@@ -75,9 +75,9 @@ test('on a page that never goes quiet, a note whose words changed shows a marker
       .poll(
         async () => {
           const s = await shown(page);
-          return s.drawn + s.moved === n && s.moved >= 1;
+          return s.drawn === n && s.moved === 0;
         },
-        { timeout: 30_000, message: `every note drawn or marked, ${when}` },
+        { timeout: 30_000, message: `every note drawn, none moved, ${when}` },
       )
       .toBe(true);
   }
