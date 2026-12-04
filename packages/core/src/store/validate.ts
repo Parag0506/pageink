@@ -105,8 +105,8 @@ const pts: Check<number[]> = (v, at) => {
 
 /** An embedded box (Anchor.box, Anchor.frame.box). */
 const box = obj({
-  up: list(obj({ tag: str(40), 'id?': str(), x: num(-10, 10), y: num(-10, 10), w: num(0), h: num(0) }), 5),
-  n: num(0, 5),
+  up: list(obj({ tag: str(40), 'id?': str(), x: num(-10, 10), y: num(-10, 10), w: num(0), h: num(0) }), 8),
+  n: num(0, 8),
   pre: str(),
   post: str(),
   path,

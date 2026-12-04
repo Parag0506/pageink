@@ -124,7 +124,7 @@ just outside the box. A picture keeps its address, alt text and caption in `medi
 
 | field  | meaning                                                                                                                                                                                 |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `up`   | the box, then each element round it whose area is at most 1.5 times the box's, at most 4 in all, then the nearest ancestor with a stable id or a landmark tag, if one is within 8 steps |
+| `up`   | the box, then each element round it whose area is at most 1.5 times the box's, at most 6 in all, then the nearest ancestor with a stable id or a landmark tag, if one is within 8 steps |
 | `up[]` | `{ tag, id?, x, y, w, h }`: the tag, the id when it looks stable, the note origin on that element as fractions of its width and height, and its width and height in CSS px when written |
 | `n`    | how many of `up`, from the box, are the box and the elements round it that are mostly the box                                                                                           |
 | `pre`  | the text just before `up[n - 1]`, inside its row, at most 32 characters. The row is the nearest element round it that holds words outside it                                            |

@@ -160,8 +160,9 @@ export function guestBar(api: Api): { hooks: HostHooks; start(v: InkViewer): voi
     pen = p;
     heard = true;
     if (cmd) apply();
-    // Draw on: this frame takes ink from a finger or a mouse too, so its tools load now.
-    else if (p.draw) void v?.tools().catch(() => {});
+    // Draw on: this frame takes ink from a finger or a mouse too, so its tools load now. Not in a
+    // frame too small to write in, such as a tracking pixel; a pen there still loads them.
+    else if (p.draw && innerWidth >= 40 && innerHeight >= 40) void v?.tools().catch(() => {});
     flush();
   };
   /** Sends the held steps, oldest first. A step the bar did not take waits for the bar. */
@@ -180,6 +181,12 @@ export function guestBar(api: Api): { hooks: HostHooks; start(v: InkViewer): voi
   const ask = (): void => void up<Pen | undefined>({ k: 'pen' }).then(take, () => {});
   const onMsg = (m: ToContent): void => {
     if (m?.ink === 'down' && m.m?.k === 'pen') take(m.m.s);
+  };
+  // A frame that loads inside this one while Draw is on, as an ad inside its container does, is
+  // woken too. Frame loads do not bubble.
+  const onLoad = (e: Event): void => {
+    const n = (e.target as Element | null)?.localName;
+    if (pen?.draw && (n === 'iframe' || n === 'frame')) void send(api, { ink: 'wakeFrames' }).catch(() => {});
   };
   const hooks: HostHooks = {
     onTools(c) {
@@ -209,8 +216,12 @@ export function guestBar(api: Api): { hooks: HostHooks; start(v: InkViewer): voi
     start(viewer) {
       v = viewer;
       api.runtime.onMessage.addListener(onMsg);
+      document.addEventListener('load', onLoad, true);
       ask();
     },
-    stop: () => api.runtime.onMessage.removeListener(onMsg),
+    stop() {
+      api.runtime.onMessage.removeListener(onMsg);
+      document.removeEventListener('load', onLoad, true);
+    },
   };
 }

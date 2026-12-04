@@ -49,8 +49,8 @@ const SIDE = 32;
 const WRAP = 1.5;
 /** Smallest box, CSS px each way. */
 const MIN = 24;
-/** Most wrappers kept, the box included. */
-const MAX_WRAP = 4;
+/** Most wrappers kept, the box included. A player can nest its video six deep. */
+const MAX_WRAP = 6;
 /** Longest text of an element over a box that still counts for the box: a title, a timer, a button. */
 const OVERLAY_TEXT = 120;
 /** Most elements of a tag weighed when a box is looked for by its tag alone. */
@@ -312,6 +312,15 @@ function trim(p: ElementPath, k: number): ElementPath | null {
   };
 }
 
+/** Painted now: not hidden, transparent or of no size. */
+const painted = (el: Element): boolean =>
+  area(el.getBoundingClientRect()) > 0 &&
+  ((el as Element & { checkVisibility?(o: object): boolean }).checkVisibility?.({
+    opacityProperty: true,
+    visibilityProperty: true,
+  }) ??
+    true);
+
 /** The ancestor `k` steps above el. */
 function upFrom(el: Element, k: number): Element | null {
   let e: Element | null = el;
@@ -327,7 +336,12 @@ function upFrom(el: Element, k: number): Element | null {
  */
 function score(m: TextModel, b: BoxAnchor, k: number, el: Element, onPath: boolean, loose: boolean): number {
   let s = onPath ? 2 : 0;
-  if (b.up[k]!.id) s += 3;
+  const L = b.up[k]!;
+  if (L.id) s += 3;
+  // A box of about its size, shown: not a hidden twin, such as a second video a player keeps.
+  const r = el.getBoundingClientRect();
+  if (r.height > 0 && Math.abs(r.width - L.w) <= L.w / 4) s++;
+  if (painted(el)) s += 2;
   for (let j = k + 1; j < b.n; j++) if (upFrom(el, j - k)?.localName === b.up[j]!.tag) s++;
   const stable = b.up[b.n];
   if (stable?.id && k < b.n) {
@@ -354,10 +368,10 @@ function score(m: TextModel, b: BoxAnchor, k: number, el: Element, onPath: boole
     for (const x of [norm(b.pre).slice(-16), norm(b.post).slice(0, 16)])
       if (words(x) >= 3) t.includes(x) ? ev++ : against++;
   }
-  if (against && !(loose && ev && (onPath || b.up[k]!.id))) return -1;
+  if (against && !(loose && ev && (onPath || L.id))) return -1;
   s += 2 * ev - against;
   // Found by tag alone, with nothing round it to agree: not enough.
-  if (!onPath && !b.up[k]!.id && !ev) return -1;
+  if (!onPath && !L.id && !ev) return -1;
   return s;
 }
 
@@ -425,8 +439,7 @@ export function boxStep(ctx: AnchorContext, top: boolean, url?: string): Resolve
     const climb = inFrame || FOREIGN.has(b.up[0]!.tag);
     // The same box as before, still in the page: nothing to look for.
     const was = seen.get(b);
-    const hit =
-      was?.isConnected && area(was.getBoundingClientRect()) ? { el: was, k: 0 } : find(ctx, b, climb);
+    const hit = was?.isConnected && painted(was) ? { el: was, k: 0 } : find(ctx, b, climb);
     if (!hit) return null;
     if (!hit.k) seen.set(b, hit.el);
     const { el, k } = hit;
