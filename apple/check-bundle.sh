@@ -230,7 +230,8 @@ for (const f of files) {
       else if (local(u)) ref(rel(u), f);
     }
   } else if (f.endsWith('.js')) {
-    for (const [, u] of text.matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)) ref(rel(u), f);
+    // Dynamic imports may name their chunk in backticks, as the bundler writes them.
+    for (const [, u] of text.matchAll(/(?:from|import)\s*\(?\s*["'`](\.{1,2}\/[^"'`]+)["'`]/g)) ref(rel(u), f);
     for (const [, u] of text.matchAll(/["'`](\/?(?:chunks|assets|icons|pdf)\/[\w./-]+\.(?:js|css|png|svg|html))["'`]/g)) {
       ref(u.replace(/^\//, ''), f);
     }
