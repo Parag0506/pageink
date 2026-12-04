@@ -24,6 +24,7 @@ import type {
   InkConfig,
   LassoItem,
   Note,
+  PageRecord,
   Patch,
   Placed,
   Point,
@@ -149,6 +150,8 @@ export const attachTools: AttachTools = (v) => {
   const { doc, layer, placer, store, config, ctx } = v;
   const win = (doc.defaultView ?? window) as Window & typeof globalThis;
   const hooks = v.opts.hooks ?? {};
+  // In a subframe: no controls of its own. The bar in the top page drives it (ViewerOptions.guest).
+  const guest = v.opts.guest;
   const history = createHistory();
   let dead = false;
 
@@ -163,7 +166,12 @@ export const attachTools: AttachTools = (v) => {
 
   const notesById = (): Map<string, Note> => new Map(v.record().notes.map((n) => [n.id, n]));
   const withFrame = (a: Anchor): Anchor => (v.opts.frame ? { ...a, frame: v.opts.frame } : a);
-  const described = (d: Described): Described => ({ ...d, anchor: withFrame(d.anchor) });
+  /** What ink over this box is written on. The box chunk, once in, ties it to an embedded box. */
+  const described = (box: Rect, tool?: StrokeTool): Described => {
+    const d = describe(ctx, box, { tool });
+    const f = { ...d, anchor: withFrame(d.anchor) };
+    return ctx.boxed?.(f, box) ?? f;
+  };
 
   const syncHistory = (): void => {
     const canUndo = history.canUndo();
@@ -177,6 +185,7 @@ export const attachTools: AttachTools = (v) => {
     const before = v.record();
     v.commit(patch, known);
     history.record(patch, before);
+    hooks.onStep?.(patch, before, known);
     syncHistory();
   };
 
@@ -260,7 +269,7 @@ export const attachTools: AttachTools = (v) => {
       return;
     }
 
-    const d = describe(ctx, bbox, { tool });
+    const d = described(bbox, tool);
     const stroke = makeStroke(samples, d.origin, { tool, color, w });
     const now = Date.now();
     const note: Note = {
@@ -269,7 +278,7 @@ export const attachTools: AttachTools = (v) => {
       updatedAt: now,
       device: config.device,
       kind: 'ink',
-      anchor: withFrame(d.anchor),
+      anchor: d.anchor,
       frame: d.frame,
       strokes: [stroke],
     };
@@ -281,7 +290,7 @@ export const attachTools: AttachTools = (v) => {
   };
 
   /** The first ink this reader ever writes gets a one-line hint. It is never shown again. */
-  let hinted = !!config.hinted;
+  let hinted = !!config.hinted || guest;
   const firstInk = (): void => {
     if (hinted) return;
     hinted = true;
@@ -491,7 +500,7 @@ export const attachTools: AttachTools = (v) => {
     const box = unionRect(take.map((s) => docBox(s, pl)));
     if (!box) return null;
     const moved = { x: box.x + d.x, y: box.y + d.y, w: box.w, h: box.h };
-    const to = described(describe(ctx, moved, { tool: take[0]?.tool ?? 'pen' }));
+    const to = described(moved, take[0]?.tool ?? 'pen');
     const shift = {
       dx: (pl.origin.x + d.x - to.origin.x) / pl.scale,
       dy: (pl.origin.y + d.y - to.origin.y) / pl.scale,
@@ -607,7 +616,7 @@ export const attachTools: AttachTools = (v) => {
     if (note.kind === 'textmark') {
       const w = Math.max(24, Math.min(note.frame.w || 120, 400));
       const h = Math.max(8, Math.min(note.frame.h || 16, 40));
-      const d = described(describe(ctx, { x: p.x - 4, y: p.y - h / 2, w, h }));
+      const d = described({ x: p.x - 4, y: p.y - h / 2, w, h });
       if (d.anchor.type !== 'text') return;
       commit({ update: [{ ...note, anchor: d.anchor, frame: d.frame }] });
       return;
@@ -615,7 +624,7 @@ export const attachTools: AttachTools = (v) => {
     const lb = unionRect(note.strokes.map(strokeBBox));
     if (!lb) return;
     const box = { x: p.x - lb.w / 2, y: p.y - lb.h / 2, w: lb.w, h: lb.h };
-    const to = described(describe(ctx, box, { tool: note.strokes[0]?.tool ?? 'pen' }));
+    const to = described(box, note.strokes[0]?.tool ?? 'pen');
     // Stored strokes keep their size; they are shifted so the ink is centred on the tap.
     const patch = moveNote(note, to, {
       dx: box.x - to.origin.x - lb.x,
@@ -930,7 +939,7 @@ export const attachTools: AttachTools = (v) => {
       const was = v.state().draw;
       v.setState({ draw: on, ...(on && !was && touchNow() ? { tip: whoTip() } : {}) });
       if (on) ui.wake();
-      if (on !== was) rememberDraw(on);
+      if (on !== was && !guest) rememberDraw(on);
     },
     setTouchDraw(mode) {
       config.touchDraw = mode;
@@ -939,7 +948,7 @@ export const attachTools: AttachTools = (v) => {
         fingers: fingersDraw(config),
         ...(v.state().draw && touchNow() ? { tip: whoTip() } : {}),
       });
-      void saveConfig({ touchDraw: mode }).catch(() => {});
+      if (!guest) void saveConfig({ touchDraw: mode }).catch(() => {});
     },
     setTool(tool) {
       session.tool = tool;
@@ -1020,6 +1029,11 @@ export const attachTools: AttachTools = (v) => {
       win.print();
     },
     setSiteOff,
+    took(patch, before, save) {
+      history.record(patch, { notes: before } as PageRecord);
+      if (save) v.commit(save);
+      syncHistory();
+    },
   };
 
   // The bar's one-line note goes away with anything the reader does.
@@ -1040,20 +1054,22 @@ export const attachTools: AttachTools = (v) => {
     if (tool !== 'lasso') clearSelection();
   }
 
-  const ui = createUi({
-    mount: layer.ui,
-    state: v.state,
-    subscribe: v.subscribe,
-    cmd,
-    tray: v.tray,
-    cssColor: (c, t) => layer.cssColor(c, t),
-    barHideMs: config.barHideMs,
-    hideSiteOff: !!v.opts.hideSiteOff,
-    uiTheme: v.opts.uiTheme,
-    front: v.opts.front,
-    ...(v.opts.real ? { real: v.opts.real } : {}),
-    ...(v.opts.agent ? { agent: v.opts.agent } : {}),
-  });
+  const ui = guest
+    ? { wake: () => hooks.onWake?.(), openTray() {}, destroy() {} }
+    : createUi({
+        mount: layer.ui,
+        state: v.state,
+        subscribe: v.subscribe,
+        cmd,
+        tray: v.tray,
+        cssColor: (c, t) => layer.cssColor(c, t),
+        barHideMs: config.barHideMs,
+        hideSiteOff: !!v.opts.hideSiteOff,
+        uiTheme: v.opts.uiTheme,
+        front: v.opts.front,
+        ...(v.opts.real ? { real: v.opts.real } : {}),
+        ...(v.opts.agent ? { agent: v.opts.agent } : {}),
+      });
 
   win.addEventListener('pointerdown', onTapDown, true);
   win.addEventListener('pointerup', onTapUp, true);
@@ -1076,6 +1092,7 @@ export const attachTools: AttachTools = (v) => {
       select([], []);
       v.setState({ placing: undefined, canUndo: false, canRedo: false });
     }) ?? (() => {});
+  hooks.onTools?.(cmd);
 
   return {
     cmd,

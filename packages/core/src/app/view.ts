@@ -17,7 +17,6 @@ import type {
   AnchorContext,
   AttachTools,
   CreateViewer,
-  InkCommands,
   InkConfig,
   InkState,
   InkWarning,
@@ -27,7 +26,6 @@ import type {
   PageRecord,
   Placer,
   Point,
-  Store,
   TrayItem,
   Viewer,
   ViewerInternals,
@@ -199,7 +197,9 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   }
   // Host overrides apply in memory only. Nothing writes this object back.
   const config: InkConfig = { ...stored, ...opts.config };
-  if (!opts.hideSiteOff && isOff(config, id)) return offViewer(store, id, opts);
+  // Ink is off for the site: a viewer that touches nothing, in a chunk of its own (app/off.ts).
+  if (!opts.hideSiteOff && isOff(config, id))
+    return (await import('./off')).offViewer(store, id, opts, BASE_STATE, createInkViewer);
   // A new device id is stored behind this load, and another tab may store its own first. The
   // stored one is kept, and this viewer writes with it from then on. Nothing waits for this.
   // Who draws on a touch screen follows the stored settings too, as another tab or the settings
@@ -235,16 +235,19 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // not counted.
   const f = opts.frame;
   let claims = opts.claims && new Set(opts.claims);
+  // In the top document, a frame note no frame shows is drawn over its frame when it knows the
+  // frame's box and the box chunk is in (overFrame). Others of them wait in the tray.
+  const overFrame = (n: Note): boolean => !!(ctx.boxed && claims && n.anchor.frame?.box && !claims.has(n.id));
   const mine = (n: Note): boolean => {
     const a = n.anchor.frame;
     return f
       ? !!a && (!!claims?.has(n.id) || (a.url === f.url && (!claims || a.path?.xpath === f.path.xpath)))
-      : !a;
+      : !a || overFrame(n);
   };
   const visible = (n: Note): boolean => showsInk(n) && mine(n);
-  /** In the top document: the frame notes no frame shows. They wait in the tray, never placed here. */
+  /** In the top document: the frame notes no frame shows and none is drawn over. They wait in the tray. */
   const strays = (): Note[] =>
-    f ? [] : rec.notes.filter((n) => n.anchor.frame && showsInk(n) && !claims?.has(n.id));
+    f ? [] : rec.notes.filter((n) => n.anchor.frame && showsInk(n) && !claims?.has(n.id) && !overFrame(n));
 
   let rec: PageRecord = loaded ?? emptyRecord(id, doc.title);
   let destroyed = false;
@@ -416,24 +419,31 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
 
   /** Lists the tray again from the placer's notes and the strays. True when it changed or was forced. */
   const relist = (force?: boolean): boolean => {
-    const u = lost.concat(strays());
+    let u = lost.concat(strays());
+    // A guest has no tray. Its notes out of place go to the top page, which draws them over the frame.
+    if (opts.guest) {
+      hooks.onLost?.(u.map((n) => n.id));
+      u = [];
+    }
     if (!force && u.length === unplaced.length && u.every((n, i) => n === unplaced[i])) return false;
     unplaced = u;
     updateTray();
     return true;
   };
 
-  // Live text (anchor/live.ts): a chunk loaded when notes are missing, when one sits on live text,
-  // or when the tools load. It finds notes whose words changed and marks those words as live.
+  // Live text (anchor/live.ts) and boxes (anchor/box.ts): chunks loaded when notes are missing,
+  // when one sits on live text or a box, or when the tools load. They find notes whose words
+  // changed, and notes on embedded boxes, such as an ad or a video, whose content changed.
   let live = false;
   const needLive = (): void => {
     if (live) return;
     live = true;
-    import('../anchor/live').then(
-      (m) => {
+    Promise.all([import('../anchor/live'), import('../anchor/box')]).then(
+      ([m, b]) => {
         if (destroyed) return;
         m.useLive(resolver, ctx, () => rec, commit);
-        placer?.refresh();
+        b.useBox(resolver, ctx, f);
+        void show();
       },
       () => {},
     );
@@ -618,8 +628,9 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     claim(ids) {
       claims = new Set(ids);
       if (destroyed) return;
-      if (f) void show();
-      else relist();
+      if (!f) needLive();
+      void show();
+      relist();
     },
   };
 
@@ -768,7 +779,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
 
   const first = rec.notes.filter(visible);
   st = { ...st, notes: first.length };
-  if (first.some((n) => n.anchor.live)) needLive();
+  if (first.some((n) => n.anchor.live || n.anchor.box)) needLive();
   if (first.length) ensure().placer.setNotes(first);
   else {
     firstPass?.();
@@ -780,7 +791,8 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // with Draw on only where the reader chose "One finger writes". On a phone or a tablet
   // (touchFirst) that would take the finger from scrolling on every visit, so there the bar only
   // offers it. Everywhere else, fingers scroll with Draw on, so it comes back on.
-  if (config.rememberDraw !== false && config.drawOn?.includes(id.host)) {
+  // A guest takes Draw from the bar in the top page.
+  if (!opts.guest && config.rememberDraw !== false && config.drawOn?.includes(id.host)) {
     void loadTools()
       .then((t) => {
         if (destroyed || st.draw) return;
@@ -794,66 +806,4 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
       .catch(() => {});
   }
   return viewer;
-}
-
-/**
- * A viewer for a site where ink is off. It touches nothing. Turning the site
- * back on is its one command: it saves the setting, then builds a full viewer
- * and hands every call to it, so the page works without a reload.
- */
-function offViewer(store: Store, id: PageIdentity, opts: ViewerOptions): InkViewer {
-  let st: InkState = { ...BASE_STATE, off: true };
-  let live: InkViewer | null = null;
-  let waking: Promise<InkViewer> | null = null;
-  let gone = false;
-  const noop = (): void => {};
-  const none = async (): Promise<void> => {};
-  const cmd: InkCommands = {
-    setDraw: noop,
-    setTool: noop,
-    setColor: noop,
-    undo: noop,
-    redo: noop,
-    place: noop,
-    deleteNotes: noop,
-    joinSelected: noop,
-    splitSelected: noop,
-    clearSelection: noop,
-    clearPage: noop,
-    exportImage: none,
-    exportMarkdown: none,
-    copyForChat: none,
-    copyForAgent: none,
-    print: noop,
-    setSiteOff(off) {
-      if (off || waking) return;
-      st = { ...st, off: false };
-      opts.hooks?.onState?.(st);
-      waking = store
-        .config()
-        .then((c) => store.setConfig({ off: c.off.filter((h) => h !== id.host) }))
-        .then(() => createInkViewer(opts))
-        .then((v) => {
-          if (gone) v.destroy();
-          else live = v;
-          return v;
-        });
-      waking.catch(() => {
-        waking = null;
-      });
-    },
-  };
-  return {
-    ready: Promise.resolve(),
-    state: () => live?.state() ?? st,
-    record: () => live?.record() ?? null,
-    tools: async () => (live ? live.tools() : cmd),
-    adopt: (events) => live?.adopt(events),
-    reload: () => live?.reload() ?? none(),
-    destroy() {
-      gone = true;
-      live?.destroy();
-      live = null;
-    },
-  };
 }

@@ -103,6 +103,15 @@ const pts: Check<number[]> = (v, at) => {
   return a.length % 3 || !a.every(Number.isInteger) ? no(at) : a;
 };
 
+/** An embedded box (Anchor.box, Anchor.frame.box). */
+const box = obj({
+  up: list(obj({ tag: str(40), 'id?': str(), x: num(-10, 10), y: num(-10, 10), w: num(0), h: num(0) }), 5),
+  n: num(0, 5),
+  pre: str(),
+  post: str(),
+  path,
+});
+
 const note = obj<Note>({
   id,
   createdAt: time,
@@ -118,10 +127,11 @@ const note = obj<Note>({
     place: oneOf('on', 'left', 'right', 'above', 'below'),
     'media?': obj({ src: str(), alt: str(), caption: str() }),
     'scroller?': path,
-    'frame?': obj({ url: str(), path }),
+    'frame?': obj({ url: str(), path, 'box?': box }),
     'frac?': obj({ x: num(-10, 10), y: num(-10, 10) }),
     'link?': str(),
     'live?': obj({ tag: str(40), x: num(), y: num(), pre: str(), post: str() }),
+    'box?': box,
   }),
   frame: obj({ w: num(0), h: num(0), fontPx: num(0), viewportW: num(0) }),
   strokes: list(

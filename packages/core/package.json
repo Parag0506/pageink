@@ -29,6 +29,7 @@
     "./brand": "./src/brand.ts",
     "./view": "./src/app/view.ts",
     "./tools": "./src/app/tools.ts",
+    "./anchor/box": "./src/anchor/box.ts",
     "./*": "./src/*/index.ts"
   },
   "files": [
@@ -67,6 +68,11 @@
         "types": "./dist/app/tools.d.ts",
         "import": "./dist/app/tools.js",
         "default": "./dist/app/tools.js"
+      },
+      "./anchor/box": {
+        "types": "./dist/anchor/box.d.ts",
+        "import": "./dist/anchor/box.js",
+        "default": "./dist/anchor/box.js"
       },
       "./*": {
         "types": "./dist/*/index.d.ts",

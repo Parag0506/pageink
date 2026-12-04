@@ -1,0 +1,483 @@
+/**
+ * Boxes (FORMAT "Boxes"): ink over an embedded box whose content the page does not control, such
+ * as an ad, a video player, a frame, a canvas, a map or a picture. Such ink belongs to the box,
+ * not to whatever words the box shows now: a timer, a title, an ad's text. This is a chunk of its
+ * own, loaded with the live text chunk. It has two halves.
+ *
+ * Writing (`boxed`): when most of the ink is over one box, or over a player or a slot that is
+ * mainly one box, the note is tied to that box. Its anchor keeps how to find the box again
+ * without its content: the box's path, its tag and stable id, the wrappers round it that are
+ * mostly the box, one stable ancestor, the text just outside it, and the ink's place on each of
+ * them as fractions, so it scales with the box. Words inside the box never become the quote.
+ *
+ * Finding (`boxStep`): one more rung after the words and live text, before the tray. A box from
+ * outside the page (a frame, a video, a canvas, an embed or an object) is found by its box alone,
+ * since its words and address change. The box is found by its id, its path and its tag, and the text outside it must
+ * agree. Two boxes that agree as well are a guess, and a guess goes to the tray. When the box
+ * itself is gone, the note climbs to the wrapper or the stable ancestor that is left, at its saved
+ * place there. Pictures do not climb. A box of no size, such as an ad slot that folded away,
+ * keeps its note hidden in place until the box is back.
+ *
+ * In the top page, a note written inside a frame is drawn over that frame's element when the
+ * frame cannot place it: `Anchor.frame.box` (FORMAT "Frames"). The top page measures the frame
+ * element when the frame tells it of a new note (frameBoxOf, frameAt).
+ */
+import type {
+  Anchor,
+  AnchorContext,
+  BoxAnchor,
+  BoxLevel,
+  ClipEdge,
+  Described,
+  ElementPath,
+  Point,
+  Rect,
+  Resolved,
+  Resolver,
+  ResolveStep,
+} from '../types';
+import { isStableId, pathOf, resolvePath } from './path';
+import { flatParent, fold, getModel, type Span, type TextModel } from './text';
+
+/** Content the page does not control. Ink over it belongs to the box, and the box is looked for first. */
+export const FOREIGN = new Set(['iframe', 'frame', 'video', 'canvas', 'embed', 'object']);
+/** Every box a note can be tied to. Pictures keep their own ladder first and never climb. */
+const BOXES = new Set([...FOREIGN, 'img', 'svg', 'picture']);
+/** Characters of text kept on each side of a box. */
+const SIDE = 32;
+/** A wrapper is mostly the box when its area is at most this many times the box's. */
+const WRAP = 1.5;
+/** Smallest box, CSS px each way. */
+const MIN = 24;
+/** Most wrappers kept, the box included. */
+const MAX_WRAP = 4;
+/** Most elements of a tag weighed when a box is looked for by its tag alone. */
+const MAX_TAG = 400;
+
+interface View {
+  sx: number;
+  sy: number;
+}
+const viewOf = (doc: Document): View => ({
+  sx: doc.defaultView?.scrollX ?? 0,
+  sy: doc.defaultView?.scrollY ?? 0,
+});
+const area = (r: DOMRect): number => r.width * r.height;
+const r4 = (n: number): number => Math.round(n * 1e4) / 1e4;
+
+/** The outermost ancestor of a box that is mostly the box: a player, a slot. At most MAX_WRAP levels. */
+function wrapsOf(el: Element): Element[] {
+  const out = [el];
+  const a0 = area(el.getBoundingClientRect());
+  const body = el.ownerDocument.body;
+  for (let p = flatParent(el); p && p !== body && out.length < MAX_WRAP; p = flatParent(p)) {
+    if (p === el.ownerDocument.documentElement || area(p.getBoundingClientRect()) > WRAP * a0) break;
+    out.push(p);
+  }
+  return out;
+}
+
+const LANDMARK = /^(main|nav|header|footer|aside|article|section|form)$/;
+/** The nearest ancestor with a stable id or a landmark tag, within a few steps. */
+function stableAbove(el: Element): Element | null {
+  let p = flatParent(el);
+  for (let i = 0; p && i < 8 && p !== el.ownerDocument.body; i++, p = flatParent(p)) {
+    if ((p.id && isStableId(p.id)) || LANDMARK.test(p.localName)) return p;
+  }
+  return null;
+}
+
+const words = (s: string): number => s.match(/\p{L}/gu)?.length ?? 0;
+
+/** Where an element sits in the text: its own text, else the first box inside it. */
+function posOf(m: TextModel, el: Element): Span | null {
+  const s = m.spanOf(el);
+  if (s) return s;
+  for (const x of m.media) if (x.el === el || el.contains(x.el)) return { start: x.at, end: x.at };
+  return null;
+}
+
+/**
+ * The text just outside an element, before and after it, inside its row: the nearest element round
+ * it that holds words of its own outside it, such as a card and its title, or the article round an
+ * ad slot. Null when it has no place in the text.
+ */
+function around(m: TextModel, el: Element): { pre: string; post: string } | null {
+  const p = posOf(m, el);
+  if (!p) return null;
+  const t = m.text;
+  for (let a = flatParent(el); a; a = flatParent(a)) {
+    const sp = m.spanOf(a);
+    if (!sp) continue;
+    const pre = t.slice(Math.max(sp.start, p.start - SIDE), p.start);
+    const post = t.slice(p.end, Math.min(sp.end, p.end + SIDE));
+    if (words(pre) + words(post) >= 3 || a === m.doc.body) return { pre, post };
+  }
+  return { pre: t.slice(Math.max(0, p.start - SIDE), p.start), post: t.slice(p.end, p.end + SIDE) };
+}
+
+/** Numbers count as any number, with am or pm after them. */
+const norm = (s: string): string => fold(s).replace(/\d+(?:[.,:]\d+)*(?:\s?[ap]\.?m\b\.?)?/gi, '0');
+
+/**
+ * How one side of a box agrees with its saved text: 1 when it does, 0 when the saved side holds
+ * no words to tell by, -1 when it disagrees. Numbers count as any number.
+ */
+export function side(cur: string, saved: string, before: boolean): number {
+  const s = norm(saved);
+  if (words(s) < 3) return 0;
+  const c = norm(cur);
+  const k = Math.min(16, s.length);
+  return (before ? c.endsWith(s.slice(-k)) : c.startsWith(s.slice(0, k))) ? 1 : -1;
+}
+
+/** A level of a box anchor for el, with the note origin o in document space. */
+function level(el: Element, o: Point, v: View): BoxLevel {
+  const r = el.getBoundingClientRect();
+  const L: BoxLevel = {
+    tag: el.localName,
+    x: r4(r.width ? (o.x - r.left - v.sx) / r.width : 0),
+    y: r4(r.height ? (o.y - r.top - v.sy) / r.height : 0),
+    w: r4(r.width),
+    h: r4(r.height),
+  };
+  if (el.id && isStableId(el.id)) L.id = el.id;
+  return L;
+}
+
+/** The box part for el, with the note origin o in document space. */
+export function boxPart(ctx: AnchorContext, el: Element, o: Point): BoxAnchor {
+  const v = viewOf(ctx.doc);
+  const wraps = wrapsOf(el);
+  const top = stableAbove(wraps[wraps.length - 1]!);
+  const up = [...wraps, ...(top ? [top] : [])].map((e) => level(e, o, v));
+  const t = around(getModel(ctx), wraps[wraps.length - 1]!);
+  return { up, n: wraps.length, pre: t?.pre ?? '', post: t?.post ?? '', path: pathOf(el) };
+}
+
+/**
+ * The box part of a frame element in this page, for the frame's own notes. Its first level is the
+ * frame's content box, which is the frame's page; the others hold where that content box starts
+ * on them. A note in the frame adds its place on it (frameAt).
+ */
+export function frameBoxOf(ctx: AnchorContext, el: Element): BoxAnchor {
+  const r = el.getBoundingClientRect();
+  const v = viewOf(ctx.doc);
+  const b = boxPart(ctx, el, { x: r.left + el.clientLeft + v.sx, y: r.top + el.clientTop + v.sy });
+  b.up[0] = { ...b.up[0]!, x: 0, y: 0, w: el.clientWidth, h: el.clientHeight };
+  return b;
+}
+
+/** A frame's box part with a note's place: o is the note origin in the frame's own document. */
+export function frameAt(b: BoxAnchor, o: Point, v: View): BoxAnchor {
+  const px = o.x - v.sx;
+  const py = o.y - v.sy;
+  return {
+    ...b,
+    up: b.up.map((L) => ({ ...L, x: r4(L.x + px / (L.w || 1)), y: r4(L.y + py / (L.h || 1)) })),
+  };
+}
+
+/** The outermost svg of an svg element. */
+const outerSvg = (e: Element): Element => {
+  let top = e;
+  for (let p = flatParent(e); p && p.localName === 'svg'; p = flatParent(p)) top = p;
+  return top;
+};
+
+/** The box most of the ink is on, or null. Over a player or a slot, its overlays count for its box. */
+export function boxUnder(ctx: AnchorContext, box: Rect): Element | null {
+  const doc = ctx.doc;
+  const win = doc.defaultView;
+  if (!win) return null;
+  const v = viewOf(doc);
+  const nx = Math.max(3, Math.min(7, Math.round(box.w / 16)));
+  const ny = Math.max(3, Math.min(7, Math.round(box.h / 14)));
+  const pts: Point[] = [{ x: box.x + box.w / 2, y: box.y + box.h / 2 }];
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++)
+      pts.push({ x: box.x + (box.w * (i + 0.5)) / nx, y: box.y + (box.h * (j + 0.5)) / ny });
+  const hits = new Map<Element, number>();
+  const wraps = new Map<Element, Element>();
+  let inView = 0;
+  pts.forEach((p, i) => {
+    const cx = p.x - v.sx;
+    const cy = p.y - v.sy;
+    if (cx < 0 || cy < 0 || cx >= win.innerWidth || cy >= win.innerHeight) return;
+    inView++;
+    const stack = doc.elementsFromPoint(cx, cy).filter((e) => !ctx.isOurs?.(e));
+    const top = stack[0];
+    if (!top) return;
+    for (const raw of stack) {
+      if (!BOXES.has(raw.localName)) continue;
+      const e = raw.localName === 'svg' ? outerSvg(raw) : raw;
+      const r = e.getBoundingClientRect();
+      if (r.width < MIN || r.height < MIN) continue;
+      let ok = e === top || e.contains(top);
+      // Over a player or a slot: its timer, title and buttons count for its box. Not for pictures.
+      if (!ok && FOREIGN.has(e.localName)) {
+        let w = wraps.get(e);
+        if (!w) {
+          const all = wrapsOf(e);
+          w = all[all.length - 1]!;
+          wraps.set(e, w);
+        }
+        ok = w.contains(top);
+      }
+      if (ok) hits.set(e, (hits.get(e) ?? 0) + (i ? 1 : 2));
+      break;
+    }
+  });
+  let best: Element | null = null;
+  let most = 0;
+  for (const [e, n] of hits)
+    if (n > most) {
+      best = e;
+      most = n;
+    }
+  return best && most * 2 >= inView + 1 ? best : null;
+}
+
+const srcOf = (el: Element): string =>
+  ((el as HTMLMediaElement).currentSrc || el.getAttribute('src') || el.getAttribute('data') || '').slice(
+    0,
+    2000,
+  );
+
+/**
+ * The describe half. A note mostly over a box gets its box part. A note over the timer, title or
+ * buttons of a player, or anything else over a frame, a video, a canvas or an embed, is tied to that
+ * box instead of those words.
+ */
+export function boxed(ctx: AnchorContext): (d: Described, box: Rect) => Described {
+  return (d, box) => {
+    let out = d;
+    const v = viewOf(ctx.doc);
+    const el = boxUnder(ctx, box);
+    if (el) {
+      const p = pathOf(el);
+      const mine = d.anchor.type === 'media' && d.anchor.path.xpath === p.xpath;
+      if (mine || FOREIGN.has(el.localName)) {
+        const r = el.getBoundingClientRect();
+        const origin = mine ? d.origin : { x: r.left + v.sx, y: r.top + v.sy };
+        const b = boxPart(ctx, el, origin);
+        // Words inside a box from outside the page are not what the note is on: only the text round it.
+        if (mine)
+          out = {
+            ...d,
+            anchor: {
+              ...d.anchor,
+              ...(FOREIGN.has(el.localName) ? { quote: { exact: '', prefix: b.pre, suffix: b.post } } : {}),
+              box: b,
+            },
+          };
+        else {
+          const m = getModel(ctx);
+          const at = posOf(m, el) ?? { start: 0, end: 0 };
+          const a: Anchor = {
+            type: 'media',
+            // Words inside the box are not what the note is on. The text outside it tells boxes apart.
+            quote: { exact: '', prefix: b.pre, suffix: b.post },
+            path: p,
+            pos: { start: at.start, end: at.end },
+            // No hash: the box has no text of its own. (Importing the hash helper here would split the viewer's code.)
+            hash: '',
+            place: 'on',
+            media: { src: srcOf(el), alt: '', caption: '' },
+            box: b,
+          };
+          for (const k of ['frac', 'scroller', 'frame'] as const)
+            if (d.anchor[k]) Object.assign(a, { [k]: d.anchor[k] });
+          out = { anchor: a, frame: { ...d.frame, w: r.width, h: r.height }, origin };
+        }
+      }
+    }
+    return out;
+  };
+}
+
+/** The path of the element `k` steps above the one p names. */
+function trim(p: ElementPath, k: number): ElementPath | null {
+  if (!k) return p;
+  const css = p.css.split(' > ');
+  const xp = p.xpath.split('/');
+  if (css.length <= k && xp.length <= k + 1) return null;
+  return {
+    css: css.length > k ? css.slice(0, -k).join(' > ') : '',
+    xpath: xp.length > k + 1 ? xp.slice(0, -k).join('/') : '',
+  };
+}
+
+/** The ancestor `k` steps above el. */
+function upFrom(el: Element, k: number): Element | null {
+  let e: Element | null = el;
+  for (let i = 0; e && i < k; i++) e = flatParent(e);
+  return e;
+}
+
+/**
+ * How well el, as level k of b, agrees: below zero for no. The text outside the box and its
+ * wrappers counts most, then the id, the path and the wrappers' tags. Text that disagrees rules a
+ * candidate out. Only a box from outside the page, at its own path or id, may have one side that
+ * disagrees when the other agrees: an ad's neighbour can be another ad.
+ */
+function score(m: TextModel, b: BoxAnchor, k: number, el: Element, onPath: boolean, loose: boolean): number {
+  let s = onPath ? 2 : 0;
+  if (b.up[k]!.id) s += 3;
+  for (let j = k + 1; j < b.n; j++) if (upFrom(el, j - k)?.localName === b.up[j]!.tag) s++;
+  const stable = b.up[b.n];
+  if (stable?.id && k < b.n) {
+    let found = false;
+    for (let e = flatParent(el), i = 0; e && i < 12; e = flatParent(e), i++)
+      if (e.id === stable.id) found = true;
+    s += found ? 1 : -1;
+  }
+  let ev = 0;
+  let against = 0;
+  if (k < b.n) {
+    const t = upFrom(el, b.n - 1 - k);
+    const a = t && around(m, t);
+    if (a) {
+      for (const x of [side(a.pre, b.pre, true), side(a.post, b.post, false)]) {
+        if (x > 0) ev++;
+        if (x < 0) against++;
+      }
+    }
+  } else {
+    // The box and its wrappers are gone: the text that was round them is now in this ancestor.
+    const sp = m.spanOf(el);
+    const t = sp ? norm(m.text.slice(sp.start, sp.end)) : '';
+    for (const x of [norm(b.pre).slice(-16), norm(b.post).slice(0, 16)])
+      if (words(x) >= 3) t.includes(x) ? ev++ : against++;
+  }
+  if (against && !(loose && ev && (onPath || b.up[k]!.id))) return -1;
+  s += 2 * ev - against;
+  // Found by tag alone, with nothing round it to agree: not enough.
+  if (!onPath && !b.up[k]!.id && !ev) return -1;
+  return s;
+}
+
+/** True when the text right round el, as the box of b, disagrees with the saved text. */
+function against(m: TextModel, b: BoxAnchor, el: Element): boolean {
+  const t = upFrom(el, b.n - 1);
+  const a = t && around(m, t);
+  return !!a && (side(a.pre, b.pre, true) < 0 || side(a.post, b.post, false) < 0);
+}
+
+/** Which level of b is on the page now, and its element. Null when none, or when two agree as well. */
+function find(ctx: AnchorContext, b: BoxAnchor, climb: boolean): { el: Element; k: number } | null {
+  const m = getModel(ctx);
+  const doc = ctx.doc;
+  const levels = climb ? b.up.length : 1;
+  for (let k = 0; k < levels; k++) {
+    const L = b.up[k]!;
+    const cands = new Map<Element, boolean>();
+    const p = trim(b.path, k);
+    if (p) for (const e of resolvePath(ctx, k ? p : { ...p, id: undefined })) cands.set(e, true);
+    if (L.id) {
+      const e = doc.getElementById(L.id);
+      if (e && !cands.has(e)) cands.set(e, false);
+    }
+    if (!k) {
+      let i = 0;
+      for (const e of doc.getElementsByTagName(L.tag)) {
+        if (i++ > MAX_TAG) break;
+        if (!cands.has(e)) cands.set(e, false);
+      }
+    }
+    let best: Element | null = null;
+    let top = -1;
+    let tie = false;
+    for (const [e, onPath] of cands) {
+      if (e.localName !== L.tag || (L.id && e.id !== L.id) || ctx.isOurs?.(e)) continue;
+      const s = score(m, b, k, e, onPath, climb);
+      if (s < 0) continue;
+      if (s > top) {
+        best = e;
+        top = s;
+        tie = false;
+      } else if (s === top) tie = true;
+    }
+    if (tie) return null;
+    if (best) return { el: best, k };
+  }
+  return null;
+}
+
+type Memo = {
+  scroller(el: Element): Element | null;
+  pinned(el: Element): boolean;
+  clips(el: Element): ClipEdge[];
+};
+
+/**
+ * The box rung. In the top page, a frame note goes only to its frame's box: its words are the
+ * frame's, not this page's. A note on a box from outside the page looks for the box first, a
+ * picture after its own ladder.
+ */
+export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
+  const seen = new WeakMap<BoxAnchor, Element>();
+  const place = (b: BoxAnchor, memo: Memo, inFrame: boolean): Resolved | null => {
+    const climb = inFrame || FOREIGN.has(b.up[0]!.tag);
+    // The same box as before, still in the page: nothing to look for.
+    const was = seen.get(b);
+    const hit =
+      was?.isConnected && area(was.getBoundingClientRect()) ? { el: was, k: 0 } : find(ctx, b, climb);
+    if (!hit) return null;
+    if (!hit.k) seen.set(b, hit.el);
+    const { el, k } = hit;
+    const L = b.up[k]!;
+    const v = viewOf(ctx.doc);
+    const r = el.getBoundingClientRect();
+    let x = r.left;
+    let y = r.top;
+    let w = r.width;
+    let h = r.height;
+    if (inFrame && !k) {
+      x += el.clientLeft;
+      y += el.clientTop;
+      w = el.clientWidth;
+      h = el.clientHeight;
+    }
+    // Scaled by width alone: an ancestor that grew or shrank in height as the box left it keeps
+    // the note at its saved distance from the top.
+    const k2 = w > 0 && L.w > 0 ? w / L.w : 1;
+    const out: Resolved = {
+      origin: { x: x + L.x * L.w * k2 + v.sx, y: y + L.y * L.h * k2 + v.sy },
+      scale: k2,
+      box: { x: r.left + v.sx, y: r.top + v.sy, w: r.width, h: r.height },
+      el,
+      method: 'box',
+      score: 0.6,
+    };
+    const sc = memo.scroller(el);
+    if (sc) out.scroller = sc;
+    if (memo.pinned(el)) out.pinned = true;
+    const clips = [...memo.clips(el)];
+    // A box folded away for now keeps its note in place, hidden, until it is back.
+    if (!(w > 0 && h > 0)) clips.push({ el, x: true, y: true });
+    if (clips.length) out.clips = clips;
+    return out;
+  };
+  return (a, _f, ladder, memo) => {
+    const m = memo as Memo;
+    if (top && a.frame) return a.frame.box ? place(a.frame.box, m, true) : null;
+    const b = a.box;
+    if (!b?.up.length) return ladder();
+    // A box from outside the page is found by its box alone: a frame or a video with the same file
+    // name in another slot is another box. A picture keeps its own ladder first.
+    if (FOREIGN.has(b.up[0]!.tag)) return place(b, m, false);
+    // A picture found by its path, its address, its name or its caption is taken. One found only by
+    // the text round it must not sit where the text right round its box now disagrees: a look-alike
+    // card in a list. Then the box decides, or the tray.
+    const r = ladder();
+    if (r && (r.method === 'path' || !against(getModel(ctx), b, r.el))) return r;
+    return place(b, m, false);
+  };
+}
+
+/** Adds the box rung to a viewer's resolver, and the describe half to its context. `frame`: the viewer is in a subframe. */
+export function useBox(resolver: Resolver, ctx: AnchorContext, frame?: object): void {
+  ctx.boxed = boxed(ctx);
+  resolver.use?.(() => boxStep(ctx, !frame));
+}

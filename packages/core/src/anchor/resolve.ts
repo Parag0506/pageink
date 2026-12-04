@@ -672,7 +672,10 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
       return step ? step(anchor, frame, ladder, memo) : ladder();
     },
     use(make: (parts: never) => ResolveStep) {
-      step = (make as (p: Parts) => ResolveStep)({ finish, blockFor });
+      // A later step goes round the earlier ones: its ladder runs them.
+      const s = step;
+      const next = (make as (p: Parts) => ResolveStep)({ finish, blockFor });
+      step = s ? (a, f, l, m) => next(a, f, () => s(a, f, l, m), m) : next;
     },
     quick(anchor: Anchor, frame: NoteFrame): Resolved | undefined {
       until = (ctx.now?.() ?? performance.now()) + LOCAL_MS;

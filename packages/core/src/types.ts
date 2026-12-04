@@ -89,7 +89,12 @@ export interface Anchor {
   media?: { src: string; alt: string; caption: string };
   place: Place;
   scroller?: ElementPath;
-  frame?: { url: string; path: ElementPath };
+  /**
+   * Set when the anchor lives in an embedded frame: the frame's address and its place in the
+   * parent page. `box` is the frame element in the top page and the ink's place on it, so the
+   * top page can draw the note over the frame when the frame's own content cannot hold it.
+   */
+  frame?: { url: string; path: ElementPath; box?: BoxAnchor };
   /** Note position as a fraction of the document size when written. */
   frac?: Point;
   /** Address of the link the anchor block contains or sits in, when there is one. */
@@ -100,6 +105,38 @@ export interface Anchor {
    * without them (FORMAT "Live text").
    */
   live?: LiveAnchor;
+  /**
+   * Set when the ink is over an embedded box whose content the page does not control: a frame,
+   * a video, a canvas, a picture, or a slot or player that is mainly one of them. It finds that
+   * box again without its content (FORMAT "Boxes").
+   */
+  box?: BoxAnchor;
+}
+
+/** An embedded box and the ink's place on it (FORMAT "Boxes"). */
+export interface BoxAnchor {
+  /** The box, then the elements round it that are mostly the box, then a stable ancestor. At most 5. */
+  up: BoxLevel[];
+  /** How many of `up`, from the box, are the box and its wrappers. Text is read round the last of them. */
+  n: number;
+  /** Text just before and just after the box and its wrappers, outside them. At most 32 characters each. */
+  pre: string;
+  post: string;
+  /** Structural address of the box itself. */
+  path: ElementPath;
+}
+
+/** One element of a box anchor, with the note origin on it. */
+export interface BoxLevel {
+  tag: string;
+  /** Its id, when the id looks stable. */
+  id?: string;
+  /** Note origin on this element as fractions of its width and height when written. */
+  x: number;
+  y: number;
+  /** Its width and height when written, CSS px. */
+  w: number;
+  h: number;
 }
 
 /** The element of an anchor on live text (FORMAT "Live text"). */
@@ -353,6 +390,11 @@ export interface AnchorContext {
   isOurs?(el: Element): boolean;
   /** The clock for the text model's slices and the quick rung's budget, in ms. Default performance.now(). */
   now?(): number;
+  /**
+   * Set by the box chunk (anchor/box.ts): looks again at what new ink covers, and ties it to an
+   * embedded box when it is mostly over one. Absent until that chunk is in.
+   */
+  boxed?(d: Described, box: Rect): Described;
 }
 
 export interface Described {
@@ -362,8 +404,11 @@ export interface Described {
   origin: Point;
 }
 
-/** `live`: found by the live text rungs, with the words changed (anchor/live.ts). */
-export type ResolveMethod = 'path' | 'exact' | 'fuzzy' | 'media' | 'viewport' | 'live';
+/**
+ * `live`: found by the live text rungs, with the words changed (anchor/live.ts). `box`: found as
+ * the embedded box it was written on, or a box round it (anchor/box.ts).
+ */
+export type ResolveMethod = 'path' | 'exact' | 'fuzzy' | 'media' | 'viewport' | 'live' | 'box';
 
 export interface Resolved {
   /** Note-local origin in document space. */
@@ -880,6 +925,12 @@ export interface InkCommands {
   /** Print dialog. The ink prints with the page. */
   print(): void;
   setSiteOff(off: boolean): void;
+  /**
+   * A change a frame of this page made, with the notes it changed as they were before it. It
+   * becomes an undo step here, in the order of all changes (ViewerOptions.guest). `save` is a
+   * change this page saves with it that is not an undo step of its own.
+   */
+  took?(patch: Patch, before: Note[], save?: Patch): void;
 }
 
 export interface UiHost {
@@ -936,6 +987,14 @@ export interface HostHooks {
   onState?(s: InkState): void;
   /** Storage problems. Ink stays in memory and on the page meanwhile. */
   onWarn?(w: InkWarning): void;
+  /** The tools are in. Their commands, for a host that links frames to one bar. */
+  onTools?(cmd: InkCommands): void;
+  /** A change the reader can undo, with the record before it. A guest sends it to the bar. */
+  onStep?(patch: Patch, before: PageRecord, known?: Record<string, { origin: Point; scale: number }>): void;
+  /** In a guest: a pen or a stroke that would wake the bar. */
+  onWake?(): void;
+  /** In a guest: the notes it was given that it cannot place now. */
+  onLost?(ids: string[]): void;
 }
 
 export interface ViewerOptions {
@@ -945,6 +1004,13 @@ export interface ViewerOptions {
   identity?: PageIdentity;
   /** Set when running inside a subframe. Notes are filtered and written with this frame. */
   frame?: { url: string; path: ElementPath };
+  /**
+   * A guest: a viewer in a subframe that shows no controls of its own. No bar, tips, tray, badge,
+   * markers or handle. The one bar in the top page drives its tools (setDraw, setTool, setColor,
+   * setTouchDraw), its changes go to that bar as undo steps (HostHooks.onStep), its notes that
+   * it cannot place go there too (HostHooks.onLost), and it saves no settings.
+   */
+  guest?: boolean;
   /**
    * In a subframe: the ids of the frame notes the top page gave this frame (pickFrames in
    * pageink-core/anchor). The frame shows them, and the notes written at its own address and
