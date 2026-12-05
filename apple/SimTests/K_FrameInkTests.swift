@@ -283,6 +283,8 @@ final class K_FrameInkTests: XCTestCase {
   /// page is time.is, or a page of this run's server (INK_K_PAGE, such as the ad lab).
   func test03_OwnerStrokes() throws {
     let env = ProcessInfo.processInfo.environment
+    // Only when asked (sim/run.sh, INK_SIM_K_TEST), so the full run visits time.is no more often.
+    guard env["INK_K_OWNER"] == "1" else { throw XCTSkip("Runs only when asked for with INK_SIM_K_TEST") }
     let t0 = Date()
     let at = { String(format: "%.0f s", Date().timeIntervalSince(t0)) }
     let page = env["INK_K_PAGE"] ?? ""

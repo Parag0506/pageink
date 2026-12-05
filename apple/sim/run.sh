@@ -165,7 +165,7 @@ if [ "${INK_SIM_DIAG:-}" = 1 ] && [ "$only" = K ]; then
     [ "$n" -gt 1 ] && [ -n "${INK_SIM_K_GAP:-}" ] && sleep "$INK_SIM_K_GAP"
     say "Phase K with the diagnostics build, run $n"
     TEST_RUNNER_INK_PORT="$port" TEST_RUNNER_INK_DIAG=1 TEST_RUNNER_INK_CLOUD_IDS="$cloud_ids" \
-      TEST_RUNNER_INK_K_PAGE="${INK_SIM_K_PAGE:-}" TEST_RUNNER_INK_K_TREE="${INK_SIM_K_TREE:-}" xcodebuild -project "$proj" \
+      TEST_RUNNER_INK_K_OWNER=1 TEST_RUNNER_INK_K_PAGE="${INK_SIM_K_PAGE:-}" TEST_RUNNER_INK_K_TREE="${INK_SIM_K_TREE:-}" xcodebuild -project "$proj" \
       -derivedDataPath "$dd" -scheme SimTests -destination "id=$id" "${sign[@]}" \
       -only-testing:"SimTests/K_FrameInkTests/${INK_SIM_K_TEST:-test02_RealTimeIs}" -resultBundlePath "$out/K_run$n.xcresult" \
       -collect-test-diagnostics never test-without-building > "$out/K_run$n.log" 2>&1 || status=1
