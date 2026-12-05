@@ -627,10 +627,10 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Budget                                       | Limit                                                                                                                             | Measured                                                                |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
-| Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,067 B in Chrome, 3,071 B in Safari                                    |
+| Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,047 B in Chrome, 3,051 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 119,765 B in Chrome                                                     |
-| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 89,202 B in Chrome                                                      |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 119,963 B in Chrome                                                     |
+| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 89,273 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
 | Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,869 B in Chrome                                                       |
@@ -644,7 +644,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Script on scroll, normal pages               | none                                                                                                                              | `docs/RESULTS.md`                                                       |
 | Long task caused by ink, 200 notes           | none over 50 ms that would be within it without its ink part, or with over 50 ms of ink; ink part of any one task at most 16.7 ms | `docs/RESULTS.md`, beside the page's longest task without the extension |
 
-Sizes are of the release builds. The bench build adds the performance marks: its stub is 3,361 B.
+Sizes are of the release builds. The bench build adds the performance marks: its stub is 3,396 B.
 The PDF chunk (`content/pdf.js`, not in Safari) is 3,026 B. The share chunk holds what the tools do
 now and then: the page's picture, files, the clipboard for chat and a note's thumbnail. The tools
 load it the first time one of these is used, never for a stroke. The library's own view bundle has its
