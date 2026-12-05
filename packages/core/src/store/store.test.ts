@@ -380,4 +380,39 @@ describe('concurrent saves', () => {
       expect(idx.m[hashKey(identity().key)]).toBe(hashKey(identity().key));
     }
   });
+
+  it("a store that takes another store's clear keeps its own new ink written at the same time", async () => {
+    // Two tabs, or a tab and a frame. B clears the page while A writes a new note, in every order
+    // the calls and the change events can take.
+    for (let seed = 1; seed <= 20; seed++) {
+      const base = memoryKV();
+      const id = identity();
+      const a = storeOver(jittery(base, seed * 2));
+      const b = storeOver(jittery(base, seed * 2 + 1));
+      const rec = withNote(emptyRecord(id, 'T'), 'old');
+      await a.save(rec, id);
+      await settle(a, b);
+      const seenB = (await b.load(id))!;
+      const cleared = applyPatch(seenB, erasePatch(seenB), 2000);
+      // A's viewer: the old note and a new one.
+      const mineA = withNote(rec, 'new', 3000);
+      await Promise.all([b.save(cleared, id), a.save(mineA, id)]);
+      await settle(a, b);
+      await new Promise((r) => setTimeout(r, 20));
+      await settle(a, b);
+      const key = pageKeyOf(id.key);
+      const out = (await base.get([key]))[key] as PageRecord;
+      expect(
+        out.notes.map((n) => n.id),
+        `seed ${seed}`,
+      ).toEqual(['new']);
+      expect(
+        out.deleted.map((d) => d.id),
+        `seed ${seed}`,
+      ).toContain('old');
+      // Both stores read the same, and the index still finds the page.
+      expect((await a.load(id))?.notes.map((n) => n.id)).toEqual(['new']);
+      expect((await b.load(id))?.notes.map((n) => n.id)).toEqual(['new']);
+    }
+  });
 });
