@@ -184,7 +184,6 @@ export function boxUnder(ctx: AnchorContext, box: Rect): Element | null {
     for (let i = 0; i < nx; i++)
       pts.push({ x: box.x + (box.w * (i + 0.5)) / nx, y: box.y + (box.h * (j + 0.5)) / ny });
   const hits = new Map<Element, number>();
-  const wraps = new Map<Element, Element>();
   let inView = 0;
   pts.forEach((p, i) => {
     const cx = p.x - v.sx;
@@ -199,18 +198,13 @@ export function boxUnder(ctx: AnchorContext, box: Rect): Element | null {
       const e = raw.localName === 'svg' ? outerSvg(raw) : raw;
       const r = e.getBoundingClientRect();
       if (r.width < MIN || r.height < MIN) continue;
-      let ok = e === top || e.contains(top);
-      // Over a player or a slot: its timer, title and buttons count for its box. Not for pictures,
-      // and not a paragraph laid over a video or a canvas behind the text: that is prose.
-      if (!ok && FOREIGN.has(e.localName) && (top.textContent ?? '').trim().length <= OVERLAY_TEXT) {
-        let w = wraps.get(e);
-        if (!w) {
-          const all = wrapsOf(e);
-          w = all[all.length - 1]!;
-          wraps.set(e, w);
-        }
-        ok = w.contains(top);
-      }
+      // Over a player or a slot: its timer, title, buttons and any other layer with few words over
+      // the box count for it, wherever the player keeps them. Not for pictures, and not a paragraph
+      // laid over a video or a canvas behind the text: that is prose.
+      const ok =
+        e === top ||
+        e.contains(top) ||
+        (FOREIGN.has(e.localName) && (top.textContent ?? '').trim().length <= OVERLAY_TEXT);
       if (ok) hits.set(e, (hits.get(e) ?? 0) + (i ? 1 : 2));
       break;
     }

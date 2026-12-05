@@ -43,7 +43,9 @@ the caret and element hit tests.
   of them. For a frame, a video, a canvas, an embed or an object a quarter of the samples is enough,
   so a note half over an ad and half over the page beside it, or across two ads, gets this one anchor
   and is placed by the page's own part round the box (below), never by the ad's address or id. Over a frame, a video, a canvas, an embed or an object, the timer, title and buttons over it
-  in its player or slot count for the box, so a running timer or a video title never becomes the quote.
+  wherever the player keeps them, and any other layer with few words over the box, count for the box,
+  so a running timer or a video title never becomes the quote, and a note on a player's edge is held
+  like the rest of its notes.
   The anchor is `media` on the box, with a `box` part that finds the box without its content (FORMAT
   "Boxes"). Ink over the words of an article beside a picture stays on the words.
 - **Text.** If the centre lands on a glyph, or at least 15% of the samples in view do, the anchor is
