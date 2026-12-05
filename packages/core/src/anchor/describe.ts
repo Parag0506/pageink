@@ -8,7 +8,6 @@ import {
   docSize,
   firstRect,
   lineAt,
-  linkOf,
   mediaInfo,
   mediaSpan,
   quoteAt,
@@ -16,7 +15,6 @@ import {
   toDoc,
   type View,
   viewOf,
-  visiblePart,
 } from './geom';
 import { isStableId, pathOf } from './path';
 import {
@@ -29,6 +27,7 @@ import {
   type TextModel,
   widenToWords,
 } from './text';
+import { linkOf, visiblePart } from './visible';
 
 /** Longest quote kept for a text anchor. The start is what places the note. */
 const MAX_QUOTE = 200;

@@ -78,7 +78,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * box chunk given its box part, and the part of a box left visible moved from the tools to the
  * anchor geometry, to make room in the tools for the choice of anchor at writing time: view
  * 111,892 B, split view 117,891 B. The first paint held while notes near the screen wait for the
- * next frame: view 112,020 B, split view 118,019 B. The limits did not change.
+ * next frame: view 112,020 B, split view 118,019 B. The limits did not change. The link round an
+ * element and the part of a box left visible, which only writing reads, moved from the anchor
+ * geometry the view shares to a module of their own (anchor/visible.ts) that the tools load: split
+ * view 118,386 B to 117,786 B, tools 88,761 B to 89,342 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
