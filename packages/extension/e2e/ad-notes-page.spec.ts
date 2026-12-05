@@ -191,11 +191,11 @@ test('P09 a right-to-left page: written there, back in place on each load', asyn
   const page = await openLab(context, origin, { rtl: true });
   await labReady(page);
   const probes = STANDARD.filter((p) =>
-    ['inside', 'plain', 'dot', 'edgeRight', 'inOut', 'across', 'beside'].includes(p.name),
+    ['inside', 'plain', 'dot', 'edgeLeft', 'edgeBottom', 'across'].includes(p.name),
   );
   const ids = await writeProbes(page, ext, labUrl(origin), probes);
-  // In a right-to-left page the landmark corner that holds still is the right one; the judge
-  // measures from the left corner, so the window width stays the same throughout.
+  // The slots sit at the right edge of the window here, so the notes are the ones whose strokes stay
+  // inside it. The judge measures from the landmark's left corner; the window keeps its width.
   const refs = await placesNow(page, probes, ids);
   const out = new Outcomes('P09');
   for (const [label, cfg] of [

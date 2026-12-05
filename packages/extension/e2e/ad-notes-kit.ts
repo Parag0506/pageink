@@ -637,8 +637,8 @@ export async function placesNow(
 }
 
 // The standard set. Boxes are read when each probe is written.
-const A = (p: Page) => boxOf(p, '#sa iframe');
-const B = (p: Page) => boxOf(p, '#sb iframe');
+const A = (p: Page) => boxOf(p, '#sa > *');
+const B = (p: Page) => boxOf(p, '#sb > *');
 
 export const STANDARD: ProbeSpec[] = [
   {
@@ -861,9 +861,9 @@ export const STANDARD: ProbeSpec[] = [
 
 /** Every frame of the lab is in: the slots that fill at load, the clip and the document. */
 export async function labReady(page: Page): Promise<void> {
-  await page.locator('#sa iframe').waitFor();
-  await page.locator('#sb iframe').waitFor();
-  await page.locator('#sc iframe').waitFor();
+  await page.locator('#sa > *').waitFor();
+  await page.locator('#sb > *').waitFor();
+  await page.locator('#sc > *').waitFor();
   await page.locator('#sp > *').waitFor();
   await page.waitForFunction(() => {
     const d = document.querySelector<HTMLIFrameElement>('#doc')?.contentDocument;
