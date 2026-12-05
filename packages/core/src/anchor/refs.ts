@@ -208,10 +208,11 @@ export function useRefs(
     // Found by its own element, or by what is round it when that is gone (a slot's place): only
     // the first is the anchor found on the page's own content. A note on live text is held by the
     // live text step on the node it was seen on, also where the page moved that node, as a
-    // reordered row of clocks.
+    // reordered row of clocks. Only while nothing holds it, as for the frame in which a script
+    // puts back its words, do references place it.
     if (
       !a.refs ||
-      a.live ||
+      (a.live && r) ||
       (r &&
         (r.pinned || r.scroller || r.method === 'live' || moved(f, r.scale) || (held(a) && !foreign(r.el))))
     )

@@ -160,7 +160,7 @@ export const BOX_BUDGET = 6_870;
  * per axis from the flow of the page (the row and what comes before the content), content rebuilt
  * while watched, and renewal at the load event: 4,625 B. Where the note sits in the flow of its
  * column instead of votes: 3,822 B. Notes on live text left to the live step, and no reference with an address longer than the store
- * keeps: 3,883 B. The chunk is
+ * keeps, and placed by them while nothing holds a note on live text: 3,886 B. The chunk is
  * new and unreleased, so its limit is what the finished mechanism measures, plus a little.
  */
 export const REFS_BUDGET = 3_900;
