@@ -492,12 +492,14 @@ export function liveStep(
     // (its words changed under the note), or with the same words as then, numbers masked, wherever
     // the page moved it, as a reordered row of clocks does. Words, not a number alone, which any
     // reused node would show. It keeps the note, also when the ladder found a look-alike where the
-    // note was. Else the element is looked for by its row, only when the ladder found nothing.
+    // note was, while its words are shown: a hidden node hides the note with it. Else the element is
+    // looked for by its row, only when the ladder found nothing.
     const same = was?.el;
     const sl = was?.live;
     const mt = mask(was?.text ?? '').t;
     const held =
       same?.isConnected &&
+      m.spanOf(same) &&
       !same.contains(out && smallest(a, out)) &&
       (!hasWords(sl!) ||
         rowAgrees(m, same, sl!) ||
