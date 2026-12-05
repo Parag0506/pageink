@@ -353,4 +353,71 @@ describe('live text in the viewer', () => {
       );
     }
   });
+  test('a ring round a city clock whose label is smaller than its time keeps its size and place when the row is reordered', async () => {
+    // The label's font is not the box's: the note was measured by the label, where its words start.
+    document.body.innerHTML = `${STYLE}<main><h2>Clocks</h2><p>They sit above the city clocks and the two boxes.</p>
+      <div id="clocks" style="display:flex;gap:10px">${[
+        ['la', 'Los Angeles', '10:31am'],
+        ['ld', 'London', '06:31pm'],
+        ['tk', 'Tokyo', '03:31am'],
+      ]
+        .map(
+          ([id, c, t]) =>
+            `<div id="c-${id}" style="padding:6px 12px"><b style="display:block;font-size:13px">${c}</b><span>${t}</span></div>`,
+        )
+        .join('')}</div><p>Sunrise and sunset times for every city are listed further down.</p></main>`;
+    const r = $('#c-tk').getBoundingClientRect();
+    dropModel(document);
+    const box = { x: r.left + scrollX + 4, y: r.top + scrollY + 2, w: r.width - 8, h: r.height - 4 };
+    const d = describeBox(ctx(), box);
+    expect(d.anchor.quote.exact).toContain('Tokyo');
+    const s = makeStroke(
+      [
+        { x: box.x, y: box.y, p: 0.5, t: 0 },
+        { x: box.x + box.w, y: box.y + box.h, p: 0.5, t: 10 },
+      ],
+      d.origin,
+      { tool: 'pen', color: 'ink-1', w: 2 },
+    );
+    const note: Note = {
+      id: newId(),
+      createdAt: 1,
+      updatedAt: 1,
+      device: 't',
+      kind: 'ink',
+      anchor: d.anchor,
+      frame: d.frame,
+      strokes: [s],
+    };
+    const kv = await seed([note]);
+    const rig = await openViewer(kv);
+    await rig.cmd();
+    await settle();
+    const at = () => {
+      const p = rig.placed(note.id)!;
+      const c = $('#c-tk').getBoundingClientRect();
+      return { x: p.origin.x - c.left - scrollX, y: p.origin.y - c.top - scrollY, s: p.scale };
+    };
+    const g0 = at();
+    expect(g0.s).toBeCloseTo(1, 2);
+    let sec = 31;
+    const tick = () => {
+      sec++;
+      for (const e of document.querySelectorAll('#clocks span'))
+        e.textContent = e.textContent!.replace(/:\d\d/, `:${String(sec % 60).padStart(2, '0')}`);
+    };
+    tick();
+    await settle();
+    $('#clocks').prepend($('#c-tk'));
+    for (let i = 0; i < 3; i++) {
+      tick();
+      await settle();
+      const g = at();
+      expect([g.x - g0.x, g.y - g0.y, g.s], `after tick ${i}`).toEqual([
+        expect.closeTo(0, 0),
+        expect.closeTo(0, 0),
+        expect.closeTo(1, 2),
+      ]);
+    }
+  });
 });

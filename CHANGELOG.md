@@ -5,6 +5,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A ring round a city clock whose label is smaller than its time keeps its size when the row of
+  clocks is reordered. It grew by the ratio of the two text sizes before.
 - A note written under the title of a player that a script builds no longer goes to the moved notes
   tray when the site removes the player. It stays in the flow of the article round it.
 - A note over an in-text ad at the top of an article section stays over the ad when the site puts

@@ -334,7 +334,12 @@ function holdOn(
 ): Resolved | null {
   const b = baseOf(m, a, el, v);
   if (!b) return null;
-  const scale = frame.fontPx > 0 ? memo.fontPx(el) / frame.fontPx : 1;
+  const span = m.spanOf(el);
+  const range = span && m.range(span.start, span.end);
+  // The text size is read where the words start, as when the note was written: a clock's box may
+  // hold a smaller label above its time.
+  const fontEl = (a.type === 'text' && range?.startContainer.parentElement) || el;
+  const scale = frame.fontPx > 0 ? memo.fontPx(fontEl) / frame.fontPx : 1;
   const out: Resolved = {
     origin: { x: b.x + off.x * scale, y: b.y + off.y * scale },
     scale,
@@ -343,8 +348,6 @@ function holdOn(
     method: 'live',
     score: 0.7,
   };
-  const span = m.spanOf(el);
-  const range = span && m.range(span.start, span.end);
   if (range) out.range = range;
   const sc = memo.scroller(el);
   if (sc) out.scroller = sc;

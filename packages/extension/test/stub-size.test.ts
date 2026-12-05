@@ -275,11 +275,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // few lines that load it, the viewer's listeners now go with an abort signal when it is
   // destroyed, which took the viewer to 121,766 B and the brief, which says when words are live,
   // to 66,576 B. live.js is 6,710 B, with a limit a little above it. The other limits did not change.
+  // A note held on its element is scaled by the text size where its words start: live.js 6,659 B,
+  // with its limit a little above (new and unreleased).
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
-    expect(Buffer.byteLength(live)).toBeLessThan(6_620);
+    expect(Buffer.byteLength(live)).toBeLessThan(6_669);
   });
 
   // One bar per page, and notes on embedded boxes. The box chunk ties ink over an ad, a video, a
