@@ -163,9 +163,14 @@ export type LabCfg = {
 };
 
 /** Open the lab in a new tab, set up so. */
-export async function openLab(ctx: BrowserContext, origin: Origin, cfg: LabCfg = {}): Promise<Page> {
+export async function openLab(
+  ctx: BrowserContext,
+  origin: Origin,
+  cfg: LabCfg = {},
+  o: { fast?: boolean } = {},
+): Promise<Page> {
   const page = await ctx.newPage();
-  await slowNetwork(page);
+  if (!o.fast) await slowNetwork(page);
   await page.goto(`${origin.a}/plain.html`);
   await page.evaluate((c) => {
     localStorage.setItem('adlab', JSON.stringify(c));
@@ -948,10 +953,20 @@ async function standardSet(origin: Origin): Promise<Written> {
   const dir = process.env.INK_E2E_PROFILES;
   const file = dir ? join(dir, 'adlab-written.json') : '';
   if (file && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as Written;
-  const b = await labBrowser();
+  // Written at full speed, as a person writes: under a CPU throttle each synthetic input event
+  // waits for the slowed page, which stretches the time between strokes and splits a joined note.
+  // The throttle applies to the loads that are measured.
+  const cpu = process.env.INK_CPU_THROTTLE;
+  delete process.env.INK_CPU_THROTTLE;
+  let b: Awaited<ReturnType<typeof labBrowser>>;
+  try {
+    b = await labBrowser();
+  } finally {
+    if (cpu !== undefined) process.env.INK_CPU_THROTTLE = cpu;
+  }
   try {
     const ext = await extPage(b.ctx);
-    const page = await openLab(b.ctx, origin);
+    const page = await openLab(b.ctx, origin, {}, { fast: true });
     if (process.env.ADNOTES_DEBUG) console.log('lab open');
     await labReady(page);
     if (process.env.ADNOTES_DEBUG) console.log('lab ready');

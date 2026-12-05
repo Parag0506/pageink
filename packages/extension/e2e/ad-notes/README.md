@@ -48,7 +48,10 @@ Each load prints a line that starts with `ADNOTES` with the numbers per note.
 
 Slow devices: `INK_CPU_THROTTLE=4` (or 6) slows every page's CPU that many times, and `INK_NET=slow4g`
 slows the lab page's network to Chromium's slow 4G. Time bounds and sampling windows grow with the
-CPU factor; the outcomes and their margins stay the same. Each note's `firstOff` in the `ADNOTES`
+CPU factor; the outcomes and their margins stay the same. The standard set is written at full speed, as a
+person writes: under a CPU throttle each synthetic input event waits for the slowed page, which
+stretches the time between strokes and splits a joined note. Tests that write their own notes
+(W01, F01 to F09, P09, L01 to L03) write under the throttle. Each note's `firstOff` in the `ADNOTES`
 line is how far from its place it was the first time it showed.
 
 ## Live pages
