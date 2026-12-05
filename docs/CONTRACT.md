@@ -124,6 +124,13 @@ guess, and a guess is null. The step keeps what it saw of each note while the
 page is open. When the words under a placed note changed and a row with words round them is known, it
 tells `onLive` once, with the anchor's live part. `useLive` stores that part as a note update.
 Each `use` wraps the steps before it: the later step's ladder runs them.
+`resolve()` and `quick()` also place a note by its references (`Anchor.refs`, FORMAT "References"):
+when nothing found it, and, in the layout it was written in, when two or more agree on another place.
+`refs.ts` (`useRefs`; a chunk of its own that comes with the live text chunk, in the top page) wraps
+`ctx.boxed` to write references with new ink, adds a step that gives way to them when the anchor is on
+content that is not the page's own, and returns a hook the view calls after each pass, which renews
+missing or moved references once per note and load. It takes `byRefs` and `refKey` from the resolver's
+`make` parts.
 `box.ts` (`pageink-core/anchor/box`: `boxed`, `boxStep`, `useBox`, `frameBoxOf`, `frameAt`; not
 exported from the folder's index, so it stays a chunk of its own) is the step for embedded boxes
 (FORMAT "Boxes"), a chunk of its own that comes with the live
@@ -249,8 +256,9 @@ tools.ts:  attachTools: AttachTools
 ```
 `view.ts` must not import `capture`, `ui`, `notes`, or the describe half of `anchor` statically.
 They arrive with `tools.ts` through a dynamic import. This split is the lazy loading of DESIGN 5.
-`anchor/live.ts` and `anchor/box.ts` arrive the same way, together, the first time notes are missing
-after a pass, when a note on the page has `live`, `box` or `frame.box`, or when the tools load (so the words under a note just written are watched, and new
+`anchor/live.ts`, `anchor/box.ts` and `anchor/refs.ts` arrive the same way, together, the first time notes
+are missing after a pass, when a note on the page has `live`, `box`, `frame.box` or `refs` or is not on
+words, or when the tools load (so the words under a note just written are watched, and new
 ink over a box is tied to it). The viewer then adds their steps to the resolver and places every note
 again. `app/off.ts`, the viewer of a site where ink is off, arrives only there.
 
@@ -385,10 +393,11 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   frame for a cover, and no frame's PageInk wakes.
 - Frames too small to write in (under 24 px either way, as a tracking pixel) or hidden load nothing,
   and no frame loads anything when Draw turns on.
-- Live text (`content/live.js`, `anchor/live.ts`) and boxes (`content/box.js`, `anchor/box.ts`): the
-  viewer asks for both through `need`, as it asks for the tools, the first time notes are missing after
-  a pass, when a note has `live`, `box` or `frame.box`, or when the tools load. A page whose notes are
-  all found by their words, and where nobody writes, never loads them.
+- Live text (`content/live.js`, `anchor/live.ts`), boxes (`content/box.js`, `anchor/box.ts`) and
+  references (`content/refs.js`, `anchor/refs.ts`): the viewer asks for them through `need`, as it asks
+  for the tools, the first time notes are missing after a pass, when a note has `live`, `box`,
+  `frame.box` or `refs` or is not on words, or when the tools load. A page whose notes are
+  all on words and found by them, and where nobody writes, never loads them.
 - One bar per tab (`content/bar.js`). Only the top frame shows PageInk controls and notes. The bar
   chunk links the frames through the background, with `runtime.sendMessage` from a frame and
   `tabs.sendMessage` with a `frameId` from the background, which Safari has too:

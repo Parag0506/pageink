@@ -5,6 +5,15 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note beside, over or across content a script puts in late or keeps changing, such as a video
+  player, an ad or a clock, no longer depends on it. Each such note keeps a few parts of the page's
+  own round it. On reload it shows at once with the page's other notes, whether the player comes,
+  comes late, shows another clip, moves elsewhere or never comes. Before, on time.is a note across
+  the player's edge could vanish a few seconds after the page loaded and stay gone.
+- Notes saved before this get those parts the next time the page is seen, by themselves. The ink
+  does not move.
+- A note that is drawn stays on the screen while the page rebuilds what it is on. It goes only when
+  its content hides, or is still gone after a second.
 - A note written over words that change by themselves, such as a clock, a counter, a price, a score
   or "3 minutes ago", stays on them. While the page is open, the note stays where you wrote it as the
   words change. After a reload it comes back on the same place by itself. Before, it showed as a moved

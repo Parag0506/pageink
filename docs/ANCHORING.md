@@ -57,6 +57,10 @@ the caret and element hit tests.
 - **Viewport.** If nothing usable is near, the note is tied to the nearest element with a stable id or a
   landmark role, or else only to its fraction of the document, and a small thumbnail is kept.
 
+- **References.** A note that is not on words, and a note on words that are not the page's own (a
+  player's title), also keeps up to four elements of the page's own round it, with the distance it
+  was written at (`refs`, section 8 and FORMAT "References").
+
 Every anchor stores all the locators that exist, so later steps have several independent ways back:
 
 | Locator             | What it is                                                              |
@@ -70,6 +74,7 @@ Every anchor stores all the locators that exist, so later steps have several ind
 | `frac`              | The note's position as a fraction of the document when it was written   |
 | `scroller`, `frame` | The inner scrolling area or the embedded frame the anchor lives in      |
 | `box`               | The embedded box the ink is on, its wrappers and the text round them    |
+| `refs`              | Up to four elements of the page's own round the note, with distances    |
 
 The note's strokes are stored relative to the anchor's origin (FORMAT.md, "Units"), never relative to the
 page. `describe` and `resolve` are two halves of one mapping: on an unchanged page, resolving a fresh
@@ -126,11 +131,16 @@ because it was found.
    over a frame is the page's and is found this way over the frame element (FORMAT "Frames"). A note an
    earlier version wrote inside a frame is found the same way; its words are the frame's, so it never
    goes on the top page's words. One ladder: words, then live text, then the box, then the tray.
-6. **Tray.** If nothing passes, the note goes to the moved notes tray (section 7). For a note over a
+6. **References.** A note with `refs` that no step found is placed where two or more of them agree,
+   with no wait. In the layout it was written in, two or more that agree on another place than the
+   step that found it win too, and so do they when that step found it on content that is not the
+   page's own. Section 8 has the rules.
+7. **Tray.** If nothing passes, the note goes to the moved notes tray (section 7). For a note over a
    box from outside the page that means the page's own part round it is gone, never that an ad is
    missing, late or another.
 
-Notes on boxes and on live text wait for their chunk before their first pass, not in the tray. The
+Notes on boxes and on live text wait for their chunk before their first pass, not in the tray, unless
+they have references: those are placed in the first pass, by their anchor or else by the references. The
 loader starts both chunks as it starts when the page's record has such notes, so they are placed
 with the page's other notes.
 
@@ -285,7 +295,94 @@ the anchor had one; it is clickable only for `http` and `https` addresses.
 lands, with the same `describe` used for new ink. Notes that wait for late content are retried every time
 the page changes, and leave the tray by themselves when their passage appears.
 
-## 8. Page identity
+## 8. Late and changing content
+
+Pages fill parts of themselves late or keep changing them: ads, players, embeds, clocks, prices,
+banners. A note over, across or beside such a part must show at once on load, must not depend on that
+part, and must not blink or jump unless the page's own content round it moved.
+
+**What we compared.** Five ways to hold such a note, on one test page in variants (a script-built
+player, an ad frame, a ticking clock; filled at once, late by 2 s or 5 s, never, with another clip or
+size, folded, moved, swapped, replaced every 0.7 s, re-rendered, a banner or a picture above, a block
+inserted between paragraphs, a paragraph removed or edited, a narrower column). Eight notes per
+variant, as the owner wrote on time.is: across an ad's edge, across a player's edge, below it, inside
+it, in a margin, in a gap, beside a clock, beside a column's text. The truth is the place relative to
+the page's own content the note belongs to. 144 cases per way, the same in Chromium, WebKit and Firefox:
+
+| way                                                   | shown before late content | placed | within 4 px | lost | code, min | record |
+| ----------------------------------------------------- | ------------------------: | -----: | ----------: | ---: | --------: | -----: |
+| (a) one nearest stable element                        |                       99% |    97% |         93% |   3% |   1,556 B |  109 B |
+| (b) four references round the note, weighted vote     |                      100% |   100% |         97% |   0% |   2,205 B |  437 B |
+| (c) the site's slot container chain                   |                       65% |    95% |         92% |   5% |   1,277 B |  145 B |
+| (d) place within the stable section, else the page    |                      100% |   100% |         77% |   0% |   1,294 B |   85 B |
+| (e) the anchor, unless the references agree elsewhere |                      100% |   100% |         97% |   0% |   2,471 B |  437 B |
+
+Each way was also run with four tests of "the page's own": any element, not inside a player or slot,
+there when the document was parsed, not rebuilt while watched. With any element, (a) and (b) followed
+the player's words: lost when the player did not come, 726 px off when it moved. The best test was
+"there when the page was first seen and not a player's chrome". The cases (b) and (e) missed are a
+column 100 px narrower (24 px, the paragraphs reflow) and a folded slot (40 px), where the truth itself
+is open to doubt.
+
+**The choice.** The anchor holds the note while it is found on content that holds still, as before:
+it carries the note's own meaning (its words, its side, its docking and its scale). References round
+the note place it when the anchor is not found or not the page's own, and two or more that agree win
+over an anchor that moved apart from them, in the layout written in. That is (e) where the anchor is
+good and (b) where it is not: no case lost, the anchor's semantics kept under resize, zoom and text
+size, about 2.4 KB of code in a chunk of its own and 450 B in the viewer, and about 300 B per note.
+
+**The page's own content.** No browser API says what a script added. So it is learned, as the page is
+watched: an element whose children or words were rebuilt twice or more, or an element inside one that
+is mostly a frame, a video, a canvas, an embed or an object, is not the page's own. Elements added
+after the page was first seen count three times as far when references are chosen. Roles such as
+player or ad are never the rule. Three seconds after each load, references that are missing, moved
+or not the page's own are renewed where the note is drawn, in the layout written in. Old notes get
+references the same way the first time the page is seen.
+
+**Blinks.** A note that is drawn stays painted until its new place is painted. When a pass does not
+find it, it stays where it is for up to a second, the time a note waits for its words while the page
+builds, and is looked for again at each change and once that second is up. It goes at once when its
+content hides, and after the second when it is still not found.
+
+**Frames.** Ink over any frame, a same-site document with stable words included, belongs to the
+top page and follows the page's own content round the frame (section 3, step 5). It never follows
+the frame's own words: a frame's document can be swapped, reloaded or served to another page, and
+the top page cannot read a frame of another site. Tested on both sides by the box tests ("a frame
+note in the top page") and the frame end-to-end tests.
+
+**Edge cases.** Where each is tested: core (`anchor/stable.browser.test.ts`,
+`place/hold.browser.test.ts`, `anchor/box.browser.test.ts`), the comparison page (cmp), the end-to-end
+pages (e2e, written apart), or not yet.
+
+| case                                                                 | where       |
+| -------------------------------------------------------------------- | ----------- |
+| content present, late (0.7 s, 2 s, 5 s), never                       | core, cmp   |
+| other content, other size, collapsed, removed                        | core, cmp   |
+| moved to another slot (core), two slots swapped (cmp)               | core, cmp   |
+| replaced on a timer while watched                                    | core, cmp   |
+| inserted between other paragraphs                                    | cmp         |
+| content above grows (banner, picture)                                | core, cmp   |
+| nearby text changes (clock, price)                                   | core        |
+| words replaced by a loading line, element rebuilt with the same words | core        |
+| another window width or text size: the anchor stands                 | core        |
+| note inside, across an edge, beside, below a player                  | core        |
+| note on a player's own words                                         | core        |
+| scroll container, sticky bar: no references                          | core        |
+| content hidden: the note hides with it                               | core        |
+| truly gone: the tray, never a guess                                  | core        |
+| a note saved before references                                       | core        |
+| lazy on scroll, route change and return, back and forward            | e2e         |
+| rotation, zoom, right to left, font swap                             | e2e         |
+| dot, very large, highlighter, joined strokes over different things   | e2e         |
+| lasso move, partial erase, undo and redo, Clear page, then reload    | e2e         |
+
+**Limits.** A page rebuilt wholly by script on every load (most single page apps) has few elements
+that hold still, so most notes there keep no references and rely on their anchor, as before. A
+narrower column reflows the paragraphs round a note: there the anchor decides, which put two notes
+24 px from the cmp truth. A slot that folds shifts what is below it: a note in the gap below a
+player stays with the page round the slot, 40 px from where the cmp truth puts it.
+
+## 9. Page identity
 
 A note belongs to a page record, found by a key made from the address (`anchor/identity.ts`):
 
@@ -299,7 +396,7 @@ A note belongs to a page record, found by a key made from the address (`anchor/i
 
 When a record is opened at another version of the same document, the ladder does the re-anchoring.
 
-## 9. The test set
+## 10. The test set
 
 The test set (`testset/`) gives a number for "do notes stay in place" and is the regression gate for
 every anchoring change. [testset/README.md](../testset/README.md) has the full method and

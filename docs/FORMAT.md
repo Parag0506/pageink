@@ -42,6 +42,7 @@ Anchor {
   link?:  string                         // address of the link the anchor block contains or sits in
   live?:  { tag, x, y, pre, post }       // the words are live text (see "Live text")
   box?:   { up, n, pre, post, path }     // the ink is on an embedded box (see "Boxes")
+  refs?:  { css, h, x, y, d }[]          // the page's own elements round the note (see "References")
 }
 
 Stroke {
@@ -156,6 +157,46 @@ Notes saved without `box` cannot be placed by their box: they are found by their
 tray, as before. Readers that do not know `box` leave it out and find the note as a `media` note. An
 older version that saves the page again writes it without `box`, as it does with any field it does not
 know.
+
+## References
+
+A note that is not on words (beside them, over a box, between blocks), and a note on words that a
+script builds late or keeps changing (a player's title), keeps up to four elements of the page's own
+round it. They place the note when its anchor is not found, or is found on content that is not the
+page's own, or has moved apart from them.
+
+**`refs`.** A list of at most 4 (8 are read):
+
+| field  | meaning                                                                                   |
+| ------ | ----------------------------------------------------------------------------------------- |
+| `css`  | the CSS path of the element, which must find that element when written                    |
+| `h`    | the hash of its normalised words, as `hash` is, with every digit as 0                     |
+| `x, y` | the note's origin less the element's top left corner, in CSS px, in the layout written in |
+| `d`    | the gap between the note's ink and the element when written, in CSS px                    |
+
+The nearest element on the note and the nearest on each side (above, below, left, right) come first,
+then the nearest others, within 400 px. An element is left out when it sits on a fixed or sticky bar,
+when its children or words were rebuilt twice or more while the page was watched, or when it is inside
+an element that is mostly a frame, a video, a canvas, an embed or an object (a player's chrome).
+Elements added after the page was first seen count three times as far.
+
+**Finding.** Each reference is found by `css`, and its words must give `h`. Each found one says where
+the note's origin is: its corner plus `x, y`. References agree when they say the same place within 3 px.
+The place with the most weight wins, where a reference weighs 50 / (50 + `d`). At least two must agree
+when the note has two or more. They are used:
+
+- when the anchor is not found (the note is placed by them at once, with no wait for late content);
+- when two or more agree on another place than the anchor, in the layout the note was written in (the
+  same window width and text size): what the anchor is on moved apart from the page round the note;
+- when the anchor is found on content that is not the page's own, by the rules above.
+
+Not when the anchor's own content is there but hidden: the note hides with it.
+
+**Renewal.** Three seconds after a load, a note in the layout it was written in, whose references
+are missing, moved or on content that is not the page's own, gets new ones measured where it is
+drawn. Notes saved without `refs` get them the same way. That is a note update; the ink does not move.
+
+Readers that do not know `refs` leave it out and find the note by its anchor alone, as before.
 
 ## Frames
 

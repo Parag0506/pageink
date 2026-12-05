@@ -147,7 +147,11 @@ For each note, in order, stopping at the first that passes a quote check:
    in the row whose label agrees, then the element that held the words, found by its row. While the page
    is open, a note whose words change stays where it is, and its anchor is marked as live text, so the
    next load finds it by its element. Look-alike rows never take a note: a row label must decide.
-6. No match: the note goes to the tray. It is listed in the tray with its saved words and where on the
+6. References: a note that is not on words, or is on words a script builds or keeps changing, keeps
+   up to four elements of the page's own round it. When the anchor is not found, or has moved apart
+   from them, or is on content that is not the page's own, the place most of them agree on holds the
+   note. It never waits for late content, and it renews them after a load (ANCHORING section 8).
+7. No match: the note goes to the tray. It is listed in the tray with its saved words and where on the
    page it was. One tap puts it into "place me" mode; the next tap on the page re-anchors it.
 
 Then place the note: anchor box now, plus the stored offset, times the scale factor. If a margin note would
