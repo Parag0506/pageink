@@ -136,7 +136,7 @@ describe('stub', () => {
     expect(s.added).toEqual(
       ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dragstart'].map((type) => ({
         type,
-        opts: { capture: true },
+        opts: true,
       })),
     );
     expect(s.load).not.toHaveBeenCalled();
@@ -395,6 +395,74 @@ describe('stub', () => {
     await s.flush();
     // The tools are in: capture decides from here on, and the stub leaves drags alone.
     expect(drag()).toBe(false);
+  });
+
+  test('a reader who is not writing drags as usual: a mouse, a finger, and while Draw turns on', async () => {
+    const s = setup();
+    await s.flush();
+    const drag = () => {
+      const e = new Event('dragstart', { cancelable: true });
+      s.win.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    // A mouse with no modifier and a finger write nothing with Draw off: their drags are the page's.
+    s.pointer('pointerdown', 'mouse');
+    expect(drag()).toBe(false);
+    s.pointer('pointerdown', 'touch');
+    expect(drag()).toBe(false);
+    expect(s.load).not.toHaveBeenCalled();
+    // Draw turning on loads the tools with no stroke started: a drag meanwhile is not stopped.
+    let done: () => void = () => {};
+    s.viewer.tools.mockImplementationOnce(() => new Promise((r) => (done = () => r(s.cmd))));
+    void s.send({ ink: 'draw', on: true });
+    await s.flush();
+    expect(drag()).toBe(false);
+    done();
+    await s.flush();
+    await s.flush();
+    expect(drag()).toBe(false);
+  });
+
+  test('a pen that comes in held from another document loads the tools, its moves kept; a held mouse does not', async () => {
+    const s = setup({ top: false });
+    await s.flush();
+    const held = (pointerType: string, buttons = 1) => {
+      const e = new Event('pointermove') as PointerEvent;
+      Object.assign(e, { pointerType, buttons, getModifierState: () => false });
+      s.win.dispatchEvent(e);
+      return e;
+    };
+    // A hovering pen, with no button held, loads nothing. Nor does a held mouse or finger.
+    held('pen', 0);
+    held('mouse');
+    held('touch');
+    await s.flush();
+    expect(s.load).not.toHaveBeenCalled();
+    const a = held('pen');
+    const b = held('pen');
+    for (let i = 0; i < 4; i++) await s.flush();
+    expect(s.viewer.adopt).toHaveBeenCalledTimes(1);
+    expect(s.viewer.adopt.mock.calls[0]![0]).toEqual([a, b]);
+  });
+
+  test('when the tools fail to load, the stub lets go: drags are the page’s and no event is kept', async () => {
+    const s = setup();
+    await s.flush();
+    s.viewer.tools.mockRejectedValueOnce(new Error('gone'));
+    s.pointer('pointerdown', 'pen');
+    for (let i = 0; i < 4; i++) await s.flush();
+    const e = new Event('dragstart', { cancelable: true });
+    s.win.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    // A later pen-down tries again, and its events go to the viewer then.
+    s.pointer('pointerdown', 'pen');
+    s.pointer('pointermove', 'pen');
+    for (let i = 0; i < 4; i++) await s.flush();
+    expect(s.viewer.adopt).toHaveBeenCalledTimes(1);
+    expect((s.viewer.adopt.mock.calls[0]![0] as Event[]).map((x) => x.type)).toEqual([
+      'pointerdown',
+      'pointermove',
+    ]);
   });
 
   test('a release build leaves no performance entry on the page', async () => {

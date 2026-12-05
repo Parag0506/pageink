@@ -62,7 +62,7 @@ export function startStub(env: StubEnv): void {
   const top = win === win.top;
   const host = win.location.hostname;
   // Not passive: a stroke swallows the click that follows it, and pointer events never block scrolling.
-  const cap = { capture: true };
+  const cap = true;
   const block = { capture: true, passive: false };
   let cfg: Partial<InkConfig> | undefined;
   let off = false;
@@ -78,8 +78,8 @@ export function startStub(env: StubEnv): void {
   const subs: Partial<Record<string, ((e: Event) => void)[]>> = {};
   const front: Front = {
     on(type, fn) {
-      const list = subs[type] ?? [];
-      subs[type] = list;
+      subs[type] ??= [];
+      const list = subs[type];
       list.push(fn);
       // Not found: -1 becomes a place past the end, and nothing goes.
       return () => void list.splice(list.indexOf(fn) >>> 0, 1);
@@ -96,18 +96,26 @@ export function startStub(env: StubEnv): void {
   const route = (e: Event) => {
     if (!real(e)) return;
     const list = subs[e.type];
-    if (e.type === 'pointerdown') {
+    // A pointer may come here held, from another document it went down in: a stroke that leaves a
+    // frame, or enters one. Its first held move counts as its pen-down (capture: move).
+    if (e.type === FRONT[0] || (!ready && (e as PointerEvent).buttons)) {
       // While the tools load, more pen-downs join the buffer. Once they are in, capture has them.
       if (!list?.length && (!ready || buf)) pen(e as PointerEvent);
-    } else if (buf && e.type !== 'click') {
-      // Of the types that come here, only dragstart sorts before the pointer ones.
-      if (e.type < 'p') e.preventDefault();
+    } else if (buf && e.type !== FRONT[4]) {
+      // Of the types that come here, only dragstart sorts before the pointer ones. It is stopped
+      // only while a stroke is truly starting: a pointer that writes went down and is held.
+      if (e.type < 'p') buf.length && e.preventDefault();
       else buf.push(e as PointerEvent);
     }
     // A consumer that stops the event, such as a stroke swallowing its click, stops the rest.
     if (list) for (const f of [...list]) if (!e.cancelBubble) f(e);
   };
-  const listen = (on: boolean, types: string[], fn: (e: never) => void, o: AddEventListenerOptions) => {
+  const listen = (
+    on: boolean,
+    types: string[],
+    fn: (e: never) => void,
+    o: boolean | AddEventListenerOptions,
+  ) => {
     for (const t of types) win[on ? 'addEventListener' : 'removeEventListener'](t, fn as EventListener, o);
   };
 
@@ -137,6 +145,8 @@ export function startStub(env: StubEnv): void {
       v.adopt(b);
       return [v, cmd];
     });
+    // A load that failed lets go of what it held, so no drag is stopped and no event kept for it.
+    ready.catch(() => (buf = ready = undefined));
     return ready;
   };
 
@@ -146,7 +156,8 @@ export function startStub(env: StubEnv): void {
     if (
       bar?.draw ||
       e.pointerType === 'pen' ||
-      (e.pointerType === 'mouse' && mod !== 'none' && e.getModifierState(mod))
+      // A modifier of 'none' is no key: getModifierState is false for it.
+      (e.pointerType === 'mouse' && e.getModifierState(mod))
     )
       tools(e);
   }
@@ -155,15 +166,12 @@ export function startStub(env: StubEnv): void {
   function stylus(ev: Event) {
     if (!real(ev)) return;
     const e = ev as TouchEvent;
-    for (const t of e.changedTouches) {
-      if ((t as Touch & { touchType?: string }).touchType === 'stylus') {
-        e.preventDefault();
-        if (__INK_DIAG__) {
-          const d = diagOf();
-          d.stylus++;
-          if (e.defaultPrevented) d.stylusCancelled++;
-        }
-        return;
+    if ([...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === 'stylus')) {
+      e.preventDefault();
+      if (__INK_DIAG__) {
+        const d = diagOf();
+        d.stylus++;
+        if (e.defaultPrevented) d.stylusCancelled++;
       }
     }
   }
