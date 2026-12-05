@@ -1,0 +1,328 @@
+// The ad lab: a news page with ad slots and embedded frames that can play every case.
+// The setup comes from localStorage "adlab" (JSON), so the page's address never changes between
+// cases. ?ads=<origin> names the origin the ads come from (another port is another origin).
+// Each slot (sa, sb: two side by side; sc: in the text; sd: in the scrolling box; se: in the
+// sticky bar) takes these options:
+//   at: ms before it fills, or "never", or "scroll" (fills on the first scroll)
+//   creative: "fixed" (default), "random" (another ad each load), or a number
+//   size: "fixed" (default), "random" (another size each load), or [w, h]
+//   frame: "cross" (default), "same", "blank", "sandbox", "nest2", "nest3", "silent"
+//   collapse, expand, move, remove: ms after it filled; replace: every that many ms
+//   insert: "random" (sc only: between another pair of paragraphs each load)
+// Page options: swap (ms: sa and sb trade places), reserve (false: slots keep no room),
+// banner { at, h, off } (a cookie banner above everything), notice { h, off } (a notice bar
+// there at load), image (ms: a picture with no set size above the boxes), font (ms: a font swap),
+// tick (clocks, a counter and a price change every second), rtl, rerender (ms: the boxes' section
+// is built again with the same content), gone (ms: the boxes' section is removed for good),
+// video { at }, doc { change } (ms: a line is added at the top of the document frame),
+// silent (address for the "silent" frame kind).
+// window.adlab: route(name) and home() for a page app route, log of what happened and when.
+(() => {
+  const q = new URLSearchParams(location.search);
+  const ads = q.get('ads') || location.origin;
+  let cfg = {};
+  try {
+    cfg = JSON.parse(localStorage.getItem('adlab') || '{}');
+  } catch {}
+  const loads = Number(localStorage.getItem('adlab-loads') || 0) + 1;
+  localStorage.setItem('adlab-loads', String(loads));
+  const log = [];
+  const note = (ev, what) => log.push({ t: Math.round(performance.now()), ev, what });
+  const $ = (id) => document.getElementById(id);
+
+  if (cfg.rtl) document.documentElement.dir = 'rtl';
+  if (cfg.reserve === false) document.body.classList.remove('reserve');
+
+  const SIZES = {
+    sa: [
+      [300, 250],
+      [250, 250],
+      [336, 280],
+      [300, 100],
+      [300, 600],
+    ],
+    sb: [
+      [300, 250],
+      [250, 250],
+      [336, 280],
+      [300, 100],
+      [300, 600],
+    ],
+    sc: [
+      [728, 90],
+      [468, 60],
+      [728, 250],
+      [600, 120],
+    ],
+    sd: [
+      [300, 100],
+      [320, 50],
+      [300, 250],
+    ],
+    se: [
+      [728, 90],
+      [320, 50],
+      [468, 60],
+    ],
+  };
+  const sizeOf = (id, o) => {
+    if (Array.isArray(o.size)) return o.size;
+    const list = SIZES[id];
+    if (o.size === 'random') return list[loads % list.length];
+    return list[0];
+  };
+  const creativeOf = (o, k) => {
+    if (typeof o.creative === 'number') return o.creative;
+    if (o.creative === 'random') return Math.floor(Math.random() * 1e6);
+    return 100 + k;
+  };
+  const markup = (n, w, h) => {
+    const hue = (n * 47) % 360;
+    const things = ['hot dogs', 'garden tools', 'winter boots', 'river cruises', 'coffee beans', 'bicycles'];
+    return (
+      '<!doctype html><html><head><meta charset="utf-8"><style>' +
+      `body{margin:0;width:${w}px;height:${h}px;overflow:hidden;font:15px/1.4 sans-serif;` +
+      `background:hsl(${hue} 60% 88%)}b{display:block;font-size:18px;padding:8px}p{margin:0 8px}</style></head>` +
+      `<body><b>Offer ${n}: ${things[n % things.length]}</b><p>Save ${n % 90}% this week only.</p></body></html>`
+    );
+  };
+  const srcOf = (base, n, w, h) => `${base}/adlab/creative.html?n=${n}&w=${w}&h=${h}`;
+
+  // One ad frame of a kind.
+  const frameOf = (kind, n, w, h) => {
+    const f = document.createElement('iframe');
+    f.width = String(w);
+    f.height = String(h);
+    f.setAttribute('scrolling', 'no');
+    f.title = 'Advertisement';
+    if (kind === 'same') f.src = srcOf(location.origin, n, w, h);
+    else if (kind === 'sandbox') {
+      f.setAttribute('sandbox', '');
+      f.srcdoc = markup(n, w, h);
+    } else if (kind === 'nest2' || kind === 'nest3')
+      f.src = `${ads}/adlab/nest.html?depth=${kind === 'nest2' ? 1 : 2}&n=${n}&w=${w}&h=${h}`;
+    else if (kind === 'silent') f.src = cfg.silent || 'about:blank';
+    else if (kind !== 'blank') f.src = srcOf(ads, n, w, h);
+    return f;
+  };
+
+  const slots = cfg.slots || {};
+  const timers = [];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  let filled = 0;
+
+  const fill = (id) => {
+    const el = $(id);
+    if (!el) return;
+    const o = slots[id] || {};
+    const [w, h] = sizeOf(id, o);
+    const kind = o.frame || 'cross';
+    const f = frameOf(kind, creativeOf(o, filled++), w, h);
+    el.replaceChildren(f);
+    if (kind === 'blank') {
+      const d = f.contentDocument;
+      d.open();
+      d.write(markup(creativeOf(o, filled), w, h));
+      d.close();
+    }
+    note('fill', id);
+  };
+
+  const behave = (id) => {
+    const o = slots[id] || {};
+    if (o.collapse !== undefined)
+      later(o.collapse, () => {
+        const el = $(id);
+        if (!el) return;
+        el.style.minHeight = '0';
+        el.style.minWidth = '0';
+        const f = el.querySelector('iframe');
+        if (f) {
+          f.height = '0';
+          f.width = '0';
+        }
+        note('collapse', id);
+      });
+    if (o.expand !== undefined)
+      later(o.expand, () => {
+        const f = $(id)?.querySelector('iframe');
+        if (!f) return;
+        f.width = String(Number(f.width) + 60);
+        f.height = String(Number(f.height) + 200);
+        note('expand', id);
+      });
+    if (o.replace) timers.push(setInterval(() => fill(id), o.replace));
+    if (o.move !== undefined)
+      later(o.move, () => {
+        const el = $(id);
+        if (!el) return;
+        $('p6').after(el);
+        note('move', id);
+      });
+    if (o.remove !== undefined)
+      later(o.remove, () => {
+        $(id)?.remove();
+        note('remove', id);
+      });
+  };
+
+  const start = (id) => {
+    const o = slots[id] || {};
+    const at = o.at ?? 0;
+    if (at === 'never') return;
+    const go = () => {
+      fill(id);
+      behave(id);
+    };
+    if (at === 'scroll') {
+      const once = () => {
+        removeEventListener('scroll', once, true);
+        go();
+      };
+      addEventListener('scroll', once, true);
+    } else if (at === 0) go();
+    else later(at, go);
+  };
+
+  // The in-text slot between another pair of paragraphs on each load.
+  if (slots.sc?.insert === 'random') {
+    const after = ['p3', 'p4', 'p5', 'p6'][loads % 4];
+    $(after).after($('sc'));
+    note('insert', after);
+  }
+  // The pristine boxes' section and page, before any ad is in, for the cases that build them again.
+  const pristine = { pairsec: $('pairsec').cloneNode(true), main: $('main').cloneNode(true) };
+
+  const startAll = () => {
+    for (const id of ['sa', 'sb', 'sc', 'sd', 'se']) start(id);
+  };
+  startAll();
+
+  // The video-like frame and the document frame.
+  const video = () => {
+    const v = $('video');
+    if (v) v.src = `${ads}/adlab/video.html`;
+  };
+  const docFrame = () => {
+    const d = $('doc');
+    if (d) d.src = `/adlab/doc.html${cfg.doc?.change !== undefined ? `?change=${cfg.doc.change}` : ''}`;
+  };
+  if (cfg.video?.at) later(cfg.video.at, video);
+  else video();
+  docFrame();
+
+  if (cfg.swap !== undefined)
+    later(cfg.swap, () => {
+      const a = $('sa');
+      const b = $('sb');
+      const mark = document.createElement('i');
+      a.replaceWith(mark);
+      b.replaceWith(a);
+      mark.replaceWith(b);
+      note('swap', 'sa sb');
+    });
+
+  if (cfg.notice) {
+    const n = document.createElement('div');
+    n.className = 'banner';
+    n.id = 'notice';
+    n.style.height = `${cfg.notice.h ?? 60}px`;
+    n.textContent = 'Notice: the site will be down for an hour tonight.';
+    document.body.prepend(n);
+    if (cfg.notice.off !== undefined)
+      later(cfg.notice.off, () => {
+        n.remove();
+        note('notice-off', '');
+      });
+  }
+  if (cfg.banner)
+    later(cfg.banner.at ?? 1000, () => {
+      const b = document.createElement('div');
+      b.className = 'banner';
+      b.id = 'cookie';
+      b.style.height = `${cfg.banner.h ?? 90}px`;
+      b.textContent = 'This site uses cookies. Accept or decline.';
+      document.body.prepend(b);
+      note('banner', '');
+      if (cfg.banner.off !== undefined)
+        later(cfg.banner.off - (cfg.banner.at ?? 1000), () => {
+          b.remove();
+          note('banner-off', '');
+        });
+    });
+  if (cfg.image !== undefined)
+    later(cfg.image, () => {
+      const img = document.createElement('img');
+      img.id = 'late-img';
+      img.alt = 'Clock tower';
+      img.style.display = 'block';
+      img.src =
+        'data:image/svg+xml,' +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="120"><rect width="600" height="120" fill="#cde"/></svg>',
+        );
+      $('pairsec').before(img);
+      note('image', '');
+    });
+  if (cfg.font !== undefined)
+    later(cfg.font, () => {
+      document.body.style.fontFamily = 'Georgia, serif';
+      document.body.style.fontSize = '17px';
+      note('font', '');
+    });
+  if (cfg.tick) {
+    let k = 0;
+    timers.push(
+      setInterval(() => {
+        k++;
+        for (const t of document.querySelectorAll('#clocks .t')) {
+          const [h, m] = t.textContent.split(':');
+          const mm = (Number.parseInt(m, 10) + 1) % 60;
+          t.textContent = `${h}:${String(mm).padStart(2, '0')}${m.slice(2)}`;
+        }
+        const c = $('count');
+        if (c) c.textContent = String(1204 + k * 3);
+        const p = $('price');
+        if (p) p.textContent = `$2,${315 + (k % 7)}.${String((k * 13) % 100).padStart(2, '0')}`;
+      }, 1000),
+    );
+  }
+  if (cfg.rerender !== undefined)
+    later(cfg.rerender, () => {
+      $('pairsec').replaceWith(pristine.pairsec.cloneNode(true));
+      for (const id of ['sa', 'sb']) fill(id);
+      note('rerender', '');
+    });
+  if (cfg.gone !== undefined)
+    later(cfg.gone, () => {
+      $('pairsec').remove();
+      note('gone', '');
+    });
+
+  // A page app route: another view in place of the article, and back.
+  const route = (name) => {
+    if (name === 'home') {
+      const m = pristine.main.cloneNode(true);
+      $('main').replaceWith(m);
+      startAll();
+      video();
+      docFrame();
+    } else {
+      const m = document.createElement('main');
+      m.id = 'main';
+      m.innerHTML = `<h1>${name}</h1><p>Another view of the page app, with words of its own.</p>`;
+      $('main').replaceWith(m);
+    }
+    note('route', name);
+  };
+  addEventListener('popstate', () => route(location.hash.startsWith('#/') ? location.hash.slice(2) : 'home'));
+  window.adlab = {
+    log,
+    loads,
+    route: (name) => {
+      history.pushState(null, '', `#/${name}`);
+      route(name);
+    },
+    home: () => history.back(),
+  };
+})();

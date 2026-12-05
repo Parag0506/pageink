@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Ad wrapper</title>
+<style>body { margin: 0; overflow: hidden; } iframe { border: 0; display: block; }</style>
+</head>
+<body>
+<!-- An ad server's wrapper: a frame that holds another frame, depth levels down to the ad. -->
+<script>
+  const q = new URLSearchParams(location.search);
+  const depth = Number(q.get('depth') || 1);
+  const w = q.get('w') || 300;
+  const h = q.get('h') || 250;
+  const f = document.createElement('iframe');
+  f.width = w;
+  f.height = h;
+  f.setAttribute('scrolling', 'no');
+  q.set('depth', String(depth - 1));
+  f.src = depth > 1 ? `nest.html?${q}` : `creative.html?n=${q.get('n')}&w=${w}&h=${h}`;
+  document.body.append(f);
+</script>
+</body>
+</html>

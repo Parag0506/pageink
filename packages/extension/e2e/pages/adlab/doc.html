@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Shown document</title>
+<style>body { margin: 10px 14px; font: 15px/1.5 Georgia, serif; background: #fffdf6; }</style>
+</head>
+<body>
+<!-- A document of the same site shown in a frame, with words that do not change. -->
+<p id="d1">The lighthouse keeper wound the clockwork lamp every four hours through the night.</p>
+<p id="d2">Ships passing the point counted the flashes to know which light they were seeing.</p>
+<p id="d3">In fog a bell rang from the same tower, struck by the same clockwork.</p>
+<script>
+  // ?change=<ms>: a line is added at the top, so the words below move down.
+  const c = new URLSearchParams(location.search).get('change');
+  if (c !== null)
+    setTimeout(() => {
+      const p = document.createElement('p');
+      p.id = 'd0';
+      p.textContent = 'A line added later, at the top of the shown document.';
+      document.body.prepend(p);
+    }, Number(c));
+</script>
+</body>
+</html>

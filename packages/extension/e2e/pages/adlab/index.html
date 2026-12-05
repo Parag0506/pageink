@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>World clock and the day's news</title>
+<style>
+  body { font: 16px/1.5 Arial, sans-serif; margin: 20px; max-width: 900px; color: #222; background: #fff; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  h2 { font-size: 19px; margin: 18px 0 6px; }
+  p { margin: 0 0 12px; }
+  #clocks { display: flex; gap: 10px; margin: 8px 0 14px; }
+  #clocks .city { background: #eef1f4; padding: 6px 12px; border-radius: 4px; }
+  #clocks .city b { display: block; font-size: 13px; }
+  #pair { display: flex; gap: 40px; align-items: flex-start; margin: 0 0 14px; }
+  #side { flex: 1; min-width: 120px; margin-left: 30px; font-size: 14px; }
+  .slot { background: #fafafa; }
+  .slot iframe { border: 0; display: block; }
+  #sc, #sd { margin: 0 0 12px; }
+  .reserve #sa, .reserve #sb { min-width: 300px; min-height: 250px; }
+  .reserve #sc { min-height: 90px; }
+  .reserve #sd { min-height: 100px; }
+  #scroller { height: 220px; overflow: auto; border: 1px solid #ccc; padding: 8px 12px; margin: 0 0 14px; }
+  #scroller p { font-size: 15px; }
+  figure { margin: 0 0 14px; }
+  #video { border: 0; display: block; width: 480px; height: 270px; }
+  #doc { border: 1px solid #999; display: block; width: 600px; height: 200px; }
+  figcaption { font-size: 13px; color: #555; }
+  #sticky { position: fixed; left: 0; right: 0; bottom: 0; height: 100px; background: #f2f2f2;
+    border-top: 1px solid #ccc; display: flex; justify-content: center; align-items: center; z-index: 5; }
+  #se { width: 728px; height: 90px; }
+  #sticky .lbl { position: absolute; left: 10px; top: 4px; font-size: 11px; color: #666; }
+  .banner { background: #ffe9a8; padding: 10px 14px; box-sizing: border-box; overflow: hidden; }
+  #after { height: 120px; }
+  [dir="rtl"] #side { margin-left: 0; margin-right: 30px; }
+</style>
+</head>
+<body class="reserve">
+<main id="main">
+  <header id="top">
+    <h1 id="h1" data-lm="h1">World clock and the day's news</h1>
+    <p id="p1" data-lm="p1">The plain words of this opening line belong to the page itself and never change while you read them.
+      They sit above the city clocks and the two boxes that a third party fills.</p>
+    <div id="clocks" data-lm="clocks">
+      <div class="city" id="c-la"><b>Los Angeles</b><span class="t">10:31am</span></div>
+      <div class="city" id="c-ld"><b>London</b><span class="t">06:31pm</span></div>
+      <div class="city" id="c-pa"><b>Paris</b><span class="t">07:31pm</span></div>
+      <div class="city" id="c-bj"><b>Beijing</b><span class="t">02:31am</span></div>
+      <div class="city" id="c-tk"><b>Tokyo</b><span class="t">03:31am</span></div>
+    </div>
+  </header>
+  <section id="pairsec">
+    <p id="p2" data-lm="p2">Two boxes below are filled by another site. What they show changes from one visit to the next, and
+      sometimes they stay empty for a while.</p>
+    <div id="pair" data-lm="pair">
+      <div class="slot" id="sa"></div>
+      <div class="slot" id="sb"></div>
+      <div id="side">
+        <p id="side1">Visitors today: <span id="count">1204</span></p>
+        <p id="side2">Gold price: <span id="price">$2,315.40</span></p>
+        <p id="side3">Sunrise and sunset times for every city are listed further down.</p>
+      </div>
+    </div>
+    <p id="p3" data-lm="p3">After the boxes the article goes on. Harbour towns kept their own time until the railways came, and
+      each church clock was set by the sun at noon.</p>
+  </section>
+  <section id="story">
+    <div class="slot" id="sc"></div>
+    <p id="p4" data-lm="p4">Railway companies needed one time for a whole line, so the stations set their clocks by a single
+      observatory. Towns along the line followed within a few years.</p>
+    <p id="p5" data-lm="p5">The change was not welcome everywhere. Some towns kept two clocks on the same tower, one for the
+      railway and one for the sun, for most of a generation.</p>
+    <p id="p6" data-lm="p6">Telegraph lines carried the time signal each day at the same hour, and watchmakers set their shop
+      clocks by it before they opened.</p>
+    <p id="p7" data-lm="p7">An international meeting in the end chose a prime meridian, and the world was divided into time
+      zones an hour apart.</p>
+    <div id="scroller">
+      <p id="sp1" data-lm="sp1">This box scrolls on its own. Its first line stays put inside it while its other lines move.</p>
+      <div class="slot" id="sd"></div>
+      <p id="sp2">Below the small box the scrolling text carries on with notes about daylight saving time.</p>
+      <p id="sp3">Some countries changed their clocks twice a year, others never did, and a few tried and gave up.</p>
+      <p id="sp4">The last line of the scrolling box is here, under everything else in it.</p>
+    </div>
+    <h2 id="vidhead" data-lm="vidhead">A short clip about clocks</h2>
+    <figure id="vidfig"><iframe id="video" title="Clip"></iframe><figcaption id="vidcap">A clip that another site plays.</figcaption></figure>
+    <h2 id="dochead" data-lm="dochead">A document shown in a box</h2>
+    <figure id="docfig" data-lm="docfig"><iframe id="doc" title="Document"></iframe></figure>
+    <p id="p8" data-lm="p8">The end of the article. Thank you for reading about clocks, railways and the time of day.</p>
+    <div id="after"></div>
+  </section>
+</main>
+<div id="sticky" data-lm="sticky"><span class="lbl">Advertisement</span><div class="slot" id="se" data-lm="se"></div></div>
+<script src="lab.js"></script>
+</body>
+</html>
