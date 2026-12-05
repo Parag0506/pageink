@@ -136,14 +136,33 @@ function level(el: Element, o: Point, v: View): BoxLevel {
   return L;
 }
 
-/** The box part for el, with the note origin o in document space. */
+/**
+ * A level the store keeps: a tag of at most 40 characters, and the note origin within ten of its
+ * widths and heights (FORMAT "Boxes"). An inline element round a video is one line high, so a
+ * note on the video is far more than ten of its heights away: such an element is no level.
+ */
+const keeps = (L: BoxLevel): boolean => L.tag.length < 41 && L.x * L.x <= 100 && L.y * L.y <= 100;
+
+/**
+ * The box part for el, with the note origin o in document space. The wrappers end before the
+ * first one that is no level, and the stable ancestor is looked for above the last one kept.
+ */
 export function boxPart(ctx: AnchorContext, el: Element, o: Point): BoxAnchor {
   const v = viewOf(ctx.doc);
-  const wraps = wrapsOf(el);
-  const top = stableAbove(wraps[wraps.length - 1]!);
-  const up = [...wraps, ...(top ? [top] : [])].map((e) => level(e, o, v));
-  const t = around(getModel(ctx), wraps[wraps.length - 1]!);
-  return { up, n: wraps.length, pre: t?.pre ?? '', post: t?.post ?? '', path: pathOf(el) };
+  const up = [level(el, o, v)];
+  let w = el;
+  for (const p of wrapsOf(el).slice(1)) {
+    const L = level(p, o, v);
+    if (!keeps(L)) break;
+    up.push(L);
+    w = p;
+  }
+  const n = up.length;
+  const top = stableAbove(w);
+  const L = top && level(top, o, v);
+  if (L && keeps(L)) up.push(L);
+  const t = around(getModel(ctx), w);
+  return { up, n, pre: t?.pre ?? '', post: t?.post ?? '', path: pathOf(el) };
 }
 
 const outerSvg = (e: Element): Element => {
