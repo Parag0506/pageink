@@ -30,7 +30,6 @@ import type {
   BoxLevel,
   ClipEdge,
   Described,
-  ElementPath,
   Point,
   Rect,
   Resolved,
