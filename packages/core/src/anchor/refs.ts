@@ -256,7 +256,8 @@ export function useRefs(
     /** The page's own, drawn, not pinned, and found again by its own path. */
     const ok = (e: Element): boolean => {
       const r = docRect(e);
-      return !!(r.w + r.h) && !foreign(e) && !pinned(e) && q(pathOf(e).css) === e;
+      const c = pathOf(e).css;
+      return !!(r.w + r.h) && !foreign(e) && !pinned(e) && c.length <= 8192 && q(c) === e;
     };
     // The block right before the content in its column, the nearest of the page's own that ends
     // above it: in the flow of a page that is what places it. Then the column itself.
