@@ -110,10 +110,21 @@ final class K_FrameInkTests: XCTestCase {
         return inkIn(s2now) > 10
       }, "\(serve): the ink over the blank frame is not on it")
       var s3now = s3
-      XCTAssertTrue(waitFor(8) {
+      let onNest = waitFor(8) {
         s3now = moved("ne", s3, nest)
         return inkIn(s3now) > 10
-      }, "\(serve): the ink over the frame two deep is not on it")
+      }
+      XCTAssertTrue(onNest, "\(serve): the ink over the frame two deep is not on it")
+      if !onNest {
+        // Where that ink is instead: at the place it was written, or elsewhere in the column of
+        // frames, outside the other two strokes.
+        let shot = Shot()
+        let column = CGRect(x: 0, y: 0, width: s3.maxX + 120, height: Sim.safari.frame.height)
+        let other = shot.inkPoints(in: column).filter { !s1.insetBy(dx: -30, dy: -30).contains($0) && !s2now.insetBy(dx: -30, dy: -30).contains($0) }
+        let c = centre(other)
+        note("adnest", "\(serve): frame two deep moved from \(nest.integral) to \(s3now.integral) (the stroke's box); ink there \(shot.inkCount(in: s3now)), at the place written \(shot.inkCount(in: s3)); other ink in the column \(other.count) points, centre \(c.map { "\(Int($0.x)),\(Int($0.y))" } ?? "none"); report \(Page.report()?.values.filter { ["serve", "ne", "bl", "fi1", "fi2", "layers"].contains($0.key) }.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ") ?? "none")")
+        attach(self, "\(serve): the frame two deep without its ink")
+      }
       seen.append("\(serve) \(inkIn(s1))/\(inkIn(s2now))/\(inkIn(s3now)) layers \(r.values["layers"] ?? "?")")
     }
     note("adslots", "ink in place on each load: \(seen.joined(separator: ", "))")
