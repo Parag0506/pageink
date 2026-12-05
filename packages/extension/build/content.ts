@@ -77,7 +77,8 @@ export function toScript(
     ecmaVersion: 'latest',
     sourceType: 'module',
     onComment: (block: boolean, text: string, start: number, end: number) => {
-      if (block && text.trim() === '@__PURE__') cuts.push({ start, end: end + (code[end] === ' ' ? 1 : 0), text: '' });
+      if (block && text.trim() === '@__PURE__')
+        cuts.push({ start, end: end + (code[end] === ' ' ? 1 : 0), text: '' });
     },
   }) as unknown as { body: Node[] };
   let exports = '';
