@@ -20,9 +20,9 @@
  *   note that moved).
  *
  * --cpu slows the page's CPU that many times and --net slow4g slows its network, as a slow device
- * would. The cost pass (left out with --no-cost) loads each page twice with PageInk and twice
- * without any extension, in fresh profiles, and records the main thread's scripting time and long
- * tasks, and PageInk's own timing marks.
+ * would. The cost pass (left out with --no-cost) loads each page twice with PageInk, holding the
+ * notes written on it, and twice without any extension, in fresh profiles, and records the main
+ * thread's scripting and task time, long tasks, the load event and PageInk's own timing marks.
  *
  * The ad lab (e2e/pages/adlab) is served from two local ports and runs first, as a page whose
  * behaviour is known.
@@ -440,7 +440,9 @@ async function warning(page) {
 const records = (ext) =>
   ext.evaluate(async () =>
     Object.fromEntries(
-      Object.entries(await chrome.storage.local.get(null)).filter(([k]) => k.startsWith('p:')),
+      Object.entries(await chrome.storage.local.get(null)).filter(
+        ([k]) => k.startsWith('p:') || k.startsWith('idx:'),
+      ),
     ),
   );
 
@@ -738,10 +740,8 @@ async function site(s, url) {
     }
     await cdp?.detach().catch(() => {});
     r.stored = (await storedNotes(ext)).length;
-    writeFileSync(
-      join(out, `records-${s.name.replace(/\W+/g, '-')}.json`),
-      JSON.stringify(await records(ext)),
-    );
+    r.records = await records(ext);
+    writeFileSync(join(out, `records-${s.name.replace(/\W+/g, '-')}.json`), JSON.stringify(r.records));
   } catch (e) {
     r.problems.push(String(e?.message ?? e).split('\n')[0]);
   } finally {
@@ -751,14 +751,23 @@ async function site(s, url) {
 }
 
 /**
- * PageInk's cost on the main thread: two loads with it and two with no extension, each in a fresh
- * profile, 8 s after the load starts. Scripting and task time from the browser's own counters, long
- * tasks from the page, and PageInk's marks (bench build).
+ * PageInk's cost on the main thread: one load with it and one with no extension, twice, each in a
+ * fresh profile. The profile with PageInk holds the notes written on this page earlier, so the
+ * viewer loads and places them as it would for a reader. Measured 8 s after the load starts
+ * (longer under a CPU throttle): scripting and task time from the browser's own counters, long
+ * tasks from the page, the load event, and PageInk's own marks (bench build).
  */
-async function cost(s, url) {
-  const one = async (exts) => {
-    const b = await launchWith(exts);
+async function cost(url, recs) {
+  const one = async (withInk) => {
+    const b = await launchWith(withInk ? [extDir] : []);
     try {
+      if (withInk && recs) {
+        const sw = b.ctx.serviceWorkers()[0] ?? (await b.ctx.waitForEvent('serviceworker'));
+        const ext = await b.ctx.newPage();
+        await ext.goto(`chrome-extension://${new URL(sw.url()).host}/pdf.html`);
+        await ext.evaluate((items) => chrome.storage.local.set(items), recs);
+        await ext.close();
+      }
       const page = await b.ctx.newPage();
       await page.addInitScript(() => {
         const w = window;
@@ -772,12 +781,11 @@ async function cost(s, url) {
       const cdp = await throttle(page);
       const m = await b.ctx.newCDPSession(page);
       await m.send('Performance.enable');
-      await open(page, s, url);
-      await page.reload({ waitUntil: 'commit', timeout: 90000 });
+      await page.goto(url, { waitUntil: 'commit', timeout: 90000 });
       await sleep(8000 * Math.max(1, CPU / 2));
       const { metrics } = await m.send('Performance.getMetrics');
       const get = (k) => Math.round((metrics.find((x) => x.name === k)?.value ?? 0) * 1000);
-      const page2 = await page.evaluate(() => {
+      const pg = await page.evaluate(() => {
         const nav = performance.getEntriesByType('navigation')[0];
         const ink = {};
         for (const e of performance.getEntriesByType('measure'))
@@ -788,10 +796,10 @@ async function cost(s, url) {
       return {
         script: get('ScriptDuration'),
         task: get('TaskDuration'),
-        longCount: page2.long.length,
-        longMs: page2.long.reduce((a, x) => a + x, 0),
-        loadEvent: page2.load,
-        ink: page2.ink,
+        longCount: pg.long.length,
+        longMs: pg.long.reduce((a, x) => a + x, 0),
+        loadEvent: pg.load,
+        ink: pg.ink,
       };
     } finally {
       await b.close();
@@ -799,8 +807,8 @@ async function cost(s, url) {
   };
   const res = { with: [], without: [] };
   for (let i = 0; i < 2; i++) {
-    res.with.push(await one([extDir]));
-    res.without.push(await one([]));
+    res.with.push(await one(true));
+    res.without.push(await one(false));
   }
   return res;
 }
@@ -844,11 +852,12 @@ async function main() {
       const r = await site(s, url);
       if (COST && !r.problems.some((p) => p.startsWith('the page refused'))) {
         try {
-          r.cost = await cost(s, r.url === url || !s.follow ? url : url);
+          r.cost = await cost(r.url ?? url, r.records);
         } catch (e) {
           r.problems.push(`cost: ${String(e?.message ?? e).split('\n')[0]}`);
         }
       }
+      delete r.records;
       results.push(r);
       console.log(table(r));
       writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
