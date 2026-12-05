@@ -206,8 +206,15 @@ export function useRefs(
    */
   const place = (a: Anchor, f: NoteFrame, r: Resolved | null): Resolved | null => {
     // Found by its own element, or by what is round it when that is gone (a slot's place): only
-    // the first is the anchor found on the page's own content.
-    if (!a.refs || (r && (r.pinned || r.scroller || moved(f, r.scale) || (held(a) && !foreign(r.el)))))
+    // the first is the anchor found on the page's own content. A note on live text is held by the
+    // live text step on the node it was seen on, also where the page moved that node, as a
+    // reordered row of clocks.
+    if (
+      !a.refs ||
+      a.live ||
+      (r &&
+        (r.pinned || r.scroller || r.method === 'live' || moved(f, r.scale) || (held(a) && !foreign(r.el))))
+    )
       return r;
     // Measured in the layout written in, they say nothing in another.
     // Hidden with the page's own content its anchor is on; content not the page's own does not
@@ -281,7 +288,8 @@ export function useRefs(
    */
   const want = (a: Anchor): boolean => {
     const el = resolvePath(ctx, a.path).next().value;
-    return !a.scroller && !a.frame && (a.type !== 'text' || !!a.refs || !!(el && foreign(el)));
+    // None learned for a note on live text: the live step holds it, where the page may have moved it.
+    return !a.scroller && !a.frame && !a.live && (a.type !== 'text' || !!a.refs || !!(el && foreign(el)));
   };
 
   // Writing: a note gets its references as it is written.
