@@ -222,22 +222,36 @@ export function useRefs(
    * When it lies over both or neither, or is not found, the column places the note, as before. So
    * the note's place is always one the page's own content gives; the content only chooses.
    */
-  const byRefs = (a: Anchor, f: NoteFrame): Resolved | null => {
-    const all = locate(a);
-    const gs = all.filter((g) => g[3].k !== 3);
+  const byRefs = (a: Anchor, f: NoteFrame, screenOnly?: boolean): Resolved | null => {
+    // In another layout only a screen edge tells: the others were measured in the layout written in.
+    const all = locate(a).filter((g) => !screenOnly || g[3].k === 4);
+    // The block after (`k` 5) is in the order only when it was kept before the column.
+    const c = a.refs!.findIndex((g) => g.k === 2);
+    const gs = all.filter((g) => g[3].k !== 3 && (g[3].k !== 5 || c < 0 || a.refs!.indexOf(g[3]) < c));
     let x = gs.find((g) => !Number.isNaN(g[0]));
     let y = gs.find((g) => !Number.isNaN(g[1]));
     if (!x || !y) return null;
-    const b = all.find((g) => g[3].k === 3);
-    const e = b && resolvePath(ctx, a.path).next().value;
-    if (b && e && foreign(e) && Math.max(Math.abs(b[0] - x[0]), Math.abs(b[1] - y[1])) > NEAR) {
+    // The blocks before and after the content, and the block before the column: when the place
+    // found is not over the content and one of them is, by more than 2 px apart, that one wins.
+    const e = resolvePath(ctx, a.path).next().value;
+    if (e && foreign(e)) {
       const r = docRect(e);
-      const over = (ox: number, oy: number): boolean => {
-        const cx = ox + f.w / 2 - r.x;
-        const cy = oy + f.h / 2 - r.y;
+      const over = (g: [number, number, ...unknown[]]): boolean => {
+        const cx = g[0] + f.w / 2 - r.x;
+        const cy = g[1] + f.h / 2 - r.y;
         return cx >= 0 && cx <= r.w && cy >= 0 && cy <= r.h;
       };
-      if (over(b[0], b[1]) && !over(x[0], y[1])) x = y = b;
+      const at: [number, number] = [x[0], y[1]];
+      const b = over(at)
+        ? null
+        : all.find(
+            (g) =>
+              g[3].k! & 1 &&
+              g[3].k !== 4 &&
+              Math.max(Math.abs(g[0] - at[0]), Math.abs(g[1] - at[1])) > NEAR &&
+              over(g),
+          );
+      if (b) x = y = b;
     }
     const edge = x[3].k === 4;
     const out: Resolved = {
@@ -313,7 +327,7 @@ export function useRefs(
     // Hidden with the page's own content its anchor is on; content not the page's own does not
     // hide it.
     if (!r && !pin && (lay || (held(a) && resolver.hidden?.(a)))) return null;
-    return byRefs(a, f) ?? r;
+    return byRefs(a, f, pin && lay) ?? r;
   };
   resolver.use?.(() => (a, f, ladder) => place(a, f, ladder()));
   // The quick rung too. When it does not decide, a note on content that is not the page's own, or
@@ -387,6 +401,22 @@ export function useRefs(
         p = d;
         d = d.lastElementChild;
       } else d = d.previousElementSibling;
+    // The block right after the content in its column, the nearest of the page's own that starts
+    // below it, from its top edge. Content that is not the page's own between a block and the
+    // note's content may change size or go, so that gap cannot be trusted: the block after comes
+    // first in the order when the gap before holds such content and its own gap does not, or is
+    // shorter. Else it only tells, as the block before the column does, which place is over the
+    // content when the two disagree.
+    const bot = t ? t.y + t.h : 0;
+    let n = t && !row ? k.nextElementSibling : null;
+    for (; n; n = n.nextElementSibling) if (docRect(n).y >= bot && ok(n)) break;
+    const loose = (a: Element | null, z: Element | null): boolean => {
+      for (let e = a?.nextElementSibling; e && e !== z; e = e.nextElementSibling)
+        if (e.getClientRects().length && !own(e)) return true;
+      return false;
+    };
+    const ahead =
+      n && b && loose(b, k) && (!loose(k, n) || docRect(n).y - bot < top - docRect(b).y - docRect(b).h);
     const out: AnchorRef[] = [];
     // On a bar pinned to the screen, last: the screen edge it is pinned to, the one thing that is
     // always there, whether the bar or what it holds came or not. Which edge is told by where the
@@ -405,16 +435,16 @@ export function useRefs(
       const p = edgeAt(e);
       pin = { css: ':root', h: '', x: r1(o.x - p.x), y: r1(o.y - p.y), k: 4, e };
     }
-    for (const e of [row && k, b, col, p])
+    for (const e of [row && k, ahead && n, b, col, p, !ahead && n])
       if (e && ok(e)) {
         const r = docRect(e);
-        const f = e === b ? 1 : e === col ? 2 : e === p ? 3 : 0;
+        const f = e === b ? 1 : e === col ? 2 : e === p ? 3 : e === n ? 5 : 0;
         out.push({
           css: pathOf(e).css,
           h: refKeys(e, f === 2).next().value!,
           x: r1(o.x - r.x),
-          y: r1(o.y - r.y - (f & 1 ? r.h : 0)),
-          ...(f && { k: f as 1 | 2 | 3 }),
+          y: r1(o.y - r.y - (f === 1 || f === 3 ? r.h : 0)),
+          ...(f && { k: f as 1 | 2 | 3 | 5 }),
         });
       }
     if (pin) out.push(pin);

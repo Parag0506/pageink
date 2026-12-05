@@ -11,6 +11,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - A note under the last line of a side column stays under those words when the page is zoomed so
   far that the row is wider than the window and the words lie past its right edge. It moved to the
   margin before.
+- A note over an ad frame stays on that frame when an ad slot above it is empty on the next visit.
+  It kept its distance from the page's words above the slot, and sat 250 px below the frame. It now
+  also keeps the page's own block right after the frame, and the place that lies over the frame
+  wins.
 - A note written over an ad in a bar pinned to the top or bottom of the screen keeps its place by
   that edge of the screen. It is shown with the page and stays there whether the bar or its ad comes
   late or not at all, also when the screen changes size or turns. It went to the moved notes tray

@@ -393,18 +393,27 @@ comes before it in that column. So a note keeps exactly that, at block level:
   (a clock moved to the front), and the column's place across is then another clock's;
 - when what it is on is the first thing in its column, so there is no block before: the block before
   the column, the nearest element of the page's own before the column (or before an element round
-  it) that ends above its top, and in that, down to its last block of words.
+  it) that ends above its top, and in that, down to its last block of words;
+- the block after: the nearest element after it in that column that is the page's own, drawn, and
+  starts below its bottom, measured from its top edge.
 
 The block before tells the place from its bottom edge, the column from its top edge; both from
 their left edge across. Kept in that order, the first found decides on each axis: when the block
-before is gone or its words changed, the column takes over. The block before the column does not
+before is gone or its words changed, the column takes over. Content that is not the page's own
+between a block and what the note is on may change size or go (a slot above an ad frame that is
+empty on the next load), so such a gap cannot be trusted; what lies in each gap is known when the
+note is written. The block after comes first in the order when the gap before holds such content
+and its own gap does not, or is shorter. Else it does not take part in the order, and only tells
+which place is over the content, as the block before the column does. The block before the column does not
 take part in that order. It tells its place from its bottom edge too, and it speaks only when it and
 the column disagree by more than 2 px. Two things make them disagree, and they look the same from the
 two references: the content the note was over moved out of the column's top (an in-text slot put
 between the paragraphs before the column, which pushes the column down), or something else came
 between them (a notice put in above a slot). The content tells which: it is found by the anchor's
 exact path only, never by a look-alike, and the place where the note's anchor box (its size when
-written) has its centre on that content wins. When the content is not found, is the page's own, or
+written) has its centre on that content wins. The same holds for the blocks before and after what
+the note is on: when the place found is not over the content and one of them gives a place more
+than 2 px from it that is, that one wins. When the content is not found, is the page's own, or
 lies under both places or neither, the column decides. So the note's place always comes from the
 page's own content; the content not its own only chooses between two such places. The column is known by its path and its
 first words, found anywhere in it, so a change in any of its blocks or a block put in before them
@@ -421,7 +430,8 @@ note's. It is found in every pass, so the note is shown with the page and never 
 the bar's sake, whether the bar or its ad came, came late or never. The bar's wrappers round an ad
 take that ad's size, so the box step does not place such a note; only its anchor found on its own
 element of the page's own does, as anywhere. The edge holds in any layout: a screen that changes size
-or turns keeps the note at the same distance from the same edge. Such a note is not renewed: the
+or turns keeps the note at the same distance from the same edge. In another layout it alone places the note: other
+references on the bar were measured in the layout written in. Such a note is not renewed: the
 edge is always found, and a reference on its bar is missing only while the bar is not there. A stroke
 half over a bar and half over the page goes with what its anchor is on, as every note does: the
 bar's ad, or the page's words above it, which scroll. A sticky element is in the flow of its
@@ -523,6 +533,11 @@ pages (e2e, written apart), or not yet.
 | note inside, across an edge, beside, below a player                        | core      |
 | note on a player's own words                                               | core      |
 | scroll container, sticky bar: references inside it only                    | core, e2e |
+| a fixed bar late, empty or never, at the top or bottom: its screen edge    | core      |
+| the screen changes size or turns: the note keeps its screen edge           | core      |
+| a ticking clock: one step places the note in every pass                    | core      |
+| an ad of another size: the quick rung and the full ladder agree            | core      |
+| a slot above an ad frame empty on the next load: the block after the frame | core      |
 | a note joined from strokes over words and a slot: refs renewed on the join | core, e2e |
 | content hidden: the note hides with it                                     | core      |
 | truly gone: the tray, never a guess                                        | core      |

@@ -138,9 +138,10 @@ export interface AnchorRef {
    * bottom edge. 2: its column, y from its top edge, h the hash of its first words only. 3: when
    * the note's content is the first thing in its column, the page's own block right before the
    * column, y from its bottom edge. 4: the screen edge the fixed bar the note is on is pinned to,
-   * which `e` names, css ":root" and h empty. Left out: as written before, y from the top edge.
+   * which `e` names, css ":root" and h empty. 5: the page's own block right after the note's
+   * content in its column, y from its top edge. Left out: as written before, y from the top edge.
    */
-  k?: 1 | 2 | 3 | 4;
+  k?: 1 | 2 | 3 | 4 | 5;
   /**
    * For `k` 4, the point of the screen x and y are measured from: "t" or "b", its top or bottom
    * edge, then "l", "c" or "r", its left edge, its middle or its right edge.

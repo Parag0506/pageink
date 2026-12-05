@@ -393,12 +393,38 @@ describe('notes on bars pinned to the screen', () => {
     expect(out).toEqual([a, a]);
   }, 30_000);
 
+  test('a note on a bar of the page own with a label goes with its screen edge in another layout, not with the bar', async () => {
+    // The bar is the page's own (its label has words), so it is the note's column: measured in the
+    // layout written in, it says nothing in another, where the slot it holds is centred elsewhere.
+    const lab = () => {
+      document.body.innerHTML = `${STYLE}<main>${'<p>Words of the page.</p>'.repeat(30)}</main><div id="bar" style="position:fixed;left:0;right:0;bottom:0;height:100px;display:flex;justify-content:center;align-items:center"><span style="position:absolute;left:10px;top:4px">Advertisement</span><div id="se" style="width:500px;height:90px"></div></div>`;
+      $('#se').innerHTML = AD(500, 90);
+    };
+    lab();
+    const f = $('#se iframe').getBoundingClientRect();
+    const n = noteAt({ x: f.left + scrollX + 120, y: f.top + scrollY + 30, w: 60, h: 30 }, chunks);
+    expect(n.anchor.refs!.map((g) => g.k)).toEqual([2, 4]);
+    const kv = await seed([n]);
+    lab();
+    const w = await watch(kv);
+    await until(() => w.now().has(n.id), 'placed');
+    const from = (p: Placed) => Math.round(p.origin.x - scrollX - $('#se').getBoundingClientRect().left);
+    const a = from(w.now().get(n.id)!);
+    const before = w.passes.length;
+    await page.viewport(700, 1000);
+    await until(() => w.passes.length > before, 'placed again');
+    await wait(300);
+    const b = from(w.now().get(n.id)!);
+    await page.viewport(820, 1000);
+    expect(b).toBe(a);
+  }, 30_000);
+
   test('a note on a sticky element, pinned only once the page scrolls past it, keeps its place in its flow, not by the screen', () => {
     // What it is when written decides: a sticky element is in the flow of its container until the
     // page scrolls past it, and stays in that container, so the screen edge is not always its place.
     document.body.innerHTML = `${STYLE}<main><h1>Title</h1><p id="p">Words before the sticky box.</p><div id="side" style="position:sticky;top:0"><p>The sticky box's own words.</p><div id="w">${AD(300, 100)}</div></div>${'<p>More words.</p>'.repeat(30)}</main>`;
     const n = noteAt(box($('#w iframe'), 200, 20, 60, 40), chunks);
-    expect([n.anchor.type, edges(n).length, n.anchor.refs?.map((f) => f.k)]).toEqual(['media', 0, [1, 2]]);
+    expect([n.anchor.type, edges(n).length, n.anchor.refs?.map((f) => f.k)]).toEqual(['media', 0, [1, 2, 5]]);
   });
 
   test('a stroke half over a fixed bar and half over the page goes with what its anchor is on', () => {

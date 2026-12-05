@@ -480,9 +480,11 @@ describe('references decide only where the anchor cannot', () => {
     twoSections();
     const n = noteAt(box($('#textslot iframe'), 100, 20, 60, 30), chunks);
     const refs = n.anchor.refs!.map((f) => [document.querySelector(f.css), f.k]);
+    // And the block after it in its column, which tells whether the content moved out of it.
     expect(refs).toEqual([
       [$('#s2'), 2],
       [$('#last'), 3],
+      [$('#q1'), 5],
     ]);
   });
 
@@ -559,7 +561,10 @@ describe('references decide only where the anchor cannot', () => {
   test('a note in an inner scrolling area keeps references in it only, and they place it there when its slot goes', () => {
     document.body.innerHTML = `${STYLE}<main><p>Above the box.</p><div id="pane" style="height:160px;overflow:auto"><p id="p0">The first line of the box.</p><div id="slot"><iframe style="width:300px;height:100px;border:0;display:block"></iframe></div><p>${'Scroll me. '.repeat(80)}</p></div></main>`;
     const n = noteAt(box($('#slot iframe'), 100, 30, 60, 20), chunks);
-    expect(n.anchor.refs?.map((f) => document.querySelector(f.css))).toEqual([$('#p0')]);
+    expect(n.anchor.refs?.map((f) => document.querySelector(f.css))).toEqual([
+      $('#p0'),
+      $('#slot').nextElementSibling,
+    ]);
     const was = at(n)!;
     $('#slot').remove();
     const r = at(n)!;

@@ -185,7 +185,7 @@ const note = obj<Note>({
         h: str(128),
         'x?': num(),
         'y?': num(),
-        'k?': num(1, 4),
+        'k?': num(1, 5),
         'e?': oneOf('tl', 'tc', 'tr', 'bl', 'bc', 'br'),
       }),
       8,
