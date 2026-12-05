@@ -72,19 +72,8 @@ const NAMESPACES = new Set([
 const PARSE_BASES = new Set(['http://example.com', 'https://foo.bar']);
 const SCHEME_PREFIX = /^http:\/\/\$\{\w+\}$/;
 
-// The core-js polyfills in the legacy PDF.js build test the browser's own URL
-// parser with these before they decide to replace it. Nothing is requested.
-const URL_PROBES = new Set([
-  'https://a',
-  'https://a#б',
-  'https://a/c%20d?a=1&c=3',
-  'https://a@b',
-  'https://x',
-  'https://тест',
-]);
-
 export const inert = (u: string): boolean =>
-  NAMESPACES.has(u) || PARSE_BASES.has(u) || URL_PROBES.has(u) || SCHEME_PREFIX.test(u);
+  NAMESPACES.has(u) || PARSE_BASES.has(u) || SCHEME_PREFIX.test(u);
 
 const ADDRESS = /\b(?:https?|wss?|ftp):\/\/[^\s"'`)<>\\]*/gi;
 const PROTO_RELATIVE = /^\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/:?#]|$)/i;

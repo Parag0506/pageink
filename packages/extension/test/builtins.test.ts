@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { PDFJS_BUILD, pdfjsDir } from '../build/pdfjs';
+import { pdfjsDir } from '../build/pdfjs';
 import { MIN_VERSION, type Target } from '../build/targets';
 import { builds, files, manifest, pkg, read } from './builds';
 import { type Browser, BUILTINS, scan, tooNew } from './builtins';
@@ -36,7 +36,7 @@ describe('the scanner', () => {
     ]);
   });
 
-  test('a polyfill in the same file covers a use, in the shapes core-js and plain code write', () => {
+  test('a polyfill in the same file covers a use, in the shapes plain code and bundled polyfills write', () => {
     const use = 'Promise.withResolvers(); a.getOrInsert(k, v); b.transferToFixedLength(4);';
     expect(tooNew(scan(use), 'safari', 17)).toHaveLength(4);
     const covered = scan(`${use}
@@ -52,32 +52,18 @@ describe('the scanner', () => {
   });
 });
 
-describe('the PDF.js builds', () => {
+describe('the PDF.js build', () => {
   const modern = ['build/pdf.mjs', 'build/pdf.worker.mjs'].map(pdfjs);
-  const legacy = ['legacy/build/pdf.mjs', 'legacy/build/pdf.worker.mjs'].map(pdfjs);
-  const flagged = (scans: ReturnType<typeof scan>[], t: Target) =>
-    [...new Set(scans.flatMap((s) => tooNew(s, browserOf(t), MIN_VERSION[t])))].sort();
+  const flagged = (t: Target) =>
+    [...new Set(modern.flatMap((s) => tooNew(s, browserOf(t), MIN_VERSION[t])))].sort();
 
-  test('the modern build needs built-ins the legacy build polyfills', () => {
-    const names = flagged(modern, 'safari').map((x) => x.split(':')[0]);
+  test('needs built-ins the oldest supported browsers lack, which src/pdf/compat.ts adds', () => {
+    const names = flagged('safari').map((x) => x.split(':')[0]);
     for (const n of ['Iterator helpers', 'Map and WeakMap getOrInsert', 'Math.sumPrecise', 'Promise.try'])
       expect(names).toContain(n);
-  });
-
-  test.each(Object.keys(PDFJS_BUILD) as Target[])('%s ships the modern build only where it runs', (t) => {
-    if (PDFJS_BUILD[t] === 'modern') expect(flagged(modern, t)).toEqual([]);
-    // Legacy is chosen because the modern build would not run on the oldest browser.
-    else expect(flagged(modern, t)).not.toEqual([]);
-  });
-
-  test('as shipped, the legacy build lacks only what src/pdf/compat.ts adds', () => {
-    expect(flagged(legacy, 'chrome')).toEqual([]);
-    expect(flagged(legacy, 'firefox')).toEqual([]);
-    expect(flagged(legacy, 'safari')).toEqual([
-      'AbortSignal.any: AbortSignal.any',
-      'ArrayBuffer transfer: ArrayBuffer#transferToFixedLength',
-      'Promise.withResolvers: Promise.withResolvers',
-    ]);
+    // Each shipped build is scanned below: PDF.js and compat.ts land in the same file, so a use
+    // compat.ts does not cover fails there.
+    expect(flagged('firefox').every((x) => x.startsWith('Map and WeakMap getOrInsert'))).toBe(true);
   });
 });
 

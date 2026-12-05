@@ -176,8 +176,9 @@ What to check on the Mac:
 - [ ] Safari's **Develop** menu has no errors from the extension's background page
       (**Develop > Web Extension Background Content > PageInk**).
 
-The PDF viewer uses the legacy build of PDF.js 6, which carries its own polyfills, so PDFs open
-on every Safari the app supports (17 and later, on iOS, iPadOS and macOS). If a browser still
+The PDF viewer uses the modern build of PDF.js 6. The few newer built-ins it needs that Safari 17
+lacks are added in plain code (packages/extension/src/pdf/compat.ts), so PDFs open on every
+Safari the app supports (17 and later, on iOS, iPadOS and macOS). If a browser still
 cannot run it, the PDF page says so and Safari's own viewer keeps the file.
 
 ## (b) Install on an iPad over a cable with free signing

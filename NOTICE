@@ -72,12 +72,6 @@ Copyright 2024 Mozilla Foundation (from the header of build/pdf.mjs)
 Ships as: the viewer page's PDF.js chunk and pdf/worker.js, with their network
 code removed. Full licence text: pdf/LICENSE-pdfjs.txt.
 
-Part of pdfjs-dist: core-js, in the legacy build
-Licence: MIT
-Copyright (c) 2013-2025 Denis Pushkarev (zloirock.ru), 2025-2026 CoreJS Company (core-js.io)
-Ships as: polyfills inside the viewer page's PDF.js chunk and pdf/worker.js.
-Licence text: pdf/LICENSE-core-js.txt.
-
 Part of pdfjs-dist: the Adobe character maps
 Licence: BSD-3-Clause
 Copyright 1990-2009 Adobe Systems Incorporated

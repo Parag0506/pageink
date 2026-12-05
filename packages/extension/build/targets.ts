@@ -144,8 +144,8 @@ export const chromium = (t: Target): boolean => t === 'chrome' || t === 'edge';
  * The oldest browser each target supports. Firefox's is in the manifest below.
  * Safari's follows the app's deployment target (iOS 17, macOS 14): Safari 17 has every
  * scripting call the extension makes (docs/CONTRACT.md 4.2). Chrome 119
- * is the first with Promise.withResolvers, which the legacy PDF.js build uses
- * without a polyfill. The Edge store refuses minimum_chrome_version, so Edge
+ * is the floor the PDF viewer is checked against: src/pdf/compat.ts adds the
+ * newer built-ins PDF.js needs, and test/builtins.test.ts checks the rest. The Edge store refuses minimum_chrome_version, so Edge
  * states no floor in its manifest; the same number is the policy for it.
  */
 export const MIN_VERSION: Record<Target, number> = { chrome: 119, edge: 119, firefox: 140, safari: 17 };

@@ -49,7 +49,7 @@ export default defineConfig({
   manifest: ({ browser, mode }) => manifestFor(browser as Target, mode),
   vite: ({ browser, mode }) => ({
     define: defines(browser as Target, mode),
-    resolve: { alias: pdfjsAlias(browser as Target) },
+    resolve: { alias: pdfjsAlias() },
     plugins: [
       pdfjsOffline(),
       // Pages write the product name as %NAME%, so it lives in one place.
@@ -112,7 +112,7 @@ export default defineConfig({
       const files = [
         ...(await buildContent(wxt.config.outDir, wxt.config.browser as Target, wxt.config.mode)),
         ...(await buildCloud(wxt.config.outDir, wxt.config.browser as Target)),
-        ...(await buildPdfAssets(wxt.config.outDir, wxt.config.browser as Target)),
+        ...(await buildPdfAssets(wxt.config.outDir)),
       ];
       for (const name of LEGAL) {
         copyFileSync(join(repo, name), join(wxt.config.outDir, name));

@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { build, type Plugin, parseAst } from 'vite';
 import { NAME } from '../src/brand.ts';
-import { pkgDir, type Target } from './targets.ts';
+import { pkgDir } from './targets.ts';
 
 /** The error every removed network path throws. */
 export const NO_NET_TEXT = `${NAME} makes no network requests.`;
@@ -118,53 +118,23 @@ export function stripNetwork(code: string, file = 'pdf.js'): string {
 }
 
 /**
- * Which PDF.js build each target ships. The modern build needs built-ins that
- * only the newest browsers have, such as Map.prototype.getOrInsertComputed and
- * Math.sumPrecise. The legacy build carries polyfills for those (core-js) and
- * runs on Chrome 119, Firefox 124 and Safari 17.4 as shipped. src/pdf/compat.ts
- * fills the last gap for Safari 17.0 to 17.3. Every target's minimum version
- * is below what the modern build needs, so every target ships legacy.
+ * Every target ships the modern build of PDF.js. The legacy build carries the
+ * core-js polyfills, whose code for old Internet Explorer builds `<script>` and
+ * `javascript:` out of pieces, which store review reads as hidden code. The few
+ * newer built-ins the modern build needs and the oldest supported browsers lack
+ * are added in plain code by src/pdf/compat.ts.
  */
-export const PDFJS_BUILD: Record<Target, 'modern' | 'legacy'> = {
-  chrome: 'legacy',
-  edge: 'legacy',
-  firefox: 'legacy',
-  safari: 'legacy',
-};
-
-const buildDir = (t: Target) => (PDFJS_BUILD[t] === 'legacy' ? 'legacy/build' : 'build');
-
-/** Aliases that point the bare PDF.js imports at the build a target ships. */
-export function pdfjsAlias(t: Target): { find: RegExp; replacement: string }[] {
+export function pdfjsAlias(): { find: RegExp; replacement: string }[] {
   return [
-    { find: /^pdfjs-dist$/, replacement: join(pdfjsDir, buildDir(t), 'pdf.mjs') },
+    { find: /^pdfjs-dist$/, replacement: join(pdfjsDir, 'build/pdf.mjs') },
     {
       find: /^pdfjs-dist\/build\/pdf\.worker\.mjs$/,
-      replacement: join(pdfjsDir, buildDir(t), 'pdf.worker.mjs'),
+      replacement: join(pdfjsDir, 'build/pdf.worker.mjs'),
     },
   ];
 }
 
-const PDFJS_FILE = /[\\/]pdfjs-dist[\\/](?:legacy[\\/])?build[\\/]pdf(?:\.worker)?\.mjs$/;
-
-/** The core-js licence and source addresses inside the legacy build. The licence ships as a file instead. */
-const CORE_JS_URL = /(["'])https:\/\/github\.com\/zloirock\/core-js(?:\/blob\/v[\d.]+\/LICENSE)?\1/g;
-export const CORE_JS_LICENSE = 'LICENSE-core-js.txt';
-
-/** Points the core-js licence fields at the shipped licence file, so no address is left in the build. */
-export function dropLicenseUrl(code: string): string {
-  return code.replace(CORE_JS_URL, JSON.stringify(`${PDF_DIR}/${CORE_JS_LICENSE}`));
-}
-
-/**
- * core-js in the legacy build finds the global object with `Function('return this')()` when every
- * other way failed. Every supported browser has globalThis, which core-js tries first, and the
- * extension's policy refuses string evaluation anyway. Dropping it leaves no eval for store review.
- */
-const EVAL_FALLBACK = /\|\|\s*Function\((['"])return this\1\)\(\)/g;
-export function dropEvalFallback(code: string): string {
-  return code.replace(EVAL_FALLBACK, '|| globalThis');
-}
+const PDFJS_FILE = /[\\/]pdfjs-dist[\\/]build[\\/]pdf(?:\.worker)?\.mjs$/;
 
 /** Vite plugin: applies stripNetwork to the PDF.js modules. */
 export function pdfjsOffline(): Plugin {
@@ -174,7 +144,7 @@ export function pdfjsOffline(): Plugin {
     transform(code, id) {
       const file = id.split('?')[0] ?? id;
       if (!PDFJS_FILE.test(file)) return null;
-      return { code: dropEvalFallback(dropLicenseUrl(stripNetwork(code, file))), map: null };
+      return { code: stripNetwork(code, file), map: null };
     },
   };
 }
@@ -182,48 +152,13 @@ export function pdfjsOffline(): Plugin {
 /** Files the viewer page loads besides its own bundle. Paths are relative to the build folder. */
 export const PDF_DIR = 'pdf';
 
-/** The MIT licence of core-js, which the legacy build carries. The copyright line is read from the build. */
-function coreJsLicense(t: Target): string | null {
-  if (PDFJS_BUILD[t] !== 'legacy') return null;
-  const code = readFileSync(join(pdfjsDir, 'legacy/build/pdf.mjs'), 'utf8');
-  const version = /version: '(3\.[\d.]+)',\s*mode:/.exec(code)?.[1];
-  const copyright = /copyright: '([^']+)'/.exec(code)?.[1];
-  if (!version || !copyright) throw new Error('legacy PDF.js: core-js copyright not found');
-  return [
-    `core-js ${version}, bundled in the legacy build of PDF.js.`,
-    '',
-    'MIT License',
-    '',
-    `Copyright ${copyright.replace(/ All rights reserved\.$/, '')}`,
-    '',
-    'Permission is hereby granted, free of charge, to any person obtaining a copy',
-    'of this software and associated documentation files (the "Software"), to deal',
-    'in the Software without restriction, including without limitation the rights',
-    'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell',
-    'copies of the Software, and to permit persons to whom the Software is',
-    'furnished to do so, subject to the following conditions:',
-    '',
-    'The above copyright notice and this permission notice shall be included in',
-    'all copies or substantial portions of the Software.',
-    '',
-    'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR',
-    'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,',
-    'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE',
-    'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER',
-    'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,',
-    'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN',
-    'THE SOFTWARE.',
-    '',
-  ].join('\n');
-}
-
 /**
  * Writes the PDF.js worker for the target's build, the cmaps and standard
  * fonts as small modules the page can import (the page may not fetch, even
  * its own files), and the image decoders that run without wasm. Returns the
  * files written.
  */
-export async function buildPdfAssets(outDir: string, t: Target): Promise<string[]> {
+export async function buildPdfAssets(outDir: string): Promise<string[]> {
   const out = resolve(outDir, PDF_DIR);
   const files: string[] = [];
   await build({
@@ -231,7 +166,7 @@ export async function buildPdfAssets(outDir: string, t: Target): Promise<string[
     logLevel: 'warn',
     publicDir: false,
     plugins: [pdfjsOffline()],
-    resolve: { alias: pdfjsAlias(t) },
+    resolve: { alias: pdfjsAlias() },
     define: { 'process.env.NODE_ENV': '"production"' },
     build: {
       outDir: out,
@@ -279,7 +214,7 @@ export async function buildPdfAssets(outDir: string, t: Target): Promise<string[
     copyFileSync(join(pdfjsDir, 'wasm', name), join(out, 'wasm', name));
     files.push(`${PDF_DIR}/wasm/${name}`);
   }
-  // PDF.js is Apache 2.0, the cmaps and Foxit fonts BSD, core-js MIT. Their notices ship with them.
+  // PDF.js is Apache 2.0, the cmaps and Foxit fonts BSD. Their notices ship with them.
   for (const [src, name] of [
     ['LICENSE', 'LICENSE-pdfjs.txt'],
     ['cmaps/LICENSE', 'LICENSE-cmaps.txt'],
@@ -287,11 +222,6 @@ export async function buildPdfAssets(outDir: string, t: Target): Promise<string[
   ] as const) {
     copyFileSync(join(pdfjsDir, src), join(out, name));
     files.push(`${PDF_DIR}/${name}`);
-  }
-  const coreJs = coreJsLicense(t);
-  if (coreJs) {
-    writeFileSync(join(out, CORE_JS_LICENSE), coreJs);
-    files.push(`${PDF_DIR}/${CORE_JS_LICENSE}`);
   }
   return files;
 }

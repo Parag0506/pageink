@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { dropEvalFallback, NO_NET_TEXT, pdfjsDir, stripNetwork } from '../build/pdfjs';
+import { NO_NET_TEXT, pdfjsDir, stripNetwork } from '../build/pdfjs';
 import { builds, files, read } from './builds';
 
 describe('stripNetwork', () => {
@@ -43,17 +43,6 @@ describe('stripNetwork', () => {
     for (const f of ['build/pdf.mjs', 'build/pdf.worker.mjs']) {
       const out = stripNetwork(readFileSync(join(pdfjsDir, f), 'utf8'), f);
       expect(out.match(/\bfetch\s*\(|XMLHttpRequest/g)).toBeNull();
-    }
-  });
-});
-
-describe('dropEvalFallback', () => {
-  test('the legacy build loses its one string evaluation per file and nothing else', () => {
-    for (const f of ['legacy/build/pdf.mjs', 'legacy/build/pdf.worker.mjs']) {
-      const src = readFileSync(join(pdfjsDir, f), 'utf8');
-      const out = dropEvalFallback(src);
-      expect(out.match(/\bFunction\(\s*['"`]/g), f).toBeNull();
-      expect(out.length, f).toBe(src.length - "Function('return this')()".length + 'globalThis'.length);
     }
   });
 });
