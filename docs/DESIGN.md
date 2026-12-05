@@ -53,7 +53,8 @@ The record format (section 6) is in `FORMAT.md`.
   layout while the page loads, and each pass is kept to a few milliseconds.
 - **The code is there before the record.** On a site with ink the renderer runs at document start, and
   a small boot script, run before the renderer, starts reading this address's record beside the stub's
-  index read, so the reply is on its way while the renderer is compiled. The viewer
+  index read, so the reply is on its way while the renderer is compiled. The chunks its first pass may
+  need come with it. The viewer
   starts as soon as storage answers, with nothing left to load, and places the first notes right after
   the page's first layout, so they are in its first paint.
 - **No style pass of our own before the page's.** Until the page has painted, the renderer reads the

@@ -122,7 +122,17 @@ describe('hosts', () => {
 
 describe('registration', () => {
   test('the first read comes ahead of the viewer, so its reply is on its way while the viewer compiles', () => {
-    expect(VIEW_FILES).toEqual(['content/boot.js', 'content/loader.js']);
+    expect(VIEW_FILES.slice(0, 2)).toEqual(['content/boot.js', 'content/loader.js']);
+  });
+
+  test('the chunks the first pass waits for come with the viewer, after it, as they read its exports', () => {
+    expect(VIEW_FILES.slice(2)).toEqual([
+      'content/live.js',
+      'content/box.js',
+      'content/refs.js',
+      'content/fuzzy.js',
+      'content/inframe.js',
+    ]);
   });
 
   test('install registers the viewer at document start, top frame, for hosts with ink only', async () => {

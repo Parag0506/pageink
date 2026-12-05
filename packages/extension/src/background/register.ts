@@ -2,14 +2,15 @@
  * Puts the view code in pages without any web accessible file (DESIGN 5, CONTRACT 4).
  *
  * Hosts with ink get the viewer as a registered content script at document start, top
- * frame only, so it is in the page before the stub's storage read returns. The list of
- * hosts follows the site index: a host is matched only while it has an index entry and
- * ink is not switched off there. Everywhere else the stub asks for a module when it needs
- * one (a pen-down, the draw toggle, a frame woken by the top page, a PDF) and it is
- * injected into that one frame.
+ * frame only, so it is in the page before the stub's storage read returns, with the chunks its
+ * first pass may wait for. The list of hosts follows the site index: a host is matched only
+ * while it has an index entry and ink is not switched off there. Everywhere else the stub asks
+ * for a module when it needs one (a pen-down, the draw toggle, a frame woken by the top page, a
+ * PDF) and it is injected into that one frame.
  */
 import { idxKey } from 'pageink-core/hash';
 import type { Api } from '../api';
+import { FIRST_PASS_CHUNKS } from '../content/chunks';
 import { healTab } from './cover';
 
 /** A tab's frames are checked for the stub at most this often. */
@@ -19,9 +20,15 @@ const HEAL_MS = 5000;
 export const SCRIPT_ID = 'ink-view';
 /**
  * The viewer, as registered on hosts with ink. boot.js comes first: it starts the first load's
- * storage read, so the reply is on its way while the browser compiles and runs loader.js.
+ * storage read, so the reply is on its way while the browser compiles and runs loader.js. The
+ * chunks the first pass waits for when a stored note needs them come after it: asked for from the
+ * background, they came after the page's first paint, and the notes a frame later.
  */
-export const VIEW_FILES = ['content/boot.js', 'content/loader.js'];
+export const VIEW_FILES = [
+  'content/boot.js',
+  'content/loader.js',
+  ...FIRST_PASS_CHUNKS.map((n) => `content/${n}.js`),
+];
 /**
  * Modules a content script may ask for. Each is content/<name>.js. The brief comes the first
  * time "Copy for agent" or the agent link needs it. The frames chunk comes to a subframe with a

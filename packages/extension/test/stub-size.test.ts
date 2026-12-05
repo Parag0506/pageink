@@ -8,6 +8,7 @@ import { gzipSync } from 'node:zlib';
 import { parse } from 'acorn';
 import { simple } from 'acorn-walk';
 import { describe, expect, test } from 'vitest';
+import { VIEW_FILES } from '../src/background/register';
 import { builds, files, pkg, read } from './builds';
 
 const lazy = builds();
@@ -127,6 +128,17 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(boot).toMatch(/storage\.local\.get\(/);
     // It holds the page's identity and the storage keys, nothing of the viewer. Measured at 7,169 B.
     expect(Buffer.byteLength(boot)).toBeLessThan(7_300);
+  });
+
+  test('every chunk the first pass waits for comes with the registered viewer, so it needs no trip to the background', () => {
+    // The viewer asks for them together, and its first pass waits for the answer when a stored note
+    // needs one (app/view.ts in pageink-core).
+    const asks = [...loader.matchAll(/Promise\.all\(\[((?:globalThis\.__ink\.need\(`\w+`\),?)+)\]\)/g)].map(
+      (m) => [...m[1]!.matchAll(/need\(`(\w+)`\)/g)].map((x) => x[1]),
+    );
+    const first = asks.find((a) => a.includes('refs'));
+    expect(first).toBeDefined();
+    for (const n of first!) expect(VIEW_FILES).toContain(`content/${n}.js`);
   });
 
   test('loader.js stores its exports and asks for the tools through the stub', () => {

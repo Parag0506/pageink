@@ -340,7 +340,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
     `content/loader.js`, at `document_start`, top frame only, matching exactly the hosts that have an
     index entry and are not in `cfg.off`. It follows `idx:` changes and `cfg.off`, and registers again
     after an install or update. `boot.js` runs first and on its own (it holds only the page identity
-    and the storage keys), so its read is on its way while `loader.js` is compiled. It starts one read
+    and the storage keys), so its read is on its way while `loader.js` is compiled. The chunks the
+    first pass waits for when a stored note needs them (`live`, `box`, `refs`, `fuzzy`, `inframe`) come
+    after `loader.js` in the same script, so that pass never waits for an inject. It starts one read
     of every key the viewer's first load needs:
     the site index of each host the page can be on (a Wikipedia article is on its desktop and mobile
     hosts), the record slot this address maps to, and `cfg`. Keys storage does not hold count as
@@ -630,7 +632,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,047 B in Chrome, 3,051 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 119,963 B in Chrome                                                     |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 120,030 B in Chrome                                                     |
 | Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 89,273 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |

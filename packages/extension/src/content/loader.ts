@@ -20,6 +20,7 @@ import { localKV } from '../adapters/kv';
 import type { Api } from '../api';
 import type { ToBackground, ToContent } from '../messages';
 import { agentViewer } from './agent';
+import { FIRST_PASS_CHUNKS } from './chunks';
 import { probeFor } from './diag';
 import { placeLog } from './diag-place';
 import { diagOf, type LoaderStart, world } from './modules';
@@ -150,10 +151,11 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
     got && early && early.key in got ? { ...(await early.items.catch(() => undefined)), ...got } : got;
   const pre = raw ? checkedPre(raw, pageIdentity(location.href, document)) : undefined;
   // Notes the viewer's first pass waits for chunks for (not on words, live text, references, frame
-  // notes): the chunks start now, with the viewer, so the first pass is not held up by them.
+  // notes): on hosts with ink the chunks came with the viewer; an injected viewer asks for them now,
+  // so the first pass is not held up by them more than it must.
   const a = ({ anchor: x }: { anchor: Note['anchor'] }) => x.type !== 'text' || x.live || x.refs || x.frame;
   if (top && pre && Object.values(pre).some((v) => (v as PageRecord | undefined)?.notes?.some?.(a)))
-    for (const c of ['box', 'live', 'refs', 'fuzzy', 'inframe'])
+    for (const c of FIRST_PASS_CHUNKS)
       void world()
         .need?.(c)
         ?.catch(() => {});
