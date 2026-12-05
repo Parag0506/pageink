@@ -442,32 +442,32 @@ above them moves the note with them.
 `place/hold.browser.test.ts`, `anchor/box.browser.test.ts`), the comparison page (cmp), the end-to-end
 pages (e2e, written apart), or not yet.
 
-| case                                                                         | where     |
-| ---------------------------------------------------------------------------- | --------- |
-| content present, late (0.7 s, 2 s, 5 s), never                               | core, cmp |
-| other content, other size, collapsed, removed                                | core, cmp |
-| moved to another slot (core), two slots swapped (cmp)                        | core, cmp |
-| a row reordered: its boxes stay the page's own, the note goes with its own   | core, e2e |
-| the block before gone: the column places it                                  | core      |
-| the column gone: the tray                                                    | core      |
-| a side column narrows or widens next to a slot (e2e S06, S07)                | e2e       |
-| replaced on a timer while watched                                            | core, cmp |
-| inserted between other paragraphs                                            | cmp       |
-| content above grows (banner, picture)                                        | core, cmp |
-| nearby text changes (clock, price)                                           | core      |
-| words replaced by a loading line, element rebuilt with the same words        | core      |
-| another window width or text size: the anchor stands                         | core      |
-| note inside, across an edge, beside, below a player                          | core      |
-| note on a player's own words                                                 | core      |
-| scroll container, sticky bar: references inside it only                     | core, e2e |
-| a note joined from strokes over words and a slot: refs renewed on the join   | core, e2e |
-| content hidden: the note hides with it                                       | core      |
-| truly gone: the tray, never a guess                                          | core      |
-| a note saved before references                                               | core      |
-| lazy on scroll, route change and return, back and forward                    | e2e       |
-| rotation, zoom, right to left, font swap                                     | e2e       |
-| dot, very large, highlighter, joined strokes over different things           | e2e       |
-| lasso move, partial erase, undo and redo, Clear page, then reload            | e2e       |
+| case                                                                       | where     |
+| -------------------------------------------------------------------------- | --------- |
+| content present, late (0.7 s, 2 s, 5 s), never                             | core, cmp |
+| other content, other size, collapsed, removed                              | core, cmp |
+| moved to another slot (core), two slots swapped (cmp)                      | core, cmp |
+| a row reordered: its boxes stay the page's own, the note goes with its own | core, e2e |
+| the block before gone: the column places it                                | core      |
+| the column gone: the tray                                                  | core      |
+| a side column narrows or widens next to a slot (e2e S06, S07)              | e2e       |
+| replaced on a timer while watched                                          | core, cmp |
+| inserted between other paragraphs                                          | cmp       |
+| content above grows (banner, picture)                                      | core, cmp |
+| nearby text changes (clock, price)                                         | core      |
+| words replaced by a loading line, element rebuilt with the same words      | core      |
+| another window width or text size: the anchor stands                       | core      |
+| note inside, across an edge, beside, below a player                        | core      |
+| note on a player's own words                                               | core      |
+| scroll container, sticky bar: references inside it only                    | core, e2e |
+| a note joined from strokes over words and a slot: refs renewed on the join | core, e2e |
+| content hidden: the note hides with it                                     | core      |
+| truly gone: the tray, never a guess                                        | core      |
+| a note saved before references                                             | core      |
+| lazy on scroll, route change and return, back and forward                  | e2e       |
+| rotation, zoom, right to left, font swap                                   | e2e       |
+| dot, very large, highlighter, joined strokes over different things         | e2e       |
+| lasso move, partial erase, undo and redo, Clear page, then reload          | e2e       |
 
 **Limits.** A frame of the same site but another origin cannot be read by the top page, so its
 notes follow the page round the frame. A page rebuilt wholly by script on every load (most single page apps) has few elements

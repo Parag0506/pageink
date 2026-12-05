@@ -474,8 +474,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   for the tools, the first time notes are missing after a pass, when a note is not on words or has
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them. The refs chunk stays
-  under 3,900 B in core and 3,960 B as `content/refs.js`: new and unreleased, its limit was set once
-  to what the finished mechanism measures, plus a little. The approximate search
+  under 4,310 B in core and 4,380 B as `content/refs.js`: new and unreleased, its limit was set once
+  more to what the finished mechanism measures, plus a little, after it took on notes over content a
+  script builds before the page is first seen, joined strokes, rows, and bars and scrolling areas. The approximate search
   (`content/fuzzy.js`, `anchor/fuzzy.ts`) comes with them. It left the viewer to make room, and stays
   under 3,160 B in core and 3,210 B as `content/fuzzy.js`. So do the words in a frame
   (`content/inframe.js`, `anchor/inframe.ts`), under 1,640 B in core and 1,720 B as a script: new and

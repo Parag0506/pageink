@@ -159,11 +159,14 @@ export const BOX_BUDGET = 6_870;
  * choice that keeps the page above content not its own, and votes by count: 3,279 B. References
  * per axis from the flow of the page (the row and what comes before the content), content rebuilt
  * while watched, and renewal at the load event: 4,625 B. Where the note sits in the flow of its
- * column instead of votes: 3,822 B. Notes on live text left to the live step, and no reference with an address longer than the store
- * keeps, and placed by them while nothing holds a note on live text: 3,886 B. The chunk is
- * new and unreleased, so its limit is what the finished mechanism measures, plus a little.
+ * column instead of votes: 3,822 B. With an anchor outside its column placed by the references,
+ * a column found by any of its texts, references renewed when strokes join a note, the element
+ * itself first in a row, and bars and scrolling areas as flows of their own: 4,290 B. Notes on
+ * live text left to the live step, no reference with an address longer than the store keeps, and
+ * placed by them while nothing holds a note on live text. The chunk is new and unreleased, so its
+ * limit was set once more to what the finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 3_900;
+export const REFS_BUDGET = 4_310;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
