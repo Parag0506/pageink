@@ -2,17 +2,21 @@
 // The setup comes from localStorage "adlab" (JSON), so the page's address never changes between
 // cases. ?ads=<origin> names the origin the ads come from (another port is another origin).
 // Each slot (sa, sb: two side by side; sc: in the text; sd: in the scrolling box; se: in the
-// sticky bar) takes these options:
+// sticky bar; sp: a player the page's own script builds from ordinary elements) takes these
+// options:
 //   at: ms before it fills, or "never", or "scroll" (fills on the first scroll)
 //   creative: "fixed" (default), "random" (another ad each load), or a number
 //   size: "fixed" (default), "random" (another size each load), or [w, h]
-//   frame: "cross" (default), "same", "blank", "sandbox", "nest2", "nest3", "silent"
+//   frame: "cross" (default), "same", "blank", "sandbox", "nest2", "nest3", "silent", or "div":
+//     no frame, but elements a script puts into the page, whose inner markup and words change
+//     while they play and differ on each load (the default for sp)
 //   collapse, expand, move, remove: ms after it filled; replace: every that many ms
 //   insert: "random" (sc only: between another pair of paragraphs each load)
 // Page options: swap (ms: sa and sb trade places), reserve (false: slots keep no room),
 // banner { at, h, off } (a cookie banner above everything), notice { h, off } (a notice bar
 // there at load), image (ms: a picture with no set size above the boxes), font (ms: a font swap),
-// tick (clocks, a counter and a price change every second), rtl, rerender (ms: the boxes' section
+// tick (clocks, a counter and a price change every second), same (Beijing shows Tokyo's time),
+// reorder (ms: the Tokyo clock moves to the front of the row), rtl, rerender (ms: the boxes' section
 // is built again with the same content), gone (ms: the boxes' section is removed for good),
 // video { at }, doc { change } (ms: a line is added at the top of the document frame),
 // silent (address for the "silent" frame kind).
@@ -64,6 +68,11 @@
       [320, 50],
       [468, 60],
     ],
+    sp: [
+      [480, 200],
+      [400, 225],
+      [480, 120],
+    ],
   };
   const sizeOf = (id, o) => {
     if (Array.isArray(o.size)) return o.size;
@@ -88,8 +97,46 @@
   };
   const srcOf = (base, n, w, h) => `${base}/adlab/creative.html?n=${n}&w=${w}&h=${h}`;
 
+  // Elements a script builds into the page, as an ad network or a video player does: their markup
+  // has another shape on each load, and their words and elements change while they play.
+  const injected = (n, w, h) => {
+    const d = document.createElement('div');
+    d.className = 'adc';
+    d.style.cssText = `width:${w}px;height:${h}px;overflow:hidden;position:relative;background:hsl(${(n * 47) % 360} 50% 30%);color:#fff;font:14px/1.4 sans-serif`;
+    let t = 0;
+    const build = () => {
+      const parts = [];
+      const k = 1 + ((n + t) % 3);
+      for (let i = 0; i < k; i++)
+        parts.push(`<span class="p${(n + i + t) % 5}">Live ${n % 97}.${t}.${i}</span>`);
+      d.innerHTML =
+        `<div class="ttl t${n % 7}">Now playing: clip ${n} part ${t}</div>` +
+        `<div class="bd">${parts.join(' ')}</div>` +
+        `<div class="ctl" style="position:absolute;left:8px;bottom:6px">0:${String(t % 60).padStart(2, '0')} / 3:12</div>`;
+    };
+    build();
+    const iv = setInterval(() => {
+      if (!d.isConnected && t > 0) return clearInterval(iv);
+      t++;
+      build();
+    }, 400);
+    return d;
+  };
+  const setSize = (f, w, h) => {
+    if (f.localName === 'iframe') {
+      f.width = String(w);
+      f.height = String(h);
+    } else {
+      f.style.width = `${w}px`;
+      f.style.height = `${h}px`;
+    }
+  };
+  const sizeNow = (f) =>
+    f.localName === 'iframe' ? [Number(f.width), Number(f.height)] : [f.offsetWidth, f.offsetHeight];
+
   // One ad frame of a kind.
   const frameOf = (kind, n, w, h) => {
+    if (kind === 'div') return injected(n, w, h);
     const f = document.createElement('iframe');
     f.width = String(w);
     f.height = String(h);
@@ -116,7 +163,7 @@
     if (!el) return;
     const o = slots[id] || {};
     const [w, h] = sizeOf(id, o);
-    const kind = o.frame || 'cross';
+    const kind = o.frame || (id === 'sp' ? 'div' : 'cross');
     const f = frameOf(kind, creativeOf(o, filled++), w, h);
     el.replaceChildren(f);
     if (kind === 'blank') {
@@ -136,19 +183,16 @@
         if (!el) return;
         el.style.minHeight = '0';
         el.style.minWidth = '0';
-        const f = el.querySelector('iframe');
-        if (f) {
-          f.height = '0';
-          f.width = '0';
-        }
+        const f = el.firstElementChild;
+        if (f) setSize(f, 0, 0);
         note('collapse', id);
       });
     if (o.expand !== undefined)
       later(o.expand, () => {
-        const f = $(id)?.querySelector('iframe');
+        const f = $(id)?.firstElementChild;
         if (!f) return;
-        f.width = String(Number(f.width) + 60);
-        f.height = String(Number(f.height) + 200);
+        const [w, h] = sizeNow(f);
+        setSize(f, w + 60, h + 200);
         note('expand', id);
       });
     if (o.replace) timers.push(setInterval(() => fill(id), o.replace));
@@ -194,7 +238,7 @@
   const pristine = { pairsec: $('pairsec').cloneNode(true), main: $('main').cloneNode(true) };
 
   const startAll = () => {
-    for (const id of ['sa', 'sb', 'sc', 'sd', 'se']) start(id);
+    for (const id of ['sa', 'sb', 'sc', 'sd', 'se', 'sp']) start(id);
   };
   startAll();
 
@@ -280,6 +324,11 @@
           const mm = (Number.parseInt(m, 10) + 1) % 60;
           t.textContent = `${h}:${String(mm).padStart(2, '0')}${m.slice(2)}`;
         }
+        if (cfg.same) {
+          const tk = document.querySelector('#c-tk .t');
+          const bj = document.querySelector('#c-bj .t');
+          if (tk && bj) bj.textContent = tk.textContent;
+        }
         const c = $('count');
         if (c) c.textContent = String(1204 + k * 3);
         const p = $('price');
@@ -287,6 +336,16 @@
       }, 1000),
     );
   }
+  if (cfg.same) {
+    const tk = document.querySelector('#c-tk .t');
+    const bj = document.querySelector('#c-bj .t');
+    if (tk && bj) bj.textContent = tk.textContent;
+  }
+  if (cfg.reorder !== undefined)
+    later(cfg.reorder, () => {
+      $('clocks').prepend($('c-tk'));
+      note('reorder', 'c-tk');
+    });
   if (cfg.rerender !== undefined)
     later(cfg.rerender, () => {
       $('pairsec').replaceWith(pristine.pairsec.cloneNode(true));
