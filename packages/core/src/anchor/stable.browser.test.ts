@@ -347,6 +347,50 @@ describe('references decide only where the anchor cannot', () => {
     expect(at(updates[0]!)?.method).toBe('refs');
   });
 
+  test("a note joined over a slot, its first stroke on words above it: with a larger text size the references still place it by the slot's row", () => {
+    clockSite();
+    $('#slot').innerHTML = '<iframe style="width:300px;height:200px;border:0;display:block"></iframe>';
+    const n = noteAt(box($('#top'), 300, 4, 80, 16), chunks);
+    const c = ctx();
+    let notes = [n];
+    const updates: Note[] = [];
+    useRefs(
+      createResolver(c),
+      c,
+      () => ({ notes }),
+      (p) => updates.push(...(p.update ?? [])),
+      hashKey,
+    );
+    const f = $('#slot iframe').getBoundingClientRect();
+    const first = at(n)!;
+    const pass = (h: number) =>
+      c.placed!([
+        {
+          id: n.id,
+          origin: first.origin,
+          scale: 1,
+          bbox: { x: first.origin.x, y: first.origin.y, w: 80, h },
+          docked: false,
+          method: first.method,
+        } as Placed,
+      ]);
+    pass(16);
+    // A later stroke goes down over the slot and joins the note.
+    notes = [{ ...n, strokes: [...n.strokes, n.strokes[0]!] }];
+    pass(f.top + scrollY + 40 - first.origin.y);
+    const joined = updates[0]!;
+    const was = at(joined)!.origin;
+    const row = $('#rec').getBoundingClientRect();
+    // A web font comes in larger: the words above the row wrap again and the row moves down.
+    $('main').style.fontSize = '19px';
+    const now = $('#rec').getBoundingClientRect();
+    expect(now.top).not.toBeCloseTo(row.top, 0);
+    const r = at(joined)!;
+    expect(r.method).toBe('refs');
+    expect(r.origin.x - was.x).toBeCloseTo(now.left - row.left, 0);
+    expect(r.origin.y - was.y).toBeCloseTo(now.top - row.top, 0);
+  });
+
   test('a clock in a row moves to the front and ticks: the note on it goes with it, never to the clock now in its place', () => {
     article();
     const city = (id: string, name: string, t: string) =>

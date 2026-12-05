@@ -5,6 +5,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note begun on words above an ad and carried on over the ad stays with the ad's row when a web
+  font comes in or the text gets larger, instead of following the words its first stroke was on.
 - A note written under a paragraph keeps its place by the words of the paragraph's last line. When a
   side column gets wider or narrower and the paragraph wraps again, the note goes with those words
   instead of staying at the paragraph's left edge.

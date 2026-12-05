@@ -241,16 +241,21 @@ export function useRefs(
     // reordered row of clocks. Only while nothing holds it, as for the frame in which a script
     // puts back its words, do references place it. Both hold it only on the page's own element
     // right inside its column: words in an ad or a player change, and other slots show look-alikes.
+    // Measured in the layout written in, the references say nothing in another, where an anchor
+    // found stands. Not one whose own element is the page's own but outside the column, as the
+    // words a joined note began on above an ad: most of its ink was over the ad, and the column
+    // places it.
+    if (!a.refs) return r;
+    const e = resolvePath(ctx, a.path).next().value;
     if (
-      !a.refs ||
-      (r &&
-        (r.pinned ||
-          r.scroller ||
-          moved(f, r.scale) ||
-          (held(a, a.live || r.method === 'live' ? r.el : undefined) && !foreign(r.el))))
+      r &&
+      (r.pinned ||
+        r.scroller ||
+        (moved(f, r.scale)
+          ? !e || foreign(e) || held(a, e)
+          : held(a, a.live || r.method === 'live' ? r.el : e) && !foreign(r.el)))
     )
       return r;
-    // Measured in the layout written in, they say nothing in another.
     // Hidden with the page's own content its anchor is on; content not the page's own does not
     // hide it.
     if (!r && (moved(f, 1) || (held(a) && resolver.hidden?.(a)))) return null;
