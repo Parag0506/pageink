@@ -287,11 +287,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   });
 
   // Ink over frames is the page's: a frame hands each gesture to the top page, and keys pressed in
-  // a frame reach the one bar (reach.js, 1,682 B in Chrome). A frame no extension gets into is
-  // covered while Draw is on (cover.js, 1,488 B). Each has a limit a little above. The frames chunk
-  // went: no frame shows notes. That took the viewer to 120,966 B, the tools to 91,263 B, box.js,
-  // which keeps ink its size when a slot shows another ad, to 7,099 B, and bar.js to 2,843 B. Those
-  // limits did not change.
+  // a frame reach the one bar, also in a frame the focus reached by Tab (reach.js, 1,786 B in
+  // Chrome). A frame no extension gets into is covered, lightly with Draw off (cover.js, 1,483 B).
+  // Each has a limit a little above. The frames chunk went: no frame shows notes. With notes over
+  // ads held by the page round them and strokes kept across a frame's edge, the viewer is at
+  // 121,504 B, the tools at 91,285 B, box.js at 7,096 B and bar.js at 2,949 B. No limit changed.
   test('the reach and cover chunks fit their budgets', () => {
     expect(Buffer.byteLength(reach)).toBeLessThan(1_800);
     expect(Buffer.byteLength(cover)).toBeLessThan(1_600);
