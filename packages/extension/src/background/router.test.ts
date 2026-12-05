@@ -66,8 +66,8 @@ describe('route', () => {
   test('offset adds where each frame on the way starts, for the top frame only', async () => {
     const f = fakeApi();
     const executeScript = vi.fn(async () => [
-      { frameId: 0, result: { p: [], r: [null, [100, 50]] } },
-      { frameId: 3, result: { p: [1], r: [[10, 5]] } },
+      { frameId: 0, result: { p: [], r: [null, [100, 50]], u: 'https://a.test/', e: [] } },
+      { frameId: 3, result: { p: [1], r: [[10, 5]], u: 'https://b.test/', e: [] } },
       { frameId: 4, result: null },
     ]);
     Object.assign(f.raw, { scripting: { executeScript } });
