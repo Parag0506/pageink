@@ -174,10 +174,10 @@ export const BOX_BUDGET = 6_870;
  * to the same rule as the anchor, and a note under words not the page's own kept on the block's
  * edge: 4,577 B. References that place a joined note in any layout: 4,641 B. The block before the
  * column, kept for content first in its column and asked when it and the column disagree: 5,212 B.
- * The chunk is new and unreleased, so its limit was set once more to what the finished mechanism
+ * A surface the host marked for ink taken as the page's own with all in it: 6,387 B. The chunk is new and unreleased, so its limit was set once more to what the finished mechanism
  * measures, plus a little.
  */
-export const REFS_BUDGET = 6_355;
+export const REFS_BUDGET = 6_397;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
