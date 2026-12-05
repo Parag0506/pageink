@@ -37,13 +37,15 @@ describe('references', () => {
     expect(c.rec?.notes[0]?.anchor.refs).toEqual(refs);
   });
 
-  it('a reference with a field that is not one leaves out its note alone', () => {
+  it('a reference with a field that is not one is left out, and its note stays', () => {
     const bad = { ...refs[0]!, x: 'far' };
     const rec = {
       ...emptyRecord(id, 't'),
       notes: [note({ id: 'r2', anchor: { ...anchor(), refs: [bad] as never } }), note({ id: 'p2' })],
     };
     const c = cleanRecord(JSON.parse(JSON.stringify(rec)));
-    expect(c.rec?.notes.map((n) => n.id)).toEqual(['p2']);
+    expect(c.rec?.notes.map((n) => n.id)).toEqual(['r2', 'p2']);
+    expect(c.rec?.notes[0]?.anchor.refs).toBeUndefined();
+    expect(c.fixed).toEqual(['bad note 0.anchor.refs.0.x']);
   });
 });

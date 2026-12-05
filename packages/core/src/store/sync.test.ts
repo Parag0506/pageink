@@ -128,7 +128,7 @@ describe('syncFolder', () => {
     const rep = await syncFolder(store, io);
     expect(rep.errors).toHaveLength(3);
     expect(rep.errors.join('\n')).toMatch(/not valid JSON/);
-    expect(rep.errors.join('\n')).toMatch(/unsupported version 2/);
+    expect(rep.errors.join('\n')).toMatch(/newer version 2/);
     expect(await io.read(fileName(idA.key))).toBe(bad);
     expect(await io.read(fileName(idB.key))).toBe(future);
     expect(await io.read(`pages/${hashKey(idA.key)} (1).ink.json`)).toBe('also bad');

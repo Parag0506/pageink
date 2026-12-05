@@ -3,7 +3,7 @@ import { hashKey } from '../hash';
 import type { ExportArchive, ImportArchive, PageRecord, SyncFolder, SyncReport } from '../types';
 import { identityOf } from './identity';
 import { merge, sameRecord } from './merge';
-import { cleanRecord, safeParse } from './validate';
+import { cleanRecord, safeParse, withLeft } from './validate';
 
 const DIR = 'pages';
 /** `<hash>.ink.json`, or `<hash>.<n>.ink.json` for a page whose hash another page already uses. */
@@ -250,7 +250,8 @@ export const exportArchive: ExportArchive = async (store) => {
     const name = rec && freeName(hashKey(rec.key), taken);
     if (!rec || !name) continue;
     taken.add(name);
-    files[name] = strToU8(recordText(rec));
+    // A note this version cannot read goes in as it was stored, so the archive keeps it.
+    files[name] = strToU8(recordText(withLeft(rec)));
   }
   return zipSync(files, { level: 6 });
 };

@@ -5,7 +5,7 @@
  * note's other parts kept.
  */
 import { describe, expect, it } from 'vitest';
-import type { BoxAnchor, PageRecord } from '../types';
+import type { BoxAnchor, Note, PageRecord } from '../types';
 import { memoryFolder, memoryKV } from './memory';
 import { merge } from './merge';
 import { applyPatch, emptyRecord } from './patch';
@@ -62,14 +62,17 @@ describe('box parts', () => {
     expect(cleanRecord(structuredClone(old)).rec?.notes[0]?.anchor).toEqual(old.notes[0]!.anchor);
   });
 
-  it('a bad box part drops only its note, and fields it does not know are left behind', () => {
+  it('a bad box part is left out alone, its note stays, and fields it does not know are left behind', () => {
     const rec = structuredClone(withBoxes()) as unknown as { notes: { anchor: { box?: unknown } }[] };
     rec.notes[0]!.anchor.box = { ...box, up: [{ tag: 'iframe', x: 'far', y: 0, w: 1, h: 1 }] };
     (rec.notes[1]!.anchor as { frame: { box: object } }).frame.box = { ...box, extra: 'x' };
     const c = cleanRecord(rec);
-    expect(c.rec?.notes.map((n) => n.id)).toEqual(['f1']);
-    expect(c.dropped).toHaveLength(1);
-    expect(c.rec?.notes[0]?.anchor.frame?.box).toEqual(box);
+    expect(c.rec?.notes.map((n) => n.id)).toEqual(['b1', 'f1']);
+    expect(c.dropped).toEqual([]);
+    expect(c.fixed).toEqual(['bad note 0.anchor.box.up.0.x']);
+    expect(c.rec?.notes[0]?.anchor.box).toBeUndefined();
+    expect(c.rec?.notes[0]?.strokes).toEqual((rec.notes[0] as unknown as Note).strokes);
+    expect(c.rec?.notes[1]?.anchor.frame?.box).toEqual(box);
   });
 
   it('travel through storage, a folder, an archive and a merge', async () => {

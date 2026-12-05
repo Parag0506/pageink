@@ -2,7 +2,9 @@
  * Deep checks for records that come from storage, a synced folder or an archive.
  * Any of these may have been edited by hand or written by a hostile tool, so every
  * field is checked and copied into a fresh object. Unknown fields are left behind.
- * A bad note is dropped alone; a record whose own fields are bad is refused whole.
+ * A part of a note that only helps to place it is left out alone when it fails, and the note
+ * stays. A note that fails elsewhere is left out of the clean copy and kept, as it was, for the
+ * store to write back. A record whose own fields are bad is refused whole.
  * The checks are small combinators because this code is in the view chunk on every page with ink.
  */
 import type { InkConfig, Note, PageRecord, Tombstone } from '../types';
@@ -49,6 +51,13 @@ const sub = (at: string, k: string | number): string => {
 const no = (at: string): never => {
   throw new TypeError(at);
 };
+const why = (e: unknown) => (e instanceof TypeError ? `bad ${e.message}` : String(e));
+
+/**
+ * Set while a part that failed is checked again with field names. Then an optional field that
+ * fails is left out and named here, and the rest of its object is kept (FORMAT "Reading stored data").
+ */
+let fixes: string[] | undefined;
 const is =
   <T>(ok: (v: unknown) => boolean): Check<T> =>
   (v, at) =>
@@ -80,13 +89,31 @@ const obj =
       const x = (v as Record<string, unknown>)[name];
       const opt = k.endsWith('?');
       if (x === undefined && opt) continue;
-      const c = check(x, sub(at, name));
+      let c: unknown;
+      try {
+        c = check(x, sub(at, name));
+      } catch (e) {
+        if (!opt || !fixes) throw e;
+        fixes.push(why(e));
+        continue;
+      }
       if (c !== undefined || !opt) out[name] = c;
     }
     return out as T;
   };
 
-const path = obj({ 'id?': str(), css: str(8192), xpath: str(8192) });
+/** In the second check, a value read another way than it is stored: it is named in `fixes`. */
+const fix = <T>(at: string, v: T): T => {
+  fixes?.push(`bad ${at}`);
+  return v;
+};
+/**
+ * A structural address. In the second check, one too long to keep is read as no address: the note
+ * is found by its words, or waits in the tray.
+ */
+const addr: Check = (v, at) =>
+  fixes && typeof v === 'string' && v.length > 8192 ? fix(at, '') : str(8192)(v, at);
+const path = obj({ 'id?': str(), css: addr, xpath: addr });
 /**
  * The same check as a list of numbers, in one loop: a record holds thousands of them, and the
  * viewer checks the record before the page's first paint with ink, so no field name is built
@@ -97,21 +124,35 @@ const pts: Check<number[]> = (v, at) => {
   const a = new Array<number>(v.length);
   for (let i = 0; i < v.length; i++) {
     const x: unknown = v[i];
-    if (typeof x !== 'number' || !(x >= -1e8 && x <= 1e8)) return no(sub(at, i));
+    if (typeof x !== 'number' || !(x >= -1e8 && x <= 1e8) || x % 1) return no(sub(at, i));
     a[i] = x;
   }
-  return a.length % 3 || !a.every(Number.isInteger) ? no(at) : a;
+  return a.length % 3 ? no(at) : a;
 };
 
-/** An embedded box (Anchor.box, Anchor.frame.box). */
-const box = obj({
-  up: list(obj({ tag: str(40), 'id?': str(), x: num(-10, 10), y: num(-10, 10), w: num(0), h: num(0) }), 8),
+/**
+ * The note origin on a level of a box, as a share of the level's size. In the second check, one out
+ * of range is read at the nearest end: the level stays, so `n` and the text round `up[n - 1]` keep
+ * their meaning, and the note is placed exactly while its box is found.
+ */
+const share: Check = (v, at) =>
+  fixes && typeof v === 'number' && (v < -10 || v > 10) ? fix(at, v < 0 ? -10 : 10) : num(-10, 10)(v, at);
+const boxOf = obj<{ up: unknown[]; n: number }>({
+  up: list(obj({ tag: str(40), 'id?': str(), x: share, y: share, w: num(0), h: num(0) }), 8),
   n: num(0, 8),
   pre: str(),
   post: str(),
   path,
   'doc?': obj({ tag: str(40), t: str(), x: num(), y: num() }),
 });
+/**
+ * An embedded box (Anchor.box, Anchor.frame.box). It has at least one level, and `n` counts levels
+ * of `up`, so it is never more than there are.
+ */
+const box: Check = (v, at) => {
+  const b = boxOf(v, at);
+  return b.up.length && b.n <= b.up.length ? b : no(sub(at, 'up'));
+};
 
 const note = obj<Note>({
   id,
@@ -154,8 +195,13 @@ const note = obj<Note>({
 });
 
 const head = obj<Omit<PageRecord, 'notes' | 'deleted'>>({
-  key: str(),
-  urls: list(str(), LIMITS.urls),
+  // A page's key is its address, as long as the browser allows: it is never cut.
+  key: is<string>((v) => typeof v === 'string' && v.length > 0),
+  // In the second check, an address too long to keep, or past the cap, is left out.
+  urls: (v, at) =>
+    fixes && Array.isArray(v)
+      ? fix(at, v.filter((u) => typeof u === 'string' && u.length <= LIMITS.text).slice(0, LIMITS.urls))
+      : list(str(), LIMITS.urls)(v, at),
   updatedAt: time,
   'snapshot?': obj({ ref: str(), t: time }),
 });
@@ -166,11 +212,13 @@ export interface Cleaned {
   rec?: PageRecord;
   /** Why the whole record was refused. */
   problem?: string;
-  /** One line per part that was left out, such as a bad note. */
+  /** True when the record is from a newer version of the format. Only then may a page not save. */
+  newer?: boolean;
+  /** One line per note or tombstone that was left out of `rec`. Each is kept for the store as it was. */
   dropped: string[];
+  /** One line per part of a note that was left out or cut, with the note kept. */
+  fixed: string[];
 }
-
-const why = (e: unknown) => (e instanceof TypeError ? `bad ${e.message}` : String(e));
 
 /**
  * Records this check built itself, whole. They live only in this script's memory, which no
@@ -178,52 +226,88 @@ const why = (e: unknown) => (e instanceof TypeError ? `bad ${e.message}` : Strin
  * viewer's first read takes the copy its loader already checked) skips a second check.
  */
 const checked = new WeakSet<object>();
+/** For a clean record, the notes and tombstones its stored value had that could not be read, as they were. */
+const kept = new WeakMap<PageRecord, { notes: unknown[]; deleted: unknown[] }>();
+/**
+ * `rec` with the notes and tombstones that `cleanRecord` left out of `from` added as they were
+ * stored, so writing it back, exporting it or copying it to the folder never loses them.
+ */
+export const withLeft = (rec: PageRecord, from: PageRecord = rec): PageRecord => {
+  const l = kept.get(from);
+  return l
+    ? ({ ...rec, notes: [...rec.notes, ...l.notes], deleted: [...rec.deleted, ...l.deleted] } as PageRecord)
+    : rec;
+};
 
-/** Check and copy a record. Bad notes and bad tombstones are left out and listed in `dropped`. */
+/**
+ * Check and copy a record. A note or tombstone that cannot be read is left out, listed in `dropped`
+ * and kept as it was (`withLeft`). Parts of notes that only place them are left out alone (`fixed`).
+ */
 export function cleanRecord(v: unknown): Cleaned {
-  if (v && typeof v === 'object' && checked.has(v)) return { rec: v as PageRecord, dropped: [] };
-  const dropped: string[] = [];
+  const r: Cleaned = { dropped: [], fixed: [] };
+  if (v && typeof v === 'object' && checked.has(v)) return { ...r, rec: v as PageRecord };
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-  const problem =
+  r.newer = typeof o.v === 'number' && o.v > 1;
+  r.problem =
     o !== v || Array.isArray(v)
       ? 'not an object'
       : o.v !== 1
-        ? `unsupported version ${String(o.v).slice(0, 20)}`
+        ? `${r.newer ? 'newer' : 'unsupported'} version ${String(o.v).slice(0, 20)}`
         : !o.key || !Array.isArray(o.notes) || !Array.isArray(o.deleted)
           ? 'missing fields'
           : o.notes.length > LIMITS.notes || o.deleted.length > LIMITS.deleted
             ? 'too large'
-            : '';
-  if (problem) return { problem, dropped };
-  const each = <T>(xs: unknown[], check: Check<T>, name: string): T[] =>
+            : undefined;
+  if (r.problem) return r;
+  /** Checked again with field names, to say which field failed and to keep what can be kept. */
+  const again = <T>(check: Check<T>, x: unknown, at: string): T => {
+    const n = r.fixed.length;
+    fixes = r.fixed;
+    try {
+      return check(x, at);
+    } catch (e) {
+      r.fixed.length = n;
+      throw e;
+    } finally {
+      fixes = undefined;
+    }
+  };
+  const left = { notes: [] as unknown[], deleted: [] as unknown[] };
+  const each = <T>(xs: unknown[], check: Check<T>, name: string, out: unknown[]): T[] =>
     xs.flatMap((x, i) => {
       try {
         return [check(x, '')];
       } catch {
-        // Checked again with field names, only to say which field failed.
         try {
-          check(x, `${name} ${i}`);
-          dropped.push(`bad ${name} ${i}`);
+          return [again(check, x, `${name} ${i}`)];
         } catch (e) {
-          dropped.push(why(e));
+          r.dropped.push(why(e));
+          out.push(x);
+          return [];
         }
-        return [];
       }
     });
   try {
-    const h = head(o, 'record');
+    let h: ReturnType<typeof head>;
+    try {
+      h = head(o, '');
+    } catch {
+      h = again(head, o, 'record');
+    }
     const rec: PageRecord = {
       ...h,
       v: 1,
       title: typeof o.title === 'string' ? o.title.slice(0, LIMITS.title) : '',
-      notes: each(o.notes as unknown[], note, 'note'),
-      deleted: each(o.deleted as unknown[], tomb, 'deleted'),
+      notes: each(o.notes as unknown[], note, 'note', left.notes),
+      deleted: each(o.deleted as unknown[], tomb, 'deleted', left.deleted),
     };
-    if (!dropped.length) checked.add(rec);
-    return { rec, dropped };
+    if (r.dropped.length) kept.set(rec, left);
+    else checked.add(rec);
+    r.rec = rec;
   } catch (e) {
-    return { problem: why(e), dropped };
+    r.problem = why(e);
   }
+  return r;
 }
 
 /** Shape problem of a record, or null. Bad notes count as a problem here. */
