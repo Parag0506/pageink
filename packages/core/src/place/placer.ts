@@ -1422,10 +1422,12 @@ export const createPlacer: CreatePlacer = (host) => {
         // Where it was written, as long as that is inside the page and its ink is on no content.
         const box = placeBox(e.local, origin, scale);
         // A note under a block's last words keeps its place by them in any layout (ANCHORING 5).
+        // The page reaches as far right as those words do, when a row wider than the window puts
+        // them past its edge.
         const a = e.note.anchor;
         if (
           (a.type === 'text' && a.place === 'below'
-            ? offDoc(box, docW)
+            ? offDoc(box, Math.max(docW, r.box.x + r.box.w))
             : needsDock(box, docW, room.blocks)) &&
           !(room.obstacles && stays(e.note, box, origin, scale, docW, room.obstacles))
         ) {

@@ -229,7 +229,9 @@ would lie on the content, and it docks. A note that would reach past a side of t
 layout. A note under a block's last words (`text` with `place` `below`) is tied to those words so
 that it follows them when the block wraps again; it keeps its place by them in every layout, also on
 content of another flow that its words came over (the paragraph after a row whose height an ad
-sets), and docks only past a side of the page.
+sets), and docks only past a side of the page. The page reaches as far right as those words do: a
+row wider than the window, as in a zoomed page, puts them past its edge, and the note stays under
+them there.
 
 When it has to leave, it docks into free space near its block, in this order: the same side, when
 the gutter beside the text is wide enough for at least three quarters of the ink's size; the other

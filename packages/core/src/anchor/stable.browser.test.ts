@@ -649,6 +649,40 @@ describe('notes under words', () => {
     }
   });
 
+  test('in a window narrower than a row, a note under the last line of a side column past the right edge stays under those words', async () => {
+    document.body.innerHTML = `${STYLE}<main style="width:auto;max-width:none;margin:20px"><p>Above the row.</p><div id="row" style="display:flex"><div id="box" style="flex:none;width:600px;height:110px"></div><div id="side" style="flex:1;min-width:220px;margin-left:30px;font-size:14px"><p id="s" style="margin:0">Sunrise and sunset times for every city of the world and its harbour towns are listed further down.</p></div></div><p>${'Below the row the article goes on with more words. '.repeat(6)}</p></main>`;
+    const last = 'down.';
+    const s = $('#s').getBoundingClientRect();
+    const n = noteAt({ x: s.left + scrollX + 60, y: s.bottom + scrollY + 10, w: 30, h: 30 }, chunks);
+    expect([n.anchor.type, n.anchor.place, n.anchor.quote.exact.endsWith(last)]).toEqual([
+      'text',
+      'below',
+      true,
+    ]);
+    const v = await watch(await seed([n]));
+    await until(() => v.now().has(n.id), 'placed');
+    const q = n.anchor.quote.exact;
+    const gap = () => {
+      const p = v.now().get(n.id)!;
+      const w = wordsAt($('#s'), q);
+      return { x: p.origin.x - w.x, y: p.origin.y - w.y, docked: p.docked };
+    };
+    const g0 = gap();
+    const w0 = wordsAt($('#s'), last);
+    // The row keeps its width, so the side column and its words lie past the window's right edge,
+    // as when the page is zoomed: a reader scrolls across to them.
+    await page.viewport(700, 900);
+    try {
+      await until(() => wordsAt($('#s'), last).y > w0.y + 10, 'the words wrap lower');
+      expect($('#s').getBoundingClientRect().right).toBeGreaterThan(document.documentElement.clientWidth);
+      await wait(300);
+      const g = gap();
+      expect([g.x - g0.x, g.y - g0.y, g.docked]).toEqual([expect.closeTo(0, 0), expect.closeTo(0, 0), false]);
+    } finally {
+      await page.viewport(1000, 900);
+    }
+  });
+
   test('a note under words a script puts in and keeps changing keeps the block they are in, and is found in another layout when they changed', async () => {
     clockSite();
     const c = ctx();
