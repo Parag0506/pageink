@@ -18,6 +18,13 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   built-ins that Chrome 119, Firefox 140 and Safari 17 lack are added in plain code. The PDF
   files are about 110 KB smaller. A new check in the tests scans every shipped file of every
   build, the embed script and the core library for code a store reviewer would read as hidden.
+- The PDF viewer's character maps and standard fonts ship as the binary files PDF.js has, not as
+  base64 text, and the viewer reads them from the extension's own package. On Chrome, Edge and
+  Firefox it decodes JPEG 2000, JBIG2 and fax images with PDF.js's WebAssembly decoders, so the
+  base64 copies of those decoders are gone too, and the extension pages may now run WebAssembly
+  (`'wasm-unsafe-eval'`). Safari keeps the plain script decoders. The packages are smaller: about
+  125 KB zipped (600 KB unpacked) on Chrome, Edge and Firefox, and 105 KB zipped (460 KB unpacked)
+  on Safari.
 - On a slow device, a page with many notes on the screen shows them all in one paint instead of a
   few at a time over several frames.
 - A note written in an article's gutter, beside an in-text ad, is tied to the article round it, not to
