@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import type { Api } from '../api';
-import { coverTab, keysIn, silentFrames } from './cover';
+import { coverTab, keysIn, offsetOf, type Places, silentFrames } from './cover';
 
 test('a frame that gives no answer is silent, and the page that holds it covers it', () => {
   // The top page holds three frames. The second gave no answer. The third holds two frames, and
@@ -98,4 +98,31 @@ test('keysIn gives keys to the frames that have the focus, asking again while a 
     [{ tabId: 5, frameIds: [7] }, ['content/reach.js']],
     [{ tabId: 5, frameIds: [7] }, [true]],
   ]);
+});
+
+test('offsetOf finds a frame by its window, and an embed by the address it shows or as the only one', async () => {
+  const answers: Places[] = [
+    {
+      p: [],
+      r: [[10, 20], null, null],
+      u: 'https://a.test/',
+      e: [
+        ['https://b.test/doc', 100, 200],
+        ['https://b.test/song.wav', 300, 400],
+      ],
+    },
+    { p: [0], r: [null], u: 'https://c.test/', e: [['https://d.test/x', 5, 6]] },
+    { p: [0, 0], r: [], u: 'https://d.test/moved', e: [] },
+    { p: [1], r: [], u: 'https://b.test/song.wav', e: [] },
+    { p: [2], r: [], u: 'https://b.test/doc', e: [] },
+  ];
+  const executeScript = vi.fn(async () => answers.map((result, frameId) => ({ frameId, result })));
+  const api = { scripting: { executeScript } } as unknown as Api;
+  expect(await offsetOf(api, 1, [0])).toEqual({ x: 10, y: 20 });
+  // Frames are in the order they were made in, not in the page's order: the address tells.
+  expect(await offsetOf(api, 1, [1])).toEqual({ x: 300, y: 400 });
+  expect(await offsetOf(api, 1, [2])).toEqual({ x: 100, y: 200 });
+  // A page's only embed, whatever it shows now.
+  expect(await offsetOf(api, 1, [0, 0])).toEqual({ x: 15, y: 26 });
+  expect(await offsetOf(api, 1, [3])).toBeUndefined();
 });

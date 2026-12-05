@@ -374,8 +374,10 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
 - Ink over a frame belongs to the page. A frame's viewer is a guest: it shows nothing and writes
   nothing. Each gesture goes to the top frame's bar (`{ k: 'ink', g, p }`), with its samples on the
   frame's screen and the frame's place among its parent's frames from the top down. The top frame
-  adds where that frame starts on its screen (its own frame element; deeper, each page on the way
-  through the background, `{ ink: 'offset', p }`) and makes the gesture on the page. So the note is
+  adds where that frame starts on its screen (its own frame element; for an embed, which does not
+  name its window, and deeper, each page on the way through the background, `{ ink: 'offset', p }`)
+  and makes the gesture on the page. Frames are listed in the order they were made in, so an embed
+  is the one that shows the frame's address, or the page's only embed. So the note is
   the page's, on the frame's box: it comes back on every load whichever ad the frame shows, never on
   another page that shows the same ad, and Undo, Clear page, the tray, the counts, export and the
   library cover it. The frame keeps the ink drawn and sends again, in order, until the top frame has

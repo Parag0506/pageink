@@ -41,6 +41,7 @@ const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
   '.css': 'text/css',
+  '.wav': 'audio/wav',
 };
 /** Pages whose name starts with csp get a strict policy, like many real sites. */
 export const STRICT_CSP = "default-src 'self'; style-src 'self'; script-src 'self'";

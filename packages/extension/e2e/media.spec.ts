@@ -1,11 +1,12 @@
 /**
  * Wherever the pen writes on the page, it writes over a video and its controls, an audio player, a
- * canvas game that takes the pointer, a map and a page shown in an object. A slider is a control the reader moves: the pen moves it, and writes nothing.
- * A mouse and a finger use them all as without PageInk.
+ * canvas game that takes the pointer, a map, a page shown in an object, and a page and a sound shown
+ * in an embed. A slider is a control the reader moves: the pen moves it, and writes nothing. A mouse
+ * and a finger use them all as without PageInk.
  */
 import type { Page } from '@playwright/test';
 import { pageKeyOf } from 'pageink-core/hash';
-import { expect, type InkNote, type Pt, readStorage, stroke, stubDone, test } from './fixtures';
+import { expect, type InkNote, type Pt, readStorage, stroke, stubDone, test, touch } from './fixtures';
 
 test.use({ build: 'bench' });
 
@@ -34,7 +35,7 @@ const zig = (b: { x: number; y: number; width: number; height: number }) =>
     y: b.y + b.height / 2 + (i % 2 ? 12 : -12),
   }));
 
-test('the pen writes over players, controls, a game, a map and an object; a slider it moves', async ({
+test('the pen writes over players, controls, a game, a map, an object and embeds; a slider it moves', async ({
   context,
   origin,
   ext,
@@ -45,7 +46,7 @@ test('the pen writes over players, controls, a game, a map and an object; a slid
   await stubDone(page);
   await page.waitForTimeout(600);
   let n = 0;
-  for (const id of ['video', 'audio', 'canvas', 'map', 'obj']) {
+  for (const id of ['video', 'audio', 'canvas', 'map', 'obj', 'edoc', 'emedia']) {
     const b = (await page.locator(`#${id}`).boundingBox())!;
     // The video's own control bar too: its bottom 30 px.
     const box = id === 'video' ? { ...b, y: b.y + b.height - 30, height: 30 } : b;
@@ -56,6 +57,9 @@ test('the pen writes over players, controls, a game, a map and an object; a slid
     await expect
       .poll(async () => (await notesOf(ext, url)).length, { message: `the pen wrote over #${id}` })
       .toBe(n);
+    // A stroke over an embed is kept on that embed's box.
+    if (id.startsWith('e'))
+      expect(((await notesOf(ext, url)).at(-1)!.anchor as { path?: { id?: string } }).path?.id).toBe(id);
     await page.waitForTimeout(3200);
   }
   // Nothing of it reached the game or the map.
@@ -95,5 +99,28 @@ test('the pen writes over players, controls, a game, a map and an object; a slid
   await page.mouse.move(m.x + 160, m.y + 130, { steps: 4 });
   await page.mouse.up();
   expect(await page.evaluate(() => (window as unknown as { panned(): number[] }).panned())).toEqual([60, 30]);
+  expect(await notesOf(ext, url)).toHaveLength(n);
+
+  // A mouse click and a finger tap play the sound in the embed. Chrome's page for a sound puts its
+  // play button at the left of the bar at the foot of the player.
+  const em = page.frames().find((f) => f.url().endsWith('/tone.wav'))!;
+  const plays = () =>
+    em.evaluate(() => {
+      const w = window as unknown as { plays?: number };
+      if (w.plays === undefined) {
+        w.plays = 0;
+        document.querySelector('video')!.addEventListener('play', () => w.plays!++);
+      }
+      return { n: w.plays, paused: document.querySelector('video')!.paused };
+    });
+  expect((await plays()).n).toBe(0);
+  const e = (await page.locator('#emedia').boundingBox())!;
+  const play = { x: e.x + 38, y: e.y + 137 };
+  await page.mouse.click(play.x, play.y);
+  await expect.poll(async () => (await plays()).n, { message: 'a mouse played the embed' }).toBe(1);
+  // The sound is half a second long.
+  await expect.poll(async () => (await plays()).paused).toBe(true);
+  await touch(page, [[play]]);
+  await expect.poll(async () => (await plays()).n, { message: 'a finger played the embed' }).toBe(2);
   expect(await notesOf(ext, url)).toHaveLength(n);
 });

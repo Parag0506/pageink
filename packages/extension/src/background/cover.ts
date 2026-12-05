@@ -103,8 +103,20 @@ export async function coverTab(api: Api, tabId: number, on: boolean | 'light'): 
   return n;
 }
 
-/** Runs in every frame: its path from the top page down, and where each of its frames starts on its screen. */
-export function placesIn(): { p: number[]; r: ([number, number] | null)[] } {
+/** What a frame says of its place, for offsetOf. */
+export interface Places {
+  /** Its path from the top page down. */
+  p: number[];
+  /** Where each of its frames starts on its screen, by place among its frames. */
+  r: ([number, number] | null)[];
+  /** Its address. */
+  u: string;
+  /** Each of its embeds: the address it shows and where it starts on its screen. */
+  e: [string, number, number][];
+}
+
+/** Runs in every frame: where it is, and where each of its frames starts on its screen. */
+export function placesIn(): Places {
   const p: number[] = [];
   for (let w: Window = window; w !== w.parent; w = w.parent) {
     const all = w.parent.frames;
@@ -112,19 +124,28 @@ export function placesIn(): { p: number[]; r: ([number, number] | null)[] } {
     while (i < all.length && all[i] !== w) i++;
     p.unshift(i);
   }
-  const els = [...document.querySelectorAll('iframe,frame')];
+  const at = (el: Element): [number, number] => {
+    const b = el.getBoundingClientRect();
+    return [b.left + el.clientLeft, b.top + el.clientTop];
+  };
+  const els = [...document.querySelectorAll('iframe,frame,object')];
   const r: ([number, number] | null)[] = [];
   for (let i = 0; i < window.frames.length; i++) {
     const el = els.find((e) => (e as HTMLIFrameElement).contentWindow === window.frames[i]);
-    const b = el?.getBoundingClientRect();
-    r.push(el && b ? [b.left + el.clientLeft, b.top + el.clientTop] : null);
+    r.push(el ? at(el) : null);
   }
-  return { p, r };
+  // An embed does not name its window, and the order of frames is the order they were made in.
+  const e = [...document.querySelectorAll('embed')].map((el): [string, number, number] => [
+    el.src,
+    ...at(el),
+  ]);
+  return { p, r, u: location.href, e };
 }
 
 /**
  * Where the frame at path `p` starts on the top page's screen: the sum of where each frame on the
- * way starts on its parent's. Undefined when a page on the way does not answer.
+ * way starts on its parent's. A frame its parent does not find by its window is the embed that
+ * shows its address, or the parent's only embed. Undefined when a page on the way does not answer.
  */
 export async function offsetOf(
   api: Api,
@@ -136,17 +157,18 @@ export async function offsetOf(
   try {
     const res = await sc.executeScript({ target: { tabId, allFrames: true }, func: placesIn });
     const by = new Map(
-      res
-        .map((x) => x.result as ReturnType<typeof placesIn> | null)
-        .flatMap((x) => (x ? [[x.p.join('.'), x.r]] : [])),
+      res.map((x) => x.result as Places | null).flatMap((x) => (x ? [[x.p.join('.'), x] as const] : [])),
     );
     let x = 0;
     let y = 0;
     for (let j = 0; j < p.length; j++) {
-      const at = by.get(p.slice(0, j).join('.'))?.[p[j]!];
+      const up = by.get(p.slice(0, j).join('.'));
+      const u = by.get(p.slice(0, j + 1).join('.'))?.u;
+      const em = up?.e.find((e) => e[0] === u) ?? (up?.e.length === 1 ? up.e[0] : undefined);
+      const at = up?.r[p[j]!] ?? em?.slice(1);
       if (!at) return undefined;
-      x += at[0];
-      y += at[1];
+      x += at[0] as number;
+      y += at[1] as number;
     }
     return { x, y };
   } catch {

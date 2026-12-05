@@ -110,6 +110,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   a pen stroke on a page's own video player wrote nothing. A finger and a mouse still play, pause and
   seek. A pen still moves a slider.
 - A stroke over a page shown in an object element is kept, like one over a frame.
+- A stroke over a page or a media file shown in an embed element is kept on that embed. A mouse and
+  a finger still play what it shows.
 - A first stroke that leaves a frame in a scrolling box no longer scrolls the box under the pen.
   Before, the start of the stroke could be drawn far from where it was written.
 - Every frame takes ink: blank ad frames a script fills, frames with their page written inline, blob
