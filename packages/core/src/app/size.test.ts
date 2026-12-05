@@ -74,7 +74,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * paint hidden until it is in when a note is not found: view 111,210 B, split view 116,089 B.
  * Where a box sits in the text and the text round it, moved from the box chunk to the text model
  * so the box chunk has room, and a note whose part of the page is gone sent to the tray: view
- * 111,524 B, split view 117,086 B.
+ * 111,524 B, split view 117,086 B. Words in a frame loaded with the chunks, a note written before the
+ * box chunk given its box part, and the part of a box left visible moved from the tools to the
+ * anchor geometry, to make room in the tools for the choice of anchor at writing time: view
+ * 111,892 B, split view 117,891 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -112,7 +115,9 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * after the pen tools, with a title that says what a tap does: 90,768 B. The limit did not change.
  * The frame rule taken from the viewer instead of written out again: 90,658 B. The limit did not
  * change. A guest with no bar, its changes sent to the bar as undo steps, the bar taking a frame's
- * step, and new ink passed to the box chunk: 90,865 B. The limit did not change.
+ * step, and new ink passed to the box chunk: 90,865 B. The limit did not change. A block in the
+ * note's own column chosen over one in another column, with the part of a box left visible moved
+ * to the anchor geometry in the view: 90,569 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**

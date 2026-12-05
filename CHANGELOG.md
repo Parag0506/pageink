@@ -5,6 +5,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note written in an article's gutter, beside an in-text ad, is tied to the article round it, not to
+  a list in a side column that a script builds, so it comes back where it was written.
+- A note written over an ad or a video before PageInk's box part had loaded gets that part once it
+  shows, so it still comes back when the ad changes.
 - When the part of the page that held some notes is removed, those notes go to the moved notes tray
   with their markers, instead of staying drawn over what took its place. A slot that never comes or
   is removed leaves the page round it there, so its notes stay.

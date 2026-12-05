@@ -16,6 +16,7 @@ import {
   toDoc,
   type View,
   viewOf,
+  visiblePart,
 } from './geom';
 import { isStableId, pathOf } from './path';
 import {
@@ -382,32 +383,6 @@ function shownEl(el: Element): boolean {
   );
 }
 
-/** The part of a client rect its clipping ancestors leave visible. Null when nothing is left. */
-function visiblePart(memo: StyleMemo, el: Element, r: DOMRect): DOMRect | null {
-  let l = r.left;
-  let t = r.top;
-  let rt = r.right;
-  let b = r.bottom;
-  for (const c of memo.clips(el)) {
-    // Only an ancestor cutting its content right now hides any of it.
-    const cx = c.x && c.el.scrollWidth > c.el.clientWidth + 1;
-    const cy = c.y && c.el.scrollHeight > c.el.clientHeight + 1;
-    if (!cx && !cy) continue;
-    const q = c.el.getBoundingClientRect();
-    const x0 = q.left + c.el.clientLeft;
-    const y0 = q.top + c.el.clientTop;
-    if (cx) {
-      l = Math.max(l, x0);
-      rt = Math.min(rt, x0 + c.el.clientWidth);
-    }
-    if (cy) {
-      t = Math.max(t, y0);
-      b = Math.min(b, y0 + c.el.clientHeight);
-    }
-  }
-  return l < rt && t < b ? new DOMRect(l, t, rt - l, b - t) : null;
-}
-
 /** The nearest floating box around el: a menu, panel or popup positioned over the page. */
 function floatingBox(el: Element | null, doc: Document): Element | null {
   for (let e = el; e && e !== doc.body && e !== doc.documentElement; e = flatParent(e)) {
@@ -432,6 +407,7 @@ export function nearestBlock(
   box: Rect,
   v: View,
   within?: Element | null,
+  col?: Element | null,
 ): { el: Element; place: Place } | null {
   const top = box.y - v.sy;
   const bottom = top + box.h;
@@ -447,7 +423,7 @@ export function nearestBlock(
     level: boolean;
     chrome: boolean;
   };
-  const cands: Cand[] = [];
+  let cands: Cand[] = [];
   for (const el of m.blockList) {
     if (el === m.doc.body) continue;
     const span = m.spanOf(el);
@@ -488,6 +464,11 @@ export function nearestBlock(
     for (let i = cands.length - 1; i >= 0; i--) if (!within.contains(cands[i]!.el)) cands.splice(i, 1);
   }
   for (const c of cands) c.chrome = isChrome(c.el, memo);
+  // A block in the note's own column (inside the element the ink is on) within reach wins over one
+  // in another column, such as a list in a side rail level with the ink: that is not what the note
+  // was written beside.
+  const own = (c: Cand): boolean => !!col?.contains(c.el);
+  if (cands.some((c) => own(c) && !c.chrome && c.cost <= 600)) cands = cands.filter(own);
   const textLevel = cands.some((c) => c.level && !c.chrome && c.cost <= 600);
   let best: Cand | null = null;
   for (const c of cands) {
@@ -694,7 +675,7 @@ function describeIn(ctx: AnchorContext, box: Rect, retried: boolean): Described 
     out = textAnchor(m, memo, widenToWords(m.text, s, e), v, box);
   }
   if (!out) {
-    const nb = nearestBlock(m, memo, box, v, floatingBox(centerEl, doc));
+    const nb = nearestBlock(m, memo, box, v, floatingBox(centerEl, doc), centerEl);
     if (nb) out = blockAnchor(m, memo, nb.el, nb.place, box, v);
   }
   if (!out) out = viewportAnchor(m, memo, tieOf(centerEl, doc), box, v);

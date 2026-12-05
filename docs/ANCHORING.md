@@ -52,8 +52,14 @@ the caret and element hit tests.
   `text`. The quote is the text under the note, widened to whole words and capped at 200 characters.
 - **Block.** Otherwise the note sits beside text: in a margin or between paragraphs. It is tied to the
   nearest block, scored by horizontal and vertical gap and overlap. Blocks more than 160 px away
-  vertically are not considered. `place` records the side (`left`, `right`, `on`, `above`, `below`). The
+  vertically are not considered. A block in the note's own column (inside the element the ink is on)
+  wins over one in another column: a note in the gutter beside an in-text ad is tied to the
+  article round it, never to a side rail's list level with it, which a script may build in another
+  order on every load. `place` records the side (`left`, `right`, `on`, `above`, `below`). The
   quote is the line the note is level with, or the first or last line for notes above or below.
+  A note written over a frame, a video or a canvas before the box chunk came in gets its box part
+  (FORMAT "Boxes") once it is placed, from where it is drawn: no write path stores a note on such a
+  box that no read path can place once the box shows other content.
 - **Viewport.** If nothing usable is near, the note is tied to the nearest element with a stable id or a
   landmark role, or else only to its fraction of the document, and a small thumbnail is kept.
 

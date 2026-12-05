@@ -375,6 +375,45 @@ describe('finding the box again', () => {
     expect(Math.abs(at() - x0)).toBeLessThan(2);
   });
 
+  test('a note written over an ad before the box chunk came in gets its box part, and comes back when the slot shows another ad', async () => {
+    adPage(1);
+    const frame = $('#ad-right iframe');
+    const r = rectOf(frame);
+    dropModel(document);
+    // Described without the box chunk: an anchor on the frame with no box part.
+    const d = describeInk(ctx(), r);
+    expect(d.anchor.type).toBe('media');
+    expect(d.anchor.box).toBeUndefined();
+    const s = makeStroke(
+      [
+        { x: r.x, y: r.y, p: 0.5, t: 0 },
+        { x: r.x + r.w, y: r.y + r.h, p: 0.5, t: 10 },
+      ],
+      d.origin,
+      { tool: 'pen', color: 'ink-1', w: 2 },
+    );
+    const note: Note = {
+      id: newId(),
+      createdAt: 1,
+      updatedAt: 1,
+      device: 't',
+      kind: 'ink',
+      anchor: d.anchor,
+      frame: d.frame,
+      strokes: [s],
+    };
+    const kv = await seed([note]);
+    let rig = await load(kv);
+    await until(() => !!rig.notes().find((n) => n.id === note.id)?.anchor.box, 'the box part');
+    await settle();
+    closeAll();
+    // Another load: the slot shows another ad, at another address.
+    adPage(7);
+    rig = await load(kv);
+    await until(() => onBox(rig, note.id, $('#ad-right iframe')), 'on the slot');
+    expect(rig.viewer.state().tray).toBe(0);
+  });
+
   test('a player whose timer runs and whose title changes, and which replaces its video, keeps the note', async () => {
     const player = (title: string) => `<div class="player" style="position:relative;width:480px;height:270px">
         <video style="width:480px;height:270px;background:#222;display:block"></video>

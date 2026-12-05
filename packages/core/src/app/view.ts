@@ -453,6 +453,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // Approximate search (anchor/fuzzy.ts) comes with them: it finds a note whose words changed.
   let live = false;
   let chunksIn = false;
+  let boxUp: ((placed: Placed[]) => void) | undefined;
   const needLive = (): void => {
     if (live) return;
     live = true;
@@ -474,6 +475,20 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
           r.useRefs(resolver, ctx, () => rec, commit, hashKey);
           // A frame whose document the top page can read: its notes follow its words.
           w.useInFrame(resolver, ctx, () => placer?.refresh());
+          // A note written over a frame, a video or a canvas before the box chunk came in has no box
+          // part, and no read path could place it once the box shows other content: it gets one when
+          // it is placed, from where it is drawn.
+          boxUp = (placed) => {
+            const up: Note[] = [];
+            for (const p of placed) {
+              const n = rec.notes.find((x) => x.id === p.id);
+              const a = n?.anchor;
+              const el = a?.type === 'media' && !a.box && resolver.locate?.(a);
+              if (el && b.FOREIGN.has(el.localName))
+                up.push({ ...n!, anchor: { ...a, box: b.boxPart(ctx, el, p.origin) } });
+            }
+            if (up.length) commit({ update: up });
+          };
           // A note that only its references place, whose own part of the page is gone, is truly gone:
           // the tray, not a place the rest of the page guesses (ANCHORING 8, "Truly gone").
           resolver.use?.(() => (a, _f, ladder) => {
@@ -494,6 +509,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   const onChange = (placed: Placed[], un: Note[]): void => {
     lost = un;
     if (un.length) needLive();
+    boxUp?.(placed);
     // A note the first pass did not find may be found by the chunks: words that changed, live
     // text, a box. Until they are in, the ink drawn stays hidden, so the notes show together.
     const hold = !!firstPass && un.length > 0 && !chunksIn;
