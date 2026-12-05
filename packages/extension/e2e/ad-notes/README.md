@@ -77,32 +77,32 @@ runner never changes the user agent or hides that it is headless.
 
 ## The notes of the standard set
 
-| name         | where it is written                                              | landmark                                  |
-| ------------ | ---------------------------------------------------------------- | ----------------------------------------- |
-| `plain`      | a ring round the words "plain words" of the first paragraph      | those words (`plainw`)                    |
-| `inside`     | fully inside slot `sa`                                           | `pair`                                    |
-| `edgeTop`    | across the top edge of `sa`                                      | `pair`                                    |
-| `edgeRight`  | across the right edge of `sa`                                    | `pair`                                    |
-| `edgeBottom` | across the bottom edge of `sa`                                   | `pair`                                    |
-| `edgeLeft`   | across the left edge of `sa`                                     | `pair`                                    |
-| `inOut`      | starts inside `sb`, ends outside it                              | `pair`                                    |
-| `outIn`      | starts below `sb`, ends inside it                                | `pair`                                    |
-| `across`     | one stroke from `sa` into `sb`                                   | `pair`                                    |
-| `beside`     | just right of `sb`, over no slot, under the side column's words | the start of the words it sits under (`beside-words`) |
-| `dot`        | a dot inside `sb`                                                | `pair`                                    |
-| `large`      | a large ring round both slots and the words round them           | `pair`                                    |
-| `hi`         | a highlighter stroke inside `sa`                                 | `pair`                                    |
-| `joined`     | three strokes in one note: over words, over `sa`, over the gap   | `pair`                                    |
-| `textslot`   | inside the in-text slot `sc`                                     | `p3`, bottom left                         |
-| `scroller`   | inside slot `sd` in the scrolling box                            | `sp1`, bottom left                        |
-| `sticky`     | inside the sticky bottom slot `se`, whose room the page keeps    | `se`                                      |
-| `clock`      | a ring round the time in the Tokyo box of the row of city clocks | that time (`tk-time`)                     |
-| `player`     | inside the player the page's own script builds (no frame)        | `plhead`                                  |
-| `playerEdge` | across the left edge of that player                              | `plhead`                                  |
-| `video`      | inside the video-like frame                                      | `vidhead`                                 |
-| `videoEdge`  | across the left edge of the video-like frame                     | `vidhead`                                 |
-| `doc`        | a ring round words inside the same-origin document frame         | those words inside the frame (`docwords`) |
-| `doc2`       | a ring round words inside a document frame of another origin     | the frame's figure (`doc2fig`)            |
+| name         | where it is written                                              | landmark                                              |
+| ------------ | ---------------------------------------------------------------- | ----------------------------------------------------- |
+| `plain`      | a ring round the words "plain words" of the first paragraph      | those words (`plainw`)                                |
+| `inside`     | fully inside slot `sa`                                           | `pair`                                                |
+| `edgeTop`    | across the top edge of `sa`                                      | `pair`                                                |
+| `edgeRight`  | across the right edge of `sa`                                    | `pair`                                                |
+| `edgeBottom` | across the bottom edge of `sa`                                   | `pair`                                                |
+| `edgeLeft`   | across the left edge of `sa`                                     | `pair`                                                |
+| `inOut`      | starts inside `sb`, ends outside it                              | `pair`                                                |
+| `outIn`      | starts below `sb`, ends inside it                                | `pair`                                                |
+| `across`     | one stroke from `sa` into `sb`                                   | `pair`                                                |
+| `beside`     | just right of `sb`, over no slot, under the side column's words  | the start of the words it sits under (`beside-words`) |
+| `dot`        | a dot inside `sb`                                                | `pair`                                                |
+| `large`      | a large ring round both slots and the words round them           | `pair`                                                |
+| `hi`         | a highlighter stroke inside `sa`                                 | `pair`                                                |
+| `joined`     | three strokes in one note: over words, over `sa`, over the gap   | `pair`                                                |
+| `textslot`   | inside the in-text slot `sc`                                     | `p3`, bottom left                                     |
+| `scroller`   | inside slot `sd` in the scrolling box                            | `sp1`, bottom left                                    |
+| `sticky`     | inside the sticky bottom slot `se`, whose room the page keeps    | `se`                                                  |
+| `clock`      | a ring round the time in the Tokyo box of the row of city clocks | that time (`tk-time`)                                 |
+| `player`     | inside the player the page's own script builds (no frame)        | `plhead`                                              |
+| `playerEdge` | across the left edge of that player                              | `plhead`                                              |
+| `video`      | inside the video-like frame                                      | `vidhead`                                             |
+| `videoEdge`  | across the left edge of the video-like frame                     | `vidhead`                                             |
+| `doc`        | a ring round words inside the same-origin document frame         | those words inside the frame (`docwords`)             |
+| `doc2`       | a ring round words inside a document frame of another origin     | the frame's figure (`doc2fig`)                        |
 
 ## Cases
 
