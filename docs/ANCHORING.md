@@ -109,7 +109,8 @@ because it was found.
 5. **Box.** A note with a `box` part is found by its box (`anchor/box.ts`, a chunk of its own that
    comes with the live text chunk). A box from outside the page (a frame, a video, a canvas, an embed,
    an object) is placed first by the page's own element round it: the stable ancestor of its
-   wrappers, found by its id, or round the place the wrappers sat in by its path and tag. The note is
+   wrappers, found by its id, or round the place the wrappers sat in by its path and tag, when it is
+   shown and about as wide as when the note was written (an ad script may fold its own container). The note is
    drawn at the distance it was written at from that element. So it never depends on the box: not on
    whether the ad came, when, which ad, its size, its place, or whether it went. The site moving
    that element moves the note; the site moving the slot elsewhere leaves the note where it was

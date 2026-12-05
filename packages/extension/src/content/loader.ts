@@ -152,7 +152,10 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   // Notes on boxes or on live text: their chunks start now, so those notes come with the others.
   const a = (n: { anchor: Note['anchor'] }) => n.anchor.box || n.anchor.live || n.anchor.frame?.box;
   if (top && pre && Object.values(pre).some((v) => (v as PageRecord | undefined)?.notes?.some?.(a)))
-    for (const c of ['box', 'live']) void world().need?.(c)?.catch(() => {});
+    for (const c of ['box', 'live'])
+      void world()
+        .need?.(c)
+        ?.catch(() => {});
   const kv: KV = pre ? primedKV(localKV(api), pre) : localKV(api);
   let viewer: InkViewer | undefined;
   // The one bar: in the top page once its tools are in; in a subframe, the guest's link to it.

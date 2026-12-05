@@ -291,7 +291,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // Chrome). A frame no extension gets into is covered, lightly with Draw off (cover.js, 1,483 B).
   // Each has a limit a little above. The frames chunk went: no frame shows notes. With notes over
   // ads held by the page round them and strokes kept across a frame's edge, the viewer is at
-  // 121,504 B, the tools at 91,285 B, box.js at 6,977 B and bar.js at 2,949 B. No limit changed.
+  // 121,504 B, the tools at 91,285 B, box.js at 7,037 B and bar.js at 2,949 B. No limit changed.
   test('the reach and cover chunks fit their budgets', () => {
     expect(Buffer.byteLength(reach)).toBeLessThan(1_800);
     expect(Buffer.byteLength(cover)).toBeLessThan(1_600);

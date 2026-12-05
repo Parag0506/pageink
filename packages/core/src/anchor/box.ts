@@ -387,7 +387,14 @@ function stableOf(ctx: AnchorContext, b: BoxAnchor): { el: Element; k: number } 
   const p = L && trimPath(b.path, b.n);
   const el =
     L && ((L.id && ctx.doc.getElementById(L.id)) || (p && resolvePath(ctx, p).next().value?.closest(L.tag)));
-  return el && el.localName === L.tag ? { el, k: b.n } : null;
+  // Shown and of about its width: not a slot container an ad script folded away, and not a nearer
+  // element of its tag. Otherwise the box is looked for itself.
+  return el &&
+    el.localName === L.tag &&
+    painted(el) &&
+    Math.abs(el.getBoundingClientRect().width - L.w) <= L.w / 4
+    ? { el, k: b.n }
+    : null;
 }
 
 /** Which level of b is on the page now, and its element. Null when none, or when two agree as well. */
