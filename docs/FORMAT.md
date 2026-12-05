@@ -123,15 +123,15 @@ just outside the box. A picture keeps its address, alt text and caption in `medi
 
 **`box`.** It finds the box again without its content:
 
-| field  | meaning                                                                                                                                                                                 |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `up`   | the box, then each element round it whose area is at most 1.5 times the box's or that holds the box alone, at most 6 in all, then the nearest ancestor with a stable id or a landmark tag, if one is within 8 steps |
+| field  | meaning                                                                                                                                                                                                                                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `up`   | the box, then each element round it whose area is at most 1.5 times the box's or that holds the box alone, at most 6 in all, then the nearest ancestor with a stable id or a landmark tag, if one is within 8 steps                                     |
 | `up[]` | `{ tag, id?, x, y, w, h }`: the tag, the id when it looks stable, the note origin on that element as fractions of its width and height (from where its content starts, for an element that scrolls it), and its width and height in CSS px when written |
-| `n`    | how many of `up`, from the box, are the box and the elements round it that are mostly the box                                                                                           |
-| `pre`  | the text just before `up[n - 1]`, inside its row, at most 32 characters. The row is the nearest element round it that holds words outside it                                            |
-| `post` | the text just after it, inside its row, at most 32 characters                                                                                                                           |
-| `path` | the structural address of the box itself, as `path` is for the anchor                                                                                                                   |
-| `doc`  | for a frame whose document the top page can read: `{ tag, t, x, y }`, the tag of the element in it that holds the words the ink is on, their first 48 characters, and the note origin less that element's corner in CSS px. Optional |
+| `n`    | how many of `up`, from the box, are the box and the elements round it that are mostly the box                                                                                                                                                           |
+| `pre`  | the text just before `up[n - 1]`, inside its row, at most 32 characters. The row is the nearest element round it that holds words outside it                                                                                                            |
+| `post` | the text just after it, inside its row, at most 32 characters                                                                                                                                                                                           |
+| `path` | the structural address of the box itself, as `path` is for the anchor                                                                                                                                                                                   |
+| `doc`  | for a frame whose document the top page can read: `{ tag, t, x, y }`, the tag of the element in it that holds the words the ink is on, their first 48 characters, and the note origin less that element's corner in CSS px. Optional                    |
 
 **Finding it.** A box from outside the page (a frame, a video, a canvas, an embed, an object) is placed
 by the stable ancestor in `up` (the last entry, when there are more than `n`), the page's own element
