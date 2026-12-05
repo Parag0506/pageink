@@ -16,6 +16,13 @@ const frame = (): HTMLIFrameElement => {
 const pointer = (type: string, pointerType: string) =>
   window.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: true }));
 
+/** A touch, by a finger ("direct") or a pen ("stylus"), as Safari reports it. */
+const touchOf = (touchType: string) => {
+  const e = new Event('touchstart', { bubbles: true });
+  Object.defineProperty(e, 'changedTouches', { value: [{ touchType }] });
+  window.dispatchEvent(e);
+};
+
 test('a cover has the layer’s tag, so PageInk looks through it to the frame', () => {
   expect(COVER_TAG).toBe(LAYER_TAG);
 });
@@ -47,9 +54,14 @@ test('a light cover steps aside for a mouse, a finger or a wheel, and comes back
   expect(pe()).toBe('none');
   pointer('pointermove', 'pen');
   expect(pe()).toBe('auto');
-  pointer('pointerdown', 'touch');
+  touchOf('direct');
   expect(pe()).toBe('none');
-  pointer('pointerdown', 'pen');
+  touchOf('stylus');
+  expect(pe()).toBe('auto');
+  pointer('pointermove', 'touch');
+  expect(pe()).toBe('none');
+  // While PageInk writes it keeps the pen's pointer events to itself: its raw moves still come.
+  pointer('pointerrawupdate', 'pen');
   expect(pe()).toBe('auto');
   window.dispatchEvent(new WheelEvent('wheel'));
   expect(pe()).toBe('none');
@@ -57,4 +69,24 @@ test('a light cover steps aside for a mouse, a finger or a wheel, and comes back
   c.stop();
   pointer('pointermove', 'pen');
   expect(document.querySelector(COVER_TAG)).toBeNull();
+});
+
+test('a light cover steps aside a second after the pen’s last event, so a finger reaches the frame first time', async () => {
+  frame();
+  const c = makeCover(window);
+  c.start([0], true);
+  const el = document.querySelector<HTMLElement>(COVER_TAG)!;
+  const pe = () => getComputedStyle(el).pointerEvents;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  pointer('pointermove', 'pen');
+  await wait(600);
+  // Still writing: each pen event keeps it up for another second.
+  pointer('pointermove', 'pen');
+  await wait(600);
+  expect(pe()).toBe('auto');
+  await wait(600);
+  expect(pe()).toBe('none');
+  touchOf('stylus');
+  expect(pe()).toBe('auto');
+  c.stop();
 });
