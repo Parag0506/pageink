@@ -5,12 +5,16 @@
 </head>
 <body>
 <!-- A document of the same site shown in a frame, with words that do not change. -->
-<p id="d1">The lighthouse keeper wound the clockwork lamp every four hours through the night.</p>
+<p id="d1">The lighthouse keeper wound the <span data-lm="docwords">clockwork lamp</span> every four hours through the night.</p>
 <p id="d2">Ships passing the point counted the flashes to know which light they were seeing.</p>
 <p id="d3">In fog a bell rang from the same tower, struck by the same clockwork.</p>
 <script>
-  // ?change=<ms>: a line is added at the top, so the words below move down.
-  const c = new URLSearchParams(location.search).get('change');
+  // ?change=<ms>: a line is added at the top, so the words below move down. ?gone=1: the document
+  // now holds other words.
+  const q = new URLSearchParams(location.search);
+  if (q.get('gone'))
+    document.body.innerHTML = '<p id="g1">This document was replaced. It holds a short notice and nothing else now.</p>';
+  const c = q.get('change');
   if (c !== null)
     setTimeout(() => {
       const p = document.createElement('p');

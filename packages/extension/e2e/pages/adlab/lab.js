@@ -12,13 +12,17 @@
 //     while they play and differ on each load (the default for sp)
 //   collapse, expand, move, remove: ms after it filled; replace: every that many ms
 //   insert: "random" (sc only: between another pair of paragraphs each load)
+//   boot: ms (it starts 15 px high and grows to its size after that long, in a slot that keeps room)
 // Page options: swap (ms: sa and sb trade places), reserve (false: slots keep no room),
-// banner { at, h, off } (a cookie banner above everything), notice { h, off } (a notice bar
+// banner { at, h, off } (a cookie banner above everything), inner { at, h } (a block inside the
+// slots' section, right above them), notice { h, off } (a notice bar
 // there at load), image (ms: a picture with no set size above the boxes), font (ms: a font swap),
 // tick (clocks, a counter and a price change every second), same (Beijing shows Tokyo's time),
 // reorder (ms: the Tokyo clock moves to the front of the row), rtl, rerender (ms: the boxes' section
 // is built again with the same content), gone (ms: the boxes' section is removed for good),
-// video { at }, doc { change } (ms: a line is added at the top of the document frame),
+// video { at }, doc { change, gone } (ms: a line is added at the top of the document frame; gone:
+// it holds other words), doc2 { change } (the same for the document frame of another origin), rail
+// { at, drop } (the "most viewed" list a script builds, in another order on each load),
 // silent (address for the "silent" frame kind).
 // window.adlab: route(name) and home() for a page app route, log of what happened and when.
 (() => {
@@ -166,6 +170,19 @@
     const kind = o.frame || (id === 'sp' ? 'div' : 'cross');
     const f = frameOf(kind, creativeOf(o, filled++), w, h);
     el.replaceChildren(f);
+    // A frame that boots small and grows to its size, as a code sandbox's preview does: inside a
+    // box that hugs it and a padded box round that, so both wrappers grow with it too.
+    if (o.boot !== undefined) {
+      const pad = document.createElement('div');
+      pad.className = 'pad';
+      const hug = document.createElement('div');
+      hug.className = 'hug';
+      el.replaceChildren(pad);
+      pad.append(hug);
+      hug.append(f);
+      setSize(f, w - 64, 15);
+      later(o.boot, () => setSize(f, w - 64, h - 64));
+    }
     if (kind === 'blank') {
       const d = f.contentDocument;
       d.open();
@@ -247,10 +264,41 @@
     const v = $('video');
     if (v) v.src = `${ads}/adlab/video.html`;
   };
+  const docQuery = (o) => {
+    const q = new URLSearchParams();
+    if (o?.change !== undefined) q.set('change', String(o.change));
+    if (o?.gone) q.set('gone', '1');
+    return q.size ? `?${q}` : '';
+  };
   const docFrame = () => {
     const d = $('doc');
-    if (d) d.src = `/adlab/doc.html${cfg.doc?.change !== undefined ? `?change=${cfg.doc.change}` : ''}`;
+    if (d) d.src = `/adlab/doc.html${docQuery(cfg.doc)}`;
+    const d2 = $('doc2');
+    if (d2) d2.src = `${ads}/adlab/doc.html${docQuery(cfg.doc2)}`;
   };
+  // A list a script builds after load, as a news site's "most viewed" is: in another order on each
+  // load (rail { at: ms, drop: true to leave out the "Harbour lights" item }).
+  const RAIL = [
+    'Harbour lights that kept the clock towers honest',
+    'Why railway time won over sun time',
+    'A watchmaker remembers the telegraph signal',
+    'The meridian meeting that settled it',
+    'Two clocks on one tower, for a generation',
+  ];
+  later(cfg.rail?.at ?? 800, () => {
+    const ol = $('rail');
+    if (!ol) return;
+    const items = RAIL.filter((t) => !(cfg.rail?.drop && t.startsWith('Harbour')));
+    const k = loads % items.length;
+    ol.replaceChildren(
+      ...[...items.slice(k), ...items.slice(0, k)].map((t) => {
+        const li = document.createElement('li');
+        li.textContent = t;
+        return li;
+      }),
+    );
+    note('rail', String(k));
+  });
   if (cfg.video?.at) later(cfg.video.at, video);
   else video();
   docFrame();
@@ -293,6 +341,17 @@
           b.remove();
           note('banner-off', '');
         });
+    });
+  // A block that comes inside the slots' own section, above the slots, after the first paint.
+  if (cfg.inner)
+    later(cfg.inner.at ?? 300, () => {
+      const b = document.createElement('div');
+      b.id = 'inner-block';
+      b.className = 'banner';
+      b.style.height = `${cfg.inner.h ?? 81}px`;
+      b.textContent = 'Before you begin: read the overview of keys and quotas.';
+      $('pair')?.before(b);
+      note('inner', '');
     });
   if (cfg.image !== undefined)
     later(cfg.image, () => {

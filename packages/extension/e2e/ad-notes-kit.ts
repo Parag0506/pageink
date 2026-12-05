@@ -110,6 +110,7 @@ export type SlotCfg = {
   move?: number;
   remove?: number;
   insert?: 'random';
+  boot?: number;
 };
 export type LabCfg = {
   slots?: Partial<Record<'sa' | 'sb' | 'sc' | 'sd' | 'se' | 'sp', SlotCfg>>;
@@ -118,6 +119,7 @@ export type LabCfg = {
   banner?: { at?: number; h?: number; off?: number };
   notice?: { h?: number; off?: number };
   image?: number;
+  inner?: { at?: number; h?: number };
   font?: number;
   tick?: boolean;
   same?: boolean;
@@ -126,7 +128,9 @@ export type LabCfg = {
   rerender?: number;
   gone?: number;
   video?: { at?: number };
-  doc?: { change?: number };
+  doc?: { change?: number; gone?: boolean };
+  doc2?: { change?: number };
+  rail?: { at?: number; drop?: boolean };
   silent?: string;
 };
 
@@ -265,6 +269,8 @@ export type JudgeOpts = {
   noTiming?: string[];
   /** Notes not measured against their landmark, as notes on words when the words themselves move. */
   noDrift?: string[];
+  /** Notes whose size may change, as ink on words grows with the font. */
+  noSize?: string[];
 };
 
 /** What the probe saw, note by note. */
@@ -329,8 +335,8 @@ export function judge(d: Dump, refs: NoteRef[], o: JudgeOpts = {}): Verdict[] {
       const dv = Math.max(
         Math.abs(n[0] - lx - r.rel[0]),
         Math.abs(n[1] - ly - r.rel[1]),
-        o.mayClip?.includes(r.name) ? 0 : Math.abs(n[2] - r.size[0]),
-        o.mayClip?.includes(r.name) ? 0 : Math.abs(n[3] - r.size[1]),
+        o.mayClip?.includes(r.name) || o.noSize?.includes(r.name) ? 0 : Math.abs(n[2] - r.size[0]),
+        o.mayClip?.includes(r.name) || o.noSize?.includes(r.name) ? 0 : Math.abs(n[3] - r.size[1]),
       );
       v.drift = Math.max(v.drift, Math.round(dv * 10) / 10);
       if (dv > tol) {
@@ -545,6 +551,11 @@ export type ProbeSpec = {
    * other document, so the page never sees it end (W02 covers that case on its own).
    */
   input?: 'pen' | 'touch';
+  /**
+   * The same note measured from other landmarks too, kept as `<name>@<also.name>`, for a case where
+   * the rule says it follows something else (F08 to F10). Tests leave these out unless they ask.
+   */
+  also?: { name: string; lm: string; corner?: 'tl' | 'bl' }[];
   /** The strokes, in client px, read from the page as it is now. Several strokes make one note. */
   strokes: (page: Page) => Promise<Pt[][]>;
 };
@@ -626,15 +637,21 @@ export async function placesNow(
   const d = await dump(page);
   return placesFrom(
     d,
-    probes.map((p) => ({
-      name: p.name,
-      id: ids[p.name]!,
-      lm: p.lm,
-      corner: p.corner ?? 'tl',
-      screen: !p.near,
-    })),
+    probes.flatMap((p) => [
+      { name: p.name, id: ids[p.name]!, lm: p.lm, corner: p.corner ?? 'tl', screen: !p.near },
+      ...(p.also ?? []).map((a) => ({
+        name: `${p.name}@${a.name}`,
+        id: ids[p.name]!,
+        lm: a.lm,
+        corner: a.corner ?? 'tl',
+        screen: !p.near,
+      })),
+    ]),
   );
 }
+
+/** The refs a test judges by default: each note once, from the landmark its rule names. */
+export const mainRefs = (refs: NoteRef[]): NoteRef[] => refs.filter((r) => !r.name.includes('@'));
 
 // The standard set. Boxes are read when each probe is written.
 const A = (p: Page) => boxOf(p, '#sa > *');
@@ -651,7 +668,7 @@ export const STANDARD: ProbeSpec[] = [
   },
   {
     name: 'plain',
-    lm: 'p1',
+    lm: 'plainw',
     strokes: async (p) => {
       const t = (await textBox(p, 'plain words'))!;
       return [ring({ x: t.x + t.w / 2, y: t.y + t.h / 2 }, t.w / 2 + 8, t.h / 2 + 6)];
@@ -725,7 +742,8 @@ export const STANDARD: ProbeSpec[] = [
   },
   {
     name: 'beside',
-    lm: 'pair',
+    // It belongs to the side column's words, and moves with them when a slot changes size.
+    lm: 'side',
     strokes: async (p) => {
       const b = await B(p);
       return [scribble({ x: b.x + b.w + 32, y: b.y + 200 }, 30, 30)];
@@ -803,7 +821,7 @@ export const STANDARD: ProbeSpec[] = [
   },
   {
     name: 'clock',
-    lm: 'c-tk',
+    lm: 'tk-time',
     strokes: async (p) => {
       const t = (await textBox(p, '03:31am'))!;
       return [ring({ x: t.x + t.w / 2, y: t.y + t.h / 2 }, t.w / 2 + 6, t.h / 2 + 5)];
@@ -848,11 +866,25 @@ export const STANDARD: ProbeSpec[] = [
   },
   {
     name: 'doc',
-    lm: 'docfig',
+    // A note on the stable words of a same-site document frame follows those words (F08).
+    lm: 'docwords',
+    also: [{ name: 'frame', lm: 'docfig' }],
     near: '#dochead',
     strokes: async (p) => {
       const f = await boxOf(p, '#doc');
       const t = (await textBox(await frameOf(p, '#doc'), 'clockwork lamp'))!;
+      const c = { x: f.x + 1 + t.x + t.w / 2, y: f.y + 1 + t.y + t.h / 2 };
+      return [ring(c, t.w / 2 + 8, t.h / 2 + 6)];
+    },
+  },
+  {
+    name: 'doc2',
+    // A document frame of another origin: the note follows the page round the frame (F10).
+    lm: 'doc2fig',
+    near: '#doc2head',
+    strokes: async (p) => {
+      const f = await boxOf(p, '#doc2');
+      const t = (await textBox(await frameOf(p, '#doc2'), 'clockwork lamp'))!;
       const c = { x: f.x + 1 + t.x + t.w / 2, y: f.y + 1 + t.y + t.h / 2 };
       return [ring(c, t.w / 2 + 8, t.h / 2 + 6)];
     },
@@ -907,19 +939,6 @@ async function standardSet(origin: Origin): Promise<Written> {
 export const pick = (w: Written, names?: string[]): NoteRef[] =>
   names ? w.refs.filter((r) => names.includes(r.name)) : w.refs;
 
-/** Names of the notes the record anchors to words (text or block), not to a box. */
-export function wordNotes(w: Written): string[] {
-  const rec = Object.values(w.items).find((v) => (v as { notes?: unknown[] })?.notes) as {
-    notes: { id: string; anchor: { type: string; box?: unknown } }[];
-  };
-  return w.refs
-    .filter((r) => {
-      const n = rec.notes.find((x) => x.id === r.id);
-      return n && !n.anchor.box && (n.anchor.type === 'text' || n.anchor.type === 'block');
-    })
-    .map((r) => r.name);
-}
-
 /** Names of the notes over, across or beside the side by side slots. */
 export const PAIR = [
   'inside',
@@ -948,7 +967,7 @@ export async function seededLab(
   await seedWritten(ext, w, origin);
   const page = await openLab(ctx, origin, cfg);
   // The ids are the same in every copy of the record.
-  return { page, ext, refs: w.refs };
+  return { page, ext, refs: mainRefs(w.refs) };
 }
 
 /** The layer's moved notes count as the bar shows it. */

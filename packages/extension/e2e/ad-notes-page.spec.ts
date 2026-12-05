@@ -26,7 +26,6 @@ import {
   seededLab,
   test,
   trayNumber,
-  wordNotes,
   writeProbes,
 } from './ad-notes-kit';
 
@@ -39,13 +38,13 @@ async function rows(
     origin: Parameters<typeof seededLab>[2];
   },
   loads: { label: string; cfg?: LabCfg; ms?: number; actions?: Action[] }[],
-  o: { noDrift?: string[] } = {},
+  o: { noDrift?: string[]; noSize?: string[] } = {},
 ) {
   const { page, refs } = await seededLab(f.context, f.written, f.origin, loads[0]!.cfg ?? {});
   const out = new Outcomes(row);
   for (const l of loads) {
     const d = await cycle(page, { cfg: l.cfg ?? {}, ms: l.ms ?? 5000, actions: l.actions });
-    out.load(l.label, d, refs, { mayClip: ['scroller'], noDrift: o.noDrift });
+    out.load(l.label, d, refs, { mayClip: ['scroller'], noDrift: o.noDrift, noSize: o.noSize });
   }
   out.check();
   return page;
@@ -123,8 +122,9 @@ test('P04 a font swap', async ({ context, written, origin }) => {
       { label: 'font, load 1', cfg },
       { label: 'font, load 2', cfg },
     ],
-    // Notes on words follow their words, which the font moves; the probe cannot measure words.
-    { noDrift: wordNotes(written) },
+    // A note on words follows its words exactly: plain, clock and beside are measured from their
+    // own words. Ink on words grows with the font, so their size may change.
+    { noSize: ['plain', 'clock', 'beside'] },
   );
 });
 
@@ -285,6 +285,20 @@ test('P13 city clocks: two show the same time, and the row is reordered', async 
     { label: 'same digits', cfg: { tick: true, same: true }, ms: 6000 },
     { label: 'Tokyo moves to the front', cfg: { tick: true, reorder: 1500 }, ms: 6000 },
     { label: 'same digits, then reordered', cfg: { tick: true, same: true, reorder: 1500 }, ms: 6000 },
+  ]);
+});
+
+/** From a documentation page with a map: a block comes above the map, inside its own section, after notes show. */
+test('P14 a block comes inside the slots’ section, right above them, after the notes first show', async ({
+  context,
+  written,
+  origin,
+}) => {
+  test.setTimeout(120_000);
+  const cfg: LabCfg = { inner: { at: 300, h: 81 } };
+  await rows('P14', { context, written, origin }, [
+    { label: 'block at 0.3 s, load 1', cfg },
+    { label: 'block at 0.3 s, load 2', cfg },
   ]);
 });
 

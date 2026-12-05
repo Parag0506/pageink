@@ -22,7 +22,13 @@
   #scroller p { font-size: 15px; }
   figure { margin: 0 0 14px; }
   #video { border: 0; display: block; width: 480px; height: 270px; }
-  #doc { border: 1px solid #999; display: block; width: 600px; height: 200px; }
+  #doc, #doc2 { border: 1px solid #999; display: block; width: 600px; height: 200px; }
+  #wvbox { display: inline-block; position: relative; }
+  #wv { display: block; background: #234; }
+  #wvplay { position: absolute; inset: 0; color: transparent; }
+  #rail { min-height: 150px; font-size: 15px; }
+  .pad { padding: 32px; background: #eef; }
+  .hug { display: block; }
   figcaption { font-size: 13px; color: #555; }
   #sticky { position: fixed; left: 0; right: 0; bottom: 0; height: 100px; background: #f2f2f2;
     border-top: 1px solid #ccc; display: flex; justify-content: center; align-items: center; z-index: 5; }
@@ -37,14 +43,14 @@
 <main id="main">
   <header id="top">
     <h1 id="h1" data-lm="h1">World clock and the day's news</h1>
-    <p id="p1" data-lm="p1">The plain words of this opening line belong to the page itself and never change while you read them.
+    <p id="p1" data-lm="p1">The <span data-lm="plainw">plain words</span> of this opening line belong to the page itself and never change while you read them.
       They sit above the city clocks and the two boxes that a third party fills.</p>
     <div id="clocks" data-lm="clocks">
       <div class="city" id="c-la"><b>Los Angeles</b><span class="t">10:31am</span></div>
       <div class="city" id="c-ld"><b>London</b><span class="t">06:31pm</span></div>
       <div class="city" id="c-pa"><b>Paris</b><span class="t">07:31pm</span></div>
       <div class="city" id="c-bj"><b>Beijing</b><span class="t">02:31am</span></div>
-      <div class="city" id="c-tk" data-lm="c-tk"><b>Tokyo</b><span class="t">03:31am</span></div>
+      <div class="city" id="c-tk" data-lm="c-tk"><b>Tokyo</b><span class="t" data-lm="tk-time">03:31am</span></div>
     </div>
   </header>
   <section id="pairsec">
@@ -53,7 +59,7 @@
     <div id="pair" data-lm="pair">
       <div class="slot" id="sa"></div>
       <div class="slot" id="sb"></div>
-      <div id="side">
+      <div id="side" data-lm="side">
         <p id="side1">Visitors today: <span id="count">1204</span></p>
         <p id="side2">Gold price: <span id="price">$2,315.40</span></p>
         <p id="side3">Sunrise and sunset times for every city are listed further down.</p>
@@ -86,6 +92,14 @@
     <figure id="vidfig"><iframe id="video" title="Clip"></iframe><figcaption id="vidcap">A clip that another site plays.</figcaption></figure>
     <h2 id="dochead" data-lm="dochead">A document shown in a box</h2>
     <figure id="docfig" data-lm="docfig"><iframe id="doc" title="Document"></iframe></figure>
+    <h2 id="doc2head" data-lm="doc2head">A document from another site</h2>
+    <figure id="doc2fig" data-lm="doc2fig"><iframe id="doc2" title="Other document"></iframe></figure>
+    <h2 id="wikihead" data-lm="wikihead">A clip in an encyclopedia article</h2>
+    <p id="wikip" data-lm="wikip">The clip below sits inside a link that is part of a line of text, as an encyclopedia shows a
+      video: <span id="wvlink" class="wv"><span id="wvbox"><video id="wv" width="480" height="270"><track kind="captions"></video><a id="wvplay"
+      href="#play" title="Play video">Play</a></span></span> and the line goes on after it.</p>
+    <h2 id="railhead" data-lm="railhead">Most viewed</h2>
+    <ol id="rail" data-lm="rail"></ol>
     <p id="p8" data-lm="p8">The end of the article. Thank you for reading about clocks, railways and the time of day.</p>
     <div id="after"></div>
   </section>

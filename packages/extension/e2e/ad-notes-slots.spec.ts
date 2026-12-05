@@ -201,3 +201,17 @@ test('S16 slots keep no room and arrive after 2 s: the content below moves, and 
     { label: 'no room, load 2', cfg },
   ]);
 });
+
+/** From react.dev: the code sandbox's preview frame starts 15 px high and grows to its size later. */
+test('S17 a frame that starts 15 px high and grows to its size after 1.2 s, in a slot that keeps its room', async ({
+  context,
+  written,
+  origin,
+}) => {
+  test.setTimeout(120_000);
+  const cfg: LabCfg = { slots: { sa: { boot: 1200 }, sb: { boot: 1200 }, sc: { boot: 1200 } } };
+  await rows('S17', context, written, origin, [
+    { label: 'boots, load 1', cfg },
+    { label: 'boots, load 2', cfg },
+  ]);
+});

@@ -104,12 +104,12 @@ test('F07 the video-like frame arrives late', async ({ context, written, origin 
 });
 
 /**
- * The rule as ANCHORING states it today: ink over a frame is the page's, on the frame's box. So the
- * note written round words in the same-origin document stays at its place over the frame, also
- * when a line is added above those words inside the document. To confirm with the anchoring work:
- * if the rule becomes "stays with the words", this test must measure from the words instead.
+ * A note follows a frame's own words only when the frame's document can be read: same site, not
+ * an ad, with stable words. The note written round words in the same-origin document frame is
+ * measured from those words, so when a line is added above them inside the document, the note
+ * moves down with them.
  */
-test('F08 the same-origin document frame, and a line added above its words (rule to confirm)', async ({
+test('F08 the same-origin document frame: the note follows its words when a line is added above them', async ({
   context,
   written,
   origin,
@@ -119,12 +119,59 @@ test('F08 the same-origin document frame, and a line added above its words (rule
   const out = new Outcomes('F08');
   out.load('document, load 1', await cycle(page, { cfg: {}, ms: 5000 }), refs, { mayClip: ['scroller'] });
   out.load(
-    'document changes after 1 s',
+    'a line added above the words after 1 s',
     await cycle(page, { cfg: { doc: { change: 1000 } }, ms: 5000 }),
     refs,
     {
       mayClip: ['scroller'],
     },
   );
+  out.load('the line there at load', await cycle(page, { cfg: { doc: { change: 0 } }, ms: 5000 }), refs, {
+    mayClip: ['scroller'],
+  });
+  out.check();
+});
+
+/** The other side of the rule: a document frame of another origin. The note follows the page round it. */
+test('F10 a document frame of another origin: the note follows the page round the frame', async ({
+  context,
+  written,
+  origin,
+}) => {
+  test.setTimeout(120_000);
+  const { page, refs } = await seededLab(context, written, origin);
+  const out = new Outcomes('F10');
+  out.load('document, load 1', await cycle(page, { cfg: {}, ms: 5000 }), refs, { mayClip: ['scroller'] });
+  out.load(
+    'a line added in it after 1 s',
+    await cycle(page, { cfg: { doc2: { change: 1000 } }, ms: 5000 }),
+    refs,
+    {
+      mayClip: ['scroller'],
+    },
+  );
+  out.check();
+});
+
+/**
+ * The same-origin frame's words are gone on reload: the note stays over the frame's place in the
+ * page, shown, and does not go to the tray for that reason alone.
+ */
+test('F11 the same-origin document frame’s words are gone: the note stays over the frame and out of the tray', async ({
+  context,
+  written,
+  origin,
+}) => {
+  test.setTimeout(120_000);
+  const { page } = await seededLab(context, written, origin);
+  const refs = [
+    ...written.refs.filter((r) => !r.name.includes('@') && r.name !== 'doc'),
+    ...written.refs.filter((r) => r.name === 'doc@frame'),
+  ];
+  const out = new Outcomes('F11');
+  for (const label of ['words gone, load 1', 'words gone, load 2'])
+    out.load(label, await cycle(page, { cfg: { doc: { gone: true } }, ms: 5000 }), refs, {
+      mayClip: ['scroller'],
+    });
   out.check();
 });
