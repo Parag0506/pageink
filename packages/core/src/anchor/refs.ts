@@ -219,10 +219,10 @@ export function useRefs(
    * The column is the element right round what the note was on: when that was not the anchor's
    * element, the ink was over content that was not the page's own when it was written. Content a
    * script builds before the page is first seen looks like the page's own until it changes; the
-   * references know better from when the note was written.
+   * references know better from when the note was written. The same for an element the live text
+   * step holds the note on.
    */
-  const held = (a: Anchor): boolean => {
-    const el = resolvePath(ctx, a.path).next().value;
+  const held = (a: Anchor, el = resolvePath(ctx, a.path).next().value): boolean => {
     const c = a.refs?.find((f) => f.k === 2);
     return !!el && !foreign(el) && (!c || q(c.css) === flatParent(el));
   };
@@ -239,12 +239,15 @@ export function useRefs(
     // the first is the anchor found on the page's own content. A note on live text is held by the
     // live text step on the node it was seen on, also where the page moved that node, as a
     // reordered row of clocks. Only while nothing holds it, as for the frame in which a script
-    // puts back its words, do references place it.
+    // puts back its words, do references place it. Both hold it only on the page's own element
+    // right inside its column: words in an ad or a player change, and other slots show look-alikes.
     if (
       !a.refs ||
-      (a.live && r) ||
       (r &&
-        (r.pinned || r.scroller || r.method === 'live' || moved(f, r.scale) || (held(a) && !foreign(r.el))))
+        (r.pinned ||
+          r.scroller ||
+          moved(f, r.scale) ||
+          (held(a, a.live || r.method === 'live' ? r.el : undefined) && !foreign(r.el))))
     )
       return r;
     // Measured in the layout written in, they say nothing in another.

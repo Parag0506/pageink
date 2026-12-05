@@ -205,7 +205,8 @@ does not lose it. They are used when the anchor's own element is gone or is not 
 not right inside the column (the ink was then over content that was not the page's own), or the
 anchor is found only by what is round its element, in the layout the note was written in (the same
 window width and text size). The
-anchor found on its own element of the page's own stands. Not when that content is there but hidden:
+anchor found on its own element of the page's own stands. The element the live text step keeps a note
+on stands only when it is the page's own and right inside the column. Not when that content is there but hidden:
 the note hides with it. Content that is not the page's own never hides a note.
 
 **Renewal.** Once the page has loaded, at the first pass that places it on the screen in the layout it

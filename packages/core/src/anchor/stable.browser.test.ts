@@ -9,7 +9,9 @@ import { closeAll, openViewer, until, wait } from '../app/testkit';
 import { hashKey } from '../hash';
 import type { memoryKV } from '../store/memory';
 import type { Note, Placed } from '../types';
+import { liveStep } from './live';
 import { useRefs } from './refs';
+import type { Parts } from './resolve';
 import { createResolver } from './resolve';
 import { dropModel, fold } from './text';
 import { $, article, box, chunks, ctx, noteAt, STYLE, seed } from './written.testkit';
@@ -363,6 +365,53 @@ describe('references decide only where the anchor cannot', () => {
     const r = at(n)!;
     expect(r.origin.x - was.x).toBeCloseTo($('#tk').getBoundingClientRect().left - x0, 0);
     expect(r.origin.y).toBeCloseTo(was.y, 0);
+  });
+
+  test('a note over an ad whose words change: the live text step never carries it to a look-alike ad elsewhere', async () => {
+    const ad = (n: number, t: number) =>
+      `<div class="ad"><div class="t">Now playing: clip ${n} part ${t}</div><div class="b" style="height:150px">Live ${n}.${t}.0 Live ${n}.${t}.1</div><div class="c">0:0${t} / 3:12</div></div>`;
+    clockSite(true);
+    const c = ctx();
+    const boxed = chunks(c);
+    // The ad comes after the page was first seen, so it is not the page's own.
+    $('#slot').innerHTML = ad(100, 3);
+    await wait(0);
+    const n = noteAt(box($('#slot .b'), 40, 40, 60, 30), () => boxed);
+    expect(n.anchor.refs?.length, 'references written').toBeGreaterThan(0);
+    // Its words changed while the page was open: the live step stored the row round them.
+    const live = { tag: 'div', x: 0, y: 0, pre: 'Now playing: clip 100 part 5 ', post: ' 0:05 / 3:12 ' };
+    const a = { ...n.anchor, live };
+    /** A viewer's resolver with the live text step and the references, made once the page is there. */
+    const viewer = () => {
+      dropModel(document);
+      const c2 = ctx();
+      const res = createResolver(c2);
+      res.use?.((p: Parts) => liveStep(c2, p));
+      useRefs(
+        res,
+        c2,
+        () => ({ notes: [] }),
+        () => {},
+        hashKey,
+      );
+      return res;
+    };
+    // The next load: this slot stays empty.
+    clockSite(true);
+    let res = viewer();
+    const want = res.resolve(a, n.frame)!;
+    expect(want.method).toBe('refs');
+    // Another slot lower down shows an ad of the same network, with the same words but numbers:
+    // late, or there before the page was first seen, when it looks like the page's own.
+    $('#slot2').innerHTML = ad(101, 1);
+    await wait(0);
+    for (const when of ['late', 'there first']) {
+      if (when === 'there first') res = viewer();
+      dropModel(document);
+      const r = res.resolve(a, n.frame)!;
+      expect(r.method, when).toBe('refs');
+      expect(Math.hypot(r.origin.x - want.origin.x, r.origin.y - want.origin.y), when).toBeLessThan(1);
+    }
   });
 
   test('with its paragraph and its column gone, the note is not guessed', () => {

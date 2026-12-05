@@ -390,7 +390,9 @@ place). They also decide when the anchor's element is not right inside the colum
 the element right round what the note was on, so the ink was then over content that was not the
 page's own. That matters for content a script builds before the page is first seen, such as an ad
 network's markup: it looks like the page's own until it changes, but the note written over it
-knows better. When the quick rung does not decide and the anchor's element is there and the page's own,
+knows better. The same holds for the element the live text step keeps a note on: it places the note
+only when it is the page's own and right inside the column. Words in an ad or a player change, and
+another slot often shows the same words with other numbers. When the quick rung does not decide and the anchor's element is there and the page's own,
 the full ladder runs; otherwise the references place the note at once. No vote and no agreement
 margin are needed: there is one place per axis, and which one is fixed by the flow.
 
