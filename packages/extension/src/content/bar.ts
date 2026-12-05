@@ -69,19 +69,20 @@ export const penOf = (v: {
   state(): { draw: boolean; tool: Pen['tool']; color: Pen['color']; touchDraw?: Pen['touchDraw'] };
 }): Pen => {
   const s = v.state();
-  return { draw: s.draw, tool: s.tool, color: s.color, ...(s.touchDraw ? { touchDraw: s.touchDraw } : {}) };
+  return { draw: s.draw, tool: s.tool, color: s.color, touchDraw: s.touchDraw };
 };
 
 /**
- * Scales a gesture by k, moves it by d and dates it as just ended: a frame's clock starts at another time than the
- * top page's.
+ * Scales a gesture by k, moves it by d and puts its times on this page's clock. A frame's clock
+ * starts at its own time origin, o, not the top page's. So the parts of a stroke that crossed a
+ * frame's edge keep their real order and join.
  */
-export function shifted(g: Gesture, d: Point, now: number, k = 1): Gesture {
-  const dt = now - g.t1;
+export function shifted(g: Gesture, d: Point, o: number, k = 1): Gesture {
+  const dt = o - performance.timeOrigin;
   return {
     ...g,
     t0: g.t0 + dt,
-    t1: now,
+    t1: g.t1 + dt,
     samples: g.samples.map((s) => ({ ...s, x: s.x * k + d.x, y: s.y * k + d.y, t: s.t + dt })),
   };
 }
@@ -126,7 +127,7 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
     if (__INK_BENCH__)
       performance.mark(o ? `ink:frame-ink-${m.p.length}` : `ink:frame-ink-lost-${m.p.length}`);
     if (!o || !cmd.gesture) return false;
-    cmd.gesture(shifted(m.g, { x: o.x + scrollX, y: o.y + scrollY }, performance.now(), o.k));
+    cmd.gesture(shifted(m.g, { x: o.x + scrollX, y: o.y + scrollY }, m.o, o.k));
     return true;
   };
   const onMsg = (msg: ToContent, _s: unknown, reply: (r?: unknown) => void): true | undefined => {
@@ -251,6 +252,8 @@ export function guestBar(
           samples: g.samples.map((s) => ({ ...s, x: s.x + d.x, y: s.y + d.y })),
         },
         p: framePath(w),
+        // Its clock's start, for the top page's clock (shifted).
+        o: performance.timeOrigin,
       };
       return new Promise<void>((done) => {
         held.push({ m, done });

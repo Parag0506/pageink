@@ -387,7 +387,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   the page round it. So a stroke ends where its pointer goes out of its document or onto a frame,
   and a pen or a mouse that moves with a button held into a document that did not see it go down
   starts a stroke there; in a document whose tools are not in, the stub takes that first held move
-  of a pen as its pen-down. Each part goes to the top page, where they join into one note. The
+  of a pen as its pen-down. Each part goes to the top page, where they join into one note: a frame
+  sends its `performance.timeOrigin` with each gesture (`o`), so the top page dates each part when
+  it was made, not when it came, and parts that come a second or more apart still join. The
   document a stroke left is often not told: Chrome sends it neither the lift nor the pointer leaving.
   So a stroke with no event for a second ends at its last move and is kept, and its lift, if it
   comes, clicks nothing. A pen held still that long mid-stroke is cut in two; a lasso is never cut.

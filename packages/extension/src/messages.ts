@@ -48,9 +48,10 @@ export type BarUp =
   /**
    * A gesture the reader made in the frame: ink, the eraser or the lasso, on the frame's screen.
    * `p`: the frame's place among its parent's frames, then its parent's, from the top page down.
+   * `o`: the frame's performance.timeOrigin, which puts the gesture's times on the top page's clock.
    * The top page makes it on its own page over the frame. Reply: true once it has.
    */
-  | { k: 'ink'; g: Gesture; p: number[] }
+  | { k: 'ink'; g: Gesture; p: number[]; o: number }
   /** A PageInk key pressed while the focus is in the frame (Key). */
   | { k: 'key'; key: Key };
 
