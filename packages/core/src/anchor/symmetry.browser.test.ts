@@ -230,7 +230,8 @@ group('describe then resolve gives the same origin', () => {
             if (box.x < main.x + 2 || box.x + box.w > main.x + main.w - 2) continue;
             const d = describe(ctx, box);
             const tag = `${d.anchor.type} ${d.anchor.place} "${d.anchor.quote.exact}" ${d.anchor.path.css}, box at ${Math.round(box.x)}, ${h} high`;
-            expect(d.anchor.type, tag).toBe('block');
+            // Beside the content, never on its words: a block, or the words of a block it is under.
+            expect(d.anchor.type === 'block' || d.anchor.place === 'below', tag).toBe(true);
             for (const how of ['resolve', 'quick'] as const) {
               const resolver = createResolver(ctx);
               const res =
