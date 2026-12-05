@@ -1632,6 +1632,12 @@ export const createPlacer: CreatePlacer = (host) => {
       for (const e of entries.values()) if (e.state === 'hidden') out.push(e.note);
       return out;
     },
+    near() {
+      let n = 0;
+      for (const e of entries.values())
+        if (e.needResolve && !e.later && !e.placed && e.waitSince === undefined) n++;
+      return n;
+    },
     waiting() {
       let n = 0;
       for (const e of entries.values()) if (e.waitSince !== undefined || (e.later && e.needResolve)) n++;

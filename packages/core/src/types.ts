@@ -653,6 +653,8 @@ export interface Placer {
   hidden?(): Note[];
   /** Notes not decided yet: they wait for the document text, built in idle slices. */
   waiting?(): number;
+  /** Notes near the screen never drawn that the last pass's budget left for the next frame. */
+  near?(): number;
   /** Document point to note-local point for a placed note. */
   toLocal(id: string, p: Point): Point | undefined;
   /** Run a full placement pass soon. */

@@ -511,8 +511,9 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     if (un.length) needLive();
     boxUp?.(placed);
     // A note the first pass did not find may be found by the chunks: words that changed, live
-    // text, a box. Until they are in, the ink drawn stays hidden, so the notes show together.
-    const hold = !!firstPass && un.length > 0 && !chunksIn;
+    // text, a box. Until they are in, the ink drawn stays hidden, so the notes show together. So it
+    // does while notes near the screen wait for the next frame because the pass's budget ran out.
+    const hold = !!firstPass && ((un.length > 0 && !chunksIn) || !!placer?.near?.());
     layer?.hold?.(hold);
     // The page may have grown or shrunk, so the markers follow its new height.
     if (!relist(layer?.theme() !== st.theme) && unplaced.length && settled) updateMarkers();

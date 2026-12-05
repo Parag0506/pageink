@@ -5,6 +5,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- On a slow device, a page with many notes on the screen shows them all in one paint instead of a
+  few at a time over several frames.
 - A note written in an article's gutter, beside an in-text ad, is tied to the article round it, not to
   a list in a side column that a script builds, so it comes back where it was written.
 - A note written over an ad or a video before PageInk's box part had loaded gets that part once it

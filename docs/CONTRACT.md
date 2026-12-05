@@ -266,7 +266,8 @@ references). When a shown note needs them, the first pass waits for them, so eve
 is placed in one first pass; a page whose notes are all on words waits for nothing. The viewer adds
 their steps to the resolver and places every note again. When the first pass leaves a note not found
 before they are in, the layer keeps that pass's ink hidden (`Layer.hold`) until the pass after them,
-so the page's notes show in one paint. `app/off.ts`, the viewer of a site where ink is off, arrives only there.
+so the page's notes show in one paint. It does the same while notes near the screen wait for the next
+frame because the pass's budget ran out (`Placer.near`). `app/off.ts`, the viewer of a site where ink is off, arrives only there.
 
 A viewer with `guest` (ViewerOptions) is the viewer of a subframe. It shows no note and no control: no
 bar, tip, tray, badge, marker or handle. It never turns Draw on from `drawOn`, saves no settings and

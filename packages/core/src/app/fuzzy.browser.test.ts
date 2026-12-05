@@ -136,3 +136,34 @@ test('a note whose words changed is found once the search loads, in the same fir
   expect(seen[first]).toEqual({ a: true, b: true });
   expect(seen.slice(first).every((s) => s.a && s.b)).toBe(true);
 });
+
+test('many notes on the screen show in one first paint, though one pass cannot place them all', async () => {
+  useFuzzy(fuzzy);
+  const rows = Array.from(
+    { length: 60 },
+    (_, i) =>
+      `<p id="r${i}" style="margin:0;font:11px/13px sans-serif">Row ${i} one two three four five six seven eight nine ten</p>`,
+  );
+  setPage(`<main>${rows.join('')}</main>`);
+  const notes: Note[] = [];
+  for (let i = 0; i < 60; i++) {
+    const p = document.getElementById(`r${i}`)!;
+    for (const w of ['one two', 'four five', 'seven eight', 'nine ten']) notes.push(noteOn(textRect(p, w)));
+  }
+  const kv = await seed(notes);
+  const seen: number[] = [];
+  let on = true;
+  const sample = (): void => {
+    if (!on) return;
+    seen.push(notes.filter((n) => visible(n.id)).length);
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+  await openViewer(kv);
+  await until(() => notes.every((n) => visible(n.id)), 'every note shown');
+  await frame();
+  on = false;
+  await settle();
+  // Each frame shows none of them or all of them.
+  expect(seen.filter((k) => k > 0 && k < notes.length)).toEqual([]);
+});
