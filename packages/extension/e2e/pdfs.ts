@@ -3,6 +3,9 @@
  * embedded, no third-party files. Same input, same bytes, so the PDF.js
  * fingerprint is stable across runs and file names.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { jbig2 } from './jbig2';
 
 export interface PdfSpec {
   /** One entry per page. Each page is a list of text lines from the top. */
@@ -99,3 +102,100 @@ export function paperPages(n: number, tag = 'doc'): string[][] {
   }
   return out;
 }
+
+/**
+ * Where each part of the data test page sits, in PDF points from the bottom left: x, y, w, h.
+ * Each part needs a file the viewer reads from its package.
+ */
+export const DATA_PARTS = {
+  /** A JPEG 2000 image (JPXDecode): a blue square on white, decoded by OpenJPEG. */
+  jpx: [72, 560, 144, 144],
+  /** A JBIG2 image (JBIG2Decode): a black square on white, decoded by the JBIG2 decoder. */
+  jbig2: [312, 560, 144, 144],
+  /** Text in ZapfDingbats, a standard font PDF.js draws from FoxitDingbats.pfb. */
+  dingbats: [72, 380, 240, 60],
+  /** Japanese text in a font that is not embedded, through the predefined CMap UniJIS-UCS2-H. */
+  cjk: [312, 380, 240, 60],
+} as const;
+
+/** The Japanese words on the data test page. */
+export const CJK_TEXT = '日本語';
+
+/**
+ * One page that needs every kind of data file the viewer ships: the JPEG 2000 and JBIG2
+ * decoders, a standard font and a character map. The JPEG 2000 image is e2e/pdf-data/blue.j2k,
+ * made with OpenJPEG's opj_compress (lossless, default settings) from a 32 by 32 picture of a
+ * blue square on white. The JBIG2 image is written by e2e/jbig2.ts.
+ */
+export function makeDataPdf(jpx: Buffer, jbig2: Buffer): Buffer {
+  const parts: Buffer[] = [];
+  const offsets: number[] = [];
+  let size = 0;
+  const push = (b: Buffer | string) => {
+    const buf = typeof b === 'string' ? Buffer.from(b, 'latin1') : b;
+    parts.push(buf);
+    size += buf.length;
+  };
+  const obj = (n: number, dict: string, stream?: Buffer) => {
+    offsets[n - 1] = size;
+    if (!stream) return push(`${n} 0 obj\n${dict}\nendobj\n`);
+    push(`${n} 0 obj\n${dict.replace(/>>$/, `/Length ${stream.length} >>`)}\nstream\n`);
+    push(stream);
+    push('\nendstream\nendobj\n');
+  };
+  const ucs2 = Buffer.from(CJK_TEXT, 'utf16le').swap16().toString('hex').toUpperCase();
+  const [jx, jy, jw, jh] = DATA_PARTS.jpx;
+  const [bx, by, bw, bh] = DATA_PARTS.jbig2;
+  const [dx, dy] = DATA_PARTS.dingbats;
+  const [cx, cy] = DATA_PARTS.cjk;
+  const content = [
+    `q ${jw} 0 0 ${jh} ${jx} ${jy} cm /Im1 Do Q`,
+    `q ${bw} 0 0 ${bh} ${bx} ${by} cm /Im2 Do Q`,
+    // In ZapfDingbats, n is a black square.
+    `BT /F2 40 Tf ${dx} ${dy + 12} Td (nnnn) Tj ET`,
+    `BT /F3 40 Tf ${cx} ${cy + 12} Td <${ucs2}> Tj ET`,
+  ].join('\n');
+
+  push('%PDF-1.5\n%\xe2\xe3\xcf\xd3\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(
+    3,
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R ' +
+      '/Resources << /XObject << /Im1 5 0 R /Im2 6 0 R >> /Font << /F2 7 0 R /F3 8 0 R >> >> >>',
+  );
+  obj(4, '<< >>', Buffer.from(content, 'latin1'));
+  obj(5, '<< /Type /XObject /Subtype /Image /Width 32 /Height 32 /Filter /JPXDecode >>', jpx);
+  obj(
+    6,
+    '<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray ' +
+      '/BitsPerComponent 1 /Filter /JBIG2Decode >>',
+    jbig2,
+  );
+  obj(7, '<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>');
+  obj(
+    8,
+    '<< /Type /Font /Subtype /Type0 /BaseFont /HeiseiMin-W3 /Encoding /UniJIS-UCS2-H /DescendantFonts [9 0 R] >>',
+  );
+  obj(
+    9,
+    '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HeiseiMin-W3 ' +
+      '/CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> /FontDescriptor 10 0 R /DW 1000 >>',
+  );
+  obj(
+    10,
+    '<< /Type /FontDescriptor /FontName /HeiseiMin-W3 /Flags 6 /FontBBox [0 -141 1000 859] ' +
+      '/ItalicAngle 0 /Ascent 859 /Descent -141 /CapHeight 709 /StemV 69 >>',
+  );
+  const xref = size;
+  push(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n`);
+  for (const o of offsets) push(`${String(o).padStart(10, '0')} 00000 n \n`);
+  push(`trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return Buffer.concat(parts);
+}
+
+/** The data test page, with the JBIG2 image a black square on white. */
+export const DATA_DOC = makeDataPdf(
+  readFileSync(resolve(import.meta.dirname, 'pdf-data/blue.j2k')),
+  jbig2(64, 64, (x, y) => x >= 16 && x < 48 && y >= 16 && y < 48),
+);

@@ -3,7 +3,7 @@
  * test relies on it: closing a context fails when the extension made a request.
  */
 import { expect, extDir, extensionRequests, test, workerOf } from './fixtures';
-import { forbidden, unpackedId } from './netlog';
+import { forbidden, packageReads, unpackedId } from './netlog';
 import { pdfServer, ready, viewerOf } from './pdf-kit';
 
 test('the PDF read is recorded and allowed once per load', async ({ context }) => {
@@ -55,4 +55,31 @@ test('a request from an extension script is caught', async ({ context, origin })
     1,
   );
   await cdp.detach();
+});
+
+test("a read of the package outside the viewer's data folders is caught", async ({ context }) => {
+  const srv = await pdfServer();
+  try {
+    const page = await context.newPage();
+    await page.goto(`${srv.url}/doc.pdf`);
+    const v = await viewerOf(page);
+    await ready(v);
+    const before = packageReads(context).length;
+    // The viewer page reads another file of its package, and one data file, by fetch.
+    await v.evaluate(async () => {
+      await fetch('/manifest.json');
+      await fetch('/pdf/standard_fonts/FoxitSymbol.pfb');
+    });
+    await expect.poll(() => packageReads(context).length).toBe(before + 2);
+    expect(forbidden(context).map((r) => new URL(r.url).pathname)).toEqual(['/manifest.json']);
+    // Taken out again so that closing this context does not fail the test.
+    const list = packageReads(context);
+    list.splice(
+      list.findIndex((r) => r.url.endsWith('/manifest.json')),
+      1,
+    );
+    expect(forbidden(context)).toEqual([]);
+  } finally {
+    srv.close();
+  }
 });

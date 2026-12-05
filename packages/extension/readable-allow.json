@@ -1,29 +1,14 @@
 {
-  "about": "Findings the readability check accepts (test/readable.test.ts, scripts/readscan.ts). The Chrome Web Store allows minified code and refuses code that hides what it does. Each entry names the file (a glob relative to a build folder), the rule and the exact finding, how many times it must appear in that file (exactly), and why it is harmless. shape data-module: the file must hold one base64 string and nothing else. shape pdfjs-copy: the file must be byte for byte the copy in pdfjs-dist. Any other finding fails the build.",
+  "about": "Findings the readability check accepts (test/readable.test.ts, scripts/readscan.ts). The Chrome Web Store allows minified code and refuses code that hides what it does. Each entry names the file (a glob relative to a build folder), the rule and the exact finding, how many times it must appear in that file (exactly), the build targets it applies to (all when absent), and why it is harmless. shape pdfjs-copy: the file must be byte for byte the copy in pdfjs-dist. Any other finding fails the build.",
   "entries": [
-    {
-      "file": "pdf/cmaps/*.bcmap.js",
-      "rule": "base64-blob",
-      "detail": "base64",
-      "count": 1,
-      "shape": "data-module",
-      "reason": "The Adobe character maps, binary data the PDF.js worker reads to map character codes in a PDF to glyphs. Each file is `export default \"<base64>\"` and nothing else, because the page may not fetch, even its own files. The text is decoded into bytes and parsed as a table, never run."
-    },
-    {
-      "file": "pdf/fonts/Foxit*.pfb.js",
-      "rule": "base64-blob",
-      "detail": "base64",
-      "count": 1,
-      "shape": "data-module",
-      "reason": "The Foxit standard fonts, binary Type 1 font data for PDFs that use the standard fonts without embedding them. Same form as the character maps: one base64 string, decoded into bytes and handed to the font parser, never run."
-    },
     {
       "file": "pdf/wasm/jbig2_nowasm_fallback.js",
       "rule": "base64-blob",
       "detail": "base64",
       "count": 9,
       "shape": "pdfjs-copy",
-      "reason": "The JBIG2 image decoder that PDF.js ships for browsers that may not run WebAssembly, copied unchanged from pdfjs-dist (built by Mozilla from PDFium). The strings are the decoder's start-up memory, its constant tables and type names, copied into a Uint8Array by a plain base64 loop at the top of the file. They are data in the decoder's memory and are never run."
+      "targets": ["safari"],
+      "reason": "Safari only. The JBIG2 image decoder that PDF.js ships for browsers that may not run WebAssembly, copied unchanged from pdfjs-dist (built by Mozilla from PDFium). The strings are the decoder's start-up memory, its constant tables and type names, copied into a Uint8Array by a plain base64 loop at the top of the file. They are data in the decoder's memory and are never run. The other targets ship the WebAssembly decoder instead and leave this file out."
     },
     {
       "file": "pdf/wasm/openjpeg_nowasm_fallback.js",
@@ -31,21 +16,16 @@
       "detail": "base64",
       "count": 3,
       "shape": "pdfjs-copy",
-      "reason": "The JPEG 2000 image decoder that PDF.js ships for browsers that may not run WebAssembly, copied unchanged from pdfjs-dist (built by Mozilla from OpenJPEG). Same form as the JBIG2 decoder: start-up memory as base64, copied into a Uint8Array, never run."
-    },
-    {
-      "file": "chunks/app-*.js",
-      "rule": "remote-code",
-      "detail": "this.workerSrc",
-      "count": 1,
-      "reason": "PDF.js imports its worker script on the main thread when it cannot start a worker. workerSrc is the bundled /pdf/worker.js, and the page CSP allows scripts from 'self' only. The same finding is in network-allow.json."
+      "targets": ["safari"],
+      "reason": "Safari only. The JPEG 2000 image decoder that PDF.js ships for browsers that may not run WebAssembly, copied unchanged from pdfjs-dist (built by Mozilla from OpenJPEG). Same form as the JBIG2 decoder: start-up memory as base64, copied into a Uint8Array, never run. The other targets ship the WebAssembly decoder instead and leave this file out."
     },
     {
       "file": "pdf/worker.js",
       "rule": "remote-code",
       "detail": "`${e.#i}${this._noWasmFilename}`",
       "count": 1,
-      "reason": "The PDF.js worker imports the image decoders above from wasmUrl, which is the bundled /pdf/wasm/ folder. The page CSP allows scripts from 'self' only. The same finding is in network-allow.json."
+      "targets": ["safari"],
+      "reason": "Safari only: the PDF.js worker imports the plain script image decoders above from wasmUrl, which is the bundled /pdf/wasm/ folder. The page CSP allows scripts from 'self' only. The other targets' build removes this import. The same finding is in network-allow.json."
     }
   ]
 }

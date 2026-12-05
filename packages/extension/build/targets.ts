@@ -64,11 +64,34 @@ export const CLOUD_CONNECT = [
 /** Where the test build's fake providers listen. */
 export const FAKE_CONNECT = 'http://127.0.0.1:*';
 
-/** Extension pages: no remote code; network only to the cloud addresses, and none on Safari. */
+/**
+ * Targets whose PDF viewer decodes JPEG 2000, JBIG2 and CCITT fax images with the WebAssembly
+ * decoders PDF.js ships (pdf/wasm/openjpeg.wasm and jbig2.wasm), so their packages leave out
+ * the decoders' plain script copies, which hold the decoders' start-up memory as base64.
+ *
+ * Safari keeps the plain script decoders and no WebAssembly: WebKit bug 290153 (Safari 18,
+ * fixed in WebKit in April 2025) refused WebAssembly in a Safari web extension whose policy
+ * allowed it, and the app supports Safari from 17.
+ */
+export const usesWasm = (t: Target): boolean => t !== 'safari';
+
+/**
+ * Extension pages: no remote code; network only to the cloud addresses, and none on Safari.
+ *
+ * connect-src 'self' lets an extension page read a file of its own package, and nothing else:
+ * 'self' is the extension's own origin, which serves only the files in the package. The PDF
+ * viewer reads the cmaps, standard fonts and image decoders this way (src/pdf/pdfjs.ts), only
+ * from pdf/cmaps/, pdf/standard_fonts/ and pdf/wasm/, which the no-network test pins.
+ *
+ * 'wasm-unsafe-eval' lets those pages start WebAssembly from bytes, which the viewer does only
+ * for the two image decoders in pdf/wasm/. Manifest V3 in Chrome, Edge and Firefox allows it in
+ * extension_pages; it does not allow loading code from anywhere but the package.
+ */
 export function extensionCsp(t: Target, fake = isFake()): string {
-  const connect = t === 'safari' ? ["'none'"] : [...CLOUD_CONNECT, ...(fake ? [FAKE_CONNECT] : [])];
+  const connect = t === 'safari' ? ["'self'"] : ["'self'", ...CLOUD_CONNECT, ...(fake ? [FAKE_CONNECT] : [])];
+  const script = usesWasm(t) ? "'self' 'wasm-unsafe-eval'" : "'self'";
   return (
-    `default-src 'self'; script-src 'self'; object-src 'none'; connect-src ${connect.join(' ')}; ` +
+    `default-src 'self'; script-src ${script}; object-src 'none'; connect-src ${connect.join(' ')}; ` +
     "img-src 'self' data: blob:; style-src 'self'; font-src 'self'; worker-src 'self'; " +
     "frame-src 'self'; base-uri 'none'; form-action 'none'"
   );

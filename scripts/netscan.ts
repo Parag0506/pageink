@@ -23,7 +23,15 @@ export interface Hit {
   detail: string;
   /** For a fetch call: true when its first argument is provably the page's own address. */
   own?: boolean;
+  /** For a fetch call: true when it provably reads one of the data folders of the extension's own package. */
+  ownData?: boolean;
 }
+
+/**
+ * The folders of its own package the PDF viewer reads binary data from: the cmaps, the
+ * standard fonts and the image decoders, as pdfjs-dist ships them.
+ */
+export const OWN_DATA = ['/pdf/cmaps/', '/pdf/standard_fonts/', '/pdf/wasm/'];
 
 /** Names that reach the network, matched as identifiers, member names and literal keys. */
 export const NET_NAMES = new Set([
@@ -245,6 +253,108 @@ function fetchesOwnAddress(call: N, ancestors: N[], program: N): boolean {
   return calls > 0 && ok;
 }
 
+/** location.origin, window.location.origin or self.location.origin. */
+function isOwnOrigin(n: N | undefined): boolean {
+  if (n?.type !== 'MemberExpression' || nameOf(n) !== 'origin') return false;
+  const o = n.object as N;
+  if (o.type === 'Identifier') return o.name === 'location';
+  return (
+    nameOf(o) === 'location' &&
+    o.object.type === 'Identifier' &&
+    ['window', 'self', 'globalThis'].includes(o.object.name)
+  );
+}
+
+/**
+ * True when every value the expression can have is null or a path in one of the OWN_DATA
+ * folders followed by one name and nothing else: `/pdf/cmaps/${name}`. A name with a slash
+ * could leave the folder, so the code that builds it checks the name (src/pdf/pdfjs.ts) and
+ * the browser test checks every read.
+ */
+function ownDataPath(n: N | null | undefined, src: string): boolean {
+  if (!n) return false;
+  if (n.type === 'Literal' && n.value === null) return true;
+  if (n.type === 'ConditionalExpression')
+    return ownDataPath(n.consequent, src) && ownDataPath(n.alternate, src);
+  const s = str(n, src);
+  if (s === undefined) return false;
+  return OWN_DATA.some((d) => s.startsWith(d) && /^\$\{[\w$.]+\}$/.test(s.slice(d.length)));
+}
+
+/** True when every return of the function gives an own data path, and one at least is not null. */
+function returnsOwnDataPath(fn: N, src: string): boolean {
+  if (fn.body.type !== 'BlockStatement') return ownDataPath(fn.body, src);
+  const rets: N[] = [];
+  const visit = (n: N): void => {
+    if (n !== fn && FUNCS.has(n.type)) return;
+    if (n.type === 'ReturnStatement') rets.push(n);
+    for (const [k, v] of Object.entries(n)) {
+      if (k === 'type' || k === 'start' || k === 'end') continue;
+      if (Array.isArray(v)) for (const c of v) c && typeof c.type === 'string' && visit(c);
+      else if (v && typeof v === 'object' && typeof (v as N).type === 'string') visit(v as N);
+    }
+  };
+  visit(fn);
+  const isNull = (r: N) => r.argument?.type === 'Literal' && r.argument.value === null;
+  return rets.some((r) => !isNull(r)) && rets.every((r) => ownDataPath(r.argument, src));
+}
+
+/** The one function in the file bound to this name, or null when the name is bound more than once. */
+function functionNamed(program: N, name: string): N | null {
+  const found: N[] = [];
+  let binds = 0;
+  simple(program, {
+    FunctionDeclaration(f: N) {
+      if (f.id?.name === name) {
+        binds++;
+        found.push(f);
+      }
+    },
+    VariableDeclarator(d: N) {
+      if (d.id.type !== 'Identifier' || d.id.name !== name) return;
+      binds++;
+      if (d.init && FUNCS.has(d.init.type)) found.push(d.init);
+    },
+  });
+  return binds === 1 && found.length === 1 ? found[0]! : null;
+}
+
+/**
+ * True when a fetch call reads one of the data folders of the extension's own package:
+ * fetch(new URL(path, location.origin)), where path is such a folder and a name, written in
+ * place, held by a local bound once, or returned by a function of the file that returns only
+ * such paths (or null). The page's own origin is the extension's, which serves only the package.
+ */
+function fetchesOwnData(call: N, ancestors: N[], program: N, src: string): boolean {
+  const arg = call.arguments[0] as N | undefined;
+  if (arg?.type !== 'NewExpression' || nameOf(arg.callee) !== 'URL') return false;
+  if (arg.arguments.length !== 2 || !isOwnOrigin(arg.arguments[1])) return false;
+  const p = arg.arguments[0] as N;
+  if (p.type !== 'Identifier') return ownDataPath(p, src) && !(p.type === 'Literal' && p.value === null);
+  const fn = [...ancestors].reverse().find((a) => FUNCS.has(a.type));
+  if (!fn) return false;
+  let decl: N | null = null;
+  let count = 0;
+  let assigned = false;
+  simple(fn.body, {
+    VariableDeclarator(d: N) {
+      if (d.id.type !== 'Identifier' || d.id.name !== p.name) return;
+      count++;
+      decl = d;
+    },
+    AssignmentExpression(a: N) {
+      if (a.left.type === 'Identifier' && a.left.name === p.name) assigned = true;
+    },
+  });
+  const init = (decl as N | null)?.init as N | undefined;
+  if (count !== 1 || assigned || !init) return false;
+  if (init.type === 'CallExpression' && init.callee.type === 'Identifier') {
+    const f = functionNamed(program, init.callee.name);
+    return !!f && returnsOwnDataPath(f, src);
+  }
+  return ownDataPath(init, src);
+}
+
 /** Dynamic and static imports may only name files inside the extension. */
 function localImport(n: N, src: string): boolean {
   const s = str(n, src);
@@ -281,7 +391,12 @@ export function scanJs(text: string): Hit[] {
       case 'Identifier':
         if (!NET_NAMES.has(n.name)) break;
         if (n.name === 'fetch' && parent?.type === 'CallExpression' && parent.callee === n) {
-          hits.push({ rule: 'api', detail: 'fetch', own: fetchesOwnAddress(parent, ancestors as N[], ast) });
+          hits.push({
+            rule: 'api',
+            detail: 'fetch',
+            own: fetchesOwnAddress(parent, ancestors as N[], ast),
+            ownData: fetchesOwnData(parent, ancestors as N[], ast, text),
+          });
         } else api(n.name);
         break;
       case 'MemberExpression': {
@@ -292,6 +407,7 @@ export function scanJs(text: string): Hit[] {
               rule: 'api',
               detail: 'fetch',
               own: fetchesOwnAddress(parent, ancestors as N[], ast),
+              ownData: fetchesOwnData(parent, ancestors as N[], ast, text),
             });
           } else api(key);
         }

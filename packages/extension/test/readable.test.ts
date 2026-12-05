@@ -7,7 +7,8 @@
  * (scripts/readscan.ts). Each accepted finding is in readable-allow.json with an
  * exact count and the reason it is harmless data.
  */
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { type Finding, scanFile } from '../../../scripts/readscan';
@@ -19,13 +20,13 @@ type Allow = {
   rule: Finding['rule'];
   detail: string;
   count: number;
-  shape?: 'data-module' | 'pdfjs-copy';
+  shape?: 'pdfjs-copy';
+  /** The build targets the entry applies to, all when absent. */
+  targets?: Build['target'][];
   reason: string;
 };
 const allow: Allow[] = JSON.parse(readFileSync(join(pkg, 'readable-allow.json'), 'utf8')).entries;
-
-/** One string of base64 and nothing else. */
-const DATA_MODULE = /^export default "[A-Za-z0-9+/=]*";\n$/;
+const forTarget = (t: Build['target']) => allow.filter((a) => !a.targets || a.targets.includes(t));
 
 /** Findings in one build that no entry accepts, and the entries that were used. */
 function check(dir: string, found: { file: string; f: Finding }[], entries: Allow[]) {
@@ -45,8 +46,6 @@ function check(dir: string, found: { file: string; f: Finding }[], entries: Allo
     const where = `${file}: ${f.rule} ${f.detail}`;
     if (!e) bad.push(where);
     else if (n !== e.count) bad.push(`${where} appears ${n} times, allowed ${e.count}`);
-    else if (e.shape === 'data-module' && !DATA_MODULE.test(read(dir, file)))
-      bad.push(`${where} is not a module of one base64 string`);
     else if (
       e.shape === 'pdfjs-copy' &&
       !readFileSync(join(dir, file)).equals(readFileSync(join(pdfjsDir, 'wasm', basename(file))))
@@ -80,29 +79,45 @@ test('every target has been built', () => {
   ).toEqual(['chrome', 'edge', 'firefox', 'safari']);
 });
 
-test('a finding outside the list, a wrong count or a changed data file fails', () => {
-  const entry = allow.find((a) => a.shape === 'data-module')!;
-  const dir = all[0]!.dir;
-  const cmap = files(dir, ['.js']).find((f) => globToRegExp(entry.file).test(f))!;
-  const blob = { file: cmap, f: { rule: 'base64-blob', detail: 'base64' } as Finding };
-  expect(check(dir, [blob], [entry]).bad).toEqual([]);
-  expect(check(dir, [blob, blob], [entry]).bad).toHaveLength(1);
-  expect(check(dir, [{ ...blob, file: 'chunks/app-x.js' }], [entry]).bad).toHaveLength(1);
-  expect(check(dir, [{ ...blob, f: { rule: 'built-word', detail: '<script' } }], [entry]).bad).toHaveLength(
-    1,
-  );
+test('a finding outside the list, a wrong count or a changed decoder file fails', () => {
   const copy = allow.find((a) => a.shape === 'pdfjs-copy')!;
+  const safari = all.find((b) => b.target === 'safari')!;
   const fake = { file: copy.file, f: { rule: 'base64-blob', detail: 'base64' } as Finding };
-  expect(check(dir, Array(copy.count).fill(fake), [copy]).bad).toEqual([]);
-  expect(check(dir, Array(copy.count).fill({ ...fake, file: 'pdf/worker.js' }), [copy]).bad).toHaveLength(1);
+  expect(check(safari.dir, Array(copy.count).fill(fake), [copy]).bad).toEqual([]);
+  expect(check(safari.dir, Array(copy.count + 1).fill(fake), [copy]).bad).toHaveLength(1);
+  expect(
+    check(safari.dir, Array(copy.count).fill({ ...fake, file: 'pdf/worker.js' }), [copy]).bad,
+  ).toHaveLength(1);
+  expect(
+    check(safari.dir, [{ ...fake, f: { rule: 'built-word', detail: '<script' } }], [copy]).bad,
+  ).toHaveLength(1);
+  // A decoder file that is not the pdfjs-dist copy fails, even with the same findings.
+  const dir = mkdtempSync(join(tmpdir(), 'readable-'));
+  try {
+    mkdirSync(join(dir, 'pdf/wasm'), { recursive: true });
+    writeFileSync(join(dir, copy.file), `${read(safari.dir, copy.file)}\n`);
+    expect(check(dir, Array(copy.count).fill(fake), [copy]).bad).toHaveLength(1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('what is still allowed: the two plain script image decoders and their import, on Safari only', () => {
+  expect(allow.map((a) => `${a.file} ${a.rule} ${a.count} ${a.targets?.join(',') ?? 'all'}`)).toEqual([
+    'pdf/wasm/jbig2_nowasm_fallback.js base64-blob 9 safari',
+    'pdf/wasm/openjpeg_nowasm_fallback.js base64-blob 3 safari',
+    'pdf/worker.js remote-code 1 safari',
+  ]);
+  for (const t of ['chrome', 'edge', 'firefox'] as const) expect(forTarget(t)).toEqual([]);
 });
 
 describe.each([...all, ...extra].map((b) => [b.name, b] as const))('%s', (_name, b) => {
   test('no code a store reviewer would read as hidden', () => {
-    const { bad, used } = check(b.dir, scanBuild(b), allow);
+    const entries = forTarget(b.target);
+    const { bad, used } = check(b.dir, scanBuild(b), entries);
     expect(bad).toEqual([]);
     // Every entry is still needed, so the list cannot grow stale and cover a new finding by chance.
-    expect([...used].map((a) => a.file).sort()).toEqual(allow.map((a) => a.file).sort());
+    expect([...used].map((a) => a.file).sort()).toEqual(entries.map((a) => a.file).sort());
   });
 
   test('no polyfill library and no licence of one', () => {

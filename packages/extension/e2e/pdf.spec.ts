@@ -16,6 +16,7 @@ import {
   stroke,
   test,
 } from './fixtures';
+import { forbidden, packageReads } from './netlog';
 import {
   DOC,
   frameBarClick,
@@ -30,6 +31,7 @@ import {
   wordBox,
   wordPoint,
 } from './pdf-kit';
+import { CJK_TEXT, DATA_PARTS } from './pdfs';
 
 let srv: Awaited<ReturnType<typeof pdfServer>>;
 test.beforeAll(async () => {
@@ -384,4 +386,53 @@ test('on a browser that cannot run PDF.js, the built-in viewer stays with no off
     .toBe(false);
   expect(await page.locator('ink-pdf-offer').count()).toBe(0);
   await expect(page.locator('body iframe')).toHaveCount(0);
+});
+
+test('the viewer reads its image decoders, a standard font and a character map from its own package', async ({
+  context,
+}) => {
+  const page = await context.newPage();
+  const said: string[] = [];
+  page.on('console', (m) => said.push(m.text()));
+  await page.goto(`${srv.url}/data.pdf`);
+  const v = await viewerOf(page);
+  await ready(v);
+  await expect(v.locator('#count')).toHaveText('of 1');
+  // The Japanese words reach the text layer through the character map.
+  await expect(v.locator('.textLayer')).toContainText(CJK_TEXT);
+  // Share of the part's box, on the canvas of the 612 by 792 page, that is blue or dark.
+  const share = (part: readonly number[], kind: 'blue' | 'dark') =>
+    v.evaluate(
+      ([[x, y, w, h], k]) => {
+        const c = document.querySelector<HTMLCanvasElement>('.page canvas')!;
+        const sx = c.width / 612;
+        const sy = c.height / 792;
+        const box = [x! * sx, (792 - y! - h!) * sy, w! * sx, h! * sy].map(Math.round) as number[];
+        const d = c.getContext('2d')!.getImageData(box[0]!, box[1]!, box[2]!, box[3]!).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
+          if (k === 'blue' ? b > 200 && r < 60 && g < 60 : r < 100 && g < 100 && b < 100) n++;
+        }
+        return n / (d.length / 4);
+      },
+      [part, kind] as const,
+    );
+  await expect.poll(() => share(DATA_PARTS.jpx, 'blue')).toBeGreaterThan(0.4);
+  await expect.poll(() => share(DATA_PARTS.jbig2, 'dark')).toBeGreaterThan(0.2);
+  await expect.poll(() => share(DATA_PARTS.dingbats, 'dark')).toBeGreaterThan(0.1);
+  // Each file was read from the viewer's own origin, which is the package.
+  const reads = packageReads(context);
+  expect(reads.map((r) => new URL(r.url).pathname).sort()).toEqual([
+    '/pdf/cmaps/Adobe-Japan1-UCS2.bcmap',
+    '/pdf/cmaps/UniJIS-UCS2-H.bcmap',
+    '/pdf/standard_fonts/FoxitDingbats.pfb',
+    '/pdf/wasm/jbig2.wasm',
+    '/pdf/wasm/openjpeg.wasm',
+  ]);
+  for (const r of reads) expect(new URL(r.url).origin).toBe(new URL(v.url()).origin);
+  expect(forbidden(context)).toEqual([]);
+  expect(
+    said.filter((t) => /#getWasmInstance|#getJsInstance|Content Security Policy|Refused/i.test(t)),
+  ).toEqual([]);
 });

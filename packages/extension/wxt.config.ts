@@ -51,7 +51,7 @@ export default defineConfig({
     define: defines(browser as Target, mode),
     resolve: { alias: pdfjsAlias() },
     plugins: [
-      pdfjsOffline(),
+      pdfjsOffline(browser as Target),
       // Pages write the product name as %NAME%, so it lives in one place.
       { name: 'brand', transformIndexHtml: (html: string) => html.replaceAll('%NAME%', NAME) },
     ],
@@ -113,7 +113,7 @@ export default defineConfig({
       const files = [
         ...(await buildContent(wxt.config.outDir, wxt.config.browser as Target, wxt.config.mode)),
         ...(await buildCloud(wxt.config.outDir, wxt.config.browser as Target)),
-        ...(await buildPdfAssets(wxt.config.outDir)),
+        ...(await buildPdfAssets(wxt.config.outDir, wxt.config.browser as Target)),
       ];
       for (const name of LEGAL) {
         copyFileSync(join(repo, name), join(wxt.config.outDir, name));

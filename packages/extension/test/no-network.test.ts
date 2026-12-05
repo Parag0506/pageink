@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { type Hit, scanFile } from '../../../scripts/netscan';
 import { NO_NET_TEXT } from '../build/pdfjs';
-import { RATE_URL } from '../build/targets';
+import { RATE_URL, usesWasm } from '../build/targets';
 import { agentBuild, builds, diagBuild, files, globToRegExp, manifest, pkg, read } from './builds';
 
 type Allow = {
@@ -20,7 +20,8 @@ type Allow = {
   rule: Hit['rule'];
   detail: string;
   count: number;
-  pin?: 'own-address';
+  /** own-address: the page's own address. own-data: a data folder of the extension's own package. */
+  pin?: 'own-address' | 'own-data';
   targets?: string[];
   /** A store page the popup opens in a new tab when the reader clicks Rate. Never fetched. */
   kind?: 'store-link';
@@ -48,6 +49,8 @@ function check(hits: { file: string; hit: Hit }[], entries: Allow[]) {
     else if (all.length !== e.count) bad.push(`${where} appears ${all.length} times, allowed ${e.count}`);
     else if (e.pin === 'own-address' && !all.every((h) => h.own === true)) {
       bad.push(`${where} does not read the page's own address`);
+    } else if (e.pin === 'own-data' && !all.every((h) => h.ownData === true)) {
+      bad.push(`${where} does not read a data folder of the package`);
     } else used.add(e);
   }
   return { bad, used };
@@ -71,8 +74,8 @@ const CLOUD_CONNECT =
   'https://oauth2.googleapis.com https://www.googleapis.com https://login.microsoftonline.com ' +
   'https://graph.microsoft.com https://*.files.1drv.com https://*.sharepoint.com ' +
   'https://my.microsoftpersonalcontent.com';
-const csp = (connect: string) =>
-  `default-src 'self'; script-src 'self'; object-src 'none'; connect-src ${connect}; ` +
+const csp = (connect: string, script: string) =>
+  `default-src 'self'; script-src ${script}; object-src 'none'; connect-src ${connect}; ` +
   "img-src 'self' data: blob:; style-src 'self'; font-src 'self'; worker-src 'self'; " +
   "frame-src 'self'; base-uri 'none'; form-action 'none'";
 
@@ -90,6 +93,33 @@ test('a finding outside the list, a wrong count or a moved PDF read fails', () =
   expect(check([read(false)], [pdf]).bad).toHaveLength(1);
   expect(check([read(true), read(true)], [pdf]).bad).toHaveLength(1);
   expect(check([{ file: 'stub.js', hit: read(true).hit }], [pdf]).bad).toHaveLength(1);
+});
+
+test("the package read must name a data folder of the page's own origin", () => {
+  const entry = allow.find((a) => a.pin === 'own-data')!;
+  // The samples write a template hole as #{name}, so they read as plain strings here.
+  const hits = (code: string) =>
+    scanFile('chunks/app-x.js', code.replaceAll('#{', '${'))
+      .filter((h) => h.rule === 'api')
+      .map((hit) => ({ file: 'chunks/app-x.js', hit }));
+  const ok = [
+    'function p(k,n){return k==="c"?`/pdf/cmaps/#{n}`:k==="f"?`/pdf/standard_fonts/#{n}`:`/pdf/wasm/#{n}`}',
+    'async function r(k,n){let u=p(k,n);if(!u)throw 1;return fetch(new URL(u,location.origin))}',
+  ].join('\n');
+  expect(check(hits(ok), [entry]).bad).toEqual([]);
+  expect(check(hits('fetch(new URL(`/pdf/cmaps/#{n}`, location.origin))'), [entry]).bad).toEqual([]);
+  const bad = [
+    // Another folder of the package, another origin, a fixed path, a name that is not one hole.
+    'fetch(new URL(`/chunks/#{n}`, location.origin))',
+    'fetch(new URL(`/pdf/cmaps/#{n}`, "https://example.org"))',
+    'fetch(new URL(`/pdf/cmaps/#{n}`, location.href))',
+    'fetch(new URL("/pdf/cmaps/x.bcmap/../../y", location.origin))',
+    'fetch(new URL(`/pdf/cmaps/#{a}/#{b}`, location.origin))',
+    'fetch(`/pdf/cmaps/#{n}`)',
+    'function p(n){return n}\nasync function r(n){let u=p(n);return fetch(new URL(u,location.origin))}',
+    'async function r(n){let u=`/pdf/wasm/#{n}`;u=n;return fetch(new URL(u,location.origin))}',
+  ];
+  for (const code of bad) expect(check(hits(code), [entry]).bad, code).toHaveLength(1);
 });
 
 /** Builds that never ship but run on real browsers: the bench builds, a diagnostics build and the agent build. */
@@ -140,9 +170,17 @@ describe.each(all.map((b) => [b.name, b] as const))('%s', (_name, b) => {
       b.target === 'chrome' || b.target === 'edge' ? ['identity'] : undefined,
     );
     expect(m.optional_host_permissions).toBeUndefined();
+    // 'self' is the package: the PDF viewer reads its data files from it (pin own-data).
     const connect =
-      b.target === 'safari' ? "'none'" : b.test ? `${CLOUD_CONNECT} http://127.0.0.1:*` : CLOUD_CONNECT;
-    expect(m.content_security_policy).toEqual({ extension_pages: csp(connect) });
+      b.target === 'safari'
+        ? "'self'"
+        : b.test
+          ? `'self' ${CLOUD_CONNECT} http://127.0.0.1:*`
+          : `'self' ${CLOUD_CONNECT}`;
+    // WebAssembly for the PDF image decoders, except on Safari, which keeps their plain script copies.
+    const script = b.target === 'safari' ? "'self'" : "'self' 'wasm-unsafe-eval'";
+    expect(usesWasm(b.target)).toBe(b.target !== 'safari');
+    expect(m.content_security_policy).toEqual({ extension_pages: csp(connect, script) });
     expect(m.content_scripts).toEqual([
       {
         matches: ['<all_urls>'],
@@ -199,7 +237,7 @@ describe.each(extra.map((b) => [b.name, b] as const))('%s, which never ships', (
   });
 });
 
-test('the allow-list holds the PDF read, two PDF.js file loads, and the cloud file', () => {
+test('the allow-list holds the PDF read, the package read, the Safari decoder load, and the cloud file', () => {
   expect(allow[0]).toMatchObject({
     file: 'content/pdf.js',
     rule: 'api',
@@ -207,15 +245,16 @@ test('the allow-list holds the PDF read, two PDF.js file loads, and the cloud fi
     count: 1,
     pin: 'own-address',
   });
-  expect(allow.filter((a) => a.rule === 'import').map((a) => a.file)).toEqual([
-    'chunks/app-*.js',
-    'pdf/worker.js',
-  ]);
-  // Network calls: the PDF read, the cloud's one request function, and the worker loading cloud.js.
-  expect(allow.filter((a) => a.rule === 'api').map((a) => `${a.file} ${a.detail}`)).toEqual([
-    'content/pdf.js fetch',
-    'background.js importScripts',
-    'cloud.js fetch',
+  expect(allow.filter((a) => a.rule === 'import').map((a) => a.file)).toEqual(['pdf/worker.js']);
+  // The plain script image decoders, and so their import, are on Safari only.
+  expect(allow.find((a) => a.file === 'pdf/worker.js')?.targets).toEqual(['safari']);
+  // Network calls: the PDF read, the viewer's read of its own package, the cloud's one request
+  // function, and the worker loading cloud.js.
+  expect(allow.filter((a) => a.rule === 'api').map((a) => `${a.file} ${a.detail} ${a.pin ?? ''}`)).toEqual([
+    'content/pdf.js fetch own-address',
+    'chunks/app-*.js fetch own-data',
+    'background.js importScripts ',
+    'cloud.js fetch ',
   ]);
   // Every remote address the extension uses is in cloud.js, never on Safari, and on a pinned host.
   const links = allow.filter((a) => a.kind === 'store-link');
@@ -228,7 +267,7 @@ test('the allow-list holds the PDF read, two PDF.js file loads, and the cloud fi
   );
   for (const a of links)
     expect(a).toMatchObject({ file: 'chunks/popup-*.js', rule: 'remote-string', count: 1 });
-  expect(allow.length).toBe(3 + 2 + remote.length + links.length);
+  expect(allow.length).toBe(4 + 1 + remote.length + links.length);
 });
 
 /**

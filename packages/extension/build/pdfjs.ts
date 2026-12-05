@@ -2,18 +2,19 @@
  * PDF.js for the viewer page, with no way to reach the network.
  *
  * PDF.js can load documents, fonts, cmaps and wasm over the network. The viewer
- * hands it bytes, and cmaps and fonts come from files bundled here, so those
- * paths are never used. This build removes them: every use of the global fetch
+ * hands it bytes, and the viewer page reads the cmaps, fonts and image decoders
+ * from its own package (src/pdf/pdfjs.ts), so those paths of PDF.js are never
+ * used. This build removes them: every use of the global fetch
  * and XMLHttpRequest becomes a stub that fails. PDF.js also names some of its own
  * methods `fetch` (reading objects inside the file). They are renamed, so the
  * bundle scan stays a plain token check with no exceptions for PDF.js.
  */
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { build, type Plugin, parseAst } from 'vite';
 import { NAME } from '../src/brand.ts';
-import { pkgDir } from './targets.ts';
+import { pkgDir, type Target, usesWasm } from './targets.ts';
 
 /** The error every removed network path throws. */
 export const NO_NET_TEXT = `${NAME} makes no network requests.`;
@@ -175,15 +176,114 @@ export function dropTestFont(code: string, file = 'pdf.mjs'): string {
   return code.slice(0, hit.start) + text + code.slice(hit.end);
 }
 
-/** Vite plugin: applies stripNetwork and dropTestFont to the PDF.js modules. */
-export function pdfjsOffline(): Plugin {
+/** What the removed fallback path throws, if it is ever reached. */
+export const NO_FALLBACK_TEXT = 'PDF.js image decoder: this build has the WebAssembly decoder only.';
+
+/** Calls the visitor on every node of a parsed module. */
+function walk(node: Node, visit: (n: Node) => void): void {
+  visit(node);
+  for (const [k, v] of Object.entries(node)) {
+    if (k === 'type' || k === 'start' || k === 'end') continue;
+    if (Array.isArray(v)) {
+      for (const c of v) if (isNode(c)) walk(c, visit);
+    } else if (isNode(v)) walk(v, visit);
+  }
+}
+
+const isWorkerFile = (file: string): boolean => /pdf\.worker\.mjs$/.test(file);
+
+/**
+ * The PDF.js worker imports the plain script copy of an image decoder when the WebAssembly one
+ * fails to start. For a target that ships only the WebAssembly decoders, that import becomes a
+ * plain error, so the worker names no file the package does not have. Throws unless the worker
+ * holds exactly one such import (and pdf.mjs none), so a new PDF.js release is checked by hand.
+ */
+export function dropNoWasmFallback(code: string, file = 'pdf.worker.mjs'): string {
+  const ast = parseAst(code) as unknown as Node;
+  const hits: Node[] = [];
+  walk(ast, (n) => {
+    if (n.type !== 'ImportExpression') return;
+    const src = n.source as Node;
+    if (src.type === 'TemplateLiteral' && code.slice(src.start, src.end).includes('this._noWasmFilename'))
+      hits.push(n);
+  });
+  const expected = isWorkerFile(file) ? 1 : 0;
+  if (hits.length !== expected)
+    throw new Error(`${file}: expected ${expected} import of the plain script decoder, found ${hits.length}`);
+  const hit = hits[0];
+  if (!hit) return code;
+  const text = `Promise.reject(new Error(${JSON.stringify(NO_FALLBACK_TEXT)}))`;
+  return code.slice(0, hit.start) + text + code.slice(hit.end);
+}
+
+/** What the removed main-thread worker path throws, if it is ever reached. */
+export const NO_FAKE_WORKER_TEXT = 'PDF.js runs in its worker only (pdf/worker.js).';
+
+/**
+ * PDF.js imports its worker script into the page itself when it is given no worker. The viewer
+ * always hands it one (GlobalWorkerOptions.workerPort, src/pdf/pdfjs.ts) and sets no workerSrc,
+ * so that import never runs; it becomes a plain error. Throws unless pdf.mjs holds exactly one
+ * such import (and the worker none), so a new PDF.js release is checked by hand.
+ */
+export function dropFakeWorker(code: string, file = 'pdf.mjs'): string {
+  const ast = parseAst(code) as unknown as Node;
+  const hits: Node[] = [];
+  walk(ast, (n) => {
+    if (n.type !== 'ImportExpression') return;
+    const src = n.source as Node;
+    if (src.type === 'MemberExpression' && code.slice(src.start, src.end) === 'this.workerSrc') hits.push(n);
+  });
+  const expected = isWorkerFile(file) ? 0 : 1;
+  if (hits.length !== expected)
+    throw new Error(`${file}: expected ${expected} import of workerSrc, found ${hits.length}`);
+  const hit = hits[0];
+  if (!hit) return code;
+  const text = `Promise.reject(new Error(${JSON.stringify(NO_FAKE_WORKER_TEXT)}))`;
+  return code.slice(0, hit.start) + text + code.slice(hit.end);
+}
+
+/**
+ * With WebAssembly allowed, PDF.js would also compile the small PostScript functions inside a
+ * PDF (Type 4 functions, used for colours and shadings) into WebAssembly at run time. The
+ * viewer keeps those on PDF.js's plain interpreter, so the only WebAssembly that runs is the two
+ * image decoders in the package. Throws unless the worker sets the option exactly once.
+ */
+export function keepPostScriptInJs(code: string, file = 'pdf.worker.mjs'): string {
+  const ast = parseAst(code) as unknown as Node;
+  const hits: Node[] = [];
+  walk(ast, (n) => {
+    if (n.type !== 'CallExpression') return;
+    const callee = n.callee as Node;
+    if (callee.type !== 'MemberExpression') return;
+    const obj = callee.object as Node;
+    const prop = callee.property as Node;
+    if (obj.type === 'Identifier' && obj.name === 'PDFFunctionFactory' && prop.name === 'setOptions')
+      hits.push(n);
+  });
+  const expected = isWorkerFile(file) ? 1 : 0;
+  if (hits.length !== expected)
+    throw new Error(`${file}: expected ${expected} PDFFunctionFactory.setOptions call, found ${hits.length}`);
+  const hit = hits[0];
+  if (!hit) return code;
+  const args = hit.arguments as Node[];
+  const arg = args[0];
+  if (args.length !== 1 || !arg || arg.type !== 'Identifier')
+    throw new Error(`${file}: PDFFunctionFactory.setOptions takes one named argument`);
+  return `${code.slice(0, arg.start)}{ ...${arg.name as string}, useWasm: false }${code.slice(arg.end)}`;
+}
+
+/** Vite plugin: applies the steps above to the PDF.js modules of one target. */
+export function pdfjsOffline(target: Target): Plugin {
   return {
     name: 'ink-pdfjs-offline',
     enforce: 'pre',
     transform(code, id) {
       const file = id.split('?')[0] ?? id;
       if (!PDFJS_FILE.test(file)) return null;
-      return { code: dropTestFont(stripNetwork(code, file), file), map: null };
+      let out = dropTestFont(stripNetwork(code, file), file);
+      out = dropFakeWorker(keepPostScriptInJs(out, file), file);
+      if (usesWasm(target)) out = dropNoWasmFallback(out, file);
+      return { code: out, map: null };
     },
   };
 }
@@ -191,20 +291,57 @@ export function pdfjsOffline(): Plugin {
 /** Files the viewer page loads besides its own bundle. Paths are relative to the build folder. */
 export const PDF_DIR = 'pdf';
 
+/** The folders of binary data the viewer reads from its own package, as PDF.js names them. */
+export const DATA_DIRS = ['cmaps', 'standard_fonts', 'wasm'] as const;
+
+/** The WebAssembly image decoders and their licences (BSD and Apache 2.0). */
+export const WASM_FILES = [
+  'openjpeg.wasm',
+  'jbig2.wasm',
+  'LICENSE_OPENJPEG',
+  'LICENSE_PDFJS_OPENJPEG',
+  'LICENSE_JBIG2',
+  'LICENSE_PDFJS_JBIG2',
+];
+/** The same decoders as plain script, for a target without WebAssembly in the viewer. */
+export const NOWASM_FILES = [
+  'openjpeg_nowasm_fallback.js',
+  'jbig2_nowasm_fallback.js',
+  'LICENSE_OPENJPEG',
+  'LICENSE_PDFJS_OPENJPEG',
+  'LICENSE_JBIG2',
+  'LICENSE_PDFJS_JBIG2',
+];
+
 /**
- * Writes the PDF.js worker for the target's build, the cmaps and standard
- * fonts as small modules the page can import (the page may not fetch, even
- * its own files), and the image decoders that run without wasm. Returns the
- * files written.
+ * The binary files the viewer reads, copied unchanged from pdfjs-dist: [folder, file name].
+ * Only licences the product may ship: the Adobe cmaps (BSD) and the Foxit fonts (BSD). The
+ * Liberation fonts are left out; PDF.js uses system fonts for the standard fonts they would
+ * replace.
  */
-export async function buildPdfAssets(outDir: string): Promise<string[]> {
+export function pdfDataFiles(t: Target): [string, string][] {
+  const out: [string, string][] = [];
+  for (const name of readdirSync(join(pdfjsDir, 'cmaps')).sort())
+    if (name.endsWith('.bcmap')) out.push(['cmaps', name]);
+  for (const name of readdirSync(join(pdfjsDir, 'standard_fonts')).sort())
+    if (/^Foxit\w+\.pfb$/.test(name)) out.push(['standard_fonts', name]);
+  for (const name of usesWasm(t) ? WASM_FILES : NOWASM_FILES) out.push(['wasm', name]);
+  return out;
+}
+
+/**
+ * Writes the PDF.js worker for the target's build, and copies the cmaps, the standard fonts
+ * and the image decoders as the files pdfjs-dist ships. The viewer page reads them from its
+ * own package (src/pdf/pdfjs.ts). Returns the files written.
+ */
+export async function buildPdfAssets(outDir: string, target: Target): Promise<string[]> {
   const out = resolve(outDir, PDF_DIR);
   const files: string[] = [];
   await build({
     configFile: false,
     logLevel: 'warn',
     publicDir: false,
-    plugins: [pdfjsOffline()],
+    plugins: [pdfjsOffline(target)],
     resolve: { alias: pdfjsAlias() },
     define: { 'process.env.NODE_ENV': '"production"' },
     build: {
@@ -223,35 +360,10 @@ export async function buildPdfAssets(outDir: string): Promise<string[]> {
   });
   files.push(`${PDF_DIR}/worker.js`);
 
-  // Binary data as base64 modules. Only licences the product may ship: the
-  // Adobe cmaps (BSD) and the Foxit fonts (BSD). The Liberation fonts are left
-  // out; PDF.js uses system fonts for the standard fonts they would replace.
-  const data: [string, string, RegExp][] = [
-    ['cmaps', 'cmaps', /\.bcmap$/],
-    ['standard_fonts', 'fonts', /^Foxit.*\.pfb$/],
-  ];
-  for (const [src, dst, re] of data) {
-    mkdirSync(join(out, dst), { recursive: true });
-    for (const name of readdirSync(join(pdfjsDir, src))) {
-      if (!re.test(name)) continue;
-      const b64 = readFileSync(join(pdfjsDir, src, name)).toString('base64');
-      const rel = `${PDF_DIR}/${dst}/${name}.js`;
-      writeFileSync(join(outDir, rel), `export default ${JSON.stringify(b64)};\n`);
-      files.push(rel);
-    }
-  }
-  mkdirSync(join(out, 'wasm'), { recursive: true });
-  // The image decoders in plain script, each with its licence files (BSD and Apache 2.0).
-  for (const name of [
-    'openjpeg_nowasm_fallback.js',
-    'jbig2_nowasm_fallback.js',
-    'LICENSE_OPENJPEG',
-    'LICENSE_PDFJS_OPENJPEG',
-    'LICENSE_JBIG2',
-    'LICENSE_PDFJS_JBIG2',
-  ]) {
-    copyFileSync(join(pdfjsDir, 'wasm', name), join(out, 'wasm', name));
-    files.push(`${PDF_DIR}/wasm/${name}`);
+  for (const [dir, name] of pdfDataFiles(target)) {
+    mkdirSync(join(out, dir), { recursive: true });
+    copyFileSync(join(pdfjsDir, dir, name), join(out, dir, name));
+    files.push(`${PDF_DIR}/${dir}/${name}`);
   }
   // PDF.js is Apache 2.0, the cmaps and Foxit fonts BSD. Their notices ship with them.
   for (const [src, name] of [

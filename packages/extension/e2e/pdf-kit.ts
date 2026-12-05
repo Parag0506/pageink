@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Frame, Page } from '@playwright/test';
 import { type Box, expect, inLayer, layerInfo } from './fixtures';
-import { makePdf, paperPages } from './pdfs';
+import { DATA_DOC, makePdf, paperPages } from './pdfs';
 
 export const DOC = makePdf({ pages: paperPages(12), title: 'PageInk test paper' });
 export const OTHER = makePdf({
@@ -22,6 +22,8 @@ export async function pdfServer(): Promise<{ url: string; close(): void; hits(pa
     count.set(path, (count.get(path) ?? 0) + 1);
     if (path === '/doc.pdf' || path === '/papers/doc.pdf') {
       res.writeHead(200, { 'content-type': 'application/pdf', 'cache-control': 'max-age=600' }).end(DOC);
+    } else if (path === '/data.pdf') {
+      res.writeHead(200, { 'content-type': 'application/pdf', 'cache-control': 'max-age=600' }).end(DATA_DOC);
     } else if (path === '/other.pdf') {
       res.writeHead(200, { 'content-type': 'application/pdf', 'cache-control': 'max-age=600' }).end(OTHER);
     } else res.writeHead(404).end('not found');

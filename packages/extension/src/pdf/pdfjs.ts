@@ -1,35 +1,28 @@
 /**
  * PDF.js set up for an extension page that may not use the network.
  * The worker, the cmaps, the standard fonts and the image decoders are files
- * in the extension (build/pdfjs.ts). The page cannot fetch them, even from
- * itself, because its policy is connect-src 'none', so the data files are
- * small modules that it imports.
+ * in the extension's package (build/pdfjs.ts), copied unchanged from pdfjs-dist.
+ * The page reads them from its own origin, from three folders only: the page
+ * policy allows connect-src 'self' (the package) besides the cloud hosts, and
+ * the no-network test pins this one read to these folders.
  */
 import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
+import { dataPath } from './data';
 
 const ROOT = '/pdf/';
-const SAFE_NAME = /^[\w.+-]+\.(?:bcmap|pfb)$/;
-
-function fromBase64(s: string): Uint8Array {
-  const from = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
-  if (from) return from(s);
-  const bin = atob(s);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
 
 /**
- * Hands the worker cmaps and fonts by import. PDF.js calls this method `fetch`;
- * the build renames that method to inkReadObj (build/pdfjs.ts), so this class
- * uses the new name.
+ * Hands the worker cmaps, fonts and decoders from the package. PDF.js calls this method
+ * `fetch`; the build renames that method to inkReadObj (build/pdfjs.ts), so this class uses
+ * the new name. The read is of the page's own origin only, which serves only the package.
  */
 export class BundledData {
   async inkReadObj({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
-    const dir = kind === 'cMapUrl' ? 'cmaps' : kind === 'standardFontDataUrl' ? 'fonts' : null;
-    if (!dir || !SAFE_NAME.test(filename)) throw new Error(`No bundled data for ${kind} ${filename}`);
-    const mod = (await import(/* @vite-ignore */ `${ROOT}${dir}/${filename}.js`)) as { default: string };
-    return fromBase64(mod.default);
+    const path = dataPath(kind, filename);
+    if (!path) throw new Error(`No bundled data for ${kind} ${filename}`);
+    const res = await fetch(new URL(path, location.origin));
+    if (!res.ok) throw new Error(`No bundled data for ${kind} ${filename}`);
+    return new Uint8Array(await res.arrayBuffer());
   }
 }
 
@@ -49,11 +42,13 @@ export function openPdf(bytes: ArrayBuffer | Uint8Array): Promise<PDFDocumentPro
     data: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
     cMapUrl: `${base}cmaps/`,
     cMapPacked: true,
-    standardFontDataUrl: `${base}fonts/`,
+    standardFontDataUrl: `${base}standard_fonts/`,
     wasmUrl: `${base}wasm/`,
+    // The worker cannot fetch (build/pdfjs.ts). It asks this page, which reads the package.
     useWorkerFetch: false,
-    // The page policy has no wasm-unsafe-eval. The worker uses the plain script decoders.
-    useWasm: false,
+    // Safari keeps the plain script decoders and its page policy has no wasm-unsafe-eval
+    // (build/targets.ts usesWasm).
+    useWasm: __INK_TARGET__ !== 'safari',
     BinaryDataFactory: BundledData,
     isOffscreenCanvasSupported: true,
     enableXfa: false,

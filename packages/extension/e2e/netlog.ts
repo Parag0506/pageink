@@ -3,7 +3,8 @@
  * launches records each network request the extension starts: from a content
  * script (seen in the initiator stack), from an extension page, or from the
  * service worker. Closing the context fails when anything other than the PDF
- * read was recorded.
+ * read was recorded. Reads of the extension's own package with fetch are
+ * recorded too: they may only be the PDF viewer's data files.
  */
 import { createHash } from 'node:crypto';
 import type { BrowserContext, CDPSession, Frame, Page } from '@playwright/test';
@@ -21,6 +22,8 @@ export interface ExtRequest {
 
 interface Log {
   requests: ExtRequest[];
+  /** fetch reads by the extension of its own package: chrome-extension:// addresses. */
+  packageReads: ExtRequest[];
   /** Top documents loaded per address, so each PDF load may read itself once. */
   loads: Map<string, number>;
 }
@@ -81,7 +84,7 @@ async function watch(log: Log, ctx: BrowserContext, target: Page | Frame): Promi
 
 /** Start recording on a context. Called once by launch(). */
 export function record(ctx: BrowserContext): void {
-  const log: Log = { requests: [], loads: new Map() };
+  const log: Log = { requests: [], packageReads: [], loads: new Map() };
   logs.set(ctx, log);
   const page = (p: Page) => {
     void watch(log, ctx, p);
@@ -95,6 +98,18 @@ export function record(ctx: BrowserContext): void {
     if (r.isNavigationRequest() && r.resourceType() === 'document' && remote(r.url())) {
       log.loads.set(r.url(), (log.loads.get(r.url()) ?? 0) + 1);
     }
+    // Reads of the package with fetch by the extension's own pages, frames and service worker.
+    // A web page probing for extension files is not the extension, and the probe tests do that.
+    if (r.url().startsWith('chrome-extension://') && r.resourceType() === 'fetch') {
+      let doc = '';
+      try {
+        doc = r.frame().url();
+      } catch {
+        doc = r.serviceWorker()?.url() ?? '';
+      }
+      if (doc.startsWith('chrome-extension://'))
+        log.packageReads.push({ url: r.url(), from: doc, doc, type: 'Fetch' });
+    }
     const sw = r.serviceWorker();
     if (sw && remote(r.url())) log.requests.push({ url: r.url(), from: sw.url(), doc: '', type: 'worker' });
   });
@@ -103,18 +118,41 @@ export function record(ctx: BrowserContext): void {
 /** Requests recorded so far. The array is live: a test that makes one on purpose removes it. */
 export const extensionRequests = (ctx: BrowserContext): ExtRequest[] => logs.get(ctx)?.requests ?? [];
 
+/** fetch reads of the extension's own package recorded so far. */
+export const packageReads = (ctx: BrowserContext): ExtRequest[] => logs.get(ctx)?.packageReads ?? [];
+
+/**
+ * The files of its own package the extension may read with fetch: the PDF viewer's cmaps,
+ * standard fonts and WebAssembly image decoders (src/pdf/pdfjs.ts, scripts/netscan.ts OWN_DATA).
+ */
+export const PACKAGE_DATA =
+  /^chrome-extension:\/\/[^/]+\/pdf\/(?:cmaps\/[\w-]+\.bcmap|standard_fonts\/Foxit\w+\.pfb|wasm\/(?:openjpeg|jbig2)\.wasm)$/;
+
 /**
  * Requests by the extension that break the rule. Content scripts loaded through a dynamic
  * address carry a per-session origin, so every extension origin counts except those of other
  * extensions a test loads on purpose. The one allowed: the PDF chunk
  * reading the address of the PDF document it runs in, at most once per load of that address.
+ * The viewer page's reads of its own data files (PACKAGE_DATA) are not the network and are
+ * allowed; any other read of the package with fetch is not.
  */
 export function forbidden(ctx: BrowserContext, others: string[] = []): ExtRequest[] {
   const log = logs.get(ctx);
   if (!log) return [];
   const ours = log.requests.filter((r) => !others.includes(new URL(r.from).host));
+  // A read of the package is allowed for the viewer's data files only, from the viewer page.
+  const badReads = log.packageReads.filter(
+    (r) =>
+      !others.includes(new URL(r.url).host) &&
+      !(
+        PACKAGE_DATA.test(r.url) &&
+        new URL(r.url).origin === new URL(r.doc).origin &&
+        r.doc.includes('/pdf.html')
+      ),
+  );
   const reads = new Map<string, number>();
-  return ours.filter((r) => {
+  return [...badReads, ...ours].filter((r) => {
+    if (r.url.startsWith('chrome-extension://')) return true;
     const pdfRead = r.from.endsWith('/content/pdf.js') && r.url === r.doc && r.type === 'Fetch';
     if (!pdfRead) return true;
     const n = (reads.get(r.url) ?? 0) + 1;

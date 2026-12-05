@@ -2,7 +2,20 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { dropTestFont, NO_NET_TEXT, NO_TEST_FONT_TEXT, pdfjsDir, stripNetwork } from '../build/pdfjs';
+import {
+  dropFakeWorker,
+  dropNoWasmFallback,
+  dropTestFont,
+  keepPostScriptInJs,
+  NO_FAKE_WORKER_TEXT,
+  NO_FALLBACK_TEXT,
+  NO_NET_TEXT,
+  NO_TEST_FONT_TEXT,
+  pdfDataFiles,
+  pdfjsDir,
+  stripNetwork,
+} from '../build/pdfjs';
+import { usesWasm } from '../build/targets';
 import { builds, files, read } from './builds';
 
 describe('stripNetwork', () => {
@@ -62,16 +75,80 @@ describe('dropTestFont', () => {
   });
 });
 
+describe('dropNoWasmFallback', () => {
+  test('the import of the plain script image decoder leaves the worker for a plain error', () => {
+    const src = readFileSync(join(pdfjsDir, 'build/pdf.worker.mjs'), 'utf8');
+    expect(src).toContain('_noWasmFilename = "openjpeg_nowasm_fallback.js"');
+    const out = dropNoWasmFallback(src, 'build/pdf.worker.mjs');
+    expect(out).not.toMatch(
+      /import\(\s*(?:\/\*[^*]*\*\/\s*)*`\$\{WasmImage\.#wasmUrl\}\$\{this\._noWasmFilename\}`/,
+    );
+    expect(out).toContain(NO_FALLBACK_TEXT);
+    // The WebAssembly path is untouched.
+    expect(out).toContain('await WebAssembly.instantiate(this.#buffer, imports)');
+    const page = readFileSync(join(pdfjsDir, 'build/pdf.mjs'), 'utf8');
+    expect(dropNoWasmFallback(page, 'build/pdf.mjs')).toBe(page);
+    expect(() => dropNoWasmFallback('const a = 1;', 'build/pdf.worker.mjs')).toThrow(
+      /expected 1 import of the plain script decoder, found 0/,
+    );
+  });
+});
+
+describe('dropFakeWorker', () => {
+  test('the page never imports the worker script itself', () => {
+    const src = readFileSync(join(pdfjsDir, 'build/pdf.mjs'), 'utf8');
+    const out = dropFakeWorker(src, 'build/pdf.mjs');
+    expect(out).not.toMatch(/import\(\s*(?:\/\*[^*]*\*\/\s*)*this\.workerSrc\)/);
+    expect(out).toContain(NO_FAKE_WORKER_TEXT);
+    const worker = readFileSync(join(pdfjsDir, 'build/pdf.worker.mjs'), 'utf8');
+    expect(dropFakeWorker(worker, 'build/pdf.worker.mjs')).toBe(worker);
+    expect(() => dropFakeWorker('const a = 1;', 'build/pdf.mjs')).toThrow(
+      /expected 1 import of workerSrc, found 0/,
+    );
+  });
+});
+
+describe('keepPostScriptInJs', () => {
+  test('PostScript functions stay on the plain interpreter when WebAssembly is on', () => {
+    const src = readFileSync(join(pdfjsDir, 'build/pdf.worker.mjs'), 'utf8');
+    expect(src).toContain('PDFFunctionFactory.setOptions(options);');
+    const out = keepPostScriptInJs(src, 'build/pdf.worker.mjs');
+    expect(out).toContain('PDFFunctionFactory.setOptions({ ...options, useWasm: false });');
+    // The image decoders still get the option as given.
+    expect(out).toContain('WasmImage.setOptions(options);');
+    const page = readFileSync(join(pdfjsDir, 'build/pdf.mjs'), 'utf8');
+    expect(keepPostScriptInJs(page, 'build/pdf.mjs')).toBe(page);
+    expect(() => keepPostScriptInJs('const a = 1;', 'build/pdf.worker.mjs')).toThrow(/found 0/);
+  });
+});
+
 const lazy = builds().filter((b) => !b.test);
 
 describe.each(lazy.map((b) => [b.name, b] as const))('%s PDF files', (_n, b) => {
-  test('the worker, the cmaps, the Foxit fonts and the image decoders are there', () => {
+  test('the cmaps, the Foxit fonts and the image decoders are the files pdfjs-dist ships, unchanged', () => {
     expect(existsSync(join(b.dir, 'pdf/worker.js'))).toBe(true);
+    const want = pdfDataFiles(b.target).map(([d, n]) => `pdf/${d}/${n}`);
     const cmaps = readdirSync(join(pdfjsDir, 'cmaps')).filter((n) => n.endsWith('.bcmap'));
-    expect(readdirSync(join(b.dir, 'pdf/cmaps')).sort()).toEqual(cmaps.map((n) => `${n}.js`).sort());
-    expect(readdirSync(join(b.dir, 'pdf/fonts')).every((n) => /^Foxit\w+\.pfb\.js$/.test(n))).toBe(true);
-    expect(readdirSync(join(b.dir, 'pdf/fonts'))).toHaveLength(10);
-    expect(existsSync(join(b.dir, 'pdf/wasm/openjpeg_nowasm_fallback.js'))).toBe(true);
+    expect(want.filter((f) => f.startsWith('pdf/cmaps/'))).toHaveLength(cmaps.length);
+    expect(want.filter((f) => /^pdf\/standard_fonts\/Foxit\w+\.pfb$/.test(f))).toHaveLength(10);
+    // Nothing else in the three data folders, and no data as script modules.
+    const have = files(b.dir, ['']).filter((f) => /^pdf\/(?:cmaps|standard_fonts|wasm|fonts)\//.test(f));
+    expect(have).toEqual([...want].sort());
+    for (const [d, n] of pdfDataFiles(b.target))
+      expect(
+        readFileSync(join(b.dir, 'pdf', d, n)).equals(readFileSync(join(pdfjsDir, d, n))),
+        `${d}/${n}`,
+      ).toBe(true);
+    const wasm = usesWasm(b.target);
+    for (const n of ['openjpeg.wasm', 'jbig2.wasm'])
+      expect(existsSync(join(b.dir, 'pdf/wasm', n)), n).toBe(wasm);
+    for (const n of ['openjpeg_nowasm_fallback.js', 'jbig2_nowasm_fallback.js'])
+      expect(existsSync(join(b.dir, 'pdf/wasm', n)), n).toBe(!wasm);
+  });
+
+  test('the worker names the plain script decoders only where they ship', () => {
+    const worker = read(b.dir, 'pdf/worker.js');
+    expect(worker.includes(NO_FALLBACK_TEXT)).toBe(usesWasm(b.target));
   });
 
   test('no string evaluation in the PDF viewer or its worker (Firefox lint, store review)', () => {

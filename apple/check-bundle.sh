@@ -219,8 +219,7 @@ for (const w of m.web_accessible_resources || []) {
 // Files the pages and scripts point to.
 const local = (u) => !/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(u);
 for (const f of files) {
-  const text = /\.(html|js|css)$/.test(f) && !f.startsWith('pdf/cmaps/') && !f.startsWith('pdf/fonts/')
-    ? fs.readFileSync(path.join(ext, f), 'utf8') : '';
+  const text = /\.(html|js|css)$/.test(f) ? fs.readFileSync(path.join(ext, f), 'utf8') : '';
   if (!text) continue;
   const dir = path.posix.dirname(f);
   const rel = (u) => (u.startsWith('/') ? u.slice(1) : path.posix.normalize(path.posix.join(dir, u)));
@@ -289,8 +288,10 @@ for (const f of files) {
     fail(`${f} is not a page script of the Safari build`);
   }
 }
-if (!files.some((f) => /^pdf\/cmaps\/.+\.bcmap\.js$/.test(f))) fail('pdf/cmaps has no cmaps');
-if (!files.some((f) => /^pdf\/fonts\/.+\.pfb\.js$/.test(f))) fail('pdf/fonts has no fonts');
+// The cmaps and standard fonts are the binary files pdfjs-dist ships, not script modules.
+if (!files.some((f) => /^pdf\/cmaps\/.+\.bcmap$/.test(f))) fail('pdf/cmaps has no cmaps');
+if (!files.some((f) => /^pdf\/standard_fonts\/Foxit\w+\.pfb$/.test(f))) fail('pdf/standard_fonts has no fonts');
+if (files.some((f) => /^pdf\/(cmaps|fonts|standard_fonts)\/.+\.js$/.test(f))) fail('pdf data as script modules: an old build');
 if (!(m.web_accessible_resources || []).some((w) => (w.resources || []).includes('pdf.html'))) {
   fail('pdf.html is not web accessible');
 }

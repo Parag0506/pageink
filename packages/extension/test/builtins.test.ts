@@ -90,8 +90,6 @@ describe('minimum versions', () => {
   });
 });
 
-const DATA = /^pdf\/(?:cmaps|fonts)\//;
-
 describe.each(builds().map((b) => [b.name, b] as const))('%s', (_n, b) => {
   test('ships no built-in newer than its oldest browser has', () => {
     const scripts = files(b.dir, ['.js', '.mjs']);
@@ -99,17 +97,12 @@ describe.each(builds().map((b) => [b.name, b] as const))('%s', (_n, b) => {
     let scanned = 0;
     for (const f of scripts) {
       const code = read(b.dir, f);
-      if (DATA.test(f)) {
-        // Data modules hold one string and no code.
-        expect(code, f).toMatch(/^export default "[A-Za-z0-9+/=]*";\n$/);
-        continue;
-      }
       for (const hit of tooNew(scan(code), browserOf(b.target), MIN_VERSION[b.target]))
         bad.push(`${f}: ${hit}`);
       scanned++;
     }
     expect(bad).toEqual([]);
-    // The stub, the background, the pages, the worker and the decoders at least.
+    // The stub, the background, the pages and the worker at least, and Safari's plain script decoders.
     expect(scripts).toContain('stub.js');
     expect(scripts).toContain('background.js');
     expect(scripts).toContain('pdf/worker.js');
