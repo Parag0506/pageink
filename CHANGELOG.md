@@ -30,6 +30,20 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   column is gone, it goes to the moved notes tray.
 - A part of the page that a script moves, such as a clock moved to the front of its row, stays the
   page's own, and a note on it goes with it.
+- A note written over a video inside a link on a line of text is stored and shown again. Before, the
+  page took its own note for damaged on the next read, dropped it, and then refused every later save
+  with "Not saved: this page has ink from a newer version". Notes like it saved by earlier builds
+  come back, and the page saves again.
+- One bad part of a note no longer costs the note. A part that only helps to place it is left out,
+  and the note keeps all its ink: it is found by what is left, or waits in the tray. A note that
+  cannot be read at all stays in storage and in an exported archive as it was, and the page keeps
+  saving. An import that leaves one out says so.
+- "Not saved: this page has ink from a newer version" shows only when the page really has ink from a
+  newer version. Anything else stored for a page that cannot be read is left as it is, and the page
+  saves beside it.
+- What the extension writes always passes its own check, and a page with many addresses or a very
+  long one keeps saving.
+
 - A note beside, over or across content a script puts in late or keeps changing, such as a video
   player, an ad or a clock, no longer depends on it. Each such note keeps a few parts of the page's
   own round it. On reload it shows at once with the page's other notes, whether the player comes,

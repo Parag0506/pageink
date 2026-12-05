@@ -214,7 +214,8 @@ createStore: CreateStore    emptyRecord: EmptyRecord    merge: Merge    applyPat
 syncFolder: SyncFolder      exportArchive: ExportArchive    importArchive: ImportArchive
 LockedError    isLocked(e)    recordText(rec)
 toMarkdown: ToMarkdown      memoryKV(): KV    memoryFolder(): FolderIO
-acceptRecord(raw, id)       cleanRecord(raw)    cleanConfig(raw)    safeParse(text)
+acceptRecord(raw, id)       cleanRecord(raw)    cleanConfig(raw)    safeParse(text)    withLeft(rec, from?)
+storeOver(kv, opts)         viewStore(kv, opts)    BadRecordError
 erasePatch(rec, only?)      erasePage(store, key, only?)    moveNotes(store, fromKey, to)
 showsInk(note)              laterId(id, t)    rootOf(id)    canon(v)    sameRecord(a, b)
 isRecord(v)                 indexTargets(rec)    fileName(key)    DEFAULT_CONFIG    LIMITS    ARCHIVE_LIMITS
@@ -224,6 +225,19 @@ Merge, slots and the checks on stored data are in FORMAT. The store reads each r
 through `cleanRecord` and checks that the record belongs to the page (FORMAT "Storage keys").
 `acceptRecord` is the one way code outside the store takes a raw record read from storage: it
 returns the clean copy when the record belongs to that identity, and null otherwise.
+`cleanRecord` gives the clean record, `problem` when the value cannot be read as a record at all
+(with `newer` for a record from a newer version of the format), `dropped` for each note or
+tombstone it left out, and `fixed` for each part of a note it left out or read another way with the
+note kept (FORMAT "Reading stored data"). `withLeft(rec, from)` adds back, as they were stored, the
+notes and tombstones `cleanRecord` left out of `from`; the store's writes and the archive export use
+it, so nothing it cannot read is lost. Each save writes the record the check gives back, so what is
+stored always passes the check whole. `BadRecordError` is thrown only when a save would write over
+a record from a newer version; the viewer then shows "Not saved: this page has ink from a newer
+version. Update the extension to save here." A slot holding a value that is no record at all is
+passed over and kept, and the page saves in the next free slot.
+`viewStore` is the store without `get`, `remove`, `list` and `idle`, which only the library, the
+background and tests use; the viewer takes it so its code stays small. `storeOver` and `createStore`
+have them all.
 `erasePatch` is the change behind Clear page and the library's Delete: a tombstone for every note
 and stroke, with `only` to pick the notes. Clear page takes every note of the page: those over its
 frames, those written inside them by an earlier version and those in the tray.

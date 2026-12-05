@@ -133,6 +133,12 @@ just outside the box. A picture keeps its address, alt text and caption in `medi
 | `path` | the structural address of the box itself, as `path` is for the anchor                                                                                                                                                                                   |
 | `doc`  | for a frame whose document the top page can read: `{ tag, t, x, y }`, the tag of the element in it that holds the words the ink is on, their first 48 characters, and the note origin less that element's corner in CSS px. Optional                    |
 
+Every level has a tag of at most 40 characters and `x, y` from -10 to 10. The writer keeps to that
+by itself: the wrappers end before the first element that is not such a level, and the stable
+ancestor is looked for above the last one kept. An inline element round a video is one line high,
+so a note on the video can be far more than ten of its heights away; such an element is no level.
+`up` has at least one level and `n` is never more than there are.
+
 **Finding it.** A box from outside the page (a frame, a video, a canvas, an embed, an object) is placed
 by the stable ancestor in `up` (the last entry, when there are more than `n`), the page's own element
 round it: by its id alone when it has one, else as the nearest element with its tag round the element
@@ -341,10 +347,33 @@ fields in this file are kept. Strings, numbers and arrays have generous caps: 50
 5000 strokes per note, 20000 points per stroke, 200000 tombstones, 256 addresses. Numbers must be
 finite and in range, `pts` must be integer triples, `d` may hold only the commands M, L, Q, C and Z
 and numbers, colours are the semantic names or hex, and a thumbnail must be a `data:image/png`,
-`jpeg` or `webp` address of at most 8 KB or it is left out. A note that fails is left out alone and
-reported once. A record whose own fields fail is ignored. A stored record or file that had anything
-left out is never written over. JSON is parsed without `__proto__`, `constructor` or `prototype`
-keys.
+`jpeg` or `webp` address of at most 8 KB or it is left out. A page's key is never cut, so it has no
+cap. JSON is parsed without `__proto__`, `constructor` or `prototype` keys.
+
+What is written passes the same check as what is read: the store checks each record it writes and
+writes what the check gives back, so no reader leaves out any part of it. One bad or unknown part of
+one note never harms anything else:
+
+- **A part that only places a note fails.** An optional part of the anchor (`media`, `scroller`,
+  `frame` or `frame.box`, `frac`, `link`, `live`, `box`, `refs`) is left out alone, and the note
+  stays with all its ink. It is found by what is left, or waits in the tray. Some parts are read
+  another way instead: a box level's `x` or `y` out of range is read at the nearest end of the range,
+  so the level stays and the note is placed exactly while its box is found; a structural address
+  longer than 8192 characters is read as no address; an address in `urls` that is too long, or past
+  the cap, is left out. Each is reported once.
+- **A field this version does not know** is ignored when read, and the record is read and written as
+  usual. It is not written back: a later version must add only parts a note can be found without, as
+  `live`, `box` and `refs` are.
+- **A note or a tombstone that cannot be read** (a bad id, stroke, frame or kind) is left out of what
+  is shown and reported once. It is kept as it was stored: every later write of the record, and an
+  archive export, carries it unchanged. An archive import that leaves one out says so in its report.
+- **A record from a newer version of the format** has a number `v` above 1. It is never written over,
+  and the page shows: "Not saved: this page has ink from a newer version. Update the extension to save
+  here." Only such a record stops a page from saving.
+- **A stored value that is no record at all** (not an object, no `v` of 1 or above, no key, notes or
+  tombstones, or over the caps) is left as it is. The page saves its record in the next free overflow
+  slot (see "Storage keys"). A file in the backup folder that had anything left out is never written
+  over.
 
 ## Backup folder
 
