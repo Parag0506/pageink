@@ -347,9 +347,10 @@ describe('finding the box again', () => {
     const gap = rectOf($('#sd iframe'), 10).y - 10 - from($('#sp1'));
     const kv = await seed([note]);
     // The slot is removed, and the box is scrolled: the note stays under the first line, in the box.
+    // Its references in the box place it, as the quick rung does before the page's text is built.
     page(false, 30);
     const rig = await load(kv);
-    await until(() => rig.placed(note.id)?.method === 'box', 'placed');
+    await until(() => rig.placed(note.id)?.method === 'refs', 'placed');
     const p = rig.placed(note.id)!;
     expect(Math.abs(p.origin.y - from($('#sp1')) - gap)).toBeLessThan(3);
     expect(rig.viewer.state().tray).toBe(0);

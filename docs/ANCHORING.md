@@ -413,12 +413,31 @@ page's own is never a reference. A fixed or sticky bar and an inner scrolling ar
 their own: a note in one takes references in it only, as its place there does not change with the
 page's scroll (or the area's), and moves with them like its anchor.
 
+**Bars pinned to the screen.** A fixed bar has one thing that is always there: the screen edge it is
+pinned to. A note on such a bar keeps that edge as its last reference (`k` 4): the top or the bottom
+edge, the one the bar is nearer to when written, and across, the middle of the screen when the
+content the note is on is centred there, else the nearer side. Its offsets from that point are the
+note's. It is found in every pass, so the note is shown with the page and never goes to the tray for
+the bar's sake, whether the bar or its ad came, came late or never. The bar's wrappers round an ad
+take that ad's size, so the box step does not place such a note; only its anchor found on its own
+element of the page's own does, as anywhere. The edge holds in any layout: a screen that changes size
+or turns keeps the note at the same distance from the same edge. Such a note is not renewed: the
+edge is always found, and a reference on its bar is missing only while the bar is not there. A stroke
+half over a bar and half over the page goes with what its anchor is on, as every note does: the
+bar's ad, or the page's words above it, which scroll. A sticky element is in the flow of its
+container until the page scrolls past it, and only within that container: content that is itself
+sticky is taken as it is when written, in the flow of its column, with no screen edge.
+
 So a note inside a slot, across any of its edges or on its bottom edge stays where it was in its
 column when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a
 block or a picture comes above. Elements below the ink are never taken: content put in between
 moves them.
 
-**When they decide.** The anchor found on its own element, which is the page's own, stands: a note
+**When they decide.** The layout written in is the page's: the same window width, and the same
+text size of the page's own content the note is found on. The size of content that is not the
+page's own, as an ad of another size, is not the layout. The quick rung, before the page's text is
+built, and the full ladder after it decide the same way, so a page whose text is rebuilt at each
+tick of a clock does not change the step that places a note. The anchor found on its own element, which is the page's own, stands: a note
 on or right under the page's words belongs to them and follows them when they reflow. References
 decide, in the layout the note was written in, when the anchor's own element is gone, is not the
 page's own, or the anchor is found only by what is round its element (a box found by its slot's

@@ -179,7 +179,17 @@ const note = obj<Note>({
     'link?': str(),
     'live?': obj({ tag: str(40), x: num(), y: num(), pre: str(), post: str() }),
     'box?': box,
-    'refs?': list(obj({ css: str(8192), h: str(128), 'x?': num(), 'y?': num(), 'k?': num(1, 3) }), 8),
+    'refs?': list(
+      obj({
+        css: str(8192),
+        h: str(128),
+        'x?': num(),
+        'y?': num(),
+        'k?': num(1, 4),
+        'e?': oneOf('tl', 'tc', 'tr', 'bl', 'bc', 'br'),
+      }),
+      8,
+    ),
   }),
   frame: obj({ w: num(0), h: num(0), fontPx: num(0), viewportW: num(0) }),
   strokes: list(

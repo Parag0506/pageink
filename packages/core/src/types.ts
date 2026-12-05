@@ -137,9 +137,15 @@ export interface AnchorRef {
    * What the reference is in the flow round the note. 1: the block right before it, y from its
    * bottom edge. 2: its column, y from its top edge, h the hash of its first words only. 3: when
    * the note's content is the first thing in its column, the page's own block right before the
-   * column, y from its bottom edge. Left out: as written before, y from the top edge.
+   * column, y from its bottom edge. 4: the screen edge the fixed bar the note is on is pinned to,
+   * which `e` names, css ":root" and h empty. Left out: as written before, y from the top edge.
    */
-  k?: 1 | 2 | 3;
+  k?: 1 | 2 | 3 | 4;
+  /**
+   * For `k` 4, the point of the screen x and y are measured from: "t" or "b", its top or bottom
+   * edge, then "l", "c" or "r", its left edge, its middle or its right edge.
+   */
+  e?: string;
 }
 
 export interface BoxAnchor {

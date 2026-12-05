@@ -11,6 +11,12 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - A note under the last line of a side column stays under those words when the page is zoomed so
   far that the row is wider than the window and the words lie past its right edge. It moved to the
   margin before.
+- A note written over an ad in a bar pinned to the top or bottom of the screen keeps its place by
+  that edge of the screen. It is shown with the page and stays there whether the bar or its ad comes
+  late or not at all, also when the screen changes size or turns. It went to the moved notes tray
+  while the bar was missing, and sat about 40 px off when the bar came without its ad.
+- A note over an ad no longer changes between two ways of placing it at each tick of a clock on the
+  page, when the ad is of another size or sits in a bar pinned to the screen.
 - A note round a ticking clock is placed by the same step in every pass while the page is at rest.
   It was placed by its exact words whenever the clock showed what it showed when the note was
   written, and by the live text step in the passes between.

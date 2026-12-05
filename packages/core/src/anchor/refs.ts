@@ -181,9 +181,27 @@ export function useRefs(
     for (const h of refKeys(el, f.k === 2)) if (h === f.h) return true;
     return false;
   };
+  /**
+   * The screen, in document space: the box fixed elements are laid out in. A bar pinned to it
+   * keeps its place on it whatever the page holds, so its edges are always there.
+   */
+  const screen = (): Rect => {
+    const d = doc.documentElement;
+    return { x: win.scrollX, y: win.scrollY, w: d.clientWidth, h: d.clientHeight };
+  };
+  /** The point of the screen an edge reference (`k` 4) is measured from: its edges in `e`. */
+  const edgeAt = (e: string): Point => {
+    const v = screen();
+    return { x: v.x + v.w * 'lcr'.indexOf(e[1]!) * 0.5, y: v.y + (e[0] === 'b' ? v.h : 0) };
+  };
   const locate = (a: Anchor): [number, number, Element, AnchorRef][] => {
     const gs: [number, number, Element, AnchorRef][] = [];
     for (const f of a.refs!) {
+      if (f.k === 4) {
+        const p = edgeAt(f.e ?? 'tl');
+        gs.push([p.x + f.x!, p.y + f.y!, doc.documentElement, f]);
+        continue;
+      }
       const el = q(f.css);
       const r = el && docRect(el);
       const bottom = f.k === 1 || f.k === 3;
@@ -221,17 +239,20 @@ export function useRefs(
       };
       if (over(b[0], b[1]) && !over(x[0], y[1])) x = y = b;
     }
+    const edge = x[3].k === 4;
     const out: Resolved = {
       origin: { x: x[0], y: y[1] },
       scale: 1,
-      box: docRect(x[2]),
+      box: edge ? screen() : docRect(x[2]),
       el: x[2],
       method: 'refs',
       score: 0.5,
     };
-    // On a bar or in a scrolling area, the note moves with it as its anchor does.
+    // On a bar or in a scrolling area, the note moves with it as its anchor does. By a screen
+    // edge, it stays on the screen.
     const h = flow(x[2]);
-    if (h && /fixed|sticky/.test(win.getComputedStyle(h).position)) out.pinned = true;
+    if (edge || y[3].k === 4 || (h && /fixed|sticky/.test(win.getComputedStyle(h).position)))
+      out.pinned = true;
     else if (h) out.scroller = h;
     return out;
   };
@@ -269,20 +290,29 @@ export function useRefs(
     // found stands. Not one whose own element is the page's own but outside the column, as the
     // words a joined note began on above an ad: most of its ink was over the ad, and the column
     // places it.
+    // On a bar or in a scrolling area, as elsewhere, only the anchor found on its own element of
+    // the page's own stands in the layout written in; else the references there place the note.
+    // In another layout an anchor found there stands, except for a note over a bar pinned to the
+    // screen, which keeps the screen edge the bar is pinned to (`k` 4): that edge is always there,
+    // whether the bar or its ad came or not, and the bar's wrappers round its ad take that ad's size.
+    // The layout is the page's: its window width and the text size of its own content. The size
+    // of content that is not its own, as an ad of another size, is not the layout.
     if (!a.refs) return r;
     const e = resolvePath(ctx, a.path).next().value;
+    const pin = a.refs.some((g) => g.k === 4);
+    const lay = moved(f, r && !foreign(r.el) ? r.scale : 1);
     if (
       r &&
-      (r.pinned ||
-        r.scroller ||
-        (moved(f, r.scale)
-          ? !e || foreign(e) || held(a, e)
-          : held(a, a.live || r.method === 'live' ? r.el : e) && !foreign(r.el)))
+      (r.pinned || r.scroller
+        ? held(a, e) || (lay && !pin)
+        : lay
+          ? !pin && (!e || foreign(e) || held(a, e))
+          : held(a, a.live || r.method === 'live' ? r.el : e) && !foreign(r.el))
     )
       return r;
     // Hidden with the page's own content its anchor is on; content not the page's own does not
     // hide it.
-    if (!r && (moved(f, 1) || (held(a) && resolver.hidden?.(a)))) return null;
+    if (!r && !pin && (lay || (held(a) && resolver.hidden?.(a)))) return null;
     return byRefs(a, f) ?? r;
   };
   resolver.use?.(() => (a, f, ladder) => place(a, f, ladder()));
@@ -315,7 +345,10 @@ export function useRefs(
     const k = s || el;
     const col = k ? flatParent(k) : c;
     if (!col) return [];
-    const home = flow(k || col);
+    // Content that is itself sticky is in the flow of its column until the page scrolls past it,
+    // and only within its container: it is taken as what it is when written, in that flow.
+    let home = flow(k || col);
+    if (home && home === k && win.getComputedStyle(k).position === 'sticky') home = flow(col);
     /** The page's own, drawn, in the same flow, and found again by its own path. */
     const ok = (e: Element): boolean => {
       const r = docRect(e);
@@ -355,6 +388,23 @@ export function useRefs(
         d = d.lastElementChild;
       } else d = d.previousElementSibling;
     const out: AnchorRef[] = [];
+    // On a bar pinned to the screen, last: the screen edge it is pinned to, the one thing that is
+    // always there, whether the bar or what it holds came or not. Which edge is told by where the
+    // bar is when written: the top or bottom edge, the nearer one; across, the middle of the screen
+    // when the content the note is on is centred there, else the nearer side.
+    let pin: AnchorRef | undefined;
+    if (home && win.getComputedStyle(home).position === 'fixed') {
+      const v = screen();
+      const h = docRect(home);
+      const t = docRect(k || col);
+      const l = t.x - v.x;
+      const r = v.x + v.w - t.x - t.w;
+      const e =
+        (v.y + v.h - h.y - h.h < h.y - v.y ? 'b' : 't') +
+        (Math.abs(l - r) <= 2 * NEAR ? 'c' : l > r ? 'r' : 'l');
+      const p = edgeAt(e);
+      pin = { css: ':root', h: '', x: r1(o.x - p.x), y: r1(o.y - p.y), k: 4, e };
+    }
     for (const e of [row && k, b, col, p])
       if (e && ok(e)) {
         const r = docRect(e);
@@ -367,6 +417,7 @@ export function useRefs(
           ...(f && { k: f as 1 | 2 | 3 }),
         });
       }
+    if (pin) out.push(pin);
     return out;
   };
 
@@ -436,7 +487,10 @@ export function useRefs(
       // New ones only when some are not found: the next in the flow placed it, and new ones are
       // measured where it is drawn. When all are found, the page round the note may have another
       // shape for now (a slot with no room yet), and new ones measured now could be wrong later.
-      if (!grown && a.refs && locate(a).length === a.refs.length) continue;
+      // A note by a screen edge is not renewed: that edge is always found, and a reference on its
+      // bar is missing only while the bar is not there, where new ones would be measured on the
+      // page under it.
+      if (!grown && a.refs && (locate(a).length === a.refs.length || a.refs.some((f) => f.k === 4))) continue;
       const refs = pick(b, p.origin, a);
       if (refs.length) update.push({ ...n, anchor: { ...a, refs } });
     }
