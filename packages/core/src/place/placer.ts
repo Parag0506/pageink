@@ -428,12 +428,14 @@ export const createPlacer: CreatePlacer = (host) => {
   // ---- observers -------------------------------------------------------
 
   // A new observation reports after the next layout: a callback with layout clean.
-  const post = new ResizeObserver(() => {
+  /** The scheduled pass, now: called after a layout, before its paint. */
+  const passNow = (): void => {
     post.disconnect();
     if (!raf || destroyed) return;
     win.cancelAnimationFrame(raf);
     framePass();
-  });
+  };
+  const post = new ResizeObserver(passNow);
 
   // Clipping ancestors and the notes they cut. Their size is followed in the observer
   // callback itself, after layout, so ink is cut in the same frame as the content.
@@ -467,26 +469,34 @@ export const createPlacer: CreatePlacer = (host) => {
     let changed = false;
     if (clipOwners.size && reclip(list.map((en) => en.target))) schedule('upsert');
     for (const en of list) {
+      const t = en.target;
       // A clipping ancestor alone: its notes were cut above, nothing else moves.
-      if (clipOwners.has(en.target) && !observed.has(en.target) && en.target !== attrBody) {
+      if (clipOwners.has(t) && !observed.has(t) && t !== attrBody) {
         const b = en.borderBoxSize?.[0];
-        sizes.set(en.target, b ? sizeKey(b.inlineSize, b.blockSize) : '');
+        sizes.set(t, b ? sizeKey(b.inlineSize, b.blockSize) : '');
         continue;
       }
       const b = en.borderBoxSize?.[0];
       const s = b ? sizeKey(b.inlineSize, b.blockSize) : sizeKey(en.contentRect.width, en.contentRect.height);
-      const prev = sizes.get(en.target);
-      sizes.set(en.target, s);
+      const prev = sizes.get(t);
+      sizes.set(t, s);
       if (prev !== undefined) {
         if (prev !== s) changed = true;
         continue;
       }
-      const seed = seeds.get(en.target);
-      seeds.delete(en.target);
+      const seed = seeds.get(t);
+      seeds.delete(t);
       // Inline elements always report 0x0, so that says nothing about a change.
       if (seed !== undefined && seed !== s && s !== '0x0') changed = true;
     }
-    if (changed) schedule('resize');
+    // Seen right after the browser's layout and before its paint: the pass runs now, so the ink
+    // moves in the same frame as the page.
+    if (!changed) return;
+    schedule('resize');
+    // With the body among them, this is right after the browser's layout and before its paint, at
+    // the shallowest depth an observer here has: the pass runs now, so the ink moves in the same
+    // frame as the page, and an anchor it starts to observe is deeper, so it is not skipped.
+    if (list.some((en) => en.target === attrBody)) passNow();
   });
   // <html> is not observed here. Ink is written from the post-layout observation, and a
   // second observation of <html> that changed after that write (a scrollbar coming or going)
