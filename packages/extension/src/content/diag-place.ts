@@ -44,6 +44,7 @@ const STEP: Record<ResolveMethod, string> = {
   fuzzy: 'words',
   live: 'live',
   box: 'box',
+  refs: 'refs',
   media: 'media',
   viewport: 'screen',
 };
