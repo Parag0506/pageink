@@ -72,8 +72,7 @@ const NAMESPACES = new Set([
 const PARSE_BASES = new Set(['http://example.com', 'https://foo.bar']);
 const SCHEME_PREFIX = /^http:\/\/\$\{\w+\}$/;
 
-export const inert = (u: string): boolean =>
-  NAMESPACES.has(u) || PARSE_BASES.has(u) || SCHEME_PREFIX.test(u);
+export const inert = (u: string): boolean => NAMESPACES.has(u) || PARSE_BASES.has(u) || SCHEME_PREFIX.test(u);
 
 const ADDRESS = /\b(?:https?|wss?|ftp):\/\/[^\s"'`)<>\\]*/gi;
 const PROTO_RELATIVE = /^\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/:?#]|$)/i;

@@ -74,8 +74,9 @@ export default defineConfig({
       'NOTICE',
       'packages/core/**',
       'packages/extension/**',
-      // The network scan the extension's tests use.
+      // The network and readability scans the extension's tests use.
       'scripts/netscan.ts',
+      'scripts/readscan.ts',
       // The other workspace packages are listed in the lockfile. Their manifests let it install as is.
       'packages/embed/package.json',
       'testset/package.json',
