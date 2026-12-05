@@ -24,6 +24,8 @@
 #                     With INK_SIM_ONLY=K it runs the time.is part of phase K with that build
 #                     instead, INK_SIM_K_RUNS times (default 1), and keeps its placing log
 #                     (place-*.json) in apple/build/sim.
+#                     INK_SIM_K_TEST=test03_OwnerStrokes runs the owner's five strokes instead,
+#                     on time.is or on INK_SIM_K_PAGE, a page of this run's server.
 #
 # Logs, result bundles and summary.txt go to apple/build/sim.
 set -euo pipefail
@@ -156,11 +158,16 @@ phase A_SetupTests || status=1
 if [ "${INK_SIM_DIAG:-}" = 1 ] && [ "$only" = K ]; then
   # The real https://time.is with the diagnostics build, whose placing log the test sends here
   # (place-*.json), INK_SIM_K_RUNS times in a row.
+  # INK_SIM_K_TEST names another test of phase K, such as test03_OwnerStrokes, and INK_SIM_K_PAGE
+  # a page of this run's server for it (PORT stands for the port). INK_SIM_K_GAP waits that many
+  # seconds between runs, so a real site is visited gently.
   for n in $(seq 1 "${INK_SIM_K_RUNS:-1}"); do
-    say "Phase K on time.is, run $n"
-    TEST_RUNNER_INK_PORT="$port" TEST_RUNNER_INK_DIAG=1 TEST_RUNNER_INK_CLOUD_IDS="$cloud_ids" xcodebuild -project "$proj" \
+    [ "$n" -gt 1 ] && [ -n "${INK_SIM_K_GAP:-}" ] && sleep "$INK_SIM_K_GAP"
+    say "Phase K with the diagnostics build, run $n"
+    TEST_RUNNER_INK_PORT="$port" TEST_RUNNER_INK_DIAG=1 TEST_RUNNER_INK_CLOUD_IDS="$cloud_ids" \
+      TEST_RUNNER_INK_K_PAGE="${INK_SIM_K_PAGE:-}" TEST_RUNNER_INK_K_TREE="${INK_SIM_K_TREE:-}" xcodebuild -project "$proj" \
       -derivedDataPath "$dd" -scheme SimTests -destination "id=$id" "${sign[@]}" \
-      -only-testing:SimTests/K_FrameInkTests/test02_RealTimeIs -resultBundlePath "$out/K_run$n.xcresult" \
+      -only-testing:"SimTests/K_FrameInkTests/${INK_SIM_K_TEST:-test02_RealTimeIs}" -resultBundlePath "$out/K_run$n.xcresult" \
       -collect-test-diagnostics never test-without-building > "$out/K_run$n.log" 2>&1 || status=1
   done
 elif [ "${INK_SIM_DIAG:-}" = 1 ]; then
