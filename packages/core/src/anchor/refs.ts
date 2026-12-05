@@ -76,13 +76,14 @@ export function useRefs(
     if (!found) yield hash(fold(s).replace(/\d/g, '0'));
   }
   const win = doc.defaultView!;
-  // What the page adds after it was first seen.
+  // What the page adds after it was first seen. The page's own markup, which the parser puts in, is
+  // not added late: this chunk comes with the viewer, while a page may still be parsing.
   const late = new WeakSet<Node>();
   const memo = new Map<Element, boolean>();
   // Those of them that are elements, to find what ink meets. Kept while in the page.
   let lateEls: Element[] = [];
   let keep = 64;
-  new MutationObserver((rs) => {
+  const mo = new MutationObserver((rs) => {
     memo.clear();
     // A node taken out and put back in the same turn is moved, as a row reordered: still the page's.
     const out = new Set(rs.flatMap((r) => [...r.removedNodes]));
@@ -103,7 +104,10 @@ export function useRefs(
       lateEls = lateEls.filter((e) => e.isConnected);
       keep = 2 * lateEls.length + 64;
     }
-  }).observe(doc, { childList: true, subtree: true });
+  });
+  const watch = () => mo.observe(doc, { childList: true, subtree: true });
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', watch);
+  else watch();
 
   /** The element at a CSS path, or null, also for a path that is not a selector. */
   const q = (css: string): Element | null => {

@@ -226,6 +226,40 @@ describe('references decide only where the anchor cannot', () => {
     expect(Math.hypot(r.origin.x - was.x, r.origin.y - was.y)).toBeLessThan(1);
   });
 
+  test('the page the parser puts in after the references come in is the page’s own, as on a page already loaded', async () => {
+    const n = margin();
+    const was = at(n)!.origin;
+    const html = document.body.innerHTML;
+    // The next load: the chunks come with the viewer, so the references are in while the page parses.
+    document.body.innerHTML = '';
+    dropModel(document);
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'loading' });
+    const c = ctx();
+    const res = createResolver(c);
+    try {
+      useRefs(
+        res,
+        c,
+        () => ({ notes: [] }),
+        () => {},
+        hashKey,
+      );
+      // The parser puts the page in.
+      document.body.innerHTML = html;
+      await wait(0);
+    } finally {
+      delete (document as { readyState?: unknown }).readyState;
+    }
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    // Its paragraph rebuilt with other words: only the references place it.
+    $('#b').textContent = 'A different paragraph now, about the river and the old mill by the bridge.';
+    await wait(0);
+    dropModel(document);
+    const r = res.resolve(n.anchor, n.frame);
+    expect(r?.method).toBe('refs');
+    expect(Math.hypot(r!.origin.x - was.x, r!.origin.y - was.y)).toBeLessThan(1);
+  });
+
   test('a banner above the article: anchor and references move together, and the anchor places it', () => {
     const n = margin();
     const was = at(n)!.origin;
