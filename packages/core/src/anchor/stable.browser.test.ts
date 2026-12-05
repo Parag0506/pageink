@@ -56,7 +56,10 @@ async function watch(kv: ReturnType<typeof memoryKV>) {
   const passes: Map<string, Placed>[] = [];
   const rig = await openViewer(kv, {
     hooks: {
-      onPass(placed) {
+      // A pass whose ink the viewer holds back paints nothing: the first paint waits for the notes
+      // near the screen that the pass's budget left for the next frame, so they show together.
+      onPass(placed, _hidden, _tray, held) {
+        if (held) return;
         last = new Map(placed.map((p) => [p.id, p]));
         passes.push(last);
         for (const p of placed) if (!first.has(p.id)) first.set(p.id, performance.now() - t0);

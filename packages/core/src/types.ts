@@ -1073,9 +1073,10 @@ export interface HostHooks {
   onLost?(ids: string[]): void;
   /**
    * After each placing pass: the notes placed, with the rung that found each, the notes hidden
-   * with their element, and the notes in the tray. For diagnostics builds.
+   * with their element, and the notes in the tray. For diagnostics builds. `held`: the first paint
+   * is held, so none of this pass's ink is painted yet (it shows with a later pass).
    */
-  onPass?(placed: readonly Placed[], hidden: readonly Note[], tray: readonly Note[]): void;
+  onPass?(placed: readonly Placed[], hidden: readonly Note[], tray: readonly Note[], held: boolean): void;
 }
 
 export interface ViewerOptions {

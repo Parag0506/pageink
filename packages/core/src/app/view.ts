@@ -520,7 +520,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     layer?.hold?.(hold);
     // The page may have grown or shrunk, so the markers follow its new height.
     if (!relist(layer?.theme() !== st.theme) && unplaced.length && settled) updateMarkers();
-    hooks.onPass?.(placed, placer?.hidden?.() ?? [], unplaced);
+    hooks.onPass?.(placed, placer?.hidden?.() ?? [], unplaced, hold);
     ctx.placed?.(placed);
     // A pass is complete for its waiters once every note is decided.
     if (placer?.waiting?.() || hold) return;

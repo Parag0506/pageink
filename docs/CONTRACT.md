@@ -366,7 +366,8 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   - Diagnostics (`INK_DIAG_ORIGIN=http://<this Mac>:<port>`, Safari only, `.output/diag`): capture
     reports each gesture through a probe for the device check in `apple/device`, to that one origin
     only. Strokes in the PDF viewer reach the check page through the background. The top page's
-    viewer also logs what placed each note after each pass (`HostHooks.onPass`,
+    viewer also logs what placed each note after each pass (`HostHooks.onPass`, which also says when the
+    first paint holds a pass back,
     `content/diag-place.ts`): the rung (words, live text, box, media, screen), the box and why the
     ink has its size, or that the note is hidden, waiting, in the tray or gone, each time that
     changes, with a number for the load. The line at the top of the page shows the latest, and the
