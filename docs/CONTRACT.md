@@ -430,7 +430,8 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   each sample on as its point on the frame's screen (`clientX`, `clientY`), so a frame whose page
   scrolls under the pen still gives the points the pen went through. While the stub holds a pen
   stroke for the tools, it stops a drag and a text selection there, which would otherwise scroll the
-  boxes round the frame.
+  boxes round the frame. It holds strokes only while the tools load: Draw turned on or off later,
+  from the popup, holds nothing, and a mouse selects text and drags as usual.
 - A frame no extension gets into (an error page, another extension's page, a frame on a site the
   reader did not allow in Safari, a blank frame in a Safari before 18.4) never takes a pen stroke
   once the top page has its tools, nor any stroke while Draw is on. When the tools load, when Draw

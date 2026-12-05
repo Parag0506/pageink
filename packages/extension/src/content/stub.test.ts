@@ -488,6 +488,22 @@ describe('stub', () => {
     expect(sel()).toBe(true);
   });
 
+  test('Draw turned on and off from the popup once the tools are in: a mouse press and drag selects text as usual', async () => {
+    const s = setup();
+    await s.flush();
+    await s.send({ ink: 'draw', on: true });
+    await s.send({ ink: 'draw', on: false });
+    const sel = () => {
+      const e = new Event('selectstart', { cancelable: true });
+      s.win.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    s.pointer('pointerdown', 'mouse');
+    s.pointer('pointermove', 'mouse');
+    expect(sel()).toBe(false);
+    expect(s.viewer.adopt).toHaveBeenCalledTimes(1);
+  });
+
   test('when the tools fail to load, the stub lets go: drags are the page’s and no event is kept', async () => {
     const s = setup();
     await s.flush();

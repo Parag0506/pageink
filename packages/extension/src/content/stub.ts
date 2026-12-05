@@ -130,8 +130,10 @@ export function startStub(env: StubEnv): void {
   // Load the viewer and the tools. Pointer events seen meanwhile are handed over.
   const tools = (e?: PointerEvent) => {
     if (off) return;
-    buf ??= [];
-    if (e) buf.push(e);
+    // Only while the tools load: a later call, as Draw turned off from the popup, keeps nothing,
+    // or a drag or a text selection would be stopped from then on.
+    if (!ready) buf ??= [];
+    if (e) buf?.push(e);
     if (__INK_DIAG__ && e && !diagOf().downAt) diagOf().downAt = e.timeStamp;
     ready ??= view(undefined, true).then(async (v) => {
       const cmd = await v.tools();

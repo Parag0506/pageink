@@ -53,6 +53,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   the viewer about 2.5 KB smaller. On such a page, every note still shows in the same first paint.
 - Notes move in the same frame as the page when it changes size, so they no longer trail a banner,
   a picture or a slot by a frame.
+- After Draw was turned on and off again from the popup, a mouse could no longer select text or
+  drag on the page until it was reloaded. It can now.
 - Notes also move in the same frame as the page when a script changes it: a reordered row of clocks,
   a block put in above, a slot moved elsewhere. Before, they followed two or three frames later. A
   note far down the page moves in that frame too, not in the next idle moment.
