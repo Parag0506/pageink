@@ -302,8 +302,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // ads held by the page round them and strokes kept across a frame's edge, the viewer is at
   // 121,290 B, the tools at 91,285 B, box.js at 7,092 B and bar.js at 2,949 B. No limit changed.
   // Strokes whole across an edge the first time, light covers that step aside after the pen and a
-  // frame's transform: the stub at 3,054 B (3,058 B in Safari), the tools at 91,306 B, cover.js at
-  // 1,594 B and bar.js at 2,980 B, with smaller code making room. No limit changed.
+  // frame's transform: the stub at 3,054 B (3,058 B in Safari), the tools at 91,314 B, cover.js at
+  // 1,594 B and bar.js at 2,994 B, with smaller code making room. No limit changed.
   test('the reach and cover chunks fit their budgets', () => {
     expect(Buffer.byteLength(reach)).toBeLessThan(1_800);
     expect(Buffer.byteLength(cover)).toBeLessThan(1_600);
