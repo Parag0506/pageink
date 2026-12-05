@@ -1180,7 +1180,8 @@ export type CreateViewer = (opts: ViewerOptions) => Promise<Viewer>;
 export interface ViewerInternals {
   opts: ViewerOptions;
   doc: Document;
-  store: Store;
+  /** The page's own record and the settings: no library calls. */
+  store: Omit<Store, 'get' | 'remove' | 'list'>;
   layer: Layer;
   placer: Placer;
   resolver: Resolver;

@@ -12,7 +12,7 @@ import { createPlacer } from '../place/placer';
 import { createLayer, type InkLayer } from '../render/layer';
 import { merge } from '../store/merge';
 import { applyPatch, emptyRecord, showsInk } from '../store/patch';
-import { BadRecordError, storeOver } from '../store/store';
+import { BadRecordError, viewStore } from '../store/store';
 import type {
   Anchor,
   AnchorContext,
@@ -40,6 +40,7 @@ import { memoryOverKV } from './memkv';
 export const SAVE_WARN = 'Not saved yet. Your ink stays on this page and is saved on your next change.';
 export const FULL_WARN =
   'Not saved: storage is full. Delete notes you no longer need in the settings, then write again.';
+/** Shown only when the stored record is from a newer version of the format. */
 export const RECORD_WARN =
   'Not saved: this page has ink from a newer version. Update the extension to save here.';
 /** Shown when draw mode comes back on by itself at a site where the reader left it on. */
@@ -199,7 +200,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   const onBadRecord = (key: string, message: string): void => tell({ kind: 'record', key, message });
   // A private window writes nothing until it knows the reader asked to keep private ink.
   let kv = opts.private ? memoryOverKV(opts.kv) : opts.kv;
-  let store = storeOver(kv, { onBadRecord });
+  let store = viewStore(kv, { onBadRecord });
   const identityNow = (): PageIdentity => opts.identity ?? pageIdentity(win.location.href, doc);
   let id = identityNow();
   // Settings and the record are read together: one storage round trip instead of two.
@@ -207,7 +208,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   const memoryOnly = !!opts.private && !{ ...stored, ...opts.config }.privateKeep;
   if (opts.private && !memoryOnly) {
     kv = opts.kv;
-    store = storeOver(kv, { onBadRecord });
+    store = viewStore(kv, { onBadRecord });
     [stored, loaded] = await Promise.all([store.config(), store.load(id)]);
   }
   // Host overrides apply in memory only. Nothing writes this object back.

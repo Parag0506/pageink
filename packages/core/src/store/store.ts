@@ -3,7 +3,7 @@ import type { CreateStore, InkConfig, KV, PageIdentity, PageRecord, PageSummary,
 import { addresses, identityUrls, indexTargets } from './identity';
 import { canon, merge } from './merge';
 import { showsInk } from './patch';
-import { cleanConfig, cleanRecord, isSlot } from './validate';
+import { cleanConfig, cleanRecord, isSlot, withLeft } from './validate';
 
 export { cleanConfig };
 
@@ -88,7 +88,10 @@ function covers(stored: unknown, mine: PageRecord): boolean {
 
 export const createStore: CreateStore = (kv) => storeOver(kv);
 
-/** A save that would overwrite a record this version cannot read. The stored record is kept. */
+/**
+ * A save that would overwrite a record from a newer version of the format. The stored record is
+ * kept. Nothing else stops a save: a value that is no record at all is passed over and kept.
+ */
 export class BadRecordError extends Error {
   constructor(
     readonly key: string,
@@ -106,13 +109,41 @@ export interface StoreOptions {
   onBadRecord?(key: string, problem: string): void;
 }
 
+interface Slot {
+  sk: string;
+  rec: PageRecord | null;
+}
+
+/** What a store's own parts share with the parts only the library and the background use. */
+interface Inner {
+  kv: KV;
+  run<T>(fn: () => Promise<T>): Promise<T>;
+  findSlot(key: string): Promise<Slot | null>;
+  mine: Map<string, PageRecord>;
+  ensureIndex(rec: PageRecord, slot: string, gone?: boolean): Promise<void>;
+  compact(sk: string): Promise<void>;
+  asRecord(sk: string, v: unknown): PageRecord | null;
+  tail(): Promise<unknown>;
+}
+
+type Library = Pick<Store, 'get' | 'remove' | 'list'> & { idle(): Promise<void> };
+
+/** The store a page's viewer uses: it reads, writes and watches its own page and the settings. */
+export type ViewStore = Omit<Store, 'get' | 'remove' | 'list'>;
+
 /**
  * Storage has no compare and swap, so two tabs can read, merge and write over each other.
  * Each store keeps the last record it wrote per slot. When storage later holds less than
  * that, because another writer raced it, the store merges and writes again. Merge only
  * grows, so the writers settle on the union and no stroke is lost.
  */
-export function storeOver(kv: KV, opts: StoreOptions = {}) {
+export const storeOver = (kv: KV, opts: StoreOptions = {}): Store & { idle(): Promise<void> } =>
+  core(kv, opts, library) as Store & { idle(): Promise<void> };
+
+/** The store without the parts only the library and the background use, so the viewer's code is smaller. */
+export const viewStore = (kv: KV, opts: StoreOptions = {}): ViewStore => core(kv, opts);
+
+function core(kv: KV, opts: StoreOptions, more?: (i: Inner) => Library) {
   let tail: Promise<unknown> = Promise.resolve();
   const run = <T>(fn: () => Promise<T>): Promise<T> => {
     const p = tail.then(fn);
@@ -130,18 +161,27 @@ export function storeOver(kv: KV, opts: StoreOptions = {}) {
     opts.onBadRecord?.(sk, problem);
   };
 
-  /** A clean record from a stored value, or null. Bad parts are reported once. */
-  function asRecord(sk: string, v: unknown): PageRecord | null {
-    if (v === undefined) return null;
+  /** Check a record, reporting each part that was refused, left out or cut once. */
+  function check(sk: string, v: unknown) {
     const c = cleanRecord(v);
-    if (c.problem) tell(sk, c.problem);
-    for (const d of c.dropped) tell(sk, d);
-    return c.rec ?? null;
+    for (const d of [c.problem ?? '', ...c.dropped, ...c.fixed]) if (d) tell(sk, d);
+    return c;
   }
 
-  interface Slot {
-    sk: string;
-    rec: PageRecord | null;
+  /** A clean record from a stored value, or null. */
+  const asRecord = (sk: string, v: unknown): PageRecord | null =>
+    v === undefined ? null : (check(sk, v).rec ?? null);
+
+  /**
+   * The slot, when the value in it is this key's record, or one from a newer version that can be
+   * this key's: it names the key or no key. A value that is no record at all is passed over and
+   * kept as it is, so the page saves in the next slot.
+   */
+  function own(sk: string, v: unknown, key: string): Slot | undefined {
+    const k = ownerOf(v);
+    if (k !== key && (k !== undefined || sk.includes('.'))) return;
+    const c = check(sk, v);
+    if (c.rec || c.newer) return { sk, rec: c.rec ?? null };
   }
 
   /**
@@ -152,14 +192,18 @@ export function storeOver(kv: KV, opts: StoreOptions = {}) {
     const [main, ...more] = slotKeys(key) as [string, ...string[]];
     const v = main in known ? known[main] : (await kv.get([main]))[main];
     if (v === undefined) return { sk: main, rec: null };
-    // A main slot we cannot read counts as ours unless it names another key, so a record
-    // from a newer version is never split from the notes written here.
-    if (ownerOf(v) === key || ownerOf(v) === undefined) return { sk: main, rec: asRecord(main, v) };
+    // A main slot from a newer version counts as ours unless it names another key, so such a
+    // record is never split from the notes written here.
+    const m = own(main, v, key);
+    if (m) return m;
     const got = await kv.get(more);
     let free: string | null = null;
     for (const sk of more) {
       if (got[sk] === undefined) free ??= sk;
-      else if (ownerOf(got[sk]) === key) return { sk, rec: asRecord(sk, got[sk]) };
+      else {
+        const o = own(sk, got[sk], key);
+        if (o) return o;
+      }
     }
     return free ? { sk: free, rec: null } : null;
   }
@@ -170,22 +214,22 @@ export function storeOver(kv: KV, opts: StoreOptions = {}) {
       const cur = (await kv.get([sk]))[sk];
       let stored: PageRecord | null = null;
       if (cur !== undefined) {
-        const c = cleanRecord(cur);
-        // A newer version, a damaged write or a note that cannot be read: never replace it.
-        const bad = c.problem ?? c.dropped[0];
-        if (bad || !c.rec) {
-          tell(sk, bad ?? 'unreadable');
-          throw new BadRecordError(sk, bad ?? 'unreadable');
-        }
-        if (c.rec.key !== want.key) throw new SlotTaken();
-        stored = c.rec;
+        const c = check(sk, cur);
+        // A record from a newer version is never replaced. A value that is no record at all, put
+        // there since the slot was found, is passed over as a slot that is taken.
+        if (c.newer) throw new BadRecordError(sk, c.problem!);
+        if (c.rec?.key !== want.key) throw new SlotTaken();
+        stored = c.rec!;
       }
-      const m = stored ? merge(stored, want) : merge(want, want);
+      // What is written passes the same check as what is read, so no reader leaves any of it out.
+      const m = check(sk, stored ? merge(stored, want) : merge(want, want)).rec ?? want;
       mine.set(sk, m);
-      if (isEmpty(m)) {
+      // Notes and tombstones this version could not read stay in storage as they were.
+      const w = stored ? withLeft(m, stored) : m;
+      if (isEmpty(w)) {
         if (cur !== undefined) await kv.remove([sk]);
       } else if (!stored || canon(m) !== canon(stored)) {
-        await kv.set({ [sk]: m });
+        await kv.set({ [sk]: w });
       }
       // Read back once. Without change events this is the only guard against a racing writer.
       const back = (await kv.get([sk]))[sk];
@@ -317,7 +361,7 @@ export function storeOver(kv: KV, opts: StoreOptions = {}) {
       const withId: PageRecord = { ...rec, urls: [...rec.urls, ...identityUrls(id)] };
       for (let i = 0; i < SLOTS; i++) {
         const slot = await findSlot(rec.key);
-        if (!slot) throw new Error(`ink: no free storage slot for ${rec.key}`);
+        if (!slot) break;
         const prev = mine.get(slot.sk);
         const base = prev?.key === rec.key ? merge(prev, withId) : withId;
         try {
@@ -332,37 +376,6 @@ export function storeOver(kv: KV, opts: StoreOptions = {}) {
       }
       throw new Error(`ink: no free storage slot for ${rec.key}`);
     });
-  }
-
-  async function remove(key: string): Promise<void> {
-    return run(async () => {
-      const slot = await findSlot(key);
-      if (!slot?.rec) return;
-      mine.delete(slot.sk);
-      await kv.remove([slot.sk]);
-      await ensureIndex(slot.rec, slot.sk.slice(2), true);
-      await compact(slot.sk);
-    });
-  }
-
-  async function list(): Promise<PageSummary[]> {
-    const keys = await kv.keys('p:');
-    const got = await kv.get(keys);
-    const out = new Map<string, PageSummary>();
-    for (const k of keys) {
-      const r = asRecord(k, got[k]);
-      if (!r || out.has(r.key)) continue;
-      out.set(r.key, {
-        key: r.key,
-        hash: k.slice(2),
-        title: r.title,
-        url: addresses(r)[0] ?? r.key,
-        updatedAt: r.updatedAt,
-        // A note left with no strokes after a merge shows nothing, so it is not counted.
-        notes: r.notes.filter(showsInk).length,
-      });
-    }
-    return [...out.values()].sort((a, b) => b.updatedAt - a.updatedAt || (a.key < b.key ? -1 : 1));
   }
 
   /** A device id this store made, until storage holds one. */
@@ -387,7 +400,7 @@ export function storeOver(kv: KV, opts: StoreOptions = {}) {
     return cfg;
   }
 
-  const store: Store & { idle(): Promise<void> } = {
+  return {
     load,
     save,
     watch(key: string, cb: (rec: PageRecord | null) => void) {
@@ -410,9 +423,6 @@ export function storeOver(kv: KV, opts: StoreOptions = {}) {
         }) ?? (() => {})
       );
     },
-    get: async (key: string) => (await findSlot(key))?.rec ?? null,
-    remove,
-    list,
     config: () => run(readConfig),
     /**
      * Store only the fields given, over what is stored. Defaults stay out of storage, so a later
@@ -430,15 +440,52 @@ export function storeOver(kv: KV, opts: StoreOptions = {}) {
         await kv.set({ [CFG_KEY]: { ...stored, v: 1, device } });
         return readConfig();
       }),
+    ...more?.({ kv, run, findSlot, mine, ensureIndex, compact, asRecord, tail: () => tail }),
+  };
+}
+
+/** The parts of a store only the library and the background use. */
+function library({ kv, run, findSlot, mine, ensureIndex, compact, asRecord, tail }: Inner): Library {
+  return {
     /** Resolves when this store has no queued work. For tests and shutdown. */
     async idle() {
       let t: Promise<unknown>;
       do {
-        t = tail;
+        t = tail();
         await t;
         await new Promise((r) => setTimeout(r, 0));
-      } while (t !== tail);
+      } while (t !== tail());
+    },
+    get: async (key) => (await findSlot(key))?.rec ?? null,
+    remove(key: string): Promise<void> {
+      return run(async () => {
+        const slot = await findSlot(key);
+        if (!slot?.rec) return;
+        mine.delete(slot.sk);
+        await kv.remove([slot.sk]);
+        await ensureIndex(slot.rec, slot.sk.slice(2), true);
+        await compact(slot.sk);
+      });
+    },
+
+    async list(): Promise<PageSummary[]> {
+      const keys = await kv.keys('p:');
+      const got = await kv.get(keys);
+      const out = new Map<string, PageSummary>();
+      for (const k of keys) {
+        const r = asRecord(k, got[k]);
+        if (!r || out.has(r.key)) continue;
+        out.set(r.key, {
+          key: r.key,
+          hash: k.slice(2),
+          title: r.title,
+          url: addresses(r)[0] ?? r.key,
+          updatedAt: r.updatedAt,
+          // A note left with no strokes after a merge shows nothing, so it is not counted.
+          notes: r.notes.filter(showsInk).length,
+        });
+      }
+      return [...out.values()].sort((a, b) => b.updatedAt - a.updatedAt || (a.key < b.key ? -1 : 1));
     },
   };
-  return store;
 }

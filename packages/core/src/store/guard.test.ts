@@ -10,7 +10,7 @@ import { memoryFolder, memoryKV } from './memory';
 import { laterId } from './merge';
 import { erasePage, moveNotes } from './ops';
 import { applyPatch, emptyRecord, erasePatch } from './patch';
-import { acceptRecord, createStore, slotKeys, storeOver } from './store';
+import { acceptRecord, BadRecordError, createStore, slotKeys, storeOver } from './store';
 import { importArchive, recordText, syncFolder, unpack } from './sync';
 import { identity, note, record, stroke } from './testkit';
 import { cleanConfig, cleanRecord, recordProblem, safeParse } from './validate';
@@ -229,7 +229,7 @@ describe('deep checks', () => {
     expect(cleanConfig(full)).toEqual(full);
   });
 
-  it('a stored note it cannot read is reported once and the record is not overwritten', async () => {
+  it('a stored note it cannot read is reported once, kept as it was, and the page still saves', async () => {
     const kv = memoryKV();
     const bad = withBad({ kind: 'nope' });
     await kv.set({ [main]: bad });
@@ -238,11 +238,46 @@ describe('deep checks', () => {
     expect((await store.load(victim))?.notes).toEqual([]);
     expect((await store.load(victim))?.notes).toEqual([]);
     expect(told).toHaveLength(1);
-    await expect(store.save(withNote(emptyRecord(victim, 'T'), 'n9'), victim)).rejects.toThrow(
-      /cannot be read/,
-    );
-    expect((await kv.get([main]))[main]).toEqual(bad);
+    const out = await store.save(withNote(emptyRecord(victim, 'T'), 'n9'), victim);
+    expect(out.notes.map((n) => n.id)).toEqual(['n9']);
+    const stored = (await kv.get([main]))[main] as { notes: unknown[] };
+    expect(stored.notes).toContainEqual((bad as { notes: unknown[] }).notes[0]);
+    expect(stored.notes).toHaveLength(2);
+    expect(told).toHaveLength(1);
   });
+
+  it('a record from a newer version is never written over, and says so', async () => {
+    const kv = memoryKV();
+    const newer = { ...withNote(emptyRecord(victim, 'T'), 'n1'), v: 2 };
+    await kv.set({ [main]: newer });
+    const store = storeOver(kv);
+    const e = await store.save(withNote(emptyRecord(victim, 'T'), 'n9'), victim).catch((x) => x);
+    expect(e).toBeInstanceOf(BadRecordError);
+    expect(e).toMatchObject({ problem: 'newer version 2' });
+    expect((await kv.get([main]))[main]).toEqual(newer);
+  });
+
+  it.each([
+    ['a string', 'not a record'],
+    ['a record with no notes list', { v: 1, key: victim.key, notes: 'x', deleted: [] }],
+    ['a record of no version', { key: victim.key, urls: [], notes: [], deleted: [] }],
+    [
+      'a record whose own fields are bad',
+      { v: 1, key: victim.key, urls: [], updatedAt: -1, notes: [], deleted: [] },
+    ],
+  ])(
+    'a stored value that is no record (%s) is kept, and the page saves in the next slot',
+    async (_name, value) => {
+      const kv = memoryKV();
+      await kv.set({ [main]: value });
+      const store = storeOver(kv);
+      await store.save(withNote(emptyRecord(victim, 'T'), 'n9'), victim);
+      expect((await kv.get([main]))[main]).toEqual(value);
+      expect((await store.load(victim))?.notes.map((n) => n.id)).toEqual(['n9']);
+      await store.save(withNote((await store.load(victim))!, 'n10'), victim);
+      expect((await createStore(kv).load(victim))?.notes.map((n) => n.id).sort()).toEqual(['n10', 'n9']);
+    },
+  );
 });
 
 describe('folder and archive', () => {

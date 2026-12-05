@@ -153,15 +153,20 @@ describe('storage failures', () => {
     expect(warns).toHaveLength(1);
   });
 
-  test('a damaged record is ignored and left as it is', async () => {
+  test('a damaged record is left as it is, and the page saves beside it with no warning', async () => {
     setPage(articleHtml());
     const kv = memoryKV();
     const sk = pageKeyOf(pageIdentity(location.href, document).key);
     await kv.set({ [sk]: 'not json at all' });
+    let saved = false;
+    kv.onChange?.((c) => {
+      if (c[`${sk}.1`]) saved = true;
+    });
     const rig = await openViewer(kv);
     await rig.cmd();
     await writeOn('Paragraph 1', 'p1');
-    await until(() => rig.viewer.state().warn === RECORD_WARN, 'warning');
+    await until(() => saved, 'saved in the next slot');
+    expect(rig.viewer.state().warn).toBeUndefined();
     expect((await kv.get([sk]))[sk]).toBe('not json at all');
   });
 });

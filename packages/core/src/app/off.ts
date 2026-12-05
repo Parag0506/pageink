@@ -14,7 +14,7 @@ import type { InkViewer } from './view';
  * that did would make the bundler split the viewer's shared code apart.
  */
 export function offViewer(
-  store: Store,
+  store: Pick<Store, 'config' | 'setConfig'>,
   id: PageIdentity,
   opts: ViewerOptions,
   base: InkState,
