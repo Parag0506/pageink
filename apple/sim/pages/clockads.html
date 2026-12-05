@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clock with late ads</title>
+<style>
+  /* The layout of a clock site in portrait on an 11 inch iPad: a big clock, a row of city
+     clocks, a still ad on the left and a video player on the right under them, free page below
+     the player, and a sticky ad at the bottom of the screen. No colour of the page or of its ads
+     is near the pen's dark blue, so a dark blue pixel in a screenshot is ink. */
+  body { font: 17px/1.35 sans-serif; margin: 0; padding: 18px 40px 0; color: #333; background: #fff; }
+  h1 { font-size: 26px; margin: 4px 0 2px; }
+  p { margin: 0; }
+  #clock { font: 700 128px/1 sans-serif; text-align: center; margin: 14px 0 8px; letter-spacing: -2px; }
+  #clock small { font-size: 54px; letter-spacing: 0; }
+  .date { text-align: right; font-size: 24px; }
+  .cities { display: flex; gap: 10px; justify-content: flex-end; margin: 12px 0 0; }
+  .cities div { background: #eee; padding: 4px 14px; text-align: right; width: 106px; }
+  .cities b { display: block; font-size: 17px; }
+  .cities span { font-size: 22px; }
+  /* The row keeps its height whatever the ad slot serves, as the real site's does. */
+  .row { display: flex; justify-content: space-between; height: 280px; margin: 14px -40px 0; }
+  #slot, #player { position: relative; }
+  #slot iframe, #player iframe { border: 0; display: block; }
+  #player { width: 400px; }
+  .free { height: 110px; }
+  footer { background: #333; color: #ccc; padding: 12px 40px; margin: 0 -40px; height: 400px; }
+  #sticky { position: fixed; left: 27px; bottom: 0; z-index: 5; }
+  #sticky iframe { border: 0; display: block; }
+</style>
+</head>
+<body>
+<h1>Your time is exact!</h1>
+<p>The difference from the clock here was +0.019 seconds.</p>
+<p>Time in Boston, Massachusetts, United States now:</p>
+<div id="clock">09:19:02<small>am</small></div>
+<p class="date" id="date">Saturday, December 5, 2026</p>
+<p class="date">Sun: 06:58AM to 04:12PM (9h 14m)</p>
+<div class="cities">
+  <div id="c-lon"><b>London</b><span>02:19pm</span></div>
+  <div id="c-par"><b>Paris</b><span>03:19pm</span></div>
+  <div id="c-bei"><b>Beijing</b><span>10:19pm</span></div>
+  <div id="c-tok"><b>Tokyo</b><span id="tok">11:19pm</span></div>
+</div>
+<div class="row"><div id="slot"></div><div id="player"></div></div>
+<div class="free" id="free"></div>
+<footer>Popular time zones and the time in each of them now.</footer>
+<script src="report.js"></script>
+<script>
+  // Test only. Ads and the player come from another origin of this Mac (127.0.0.1 and localhost
+  // are two origins), late, and each load serves the next row of PLAN: what the left slot
+  // serves (its picture and size), when the player comes, and whether the sticky bottom ad
+  // comes 3 s after the page. #reset starts the round again. The first load serves all.
+  const PLAN = [
+    { ad: 'box', aw: 300, ah: 250, at: 700, vid: 1200, sticky: true },
+    { ad: 'cards', aw: 300, ah: 250, at: 1500, vid: 900, sticky: false },
+    { ad: 'banner', aw: 320, ah: 100, at: 400, vid: 0, sticky: true },
+    { ad: '', at: 0, vid: 1800, sticky: true },
+    { ad: 'big', aw: 336, ah: 280, at: 1000, vid: 1000, sticky: false },
+  ];
+  const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  const ads = `${location.protocol}//${other}:${location.port}`;
+  if (location.hash === '#reset') {
+    localStorage.removeItem('clockads');
+    history.replaceState(null, '', location.pathname);
+  }
+  const n = Number(localStorage.getItem('clockads') || 0);
+  localStorage.setItem('clockads', String(n + 1));
+  const plan = PLAN[n % PLAN.length];
+  const came = {};
+  const frame = (id, into, src, w, h, title, delay) =>
+    setTimeout(() => {
+      const f = document.createElement('iframe');
+      f.id = id;
+      f.title = title;
+      f.width = w;
+      f.height = h;
+      f.src = src;
+      document.getElementById(into).append(f);
+      came[id] = Math.round(performance.now());
+    }, delay);
+  if (plan.ad) frame('ad', 'slot', `${ads}/clockad.html?kind=${plan.ad}`, plan.aw, plan.ah, 'Advertisement', plan.at);
+  if (plan.vid) frame('vid', 'player', `${ads}/clockvideo.html`, 400, 225, 'Video player', plan.vid);
+  // The sticky ad's script adds its box at the end of the body, empty at first, and the ad 3 s
+  // after the page. On a load without it, there is no box at all.
+  if (plan.sticky) {
+    setTimeout(() => {
+      const d = document.createElement('div');
+      d.id = 'sticky';
+      document.body.append(d);
+      came.box = Math.round(performance.now());
+    }, 1000);
+    frame('st', 'sticky', `${ads}/clockad.html?kind=wide`, 728, 90, 'Advertisement', 3000);
+  }
+
+  // The clocks tick, as the real site's do.
+  const two = (v) => String(v).padStart(2, '0');
+  const hm = (d, h) => `${two(((h + 11) % 12) + 1)}:${two(d.getMinutes())}${h < 12 ? 'am' : 'pm'}`;
+  const tick = () => {
+    const d = new Date();
+    const h = d.getHours();
+    document.getElementById('clock').innerHTML = `${two(((h + 11) % 12) + 1)}:${two(d.getMinutes())}:${two(d.getSeconds())}<small>${h < 12 ? 'am' : 'pm'}</small>`;
+    const u = d.getUTCHours();
+    document.querySelector('#c-lon span').textContent = hm(d, u);
+    document.querySelector('#c-par span').textContent = hm(d, (u + 1) % 24);
+    document.querySelector('#c-bei span').textContent = hm(d, (u + 8) % 24);
+    document.getElementById('tok').textContent = hm(d, (u + 9) % 24);
+  };
+  tick();
+  setInterval(tick, 1000);
+  const rect = (id) => {
+    const e = document.getElementById(id);
+    if (!e) return '-';
+    const r = e.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)).join(',');
+  };
+  // The clock's text box, not its block, which is as wide as the page.
+  const clockRect = () => {
+    const r = document.createRange();
+    r.selectNodeContents(document.getElementById('clock'));
+    const b = r.getBoundingClientRect();
+    return [b.left, b.top, b.width, b.height].map((v) => Math.round(v)).join(',');
+  };
+  window.reportMore = () => [
+    `plan=${n % PLAN.length}`,
+    `serve=${plan.ad || 'none'}`,
+    `clk=${clockRect()}`,
+    `tok=${rect('tok')}`,
+    `slot=${rect('slot')}`,
+    `ad=${rect('ad')}`,
+    `vid=${rect('vid')}`,
+    `free=${rect('free')}`,
+    `st=${rect('st')}`,
+    `came=${['ad', 'vid', 'box', 'st'].map((k) => `${k}:${came[k] ?? '-'}`).join(',')}`,
+  ];
+</script>
+</body>
+</html>

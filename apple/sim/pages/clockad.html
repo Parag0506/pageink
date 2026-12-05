@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Advertisement</title>
+<style>
+  /* Test only: an ad of another origin for clockads.html. Warm colours and greys only, never
+     near the pen's dark blue. */
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 700 20px/1.2 sans-serif; }
+  .box { height: 100%; background: linear-gradient(135deg, #f3c58a, #e0783a); color: #4a2a10; padding: 16px; box-sizing: border-box; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; height: 100%; background: #ddd; padding: 6px; box-sizing: border-box; }
+  .cards div { background: #fff6e0; color: #6a4a00; padding: 8px; font-size: 15px; }
+  .banner { height: 100%; background: #2f6b2a; color: #f4f0d0; padding: 10px 16px; box-sizing: border-box; }
+  .big { height: 100%; background: radial-gradient(circle at 30% 40%, #ffe08a, #c8641e); color: #3a2000; padding: 20px; box-sizing: border-box; }
+  .wide { height: 100%; background: linear-gradient(90deg, #b5341f, #e8a33a); color: #fff8e8; padding: 14px 24px; box-sizing: border-box; font-size: 30px; }
+</style>
+</head>
+<body>
+<script>
+  const kind = new URLSearchParams(location.search).get('kind') || 'box';
+  const html = {
+    box: '<div class="box">Fresh bread every morning<br><br>Order by six</div>',
+    cards: '<div class="cards"><div>Garden chair</div><div>Lamp</div><div>Teapot</div><div>Rug</div></div>',
+    banner: '<div class="banner">Hiking boots, half price this week</div>',
+    big: '<div class="big">Orange grove tours<br>All year round</div>',
+    wide: '<div class="wide">Big autumn sale on laptops and phones</div>',
+  };
+  document.body.innerHTML = html[kind] || html.box;
+</script>
+</body>
+</html>

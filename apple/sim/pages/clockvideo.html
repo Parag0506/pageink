@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video player</title>
+<style>
+  /* Test only: a video player of another origin for clockads.html. A picture that moves all the
+     time, in greens, browns and greys, never near the pen's dark blue. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #222; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: rgba(0, 0, 0, 0.5); color: #eee; font: 14px sans-serif; padding: 6px 12px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<canvas id="c" width="400" height="225"></canvas>
+<div class="bar" id="bar">0:00 / 0:15</div>
+<script>
+  const c = document.getElementById('c').getContext('2d');
+  const t0 = performance.now();
+  const draw = (t) => {
+    const s = (t - t0) / 1000;
+    c.fillStyle = '#5a7a3a';
+    c.fillRect(0, 0, 400, 225);
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = i % 2 ? '#c8a050' : '#8a6a3a';
+      c.fillRect(((i * 60 + s * 40) % 480) - 60, 40 + i * 20, 50, 14);
+    }
+    c.fillStyle = '#ddd';
+    c.beginPath();
+    c.arc(200 + Math.sin(s) * 120, 110, 26, 0, 7);
+    c.fill();
+    document.getElementById('bar').textContent = `0:${String(Math.floor(s) % 15).padStart(2, '0')} / 0:15`;
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+</script>
+</body>
+</html>
