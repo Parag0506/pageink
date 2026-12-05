@@ -439,8 +439,11 @@ frame as the page. Other changes are placed in the next frame.
 was written in is gone: the first of its references (the page's own element nearest to it) is not in
 the document, or the element with a stable id round its anchor is not. For a note on a box that
 element is the page's own part round the box, never the slot; for one on words it is the element
-round them, unless they are live text. A slot that never comes, comes late, changes or is removed
-leaves both there, so its notes stay. A stable part round a box that has an id is found by that id
+round them, unless they are live text or the note keeps its place in the flow (references with
+`k`): its anchor may then be on content that is not the page's own, as a player's title, and an id
+in its path may be the slot's. Such a note is gone only when the page's own elements its references
+name are. A slot that never comes, comes late, changes or is removed leaves them there, so its notes
+stay. A stable part round a box that has an id is found by that id
 alone: another element now at its old path is not it.
 
 **Blinks.** A note found again stays painted until its new place is painted. A note whose anchor and
@@ -484,6 +487,7 @@ pages (e2e, written apart), or not yet.
 | a note joined from strokes over words and a slot: refs renewed on the join | core, e2e |
 | content hidden: the note hides with it                                     | core      |
 | truly gone: the tray, never a guess                                        | core      |
+| a slot named in a note's path removed: the note stays in its column        | core, e2e |
 | a note saved before references                                             | core      |
 | lazy on scroll, route change and return, back and forward                  | e2e       |
 | rotation, zoom, right to left, font swap                                   | e2e       |

@@ -58,12 +58,14 @@ export const DRAW_TIP_SCROLL =
  * True when the part of the page a note was written in is gone. That part is the first of its
  * references, the page's own element nearest to it, and the element with a stable id round its
  * anchor: for a note on a box, the page's own part round the box; for one on words, the element
- * round those words, unless they are live text, which a script keeps changing. Either one no
- * longer in the document says so. Late or changing content leaves both there.
+ * round those words, unless they are live text, which a script keeps changing, or the note keeps
+ * its place in the flow (references with `k`): its anchor may be on content that is not the page's
+ * own, as a player's title, and an id in its path may be a slot's. Either one no longer in the
+ * document says so. Late or changing content leaves both there.
  */
 export function sectionGone(doc: Document, a: Anchor): boolean {
   const b = a.box;
-  const id = b ? b.up[b.n]?.id : a.live ? 0 : /^#([\w-]+)/.exec(a.path.css)?.[1];
+  const id = b ? b.up[b.n]?.id : a.live || a.refs?.some((f) => f.k) ? 0 : /^#([\w-]+)/.exec(a.path.css)?.[1];
   return (!!id && !doc.getElementById(id)) || (!!a.refs?.[0] && !doc.querySelector(a.refs[0].css));
 }
 

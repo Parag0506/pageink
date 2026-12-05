@@ -52,3 +52,24 @@ test('a note on a box is gone with the page’s own part round the box, not with
   document.getElementById('pair')!.remove();
   expect(sectionGone(document, a)).toBe(true);
 });
+
+test('a note that keeps its place in the flow is not gone with a slot named in its path, only with its references', () => {
+  document.body.innerHTML =
+    '<section id="story"><h2 id="head">Live from the tower</h2><div id="sp"><div><div>Now playing</div></div></div><p>After</p></section>';
+  const refs = [
+    { css: '#head', h: 'x', x: 0, y: 45, k: 1 as const },
+    { css: '#story', h: 'y', x: 0, y: 80, k: 2 as const },
+  ];
+  const title = words('#sp > div:nth-of-type(1) > div:nth-of-type(1)', {
+    type: 'block',
+    place: 'below',
+    refs,
+  });
+  expect(sectionGone(document, title)).toBe(false);
+  // The slot is removed: the note stays in its column's flow.
+  document.getElementById('sp')!.remove();
+  expect(sectionGone(document, title)).toBe(false);
+  // The column is removed: the tray.
+  document.getElementById('story')!.remove();
+  expect(sectionGone(document, title)).toBe(true);
+});

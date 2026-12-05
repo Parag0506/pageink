@@ -5,6 +5,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note written under the title of a player that a script builds no longer goes to the moved notes
+  tray when the site removes the player. It stays in the flow of the article round it.
 - A note over an in-text ad at the top of an article section stays over the ad when the site puts
   the ad between the paragraphs before that section on the next visit. When something else comes in
   above an ad, the note still stays with the ad's row.
