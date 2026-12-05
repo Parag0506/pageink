@@ -40,7 +40,21 @@ export const GLOBAL = 'globalThis.__ink';
 export const modulesFor = (t: Target): string[] =>
   t === 'safari'
     ? ['loader', 'tools', 'brief', 'share', 'live', 'box', 'refs', 'fuzzy', 'inframe', 'bar', 'reach', 'off']
-    : ['loader', 'tools', 'brief', 'share', 'live', 'box', 'refs', 'fuzzy', 'inframe', 'bar', 'reach', 'off', 'pdf'];
+    : [
+        'loader',
+        'tools',
+        'brief',
+        'share',
+        'live',
+        'box',
+        'refs',
+        'fuzzy',
+        'inframe',
+        'bar',
+        'reach',
+        'off',
+        'pdf',
+      ];
 
 function base(t: Target, mode: string): InlineConfig {
   return {
@@ -220,7 +234,10 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))
     .sort();
-  if (chunks.join() !== 'bar.js,box.js,brief.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,share.js,tools.js')
+  if (
+    chunks.join() !==
+    'bar.js,box.js,brief.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,share.js,tools.js'
+  )
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
   const out = resolve(outDir, 'content');
