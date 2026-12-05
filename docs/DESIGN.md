@@ -173,8 +173,8 @@ changes, and returns to where it was written when the layout allows. Text marks 
 words never dock.
 
 Re-placement triggers: `ResizeObserver` on anchor elements, on `<body>` and on clipping ancestors,
-window resize, web font load, image load, a debounced `MutationObserver` (content, and the attributes
-that open and close sections), `toggle`, `close`, `transitionend` and `animationend` events,
+window resize, web font load, image load, a `MutationObserver` (content, and the attributes that open
+and close sections: notes follow their elements in the next frame, the full search is debounced), `toggle`, `close`, `transitionend` and `animationend` events,
 orientation change, and in-page navigation.
 
 While the page loads, step 1 runs on the anchor's own block, with no text built for the whole document.

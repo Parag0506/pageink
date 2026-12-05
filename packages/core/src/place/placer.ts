@@ -136,6 +136,11 @@ interface Entry {
   top?: Element;
   /** Where a margin note sat after the last pass, when it did not fit beside its block. */
   dock?: DockKind;
+  /** What the last resolve gave, and the box of its element then, document space. */
+  res?: Resolved;
+  elBox?: Rect;
+  /** That element moved and kept its size: res is moved by as much, and the next pass places the note from it. */
+  shift?: boolean;
 }
 
 interface Shape {
@@ -563,6 +568,9 @@ export const createPlacer: CreatePlacer = (host) => {
     }
     if (!relevant && !moved) return;
     if (relevant) moContent = true;
+    // A frame pass moves placed notes with their elements in the next frame; the full search waits
+    // for the burst to end.
+    schedule('upsert');
     const t = now();
     if (!moFirst) moFirst = t;
     if (moTimer) win.clearTimeout(moTimer);
@@ -1015,6 +1023,15 @@ export const createPlacer: CreatePlacer = (host) => {
       ext.readTheme?.();
       themeDirty = false;
     }
+    const full = fullPass && !only;
+    // A full pass while changes to the page wait for their burst to end covers them: it reads the
+    // page as it is now, never the text from before.
+    if (full && moTimer) {
+      win.clearTimeout(moTimer);
+      moTimer = moFirst = 0;
+      if (moContent) contentChanged = true;
+      moContent = false;
+    }
     if (contentChanged) {
       resolver.invalidate();
       contentChanged = false;
@@ -1027,12 +1044,11 @@ export const createPlacer: CreatePlacer = (host) => {
         if ((e.state === 'new' || e.state === 'unplaced') && !e.far) e.needResolve = true;
       }
     }
-    const full = fullPass && !only;
     if (full) {
       fullPass = false;
       for (const e of entries.values()) {
         e.needResolve = true;
-        e.far = undefined;
+        e.shift = e.far = undefined;
         if (clearKnown) e.known = undefined;
       }
       clearKnown = false;
@@ -1047,6 +1063,28 @@ export const createPlacer: CreatePlacer = (host) => {
     const sx = win.scrollX;
     const sy = win.scrollY;
     const vh = win.innerHeight || 800;
+    // In a frame, a placed note whose element moved and kept its size, as after a change to the
+    // page, is placed again from its last resolve, moved by as much, so it moves in the frame that
+    // paints its content there. The full search follows once the changes settle. Layout is clean
+    // here, so the reads are cheap.
+    if (mode === 'frame' && !only)
+      for (const e of entries.values()) {
+        const p = e.res;
+        const a = e.elBox!;
+        if (e.needResolve || e.state !== 'placed' || !p?.el.isConnected) continue;
+        const b = boxOf(p.el, sx, sy);
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        if (Math.abs(b.w - a.w) + Math.abs(b.h - a.h) < 0.5 && Math.abs(dx) + Math.abs(dy) > 0.05) {
+          e.res = {
+            ...p,
+            origin: { x: p.origin.x + dx, y: p.origin.y + dy },
+            box: { ...p.box, x: p.box.x + dx, y: p.box.y + dy },
+          };
+          e.elBox = b;
+          e.shift = e.needResolve = true;
+        }
+      }
     // While the parser runs, an anchor not in the page yet is further down, not near.
     const loading = doc.readyState === 'loading';
     const docW = doc.documentElement.clientWidth || win.innerWidth;
@@ -1196,7 +1234,10 @@ export const createPlacer: CreatePlacer = (host) => {
         tried++;
         e.needResolve = false;
         let r: Resolved | null;
-        if (quick && !(e.waitSince !== undefined && t0 - e.waitSince > MAX_WAIT_MS)) {
+        const moved = e.shift;
+        e.shift = undefined;
+        if (moved) r = e.res!;
+        else if (quick && !(e.waitSince !== undefined && t0 - e.waitSince > MAX_WAIT_MS)) {
           // Notes away from the screen wait for the document text: one check instead of two.
           const far = estimate(e) > 0;
           const q = far ? undefined : quick.call(resolver, e.note.anchor, e.note.frame);
@@ -1220,6 +1261,10 @@ export const createPlacer: CreatePlacer = (host) => {
         }
         const res: ReadResult = { e, r };
         if (r) {
+          if (!moved) {
+            e.res = r;
+            e.elBox = boxOf(r.el, sx, sy);
+          }
           const anc = ancestry(r.el);
           if (anc.top) {
             // A top layer element is painted apart from its ancestors: nothing above it clips or
@@ -1479,7 +1524,9 @@ export const createPlacer: CreatePlacer = (host) => {
       e.drawnKey = w.key;
     };
     for (const { e, w, near } of writes) {
-      if (near || mode === 'idle') {
+      // A note on the screen, or already drawn, is written in this frame: leaving a drawn note for
+      // later would paint it where its content no longer is.
+      if (near || mode === 'idle' || e.drawnKey !== undefined) {
         if (mode === 'idle' && !near && now() - t0 > WRITE_BUDGET_MS) {
           e.pending = w;
           continue;

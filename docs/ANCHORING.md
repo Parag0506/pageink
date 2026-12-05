@@ -206,7 +206,15 @@ Layout reads are done for all notes in one pass and writes in the next, so place
 lay out twice. A pass runs right after the browser's own layout, from a resize observation, so its reads
 never force a layout and its ink is painted in the same frame. Each pass stops reading after about 6 ms;
 the rest follow in idle time. Notes near the screen are placed first, judged by the box of the element
-their path points at.
+their path points at. A note already drawn is written in the pass that places it again, wherever it is
+on the page, so no frame paints it where its content no longer is.
+
+**A note moves with its content.** When the page changes, a pass runs in the next frame, after that
+frame's layout. A placed note whose element moved there and kept its size is placed from its last
+result, moved by as much, so it moves in the frame that first paints its content in the new place: a
+reordered row, a block put in above, a slot moved elsewhere. The full search, with the page's new text,
+runs once the changes settle (25 ms, at most 100 ms). A full pass that runs before then, from a change
+of size, reads the new text at once and takes the place of that search.
 
 **Docking.** A margin note stays where it was written while that spot is inside the page and on no
 content. Two rules say when it is on content. The first: in the layout the note was written in, it
@@ -268,7 +276,8 @@ highlighter, which blends with the dialog under it, and one for the pen. In a br
 the popover top layer, ink on a modal dialog is drawn under it.
 
 **When placement runs again:** window resizes, a `ResizeObserver` on anchor elements, web fonts
-finishing, images loading, a `MutationObserver` (debounced 25 ms, at most 100 ms) for content and for
+finishing, images loading, a `MutationObserver` (notes follow their elements in the next frame, the
+full search is debounced 25 ms, at most 100 ms) for content and for
 the attributes that open and close things (`class`, `style`, `hidden`, `open`, `aria-expanded`,
 `aria-hidden`), `toggle`, `close`, `transitionend` and `animationend` events, a `ResizeObserver` on
 `<body>` and on clipping ancestors, theme attribute

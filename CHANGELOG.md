@@ -53,6 +53,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   the viewer about 2.5 KB smaller. On such a page, every note still shows in the same first paint.
 - Notes move in the same frame as the page when it changes size, so they no longer trail a banner,
   a picture or a slot by a frame.
+- Notes also move in the same frame as the page when a script changes it: a reordered row of clocks,
+  a block put in above, a slot moved elsewhere. Before, they followed two or three frames later. A
+  note far down the page moves in that frame too, not in the next idle moment.
 - A note over or across an ad or a player keeps where it sits in the flow of its column: the block
   right before the ad, and the column round it. So it stays put when the ad changes size, folds,
   moves or goes, or when a side column or a row of clocks next to it changes, and moves when a block

@@ -412,7 +412,81 @@ describe('re-placement triggers', () => {
     const inv = r.resolver.invalidations;
     stage.prepend(addSpacer(300));
     await settle(r, () => Math.abs(r.placer.get(n.id)!.origin.y - (y0 + 300)) < 1);
-    expect(r.resolver.invalidations).toBeGreaterThan(inv);
+    // The note follows its element at once; the search with the new text comes once the changes settle.
+    await settle(r, () => r.resolver.invalidations > inv);
+  });
+
+  test('a row reordered by script: the note moves in the frame that paints the move, the full search after', async () => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:10px';
+    stage.append(row);
+    for (const id of ['x', 'y', 'z']) para(id, 'width:120px', `Box ${id}`, row);
+    const r = rig();
+    const n = inkNote('z');
+    r.placer.setNotes([n]);
+    await settle(r, () => !!r.placer.get(n.id));
+    const inv = r.resolver.invalidations;
+    for (let i = 0; i < 3; i++) await frame();
+    const z = document.getElementById('z')!;
+    const off = pathTop(r.layer, n.strokes[0]!.id).left - z.getBoundingClientRect().left;
+    const seen = await new Promise<{ ink: number; box: number }>((done) => {
+      setTimeout(() => {
+        row.prepend(z);
+        // What the next frame painted, read before the frame after it does anything.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() =>
+            done({ ink: pathTop(r.layer, n.strokes[0]!.id).left, box: z.getBoundingClientRect().left }),
+          ),
+        );
+      }, 0);
+    });
+    expect(Math.abs(seen.ink - seen.box - off), `ink at ${seen.ink}, box at ${seen.box}`).toBeLessThan(1);
+    // The search with the page's new text still runs once the changes settle.
+    await settle(r, () => r.resolver.invalidations > inv);
+  });
+
+  test('words change and an anchor resizes in the same moment: the pass that follows reads the new text', async () => {
+    const a = para('a', 'width:300px');
+    const b = para('b', 'width:300px', 'A clock: 10:07am');
+    const r = rig();
+    const n = inkNote('a', { place: 'right', strokes: [squiggle(60, 20)] });
+    r.placer.setNotes([n]);
+    await settle(r, () => !!r.placer.get(n.id));
+    for (let i = 0; i < 3; i++) await frame();
+    const resolve = r.resolver.resolve.bind(r.resolver);
+    const stale: number[] = [];
+    const inv = r.resolver.invalidations;
+    r.resolver.resolve = (an, fr) => {
+      if (r.resolver.invalidations === inv) stale.push(r.resolver.calls);
+      return resolve(an, fr);
+    };
+    b.firstChild!.nodeValue = 'A clock: 10:08am';
+    a.style.width = '250px';
+    await settle(r, () => Math.abs(r.placer.get(n.id)!.origin.x - 250) < 1);
+    expect(stale).toEqual([]);
+  });
+
+  test('a picture loads above a note far down the page: the drawn note is written in the frame pass that places it', async () => {
+    const img = document.createElement('img');
+    img.style.cssText = 'display:block';
+    stage.append(img);
+    addSpacer(window.innerHeight * 5);
+    para('far', 'width:300px');
+    const log: string[] = [];
+    const r = rig({ spyLayer: true, log });
+    const n = inkNote('far');
+    r.placer.setNotes([n]);
+    await settle(r, () => !!r.layer.drawn().includes(n.id));
+    for (let i = 0; i < 3; i++) await frame();
+    const y0 = r.placer.get(n.id)!.origin.y;
+    log.length = 0;
+    const c = document.createElement('canvas');
+    c.width = 10;
+    c.height = 120;
+    img.src = c.toDataURL('image/png');
+    await settle(r, () => Math.abs(r.placer.get(n.id)!.origin.y - (y0 + 120)) < 1 && log.includes('|'));
+    // The pass that placed it lower drew it there too, before the frame's paint; nothing waits for idle time.
+    expect(log.slice(0, log.indexOf('|'))).toContain('W:drawNote');
   });
 
   test('a note whose content is missing waits and attaches when it appears', async () => {
