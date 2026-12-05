@@ -13,6 +13,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - A note over an ad that a script builds into the page, whose words keep changing, no longer jumps
   to another ad that shows the same words with other numbers, and no longer vanishes when the ad is
   replaced. The page round it places it.
+- The PDF viewer uses the modern build of PDF.js. The legacy build carried the core-js polyfills,
+  whose old Internet Explorer code the Chrome Web Store read as hidden code. The few newer
+  built-ins that Chrome 119, Firefox 140 and Safari 17 lack are added in plain code. The PDF
+  files are about 110 KB smaller. A new check in the tests scans every shipped file of every
+  build, the embed script and the core library for code a store reviewer would read as hidden.
 - On a slow device, a page with many notes on the screen shows them all in one paint instead of a
   few at a time over several frames.
 - A note written in an article's gutter, beside an in-text ad, is tied to the article round it, not to
