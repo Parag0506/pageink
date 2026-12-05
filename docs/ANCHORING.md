@@ -370,11 +370,23 @@ comes before it in that column. So a note keeps exactly that, at block level:
   ends above its top. Elements beside it in a row (a side column, the other clocks) never count, and
   neither does anything in another column;
 - in a row, the element it is on, when that is the page's own, comes first: a row may be reordered
-  (a clock moved to the front), and the column's place across is then another clock's.
+  (a clock moved to the front), and the column's place across is then another clock's;
+- when what it is on is the first thing in its column, so there is no block before: the block before
+  the column, the nearest element of the page's own before the column (or before an element round
+  it) that ends above its top, and in that, down to its last block of words.
 
 The block before tells the place from its bottom edge, the column from its top edge; both from
 their left edge across. Kept in that order, the first found decides on each axis: when the block
-before is gone or its words changed, the column takes over. The column is known by its path and its
+before is gone or its words changed, the column takes over. The block before the column does not
+take part in that order. It tells its place from its bottom edge too, and it speaks only when it and
+the column disagree by more than 2 px. Two things make them disagree, and they look the same from the
+two references: the content the note was over moved out of the column's top (an in-text slot put
+between the paragraphs before the column, which pushes the column down), or something else came
+between them (a notice put in above a slot). The content tells which: it is found by the anchor's
+exact path only, never by a look-alike, and the place where the note's anchor box (its size when
+written) has its centre on that content wins. When the content is not found, is the page's own, or
+lies under both places or neither, the column decides. So the note's place always comes from the
+page's own content; the content not its own only chooses between two such places. The column is known by its path and its
 first words, found anywhere in it, so a change in any of its blocks or a block put in before them
 does not lose it, and another page with the same path does not find it. Content that is not the
 page's own is never a reference. A fixed or sticky bar and an inner scrolling area are each a flow of
@@ -460,7 +472,8 @@ pages (e2e, written apart), or not yet.
 | the column gone: the tray                                                  | core      |
 | a side column narrows or widens next to a slot (e2e S06, S07)              | e2e       |
 | replaced on a timer while watched                                          | core, cmp |
-| inserted between other paragraphs                                          | cmp       |
+| inserted between other paragraphs                                          | core, cmp |
+| a block put in between the block before the column and a slot first in it  | core, e2e |
 | content above grows (banner, picture)                                      | core, cmp |
 | nearby text changes (clock, price)                                         | core      |
 | words replaced by a loading line, element rebuilt with the same words      | core      |

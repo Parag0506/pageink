@@ -458,6 +458,82 @@ describe('references decide only where the anchor cannot', () => {
     }
   });
 
+  /** Two sections; a slot first in a row of the first, and an in-text slot first in the second. */
+  const twoSections = () => {
+    document.body.innerHTML = `${STYLE}<style>p{margin:0 0 12px}#row{display:flex;gap:20px}#s2 .slot{margin:0 0 12px}</style><main>
+      <section id="s1"><p id="intro">Two boxes below are filled by another site, and what they show changes.</p>
+      <div id="row"><div id="rowslot"><iframe style="width:300px;height:150px;border:0;display:block"></iframe></div><p id="side">Visitors today: 1204</p></div>
+      <p id="last">After the boxes the article goes on, and the harbour towns kept their own time.</p></section>
+      <section id="s2"><div class="slot" id="textslot"><iframe style="width:500px;height:90px;border:0;display:block"></iframe></div>
+      <p id="q1">Railway companies needed one time for a whole line, so the stations set their clocks.</p>
+      <p id="q2">The change was not welcome everywhere, and some towns kept two clocks on one tower.</p></section></main>`;
+  };
+  const corner = (sel: string) => {
+    const r = $(sel).getBoundingClientRect();
+    return { x: r.left + scrollX, y: r.top + scrollY };
+  };
+
+  test('content first in its column keeps the block before the column too, down to its words', () => {
+    twoSections();
+    const n = noteAt(box($('#textslot iframe'), 100, 20, 60, 30), chunks);
+    const refs = n.anchor.refs!.map((f) => [document.querySelector(f.css), f.k]);
+    expect(refs).toEqual([
+      [$('#s2'), 2],
+      [$('#last'), 3],
+    ]);
+  });
+
+  test('an in-text slot first in its column put between the paragraphs before the column: the note goes with it', () => {
+    twoSections();
+    const n = noteAt(box($('#textslot iframe'), 100, 20, 60, 30), chunks);
+    const was = at(n)!.origin;
+    const f0 = corner('#textslot iframe');
+    const s0 = corner('#s2');
+    $('#last').after($('#textslot'));
+    const f1 = corner('#textslot iframe');
+    // The column's top moves down by the slot; the block before the column stays.
+    expect(corner('#s2').y - s0.y).toBeGreaterThanOrEqual(90);
+    const r = at(n)!;
+    expect(r.method).toBe('refs');
+    expect(r.origin.x - was.x).toBeCloseTo(f1.x - f0.x, 0);
+    expect(r.origin.y - was.y).toBeCloseTo(f1.y - f0.y, 0);
+  });
+
+  test('a block comes between the block before the column and a slot first in it: the note stays with the column', () => {
+    twoSections();
+    const n = noteAt(box($('#rowslot iframe'), 100, 20, 60, 30), chunks);
+    expect(n.anchor.refs!.map((f) => f.k)).toEqual([2, 3]);
+    const was = at(n)!.origin;
+    const c0 = corner('#row');
+    $('#row').insertAdjacentHTML(
+      'beforebegin',
+      '<div style="height:81px">Before you begin: read the overview.</div>',
+    );
+    const c1 = corner('#row');
+    expect(c1.y - c0.y).toBeCloseTo(81, 0);
+    const r = at(n)!;
+    expect(r.origin.y - was.y).toBeCloseTo(81, 0);
+    // The same with the slot gone: the column places it.
+    $('#rowslot').remove();
+    expect(at(n)!.origin.y - was.y).toBeCloseTo(81, 0);
+  });
+
+  test('the slot moved and gone: the column places the note, never the block before it alone', () => {
+    twoSections();
+    const n = noteAt(box($('#textslot iframe'), 100, 20, 60, 30), chunks);
+    const was = at(n)!.origin;
+    const s0 = corner('#s2');
+    $('#textslot').remove();
+    $('#last').insertAdjacentHTML(
+      'afterend',
+      '<div style="height:90px;margin:0 0 12px">A notice of the site.</div>',
+    );
+    const s1 = corner('#s2');
+    const r = at(n)!;
+    expect(r.method).toBe('refs');
+    expect(r.origin.y - was.y).toBeCloseTo(s1.y - s0.y, 0);
+  });
+
   test('with its paragraph and its column gone, the note is not guessed', () => {
     const n = margin();
     $('main').remove();

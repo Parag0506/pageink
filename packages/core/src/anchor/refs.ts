@@ -42,6 +42,9 @@ const BOXES = 'iframe,video,canvas,embed,object';
 /** An element is mostly one in it that covers at least this share of its area. */
 const MOST = 2 / 3;
 
+/** Two places within this many CSS px are the same place: a layer box's rounding plus one pixel. */
+const NEAR = 2;
+
 const r1 = (n: number): number => Math.round(n * 10) / 10;
 
 export function useRefs(
@@ -178,12 +181,13 @@ export function useRefs(
     for (const h of refKeys(el, f.k === 2)) if (h === f.h) return true;
     return false;
   };
-  const locate = (a: Anchor): [number, number, Element][] => {
-    const gs: [number, number, Element][] = [];
+  const locate = (a: Anchor): [number, number, Element, AnchorRef][] => {
+    const gs: [number, number, Element, AnchorRef][] = [];
     for (const f of a.refs!) {
       const el = q(f.css);
       const r = el && docRect(el);
-      if (r && r.w + r.h && has(el, f)) gs.push([r.x + f.x!, r.y + (f.k === 1 ? r.h : 0) + f.y!, el]);
+      const bottom = f.k === 1 || f.k === 3;
+      if (r && r.w + r.h && has(el, f)) gs.push([r.x + f.x!, r.y + (bottom ? r.h : 0) + f.y!, el, f]);
     }
     return gs;
   };
@@ -191,12 +195,32 @@ export function useRefs(
    * On each axis the first reference found that tells it. They are kept in the order of the flow:
    * the block right before the note's content, then its container. One that is gone or whose words
    * changed is passed over, and the next one takes over.
+   *
+   * The block before the column (`k` 3), kept when the note's content was the first thing in its
+   * column, places it only when the two disagree: when the content the note was written over moved
+   * out of the column's top, as an in-text slot put between other paragraphs, or something else came
+   * between that block and the column, as a notice put in above a slot. The content, found by its
+   * anchor's exact path only, says which: the place where the note's anchor box lies over it wins.
+   * When it lies over both or neither, or is not found, the column places the note, as before. So
+   * the note's place is always one the page's own content gives; the content only chooses.
    */
-  const byRefs = (a: Anchor): Resolved | null => {
-    const gs = locate(a);
-    const x = gs.find((g) => !Number.isNaN(g[0]));
-    const y = gs.find((g) => !Number.isNaN(g[1]));
+  const byRefs = (a: Anchor, f: NoteFrame): Resolved | null => {
+    const all = locate(a);
+    const gs = all.filter((g) => g[3].k !== 3);
+    let x = gs.find((g) => !Number.isNaN(g[0]));
+    let y = gs.find((g) => !Number.isNaN(g[1]));
     if (!x || !y) return null;
+    const b = all.find((g) => g[3].k === 3);
+    const e = b && resolvePath(ctx, a.path).next().value;
+    if (b && e && foreign(e) && Math.max(Math.abs(b[0] - x[0]), Math.abs(b[1] - y[1])) > NEAR) {
+      const r = docRect(e);
+      const over = (ox: number, oy: number): boolean => {
+        const cx = ox + f.w / 2 - r.x;
+        const cy = oy + f.h / 2 - r.y;
+        return cx >= 0 && cx <= r.w && cy >= 0 && cy <= r.h;
+      };
+      if (over(b[0], b[1]) && !over(x[0], y[1])) x = y = b;
+    }
     const out: Resolved = {
       origin: { x: x[0], y: y[1] },
       scale: 1,
@@ -259,7 +283,7 @@ export function useRefs(
     // Hidden with the page's own content its anchor is on; content not the page's own does not
     // hide it.
     if (!r && (moved(f, 1) || (held(a) && resolver.hidden?.(a)))) return null;
-    return byRefs(a) ?? r;
+    return byRefs(a, f) ?? r;
   };
   resolver.use?.(() => (a, f, ladder) => place(a, f, ladder()));
   // The quick rung too. When it does not decide, a note on content that is not the page's own, or
@@ -315,17 +339,32 @@ export function useRefs(
         const r = docRect(e);
         return e !== k && r.w > 0 && r.y < t.y + t.h && r.y + r.h > t.y;
       });
+    // The content first in its column: the page's own block right before the column in the flow,
+    // down to its last block of words. It tells whether the content or something else is in the
+    // way when the two disagree.
+    const ends = (e: Element): boolean => {
+      const r = docRect(e);
+      return r.y + r.h <= top && ok(e);
+    };
+    let p: Element | null = null;
+    for (let e: Element | null = k && !b ? col : null; !p && e && e !== doc.body; e = flatParent(e))
+      for (p = e.previousElementSibling; p && !ends(p); p = p.previousElementSibling);
+    for (let d = p?.lastElementChild; d; )
+      if (ends(d)) {
+        p = d;
+        d = d.lastElementChild;
+      } else d = d.previousElementSibling;
     const out: AnchorRef[] = [];
-    for (const e of [row && k, b, col])
+    for (const e of [row && k, b, col, p])
       if (e && ok(e)) {
         const r = docRect(e);
-        const f = e === b ? 1 : e === col ? 2 : 0;
+        const f = e === b ? 1 : e === col ? 2 : e === p ? 3 : 0;
         out.push({
           css: pathOf(e).css,
           h: refKeys(e, f === 2).next().value!,
           x: r1(o.x - r.x),
-          y: r1(o.y - r.y - (f === 1 ? r.h : 0)),
-          ...(f && { k: f as 1 | 2 }),
+          y: r1(o.y - r.y - (f & 1 ? r.h : 0)),
+          ...(f && { k: f as 1 | 2 | 3 }),
         });
       }
     return out;

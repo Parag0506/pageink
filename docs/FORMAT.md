@@ -186,16 +186,18 @@ note when its anchor is not found, or is found on content that is not the page's
 
 **`refs`.** A list of at most 3 (8 are read), in flow order:
 
-| field  | meaning                                                                                                                                                                                                                                                                                                                                                           |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `css`  | the CSS path of the element, which must find that element when written                                                                                                                                                                                                                                                                                            |
-| `h`    | the hash of its normalised drawn words, as `hash` is, with every digit as 0 (the words of what is in it that is not the page's own are left out)                                                                                                                                                                                                                  |
-| `x, y` | the note's origin less the element's left edge and top edge (or bottom edge, see `k`), in CSS px, in the layout written in                                                                                                                                                                                                                                        |
-| `k`    | 1: the block right before the note's content in its column, `y` from its bottom edge. 2: that column, `y` from its top edge, and `h` hashes only its first words. Left out: the page's own element the note is on, when it sits in a row beside others, first, `y` from its top edge; in records written before, any element, and one of `x`, `y` may be left out |
+| field  | meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `css`  | the CSS path of the element, which must find that element when written                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `h`    | the hash of its normalised drawn words, as `hash` is, with every digit as 0 (the words of what is in it that is not the page's own are left out)                                                                                                                                                                                                                                                                                                                                                             |
+| `x, y` | the note's origin less the element's left edge and top edge (or bottom edge, see `k`), in CSS px, in the layout written in                                                                                                                                                                                                                                                                                                                                                                                   |
+| `k`    | 1: the block right before the note's content in its column, `y` from its bottom edge. 2: that column, `y` from its top edge, and `h` hashes only its first words. 3: when the note's content is the first thing in its column, the page's own block right before the column, last, `y` from its bottom edge. Left out: the page's own element the note is on, when it sits in a row beside others, first, `y` from its top edge; in records written before, any element, and one of `x`, `y` may be left out |
 
 What the note is on: the outermost element under the ink that is not the page's own, else the
 anchor's element. Its column is the element right round it. The block before it is the nearest
-element before it in that column, of the page's own, drawn, that ends above its top. Elements of the
+element before it in that column, of the page's own, drawn, that ends above its top. When there is none, the block before the column is the
+nearest such element before the column, or before an element round it, and then its last such
+element, down to the last one that has no such element in it. Elements of the
 page's own: there when the page was first seen (a node moved within the page stays its own), not a
 frame, a video, a canvas, an embed or an object, not mostly (two thirds of its area) one element that is
 not its own, and, when it has drawn elements, with words of its own or one of them its own. A fixed
@@ -204,7 +206,11 @@ in it only, and a note outside takes none in them.
 
 **Finding.** Each reference is found by `css`, and its words must give `h`. Each found one says where
 the note's origin is: its left edge plus `x`, its top (or bottom) edge plus `y`. On each axis the
-first found decides; one that is gone or whose words changed is passed over. A column (`k` 2) is
+first found decides; one that is gone or whose words changed is passed over. The block before the
+column (`k` 3) is not in that order. When it and the place found disagree by more than 2 px on an
+axis, the anchor's element is found by its path alone (`id`, `css`, `xpath`, no other step); when it
+is not the page's own and the centre of the anchor box (`frame.w`, `frame.h`) at the block's place is
+on it, but at the place found is not, the block's place is the note's. A column (`k` 2) is
 found when `h` is the hash of any text of its own in it, so a block put in before its first words
 does not lose it. They are used when the anchor's own element is gone or is not the page's own, is
 not right inside the column (the ink was then over content that was not the page's own), or the

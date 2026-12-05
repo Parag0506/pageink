@@ -30,6 +30,21 @@ describe('references', () => {
     expect(back?.notes.find((n) => n.id === 'p1')?.anchor.refs).toBeUndefined();
   });
 
+  it('each kind of reference is kept, also the block before the column (k 3)', () => {
+    const kinds: AnchorRef[] = [
+      { css: '#pair', h: 'a1', x: 0, y: 0, k: 2 },
+      { css: '#pairsec > p:nth-of-type(2)', h: 'b2', x: 0, y: 12, k: 3 },
+      { css: '#side > p', h: 'c3', x: 0, y: 6, k: 1 },
+    ];
+    const rec = {
+      ...emptyRecord(id, 't'),
+      notes: [note({ id: 'k3', anchor: { ...anchor(), refs: kinds } })],
+    };
+    const c = cleanRecord(JSON.parse(JSON.stringify(rec)));
+    expect(c.fixed).toEqual([]);
+    expect(c.rec?.notes[0]?.anchor.refs).toEqual(kinds);
+  });
+
   it('a reference saved with the gap it was written at reads without it', () => {
     const old = refs.map((f, i) => ({ ...f, d: 18 + i }));
     const rec = { ...emptyRecord(id, 't'), notes: [note({ id: 'r3', anchor: { ...anchor(), refs: old } })] };

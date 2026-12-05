@@ -5,6 +5,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note over an in-text ad at the top of an article section stays over the ad when the site puts
+  the ad between the paragraphs before that section on the next visit. When something else comes in
+  above an ad, the note still stays with the ad's row.
 - A note begun on words above an ad and carried on over the ad stays with the ad's row when a web
   font comes in or the text gets larger, instead of following the words its first stroke was on.
 - A note written under a paragraph keeps its place by the words of the paragraph's last line. When a

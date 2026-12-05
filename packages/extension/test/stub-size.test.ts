@@ -326,13 +326,14 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // of the page: 4,696 B. Where the note sits in the flow of its column instead of votes: 3,893 B.
   // With an anchor outside its column placed by the references, a column found by any of its
   // texts, references renewed when strokes join a note, the element itself first in a row, and bars
-  // and scrolling areas as flows of their own: 4,370 B. The chunk is new and unreleased, so its
-  // limit was set once more to what the finished mechanism measures, plus a little.
+  // and scrolling areas as flows of their own: 4,370 B. With the block before the column, kept for
+  // content first in its column: 5,278 B. The chunk is new and unreleased, so its limit was set
+  // once more to what the finished mechanism measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(4_717);
+    expect(Buffer.byteLength(refs)).toBeLessThan(5_288);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it

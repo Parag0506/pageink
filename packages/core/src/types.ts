@@ -135,10 +135,11 @@ export interface AnchorRef {
   y?: number;
   /**
    * What the reference is in the flow round the note. 1: the block right before it, y from its
-   * bottom edge. 2: its column, y from its top edge, h the hash of its first words only. Left out:
-   * as written before, y from the top edge.
+   * bottom edge. 2: its column, y from its top edge, h the hash of its first words only. 3: when
+   * the note's content is the first thing in its column, the page's own block right before the
+   * column, y from its bottom edge. Left out: as written before, y from the top edge.
    */
-  k?: 1 | 2;
+  k?: 1 | 2 | 3;
 }
 
 export interface BoxAnchor {
