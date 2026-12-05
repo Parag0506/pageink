@@ -304,7 +304,10 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   }
 
   function gesture(gs: G): Gesture {
-    const samples = gs.pts.map((s) => ({ x: s.x, y: s.y, p: s.p, t: s.t }));
+    // In a frame, each sample's point on the frame's screen: the frame's page may scroll under the
+    // pen, and its strokes are the top page's, where the pen went on the screen (ViewerOptions.guest).
+    const sub = win !== win.top;
+    const samples = gs.pts.map((s) => ({ x: sub ? s.cx : s.x, y: sub ? s.cy : s.y, p: s.p, t: s.t }));
     return {
       tool: gs.tool,
       pointerType: gs.kind,
@@ -384,8 +387,11 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
 
   function down(e: PointerEvent, replay = false): void {
     // The same pointer down again: its last lift went to another document, as when a stroke left a
-    // frame of another process. That stroke ends at its last move, and is kept.
-    if (g?.id === e.pointerId && g.last) up(g.last, true);
+    // frame of another process. That stroke ends at its last move, and is kept. One that has not
+    // moved is the held move Chrome may send just before a pointerdown: it is dropped.
+    if (g?.id === e.pointerId && g.last) g.moved ? up(g.last, true) : cancel();
+    // A click from here on is this pointer's own, not the end of a stroke.
+    swallowUntil = 0;
     pressed = e.pointerId;
     const kind = kindOf(e.pointerType);
     if (!kind) return;
@@ -473,7 +479,6 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       replay,
     };
     g = gs;
-    swallowUntil = 0;
     pr?.start(kind, tool, e.timeStamp, replay, host.draw());
     add(gs, samplesOf(e, kind, false, true));
     if (isInteractive(el)) return;
@@ -481,9 +486,21 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     begin(gs);
   }
 
+  /**
+   * True when the event is not the gesture's own pointer. A finger while the pen writes is a palm:
+   * its events go nowhere.
+   */
+  function foreign(gs: G | null, e: PointerEvent, kind: PointerKind | null, replay: boolean): gs is null {
+    if (gs && e.pointerId === gs.id) return false;
+    if (gs?.kind === 'pen' && kind === 'touch') block(e, replay);
+    return true;
+  }
+
   function move(e: PointerEvent, replay = false): void {
     const kind = kindOf(e.pointerType);
-    if (!g && e.buttons && kind !== 'touch' && e.pointerId !== pressed) down(e, replay);
+    // Not a lasso: it stays in the document it began in, which hands the whole loop to the top page.
+    if (!g && e.buttons && kind !== 'touch' && e.pointerId !== pressed && host.tool() !== 'lasso')
+      down(e, replay);
     if (kind === 'pen' && !g && e.buttons === 0) near(e.timeStamp, e);
     else if (kind === 'mouse' && guard && g?.kind !== 'pen') disarm();
 
@@ -497,11 +514,19 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     }
 
     const gs = g;
-    if (!gs || e.pointerId !== gs.id) {
-      if (gs?.kind === 'pen' && kind === 'touch') block(e, replay);
-      return;
-    }
+    if (foreign(gs, e, kind, replay)) return;
     gs.last = e;
+    // A stroke whose pointer went over a frame of another process, or left this frame for one, gets
+    // neither its lift nor the pointer leaving: the browser sends them to the other document. So it
+    // ends at its last move when nothing more comes for a second, and is kept whole. A pen that only
+    // pauses that long is cut in two, and the parts join into one note. Its lift may still come
+    // here: its click is swallowed. A lasso ends there too, and selects what that part goes round.
+    clearTimeout(left);
+    left = setTimeout(() => {
+      if (g !== gs) return;
+      up(e);
+      swallowUntil = Number.POSITIVE_INFINITY;
+    }, 1000) as unknown as number;
     const list = samplesOf(e, gs.kind, false, true);
     pr?.move(list.length);
     if (gs.mode === 'pending') {
@@ -517,19 +542,22 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     scheduleMove();
   }
 
-  function up(e: PointerEvent, replay = false): void {
-    pressed = -1;
+  /** A pointer went up or was cancelled: a finger is off the screen, and its script pan ends. */
+  function lifted(e: PointerEvent): PointerKind | null {
     const kind = kindOf(e.pointerType);
     if (kind === 'touch') {
       fingers.delete(e.pointerId);
       if (!fingers.size) multi = false;
     }
     if (pan && e.pointerId === pan.id) pan = null;
+    return kind;
+  }
+
+  function up(e: PointerEvent, replay = false): void {
+    pressed = -1;
+    const kind = lifted(e);
     const gs = g;
-    if (!gs || e.pointerId !== gs.id) {
-      if (gs?.kind === 'pen' && kind === 'touch') block(e, replay);
-      return;
-    }
+    if (foreign(gs, e, kind, replay)) return;
     g = null;
     if (raf) win.cancelAnimationFrame(raf);
     raf = 0;
@@ -554,12 +582,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   }
 
   function cancelled(e: PointerEvent): void {
-    const kind = kindOf(e.pointerType);
-    if (kind === 'touch') {
-      fingers.delete(e.pointerId);
-      if (!fingers.size) multi = false;
-    }
-    if (pan && e.pointerId === pan.id) pan = null;
+    lifted(e);
     if (g && e.pointerId === g.id) cancel();
   }
 
@@ -594,6 +617,8 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
    */
   /** The pointer this document saw go down, until it went up: its held moves start nothing. */
   let pressed = -1;
+  /** The wait for a stroke whose pointer may have gone to another document (move). */
+  let left = 0;
 
   function out(e: PointerEvent): void {
     const to = (e.relatedTarget as Element | null)?.localName;
@@ -712,6 +737,15 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     ['selectstart', guardEvent, cap],
     ['dragstart', guardEvent, cap],
   ];
+  /**
+   * Buffered events, seen before the tools were in, go through the same handlers: the first five
+   * listeners, before they are wrapped. pointerrawupdate is skipped: in a same-process frame Chrome
+   * gives it the top page's coordinates, and pointermove carries the same samples as coalesced events.
+   */
+  const again = Object.fromEntries(listeners.slice(0, 5)) as Record<
+    string,
+    (e: Event, replay: boolean) => void
+  >;
   for (const l of listeners) l[1] = once(l[1]);
   for (const [type, fn, opts] of listeners) win.addEventListener(type, fn, opts);
   const onPageHide = once(putAway);
@@ -724,18 +758,6 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     ? [0, 1, 2, 3, 11].map((i) => host.front!.on(listeners[i]![0] as FrontType, listeners[i]![1]))
     : [];
 
-  /**
-   * Buffered events, seen before the tools were in, go through the same handlers. pointerrawupdate
-   * is skipped: in a same-process frame Chrome gives it the top page's coordinates, and pointermove
-   * carries the same samples as coalesced events.
-   */
-  const again: Record<string, (e: PointerEvent, replay: boolean) => void> = {
-    pointerdown: down,
-    pointermove: move,
-    pointerup: up,
-    pointercancel: cancelled,
-    pointerover: over,
-  };
   function replay(events: Event[]): void {
     for (const e of events as PointerEvent[]) if (real(e)) again[e.type]?.(e, true);
   }

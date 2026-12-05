@@ -73,16 +73,16 @@ export const penOf = (v: {
 };
 
 /**
- * Moves a gesture by d and dates it as just ended: a frame's clock starts at another time than the
+ * Scales a gesture by k, moves it by d and dates it as just ended: a frame's clock starts at another time than the
  * top page's.
  */
-export function shifted(g: Gesture, d: Point, now: number): Gesture {
+export function shifted(g: Gesture, d: Point, now: number, k = 1): Gesture {
   const dt = now - g.t1;
   return {
     ...g,
     t0: g.t0 + dt,
     t1: now,
-    samples: g.samples.map((s) => ({ ...s, x: s.x + d.x, y: s.y + d.y, t: s.t + dt })),
+    samples: g.samples.map((s) => ({ ...s, x: s.x * k + d.x, y: s.y * k + d.y, t: s.t + dt })),
   };
 }
 
@@ -105,14 +105,15 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
     last = k;
     void send(api, { ink: 'down', m: { k: 'pen', s } }).catch(() => {});
   };
-  /** Where the frame at path p starts on this page's screen. */
-  const at = async (p: number[]): Promise<Point | undefined> => {
+  /** Where the frame at path p starts on this page's screen, and k, how much a CSS transform scales it. */
+  const at = async (p: number[]): Promise<(Point & { k?: number }) | undefined> => {
     if (p.length === 1) {
       const w = window.frames[p[0]!];
-      for (const el of document.querySelectorAll('iframe,frame')) {
+      for (const el of document.querySelectorAll<HTMLElement>('iframe,frame')) {
         if ((el as HTMLIFrameElement).contentWindow !== w) continue;
         const r = el.getBoundingClientRect();
-        return { x: r.left + el.clientLeft, y: r.top + el.clientTop };
+        const k = r.width / el.offsetWidth || 1;
+        return { x: r.left + el.clientLeft * k, y: r.top + el.clientTop * k, k };
       }
       return undefined;
     }
@@ -125,7 +126,7 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
     if (__INK_BENCH__)
       performance.mark(o ? `ink:frame-ink-${m.p.length}` : `ink:frame-ink-lost-${m.p.length}`);
     if (!o || !cmd.gesture) return false;
-    cmd.gesture(shifted(m.g, { x: o.x + scrollX, y: o.y + scrollY }, performance.now()));
+    cmd.gesture(shifted(m.g, { x: o.x + scrollX, y: o.y + scrollY }, performance.now(), o.k));
     return true;
   };
   const onMsg = (msg: ToContent, _s: unknown, reply: (r?: unknown) => void): true | undefined => {
@@ -246,7 +247,8 @@ export function guestBar(
         k: 'ink',
         g: {
           ...g,
-          samples: g.samples.map((s) => ({ ...s, x: s.x - scrollX + d.x, y: s.y - scrollY + d.y })),
+          // A frame's samples are points on its screen (capture), so its page's scroll plays no part.
+          samples: g.samples.map((s) => ({ ...s, x: s.x + d.x, y: s.y + d.y })),
         },
         p: framePath(w),
       };

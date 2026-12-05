@@ -1031,7 +1031,8 @@ export interface HostHooks {
   /** The tools are in. Their commands, for a host that links frames to one bar. */
   onTools?(cmd: InkCommands): void;
   /**
-   * In a guest: a gesture the reader made in the frame, in the frame's document space. The host
+   * In a guest: a gesture the reader made in the frame, each sample at its point on the frame's
+   * screen (clientX, clientY), so a page that scrolls under the pen plays no part. The host
    * hands it to the top page (InkCommands.gesture). The ink stays drawn in the frame until it settles.
    */
   onGesture?(g: Gesture): Promise<unknown>;
