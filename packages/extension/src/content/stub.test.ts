@@ -474,6 +474,25 @@ describe('stub', () => {
     expect(touchOf('direct')).toBe(false);
   });
 
+  test('in the top page, with Draw on and one finger writing, a finger touch is left to capture, so a tap on a control still clicks', async () => {
+    const s = setup({ stored: { cfg: { penReady: true } } });
+    await s.flush();
+    const touchOf = (touchType: string) => {
+      const e = new Event('touchstart', { cancelable: true });
+      Object.defineProperty(e, 'changedTouches', { value: [{ touchType }] });
+      s.win.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    await s.send({
+      ink: 'down',
+      m: { k: 'pen', s: { draw: true, tool: 'pen', color: 'ink-1', touchDraw: 'finger' } },
+    });
+    // The top page's tools come in by the popup, not by a stroke here, so the stub's touch
+    // listener stays. A finger touch is capture's to judge: a control keeps its tap.
+    expect(touchOf('direct')).toBe(false);
+    expect(touchOf('stylus')).toBe(true);
+  });
+
   test('while a pen stroke waits for the tools, a text selection is stopped; with no stroke it is the page’s', async () => {
     const s = setup();
     await s.flush();

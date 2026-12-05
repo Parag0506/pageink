@@ -165,8 +165,11 @@ export function startStub(env: StubEnv): void {
       tools(e);
   }
 
-  /** The bar's pen draws with one finger too. */
-  const fingers = () => bar?.draw && bar.touchDraw === 'finger';
+  /**
+   * In a frame, the bar's pen draws with one finger too. Not in the top page: its tools come in by
+   * the popup, so this listener stays, and capture leaves a finger's tap to the page's controls.
+   */
+  const fingers = () => !top && bar?.draw && bar.touchDraw === 'finger';
 
   // A Pencil touch would scroll before the tools load. Block it for stylus only, and for a finger
   // that writes (fingers).

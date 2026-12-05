@@ -164,6 +164,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   nothing is held back.
 - With Draw on and one finger writing, a finger's first stroke over an ad is kept. Before, the
   page scrolled under it and nothing was stored.
+- With Draw on and one finger writing, a tap on a link or a button of the page works again on an iPad
+  in Safari. Since the change above, once one finger writing was chosen, such a tap did nothing.
 - A pen or a mouse held still in the middle of a stroke keeps writing one stroke, for as long as it
   is held. A lasso held still selects all that the whole loop goes round.
 - A second pen or a mouse that goes down while a stroke is open ends that stroke where it was and
