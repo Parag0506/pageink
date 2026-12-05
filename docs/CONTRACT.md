@@ -273,7 +273,8 @@ A viewer with `guest` (ViewerOptions) is the viewer of a subframe. It shows no n
 bar, tip, tray, badge, marker or handle. It never turns Draw on from `drawOn`, saves no settings and
 writes nothing. Its tools take the pen through the commands (`setDraw`, `setTool`, `setColor`,
 `setTouchDraw`) and call `onWake` for a pen or a stroke. Each gesture, ink, the eraser or the lasso,
-goes to `HostHooks.onGesture` in the frame's document space; the ink stays drawn in the frame until
+goes to `HostHooks.onGesture` in the frame's screen space (`clientX`, `clientY` of each sample, so a
+page that scrolls under the pen plays no part); the ink stays drawn in the frame until
 the promise settles. In the top page, `gesture` (InkCommands) makes the same gesture on the page,
 given in the top document's space: ink over a frame is a note of the page, held by the frame's box,
 and an undo step in the order of all changes. `onTools` hands a host the commands once the tools are
@@ -290,7 +291,10 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   and with no ink and no tools each call returns at once. Events a page script made are ignored. While
   the tools load after a pen-down, the stub cancels `dragstart`: a stroke that began on a picture or a
   link, as most ads are, would drag it, and the browser would then keep the rest of the stroke and its
-  lift from the page. The first stroke over such an ad would be lost.
+  lift from the page. The first stroke over such an ad would be lost. It cancels it only while a
+  pointer that writes is held and the tools are on their way; a mouse, a finger, Draw turning on with
+  no stroke, and a load that failed drag as the page means. A failed load lets go of every event it
+  held.
   A host in `cfg.off` gets nothing more. In the browser's own PDF viewer the stub stops and starts the
   PDF chunk. When `penReady` is on and the pen does not need the toggle, the stub also cancels stylus
   touches (`touchType` `stylus`) until the tools load, so a Pencil does not scroll or start Scribble.
@@ -380,9 +384,16 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   not keep a pointer that leaves it, and the browser sends the rest of the stroke, and its lift, to
   the page round it. So a stroke ends where its pointer goes out of its document or onto a frame,
   and a pen or a mouse that moves with a button held into a document that did not see it go down
-  starts a stroke there. Each part goes to the top page, where they join into one note. A frame
-  whose stroke lost its lift ends that stroke at its last move when the same pointer next goes down
-  there, and keeps it.
+  starts a stroke there; in a document whose tools are not in, the stub takes that first held move
+  of a pen as its pen-down. Each part goes to the top page, where they join into one note. The
+  document a stroke left is often not told: Chrome sends it neither the lift nor the pointer leaving.
+  So a stroke with no event for a second ends at its last move and is kept, and its lift, if it
+  comes, clicks nothing. A pen held still that long mid-stroke is cut in two; a lasso is never cut.
+  When the same pointer next goes down there, an open stroke that moved ends at its last move; one
+  that never moved is the held move Chrome may send just before a pointerdown, and is dropped. A
+  subframe hands each sample on as its point on the frame's screen (`clientX`, `clientY`), so a
+  frame whose page scrolls under the pen, as when a first stroke starts a text selection before the
+  tools load, still gives the points the pen went through.
 - A frame no extension gets into (an error page, another extension's page, a frame on a site the
   reader did not allow in Safari, a blank frame in a Safari before 18.4) never takes a pen stroke
   once the top page has its tools, nor any stroke while Draw is on. When the tools load, when Draw
@@ -394,10 +405,13 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   (`content/cover.js`, a plain script of 1.5 KB). A stroke on a cover is a stroke on that page, over
   the frame's box. With Draw on a cover takes every pointer. With Draw off it is light: it takes the
   pen, and steps aside (`pointer-events: none`) at the first mouse, finger or wheel event on that
-  page or on it, so a mouse moves, clicks and scrolls in the frame and a finger taps and scrolls as
-  without PageInk. A pen on that page puts it back. The first finger tap on the frame right after a
-  pen lands on the cover and only puts it aside; the next tap reaches the frame. Nothing loads in a
-  frame for a cover, and no frame's PageInk wakes.
+  page or on it, and one second after the pen's last event, so a mouse moves, clicks and scrolls in
+  the frame and a finger taps and scrolls as without PageInk, the first time. A pen on that page
+  puts it back. While that page's PageInk writes it keeps the pen's pointer events to itself, so the
+  cover hears the pen by `pointerrawupdate` (Chrome, Edge, Firefox) and by touches whose `touchType`
+  is `stylus` (Safari). A pen that goes down on such a frame more than a second after it was last
+  seen on the page reaches only the frame, unless it hovers over the page on its way. Nothing loads
+  in a frame for a cover, and no frame's PageInk wakes.
 - Frames too small to write in (under 24 px either way, as a tracking pixel) or hidden load nothing,
   and no frame loads anything when Draw turns on.
 - Live text (`content/live.js`, `anchor/live.ts`), boxes (`content/box.js`, `anchor/box.ts`) and

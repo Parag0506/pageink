@@ -79,9 +79,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   of the page round it is gone. Before, on reload such a note waited for the ad, and with another ad
   it could go to the tray.
 - A stroke that starts in an ad or a frame and goes out of it, or starts beside it and goes in, or
-  crosses two frames, is kept whole, with Draw on and off. A frame of another site does not keep a
-  pen that leaves it: the part outside is drawn at once, and the part inside comes when the pen next
-  goes down in that frame. Before, such a stroke could vanish, and the frame then took no more ink.
+  crosses two frames, is kept whole, with Draw on and off, also as the very first stroke on the page.
+  It lands at the points the pen went through, even when the ad scrolls under the pen. A frame of
+  another site is not told when a pen leaves it, so its part is kept a second after the pen's last
+  move there. Before, such a stroke could vanish, the frame then took no more ink, and the part
+  inside an ad of another site came only when the pen next went down in that ad.
 - Ink never squeezes or stretches. It grows or shrinks only with a box that kept its shape, as when
   the page gets wider or the iPad turns. When a slot serves an ad of another size, such as a wide
   banner where a square ad was, or nothing, the ink keeps its size and its place on the page.
@@ -96,13 +98,19 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   drawn until the page has it.
 - The first pen stroke on a picture or a link, as most ads are, is no longer lost. While PageInk
   loaded, the stroke dragged the picture, and the browser kept the rest of it from the page. On
-  time.is about half of the first strokes over ads wrote nothing. Now none is lost.
+  time.is about half of the first strokes over ads wrote nothing. Now none is lost. A reader who is
+  not writing still drags links, pictures, text and sliders as before, and if PageInk fails to load,
+  nothing is held back.
+- A pen or a mouse held still for a second in the middle of a stroke cuts it in two, and the two
+  parts join into one note. A lasso is never cut.
 - Every frame takes ink: blank ad frames a script fills, frames with their page written inline, blob
   and data frames, sandboxed frames, and frames inside frames. A frame PageInk cannot get into, such as
   an error page or a site you did not allow in Safari, is covered, so a stroke over it is the page's
   too. With Draw on the cover takes every stroke. With Draw off it takes only a pen, once PageInk is
-  awake in the tab: a mouse, a wheel and a finger still click, scroll and play what is in the frame.
-  The first finger tap there right after a pen only moves the cover aside.
+  awake in the tab and a pen was seen in the last second: a mouse, a wheel and a finger still click,
+  scroll and play what is in the frame. A finger tap a second after the pen reaches the frame the
+  first time. A pen that starts a stroke on such a frame more than a second after the pen was last
+  seen on the page reaches only the frame, unless it hovers over the page on its way.
 - Undo, Redo, Escape and the tool keys work with the focus in a frame, but never in its text fields.
   This holds when the focus got into the frame by Tab alone too, not only after a click there.
 - Turning Draw on loads nothing in frames. A frame loads PageInk only when you write in it.
