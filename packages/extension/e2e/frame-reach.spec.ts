@@ -493,3 +493,27 @@ test('with Draw on, frames added, rewritten, moved and resized afterwards take a
   await page.waitForTimeout(300);
   await write('inscroll', 'a blank frame written again after Draw on');
 });
+
+// Known fault: the stroke is kept, but its start is drawn about 355 px too high (a blank frame in a
+// box scrolled by 100 px, the stroke leaving through the box's bottom edge).
+test.fixme('a first stroke that leaves a frame through the edge of the scrolling box that cuts it off arrives whole', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = edgesUrl(origin, '&n=clip');
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  // The box shows the frame's top 85 px; the rest is cut off below the box's edge.
+  await page.evaluate(() => document.getElementById('scroller')!.scrollTo(0, 100));
+  await page.waitForTimeout(300);
+  const f = await boxOfFrame(page, 'inscroll');
+  const box = (await page.locator('#scroller').boundingBox())!;
+  const pts = line({ x: f.x + 40, y: f.y + 20 }, { x: f.x + 90, y: box.y + box.height + 40 });
+  await stroke(page, pts);
+  await expect
+    .poll(async () => missed(pts, await drawnPoints(page)).length, { message: 'drawn whole' })
+    .toBe(0);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBeGreaterThan(0);
+});
