@@ -149,10 +149,11 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   const raw =
     got && early && early.key in got ? { ...(await early.items.catch(() => undefined)), ...got } : got;
   const pre = raw ? checkedPre(raw, pageIdentity(location.href, document)) : undefined;
-  // Notes on boxes or on live text: their chunks start now, so those notes come with the others.
-  const a = (n: { anchor: Note['anchor'] }) => n.anchor.box || n.anchor.live || n.anchor.frame?.box;
+  // Notes the viewer's first pass waits for chunks for (not on words, live text, references, frame
+  // notes): the chunks start now, with the viewer, so the first pass is not held up by them.
+  const a = ({ anchor: x }: { anchor: Note['anchor'] }) => x.type !== 'text' || x.live || x.refs || x.frame;
   if (top && pre && Object.values(pre).some((v) => (v as PageRecord | undefined)?.notes?.some?.(a)))
-    for (const c of ['box', 'live'])
+    for (const c of ['box', 'live', 'refs'])
       void world()
         .need?.(c)
         ?.catch(() => {});
