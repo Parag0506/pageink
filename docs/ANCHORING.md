@@ -364,7 +364,9 @@ comes before it in that column. So a note keeps exactly that, at block level:
 - its column: the element right round that, which is the page's own;
 - the block before: the nearest element before it in that column that is the page's own, drawn, and
   ends above its top. Elements beside it in a row (a side column, the other clocks) never count, and
-  neither does anything in another column.
+  neither does anything in another column;
+- in a row, the element it is on, when that is the page's own, comes first: a row may be reordered
+  (a clock moved to the front), and the column's place across is then another clock's.
 
 The block before tells the place from its bottom edge, the column from its top edge; both from
 their left edge across. Kept in that order, the first found decides on each axis: when the block
@@ -443,7 +445,7 @@ pages (e2e, written apart), or not yet.
 | content present, late (0.7 s, 2 s, 5 s), never                               | core, cmp |
 | other content, other size, collapsed, removed                                | core, cmp |
 | moved to another slot (core), two slots swapped (cmp)                        | core, cmp |
-| a row reordered: its boxes stay the page's own (e2e P13)                     | e2e       |
+| a row reordered: its boxes stay the page's own, the note goes with its own   | core, e2e |
 | the block before gone: the column places it                                  | core      |
 | the column gone: the tray                                                    | core      |
 | a side column narrows or widens next to a slot (e2e S06, S07)                | e2e       |

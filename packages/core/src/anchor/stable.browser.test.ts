@@ -345,6 +345,26 @@ describe('references decide only where the anchor cannot', () => {
     expect(at(updates[0]!)?.method).toBe('refs');
   });
 
+  test('a clock in a row moves to the front and ticks: the note on it goes with it, never to the clock now in its place', () => {
+    article();
+    const city = (id: string, name: string, t: string) =>
+      `<div id="${id}" style="width:150px;height:70px"><b>${name}</b> <span class="t">${t}</span></div>`;
+    $('main').insertAdjacentHTML(
+      'afterbegin',
+      `<div id="clocks" style="display:flex">${city('la', 'Los Angeles', '10:31am')}${city('ld', 'London', '06:31pm')}${city('tk', 'Tokyo', '03:31am')}</div>`,
+    );
+    const n = noteAt(box($('#tk'), 10, 40, 100, 20), chunks);
+    expect(document.querySelector(n.anchor.refs![0]!.css)).toBe($('#tk'));
+    const was = at(n)!.origin;
+    const x0 = $('#tk').getBoundingClientRect().left;
+    $('#clocks').prepend($('#tk'));
+    $('#tk .t').textContent = '03:32am';
+    $('#tk b').textContent = 'Tokyo';
+    const r = at(n)!;
+    expect(r.origin.x - was.x).toBeCloseTo($('#tk').getBoundingClientRect().left - x0, 0);
+    expect(r.origin.y).toBeCloseTo(was.y, 0);
+  });
+
   test('with its paragraph and its column gone, the note is not guessed', () => {
     const n = margin();
     $('main').remove();

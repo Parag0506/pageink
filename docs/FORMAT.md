@@ -179,14 +179,14 @@ script builds late or keeps changing (a player's title), keeps where it sits in 
 own content: the block right before what it is on, and the column that holds both. They place the
 note when its anchor is not found, or is found on content that is not the page's own.
 
-**`refs`.** A list of at most 2 (8 are read), in flow order:
+**`refs`.** A list of at most 3 (8 are read), in flow order:
 
 | field  | meaning                                                                                                                                                                                                                                                          |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `css`  | the CSS path of the element, which must find that element when written                                                                                                                                                                                           |
 | `h`    | the hash of its normalised drawn words, as `hash` is, with every digit as 0 (the words of what is in it that is not the page's own are left out)                                                                                                                 |
 | `x, y` | the note's origin less the element's left edge and top edge (or bottom edge, see `k`), in CSS px, in the layout written in                                                                                                                                       |
-| `k`    | 1: the block right before the note's content in its column, `y` from its bottom edge. 2: that column, `y` from its top edge, and `h` hashes only its first words. Left out in records written before: `y` from the top edge, and one of `x`, `y` may be left out |
+| `k`    | 1: the block right before the note's content in its column, `y` from its bottom edge. 2: that column, `y` from its top edge, and `h` hashes only its first words. Left out: the page's own element the note is on, when it sits in a row beside others, first, `y` from its top edge; in records written before, any element, and one of `x`, `y` may be left out |
 
 What the note is on: the outermost element under the ink that is not the page's own, else the
 anchor's element. Its column is the element right round it. The block before it is the nearest

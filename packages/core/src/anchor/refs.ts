@@ -282,17 +282,26 @@ export function useRefs(
       const r = docRect(b);
       if (r.y + r.h <= top && ok(b)) break;
     }
+    // In a row, beside other elements of its column, the page's own element the note is on places
+    // it first: the row may be reordered, and the column's place across is then a sibling's.
+    const t = k && docRect(k);
+    const row =
+      t &&
+      [...col.children].some((e) => {
+        const r = docRect(e);
+        return e !== k && r.w > 0 && r.y < t.y + t.h && r.y + r.h > t.y;
+      });
     const out: AnchorRef[] = [];
-    for (const e of [b, col])
+    for (const e of [row && k, b, col])
       if (e && ok(e)) {
         const r = docRect(e);
-        const f = e === b;
+        const f = e === b ? 1 : e === col ? 2 : 0;
         out.push({
           css: pathOf(e).css,
-          h: refKeys(e, !f).next().value!,
+          h: refKeys(e, f === 2).next().value!,
           x: r1(o.x - r.x),
-          y: r1(o.y - r.y - (f ? r.h : 0)),
-          k: f ? 1 : 2,
+          y: r1(o.y - r.y - (f === 1 ? r.h : 0)),
+          ...(f && { k: f as 1 | 2 }),
         });
       }
     return out;
