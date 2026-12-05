@@ -45,6 +45,27 @@ describe('references', () => {
     expect(c.rec?.notes[0]?.anchor.refs).toEqual(kinds);
   });
 
+  it('a screen edge (k 4) and the block after (k 5) are kept; an edge that is not one is dropped', () => {
+    const kinds: AnchorRef[] = [
+      { css: '#after', h: 'd4', x: 0, y: -40, k: 5 },
+      { css: '#pair', h: 'a1', x: 0, y: 0, k: 2 },
+      { css: ':root', h: '', x: -120, y: -60, k: 4, e: 'bc' },
+    ];
+    const rec = {
+      ...emptyRecord(id, 't'),
+      notes: [note({ id: 'k4', anchor: { ...anchor(), refs: kinds } })],
+    };
+    const c = cleanRecord(JSON.parse(JSON.stringify(rec)));
+    expect(c.fixed).toEqual([]);
+    expect(c.rec?.notes[0]?.anchor.refs).toEqual(kinds);
+    const bad = {
+      ...rec,
+      notes: [note({ id: 'k5', anchor: { ...anchor(), refs: [{ ...kinds[2]!, e: 'middle' }] } })],
+    };
+    const d = cleanRecord(JSON.parse(JSON.stringify(bad)));
+    expect(d.fixed).toEqual(['bad note 0.anchor.refs.0.e']);
+  });
+
   it('a reference saved with the gap it was written at reads without it', () => {
     const old = refs.map((f, i) => ({ ...f, d: 18 + i }));
     const rec = { ...emptyRecord(id, 't'), notes: [note({ id: 'r3', anchor: { ...anchor(), refs: old } })] };
