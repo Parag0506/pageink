@@ -43,6 +43,8 @@ const ERASER_R = 8;
 const TAP_PX = 6;
 /** Notes stay grouping candidates this long after their last stroke. */
 const RECENT_MS = 3000;
+/** The parts of a stroke that crossed into another document follow each other closer than this. */
+const PART_MS = 50;
 /** The one-line hint after the reader's first ink. Shown once, ever. */
 export const FIRST_HINT = 'Your ink stays on this page. Tap the tray to see moved notes.';
 /**
@@ -156,10 +158,14 @@ export const attachTools: AttachTools = (v) => {
   };
 
   /** A change the reader can undo. */
-  const commit = (patch: Patch, known?: Record<string, { origin: Point; scale: number }>): void => {
+  const commit = (
+    patch: Patch,
+    known?: Record<string, { origin: Point; scale: number }>,
+    into?: string,
+  ): void => {
     const before = v.record();
     v.commit(patch, known);
-    history.record(patch, before);
+    history.record(patch, before, into);
     syncHistory();
   };
 
@@ -185,7 +191,7 @@ export const attachTools: AttachTools = (v) => {
   // ---- writing ---------------------------------------------------------------------
 
   /** Notes written lately, for grouping (DESIGN 7.1). lastEnd is performance time. */
-  const recent = new Map<string, { lastEnd: number; tool: StrokeTool }>();
+  const recent = new Map<string, { lastEnd: number; tool: StrokeTool; t0?: number; part?: true }>();
 
   const candidates = (now: number): GroupCandidate[] => {
     const out: GroupCandidate[] = [];
@@ -234,11 +240,21 @@ export const attachTools: AttachTools = (v) => {
     const pl = join ? placer.get(join) : undefined;
     if (join && pl) {
       const stroke = makeStroke(samples, pl.origin, { tool, color, w: w / pl.scale }, { scale: pl.scale });
+      // The other part of a stroke that crossed a frame's edge, before or after it: one undo step.
+      const r = recent.get(join)!;
+      const glue =
+        (g.part || r.part) && Math.min(Math.abs(g.t0 - r.lastEnd), Math.abs((r.t0 ?? 0) - g.t1)) < PART_MS;
       commit(
         { addStrokes: [{ note: join, strokes: [stroke] }] },
         { [join]: { origin: pl.origin, scale: pl.scale } },
+        glue ? join : undefined,
       );
-      recent.set(join, { lastEnd: g.t1, tool });
+      recent.set(join, {
+        lastEnd: Math.max(g.t1, r.lastEnd),
+        tool,
+        t0: Math.min(g.t0, r.t0 ?? g.t0),
+        ...(g.part || r.part ? { part: true } : {}),
+      });
       clearLiveSoon();
       return;
     }
@@ -257,7 +273,7 @@ export const attachTools: AttachTools = (v) => {
       strokes: [stroke],
     };
     commit({ add: [note] }, { [note.id]: { origin: d.origin, scale: 1 } });
-    recent.set(note.id, { lastEnd: g.t1, tool });
+    recent.set(note.id, { lastEnd: g.t1, tool, t0: g.t0, ...(g.part ? { part: true } : {}) });
     clearLiveSoon();
     if (d.anchor.type === 'viewport' && config.thumbs !== false) void addThumb(note.id, bbox);
     firstInk();
@@ -700,6 +716,7 @@ export const attachTools: AttachTools = (v) => {
     ...(ignore ? { ignore: (el: Element) => ignore(el) } : {}),
     ...on,
     onPenNear: () => ui.wake(),
+    ...(hooks.onArrive ? { onArrive: hooks.onArrive } : {}),
   });
 
   // ---- commands ------------------------------------------------------------------------------
@@ -910,6 +927,8 @@ export const attachTools: AttachTools = (v) => {
       return f(...a);
     };
   }
+  // Not the reader's doing: the tip stays.
+  cmd.away = capture.away;
 
   function clearSelectionIfLeaving(tool: Tool): void {
     if (tool !== 'lasso') clearSelection();

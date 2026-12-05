@@ -18,7 +18,7 @@ import type {
 import { createInkViewer, type InkViewer } from 'pageink-core/view';
 import { localKV } from '../adapters/kv';
 import type { Api } from '../api';
-import type { ToBackground } from '../messages';
+import type { ToBackground, ToContent } from '../messages';
 import { agentViewer } from './agent';
 import { probeFor } from './diag';
 import { placeLog } from './diag-place';
@@ -170,8 +170,12 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
     shown = n;
     void send(api, { ink: 'badge', n }).catch(() => {});
   };
+  // A pointer that went down in another frame is here: the frame where it went down ends its stroke.
+  // Each frame hears the word, also from itself, where nothing is open older than the word.
+  let away: ((m: ToContent) => void) | undefined;
   const hooks: HostHooks = {
     ...hooksFor(api),
+    onArrive: (k, t) => void send(api, { ink: 'here', k, t }).catch(() => {}),
     onTiming: benchMarks(),
     ...(__INK_DIAG__ ? { probe: probeFor(api, 'page') } : {}),
     ...(__INK_DIAG__ && top ? { onPass: placeLog(api, () => viewer?.record()) } : {}),
@@ -188,6 +192,13 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
     ...guest?.hooks,
     onTools(cmd) {
       guest?.hooks.onTools?.(cmd);
+      away = (m) => m?.ink === 'here' && cmd.away?.(m.k, m.t);
+      api.runtime.onMessage.addListener(away);
+      // A word sent while these tools were on their way.
+      void send<ToContent | undefined>(api, { ink: 'here' }).then(
+        (m) => m && away?.(m),
+        () => {},
+      );
       if (top)
         void barChunk().then((b) => {
           if (!viewer || bar) return;
@@ -214,6 +225,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   viewer = v;
   const stops: (() => void)[] = [];
   const end = (): void => {
+    if (away) api.runtime.onMessage.removeListener(away);
     for (const f of stops.splice(0)) f();
   };
   if (!top) {

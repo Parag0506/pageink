@@ -111,7 +111,17 @@ export const createHistory: CreateHistory = (opts) => {
   };
 
   return {
-    record(patch, before) {
+    record(patch, before, into) {
+      const e = undos[undos.length - 1];
+      if (
+        into &&
+        e &&
+        (e.patch.add?.some((n) => n.id === into) || e.patch.addStrokes?.some((a) => a.note === into))
+      ) {
+        e.patch.addStrokes = [...(e.patch.addStrokes ?? []), ...(patch.addStrokes ?? [])];
+        redos = [];
+        return;
+      }
       undos.push({ patch, before: extract(before, patch) });
       if (undos.length > limit) undos.shift();
       redos = [];

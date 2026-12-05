@@ -80,9 +80,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   it could go to the tray.
 - A stroke that starts in an ad or a frame and goes out of it, or starts beside it and goes in, or
   crosses two frames, is kept whole, with Draw on and off, also as the very first stroke on the page.
-  It lands at the points the pen went through, even when the ad scrolls under the pen. A frame of
-  another site is not told when a pen leaves it, so its part is kept a second after the pen's last
-  move there. Before, such a stroke could vanish, the frame then took no more ink, and the part
+  It lands at the points the pen went through, even when the ad scrolls under the pen. One Undo takes
+  the whole stroke. The frame a pen left hears it from the page or frame the pen went to. Before, such a stroke could vanish, the frame then took no more ink, and the part
   inside an ad of another site came only when the pen next went down in that ad.
 - Ink never squeezes or stretches. It grows or shrinks only with a box that kept its shape, as when
   the page gets wider or the iPad turns. When a slot serves an ad of another size, such as a wide
@@ -103,8 +102,16 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   nothing is held back.
 - With Draw on and one finger writing, a finger's first stroke over an ad is kept. Before, the
   page scrolled under it and nothing was stored.
-- A pen or a mouse held still for a second in the middle of a stroke cuts it in two, and the two
-  parts join into one note. A lasso is never cut.
+- A pen or a mouse held still in the middle of a stroke keeps writing one stroke, for as long as it
+  is held. A lasso held still selects all that the whole loop goes round.
+- A second pen or a mouse that goes down while a stroke is open ends that stroke where it was and
+  starts its own. A stroke ends where it was when the window loses the focus.
+- The pen writes over a video or audio player and its controls, as over the rest of the page. Before,
+  a pen stroke on a page's own video player wrote nothing. A finger and a mouse still play, pause and
+  seek. A pen still moves a slider.
+- A stroke over a page shown in an object element is kept, like one over a frame.
+- A first stroke that leaves a frame in a scrolling box no longer scrolls the box under the pen.
+  Before, the start of the stroke could be drawn far from where it was written.
 - Every frame takes ink: blank ad frames a script fills, frames with their page written inline, blob
   and data frames, sandboxed frames, and frames inside frames. A frame PageInk cannot get into, such as
   an error page or a site you did not allow in Safari, is covered, so a stroke over it is the page's

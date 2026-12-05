@@ -109,14 +109,15 @@ export function topBar(api: Api, v: InkViewer, cmd: InkCommands): { share(): voi
   /** Where the frame at path p starts on this page's screen, and k, how much a CSS transform scales it. */
   const at = async (p: number[]): Promise<(Point & { k?: number }) | undefined> => {
     if (p.length === 1) {
+      // A page shown in an object is a frame too.
       const w = window.frames[p[0]!];
-      for (const el of document.querySelectorAll<HTMLElement>('iframe,frame')) {
-        if ((el as HTMLIFrameElement).contentWindow !== w) continue;
-        const r = el.getBoundingClientRect();
-        const k = r.width / el.offsetWidth || 1;
-        return { x: r.left + el.clientLeft * k, y: r.top + el.clientTop * k, k };
-      }
-      return undefined;
+      const el = [...document.querySelectorAll<HTMLIFrameElement>('iframe,frame,object')].find(
+        (f) => f.contentWindow === w,
+      );
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const k = r.width / el.offsetWidth || 1;
+      return { x: r.left + el.clientLeft * k, y: r.top + el.clientTop * k, k };
     }
     // Deeper: each page on the way says where its frame is, through the background.
     return send<Point | undefined>(api, { ink: 'offset', p }).catch(() => undefined);

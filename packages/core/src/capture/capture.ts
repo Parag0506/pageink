@@ -33,7 +33,12 @@ const INTERACTIVE =
  */
 const PAGE_DRAG =
   'input[type=range],[draggable=true],[role=slider],[role=scrollbar],[role=separator][aria-valuenow],' +
-  'video[controls],audio[controls],[data-ink-off]';
+  '[data-ink-off]';
+/**
+ * The browser's own players. A pen writes over them, controls and all, as readers write over a
+ * video. A finger and a mouse use the controls.
+ */
+const MEDIA = ',video[controls],audio[controls]';
 /** A drag that starts this close to either end of a selection in editable text moves its handle. */
 const HANDLE_PX = 20;
 
@@ -65,6 +70,14 @@ interface G {
   replay: boolean;
   /** Its latest move, to end it at if its lift goes to another document. */
   last?: PointerEvent;
+  /**
+   * 1: it began with a held move of a pointer this document did not see go down. Chrome sends one
+   * just before a pointerdown, so only a second move without one says the pointer came from another
+   * document, and the host is told then (2).
+   */
+  held?: 1 | 2;
+  /** One part of a stroke that crossed into another document (Gesture.part). */
+  part?: boolean;
 }
 
 interface Pan {
@@ -220,7 +233,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   }
 
   function pageDrag(el: Element, e: PointerEvent): boolean {
-    if (el.closest(PAGE_DRAG)) return true;
+    if (el.closest(e.pointerType === 'pen' ? PAGE_DRAG : PAGE_DRAG + MEDIA)) return true;
     if (typeof e.clientX !== 'number') return false;
     return onScrollbar(el, e.clientX, e.clientY) || onHandle(el, e.clientX, e.clientY);
   }
@@ -314,6 +327,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       samples,
       t0: samples[0]?.t ?? gs.t0,
       t1: samples[samples.length - 1]?.t ?? gs.t0,
+      ...(gs.part ? { part: true as const } : {}),
     };
   }
 
@@ -385,15 +399,32 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
 
   // ---- pointer events ----------------------------------------------------------
 
+  /**
+   * The open stroke ends at its last move and is kept: its pointer went on into another document,
+   * or its lift was lost. One that has not moved starts nothing. Held moves here start a part again.
+   */
+  function close(): void {
+    pressed = -1;
+    if (g?.moved && g.last) up(g.last, true);
+    else cancel();
+  }
+
+  /** The host hears that a pointer which went down in another document is here (CaptureHost.onArrive). */
+  function arrive(e: PointerEvent): void {
+    const k = kindOf(e.pointerType);
+    if (k) host.onArrive?.(k, win.performance.timeOrigin + e.timeStamp);
+  }
+
   function down(e: PointerEvent, replay = false): void {
-    // The same pointer down again: its last lift went to another document, as when a stroke left a
-    // frame of another process. That stroke ends at its last move, and is kept. One that has not
+    const kind = kindOf(e.pointerType);
+    // A pointer goes down while a stroke is open. The same pointer: its last lift went to another
+    // document, as when a stroke left a frame of another process. Another pen or mouse: a second
+    // device starts. Either way the open stroke ends at its last move, and is kept. One that has not
     // moved is the held move Chrome may send just before a pointerdown: it is dropped.
-    if (g?.id === e.pointerId && g.last) g.moved ? up(g.last, true) : cancel();
+    if (g && (g.id === e.pointerId || (kind && kind !== 'touch' && g.kind !== 'touch'))) close();
     // A click from here on is this pointer's own, not the end of a stroke.
     swallowUntil = 0;
     pressed = e.pointerId;
-    const kind = kindOf(e.pointerType);
     if (!kind) return;
     if (kind === 'touch') fingers.add(e.pointerId);
     if (kind === 'pen') near(e.timeStamp, e);
@@ -481,7 +512,8 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     g = gs;
     pr?.start(kind, tool, e.timeStamp, replay, host.draw());
     add(gs, samplesOf(e, kind, false, true));
-    if (isInteractive(el)) return;
+    // A player's controls would keep the pen to themselves: the pen writes there from its first point.
+    if (isInteractive(el) && !(kind === 'pen' && el?.closest(MEDIA.slice(1)))) return;
     block(e, replay);
     begin(gs);
   }
@@ -498,9 +530,14 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
 
   function move(e: PointerEvent, replay = false): void {
     const kind = kindOf(e.pointerType);
+    // The stroke's pen or mouse moves here with nothing held: its lift went to another document.
+    if (g?.id === e.pointerId && !e.buttons && kind !== 'touch') close();
     // Not a lasso: it stays in the document it began in, which hands the whole loop to the top page.
-    if (!g && e.buttons && kind !== 'touch' && e.pointerId !== pressed && host.tool() !== 'lasso')
+    if (!g && e.buttons && kind !== 'touch' && e.pointerId !== pressed && host.tool() !== 'lasso') {
       down(e, replay);
+      const n = g as G | null;
+      if (n) n.held = 1;
+    }
     if (kind === 'pen' && !g && e.buttons === 0) near(e.timeStamp, e);
     else if (kind === 'mouse' && guard && g?.kind !== 'pen') disarm();
 
@@ -515,18 +552,14 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
 
     const gs = g;
     if (foreign(gs, e, kind, replay)) return;
+    // A second held move with no pointerdown between: the pointer came from another document, whose
+    // stroke ends where this part begins (CaptureHost.onArrive).
+    if (gs.held === 1 && gs.last) {
+      gs.held = 2;
+      gs.part = true;
+      arrive(gs.last);
+    }
     gs.last = e;
-    // A stroke whose pointer went over a frame of another process, or left this frame for one, gets
-    // neither its lift nor the pointer leaving: the browser sends them to the other document. So it
-    // ends at its last move when nothing more comes for a second, and is kept whole. A pen that only
-    // pauses that long is cut in two, and the parts join into one note. Its lift may still come
-    // here: its click is swallowed. A lasso ends there too, and selects what that part goes round.
-    clearTimeout(left);
-    left = setTimeout(() => {
-      if (g !== gs) return;
-      up(e);
-      swallowUntil = Number.POSITIVE_INFINITY;
-    }, 1000) as unknown as number;
     const list = samplesOf(e, gs.kind, false, true);
     pr?.move(list.length);
     if (gs.mode === 'pending') {
@@ -554,6 +587,8 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   }
 
   function up(e: PointerEvent, replay = false): void {
+    // A lift of a pointer that went down in another document.
+    if (e.type === 'pointerup' && (g ? g.held === 1 : pressed !== e.pointerId)) arrive(e);
     pressed = -1;
     const kind = lifted(e);
     const gs = g;
@@ -609,20 +644,30 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   }
 
   /**
-   * A frame of another process does not keep a pointer that leaves it, and a page does not keep one
-   * that goes over such a frame: the browser sends the rest of the stroke to the other document. So
-   * a stroke ends where its pointer leaves this document or goes onto a frame, and a pen or a mouse
-   * that moves here with a button held and no stroke starts one (move). Each part goes to the top
-   * page, where strokes made one after the other in the same place join into one note.
+   * A pen or a mouse held down may go on into another document: a frame, or the page round a frame.
+   * Chrome then sends the rest of the stroke and its lift there, often with no pointerout here, and
+   * other builds and engines keep it here. So a stroke stays open until its own lift, however long
+   * the pointer is held still, and ends at its last move when another document says the pointer is
+   * there (away), when it moves over a frame here, when it moves with nothing held, when a pointer
+   * goes down, or when the window loses the focus. A pen or a mouse that moves here with a button
+   * held and no stroke starts one (move). Each part goes to the top page, where the parts join into
+   * one note and one undo step.
    */
   /** The pointer this document saw go down, until it went up: its held moves start nothing. */
   let pressed = -1;
-  /** The wait for a stroke whose pointer may have gone to another document (move). */
-  let left = 0;
 
   function out(e: PointerEvent): void {
-    const to = (e.relatedTarget as Element | null)?.localName;
-    if ((!to || to.endsWith('frame')) && g?.mode === 'ink') up(e);
+    // A pen that left with nothing held: its lift was not heard, as on a player's controls, which
+    // keep the press and the lift of a pen to themselves.
+    if (g?.id === e.pointerId && !e.buttons && g.kind !== 'touch') close();
+    else if ((e.relatedTarget as Element | null)?.localName.endsWith('frame') && g?.mode === 'ink') {
+      g.part = true;
+      up(e);
+    }
+  }
+
+  function blurred(e: Event): void {
+    if (e.target === win) close();
   }
 
   // ---- touch events --------------------------------------------------------------
@@ -736,6 +781,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     ['contextmenu', guardEvent, cap],
     ['selectstart', guardEvent, cap],
     ['dragstart', guardEvent, cap],
+    ['blur', blurred, cap],
   ];
   /**
    * Buffered events, seen before the tools were in, go through the same handlers: the first five
@@ -777,6 +823,12 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       live?.clear();
       // A stroke in progress stays visible.
       if (g && g.mode === 'ink') paint(g, []);
+    },
+    away(kind, t) {
+      if (g?.kind === kind && win.performance.timeOrigin + (g.last?.timeStamp ?? g.t0) < t) {
+        g.part = true;
+        close();
+      }
     },
     destroy() {
       for (const [type, fn, opts] of listeners) win.removeEventListener(type, fn, opts);

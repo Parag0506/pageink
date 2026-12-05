@@ -382,22 +382,35 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   it, so a first stroke made before the top frame loaded its tools is never lost. A frame reads no
   record of its own address, so a note an earlier version kept under a frame's address never shows
   in a frame; the library lists it, where it can be deleted.
-- A stroke that crosses the edge of a frame (`capture/capture.ts`): a frame of another process does
-  not keep a pointer that leaves it, and the browser sends the rest of the stroke, and its lift, to
-  the page round it. So a stroke ends where its pointer goes out of its document or onto a frame,
-  and a pen or a mouse that moves with a button held into a document that did not see it go down
-  starts a stroke there; in a document whose tools are not in, the stub takes that first held move
-  of a pen as its pen-down. Each part goes to the top page, where they join into one note: a frame
-  sends its `performance.timeOrigin` with each gesture (`o`), so the top page dates each part when
-  it was made, not when it came, and parts that come a second or more apart still join. The
-  document a stroke left is often not told: Chrome sends it neither the lift nor the pointer leaving.
-  So a stroke with no event for a second ends at its last move and is kept, and its lift, if it
-  comes, clicks nothing. A pen held still that long mid-stroke is cut in two; a lasso is never cut.
-  When the same pointer next goes down there, an open stroke that moved ends at its last move; one
-  that never moved is the held move Chrome may send just before a pointerdown, and is dropped. A
-  subframe hands each sample on as its point on the frame's screen (`clientX`, `clientY`), so a
-  frame whose page scrolls under the pen, as when a first stroke starts a text selection before the
-  tools load, still gives the points the pen went through.
+- A stroke that crosses the edge of a frame (`capture/capture.ts`). Measured with synthetic pen,
+  mouse and touch input: in Chrome (the full browser) a pen or a mouse held down goes to whichever
+  document is under it, a frame of another process or the page round it, and the document it left
+  is told nothing, neither the pointer leaving nor the lift. Pointer capture taken at pointerdown
+  does not keep it. The headless shell build of Chromium, Firefox and WebKit keep it in the document
+  it went down in, as they do a finger everywhere. Whether a real pen in Chrome does one or the other
+  is not known, so both are handled. A stroke stays open until its own lift, however long the pointer
+  is held still. A pen or a mouse that moves with a button held into a document that did not see it
+  go down starts a part there; in a document whose tools are not in, the stub takes that first held
+  move of a pen as its pen-down. At its second held move (Chrome sends one held move just before a
+  pointerdown), or at a lift it did not see go down, that document tells the others: `{ ink: 'here', k, t }` goes through the background to every frame of the tab, `k` the pointer's kind
+  (pen or mouse: pointer ids differ from one process to another) and `t` on the wall clock
+  (`performance.timeOrigin` plus the event's time). A frame with a pen or mouse stroke of that kind
+  still open, last heard before `t`, ends it at its last move and keeps it (`Capture.away`); a frame whose tools
+  come later asks the background for the last word. A stroke also ends at its last move when its
+  pointer moves over a frame element of its own document, when its pen or mouse moves with nothing
+  held, when another pen or mouse goes down (that one starts its own stroke), and when the window
+  loses the focus. A pointer going out of the window ends nothing. A `pointercancel` drops the
+  stroke. Each part goes to the top page, where they join into one note: a frame sends its
+  `performance.timeOrigin` with each gesture (`o`), so the top page dates each part when it was made,
+  not when it came, and parts that come a second or more apart still join. A part that began held or
+  ended where the pointer went on (`Gesture.part`) and that follows its other part within 50 ms joins
+  that part's undo step, so one Undo takes the whole stroke. A lasso is never cut: it starts no part
+  in another document, and it closes at its lift where it began. When the same pointer next goes down
+  there, an open stroke that moved ends at its last move; one that never moved is the held move
+  Chrome may send just before a pointerdown, and is dropped. A subframe hands each sample on as its
+  point on the frame's screen (`clientX`, `clientY`), so a frame whose page scrolls under the pen
+  still gives the points the pen went through. While the stub holds a pen stroke for the tools, it
+  stops a drag and a text selection there, which would otherwise scroll the boxes round the frame.
 - A frame no extension gets into (an error page, another extension's page, a frame on a site the
   reader did not allow in Safari, a blank frame in a Safari before 18.4) never takes a pen stroke
   once the top page has its tools, nor any stroke while Draw is on. When the tools load, when Draw
@@ -557,16 +570,16 @@ code is not public, so this is read from WebKit and from what the simulator show
 | Budget                                       | Limit                                                                                                                             | Measured                                                                |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
-| Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,054 B in Chrome, 3,058 B in Safari                                    |
+| Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,061 B in Chrome, 3,065 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 119,878 B in Chrome                                                     |
-| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 87,916 B in Chrome                                                      |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 120,103 B in Chrome                                                     |
+| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 88,944 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
 | Covers (`content/cover.js`), minified        | under 1,600 B (`test/stub-size.test.ts`)                                                                                          | 1,594 B in Chrome                                                       |
 | Live text (`content/live.js`), minified      | under 6,800 B (`test/stub-size.test.ts`)                                                                                          | 6,688 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,100 B (`test/stub-size.test.ts`)                                                                                          | 7,028 B in Chrome                                                       |
-| One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,994 B in Chrome                                                       |
+| One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,998 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,700 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Site off viewer (`content/off.js`), minified | under 900 B (`test/stub-size.test.ts`)                                                                                            | 780 B (482 B gzip) in Chrome                                            |
 | Ink visible after its anchor content exists  | within 50 ms, when the page's first layout allows                                                                                 | `docs/RESULTS.md`, with the page's own time to first paint it           |

@@ -271,6 +271,11 @@ export interface Gesture {
   /** performance.now() at the first and last sample. */
   t0: number;
   t1: number;
+  /**
+   * One part of a stroke that crossed into another document: it began with the pointer already
+   * down, or ended where the pointer went on into another document.
+   */
+  part?: true;
 }
 
 /**
@@ -398,6 +403,13 @@ export interface CaptureHost {
   /** The live stroke was painted for the first time. t0 is the pen-down event's timeStamp. */
   onFirstPaint?(t0: number): void;
   /**
+   * A pointer this document did not see go down moves here held, or lifts here: it went down in
+   * another document. `kind` is its kind: pointer ids differ from one process to another. `t` is
+   * when, on the wall clock (performance.timeOrigin plus the event's time). The host tells the
+   * other documents of the tab (Capture.away).
+   */
+  onArrive?(kind: PointerKind, t: number): void;
+  /**
    * Test seam. Input counts only when the browser made it (`isTrusted`). A test that
    * cannot make real input passes a function that also accepts its own events.
    */
@@ -411,6 +423,12 @@ export interface Capture {
   adopt(events: PointerEvent[]): void;
   /** Clear the live canvas. Call after the committed stroke is on screen. */
   clearLive(): void;
+  /**
+   * A pen or a mouse (`kind`) went on into another document at wall clock time `t`
+   * (CaptureHost.onArrive). A stroke of that kind still open here, last heard before then, ends at
+   * its last move and is kept.
+   */
+  away(kind: PointerKind, t: number): void;
   destroy(): void;
 }
 
@@ -719,8 +737,11 @@ export type LassoSelect = (
 ) => { strokes: string[]; wholeNotes: string[]; partialNotes: string[] };
 
 export interface History {
-  /** Record a change that was just applied. `before` is the record before it. */
-  record(patch: Patch, before: PageRecord): void;
+  /**
+   * Record a change that was just applied. `before` is the record before it. With `into`: when the
+   * last change wrote note `into`, this one joins it as one step, as the parts of one stroke do.
+   */
+  record(patch: Patch, before: PageRecord, into?: string): void;
   /** Patch that reverts the last change, or null. Re-added content gets new ids. */
   undo(now: PageRecord): Patch | null;
   redo(now: PageRecord): Patch | null;
@@ -977,6 +998,8 @@ export interface InkCommands {
    * lasso over a frame belong to the page the reader is on (ViewerOptions.guest).
    */
   gesture?(g: Gesture): void;
+  /** A pen or a mouse went on into another document of the tab at wall clock time `t` (Capture.away). */
+  away?(kind: PointerKind, t: number): void;
 }
 
 export interface UiHost {
@@ -1043,6 +1066,8 @@ export interface HostHooks {
   onGesture?(g: Gesture): Promise<unknown>;
   /** In a guest: a pen or a stroke that would wake the bar. */
   onWake?(): void;
+  /** A pointer that went down in another document of the tab is here (CaptureHost.onArrive). */
+  onArrive?(kind: PointerKind, t: number): void;
   /** In a guest: the notes it was given that it cannot place now. */
   onLost?(ids: string[]): void;
   /**

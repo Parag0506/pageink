@@ -52,6 +52,9 @@ export interface RouterDeps {
 
 type Sender = chrome.runtime.MessageSender;
 
+/** The last pointer that went on into another frame, per tab (`here`). */
+const here = new Map<number, ToContent>();
+
 const toTab = (api: Api, tabId: number, m: ToContent, frameId?: number) =>
   (frameId === undefined
     ? api.tabs.sendMessage(tabId, m)
@@ -163,6 +166,13 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
       // The bar's pen, from the top frame only, to every frame of its tab.
       if (tabId === undefined || s.frameId) return Promise.resolve(undefined);
       return toTab(api, tabId, { ink: 'down', m: m.m }).catch(() => undefined);
+    case 'here':
+      // A pointer went on into another frame. A frame whose tools come in later asks for the last word.
+      if (tabId === undefined) return Promise.resolve(undefined);
+      if (!m.k) return Promise.resolve(here.get(tabId));
+      if (here.size > 99) here.clear();
+      here.set(tabId, { ink: 'here', k: m.k, t: m.t ?? 0 });
+      return toTab(api, tabId, { ink: 'here', k: m.k, t: m.t ?? 0 }).catch(() => undefined);
     case 'barUp':
       // A pen wrote in a subframe: the top frame shows the bar. It never turns Draw on. Frames the
       // stub did not get into get it now, so the next stroke there is taken.

@@ -118,6 +118,8 @@ interface Rig {
   ends: Gesture[];
   cancels: number;
   near: number;
+  /** onArrive calls: pointer kind and wall clock time. */
+  arrived: [string, number][];
   layer: HTMLElement;
   mount: ShadowRoot;
   ui: HTMLElement;
@@ -144,6 +146,7 @@ function makeRig(): Rig {
     ends: [],
     cancels: 0,
     near: 0,
+    arrived: [],
     layer,
     mount,
     ui,
@@ -171,6 +174,7 @@ function makeRig(): Rig {
       r.stylus++;
     },
     real: (e) => r.state.fake || fromTest(e),
+    onArrive: (k, t) => r.arrived.push([k, t]),
   };
   r.cap = createCapture(r.host);
   return r;
@@ -426,14 +430,13 @@ describe('drags the page means for itself', () => {
     return [r.left + r.width / 2, r.top + r.height / 2];
   };
 
-  test('a pen drag on a slider, a draggable item, a separator, media controls or a kept part goes to the page', async () => {
+  test('a pen drag on a slider, a draggable item, a separator or a kept part goes to the page', async () => {
     const d = zone(`
       <input id="rng" type="range" min="0" max="100" value="10" style="display:block;width:300px;height:30px">
       <div draggable="true" style="height:40px;background:#eee">drag me</div>
       <div role="slider" aria-valuenow="1" tabindex="0" style="height:30px;background:#ddd">slider</div>
       <div role="separator" aria-valuenow="50" tabindex="0" style="height:16px;background:#ccc"></div>
       <div role="scrollbar" aria-valuenow="0" style="height:16px;background:#bbb"></div>
-      <audio controls style="display:block;width:300px"></audio>
       <div data-ink-off><p style="height:30px;margin:0">kept for the page</p></div>`);
     for (const el of [...d.children]) {
       const [x, y] = mid(el);
@@ -444,6 +447,26 @@ describe('drags the page means for itself', () => {
     // The slider moved under the pen. Only trusted input moves a slider. NEEDS_CDP.
     if (isChromium)
       expect(Number((document.getElementById('rng') as HTMLInputElement).value)).toBeGreaterThan(10);
+  });
+
+  test('a pen writes over a player and its controls; a mouse with Draw on leaves them to the page', async () => {
+    // Chrome's controls keep a pen's press and lift to themselves: the stroke starts at its first
+    // held move and ends when the pen hovers on or leaves.
+    const d = zone(`
+      <audio controls style="display:block;width:300px"></audio>
+      <video controls style="display:block;width:300px;height:120px"></video>`);
+    for (const el of [...d.children]) {
+      const [x, y] = mid(el);
+      await drag([x - 40, y], [x + 40, y], { pen: true });
+      await pointer('mouseMoved', x + 60, y + 200, { pen: true });
+    }
+    expect(rig.ends).toHaveLength(2);
+    rig.state.draw = true;
+    for (const el of [...d.children]) {
+      const [x, y] = mid(el);
+      await drag([x - 40, y], [x + 40, y]);
+    }
+    expect(rig.ends).toHaveLength(2);
   });
 
   test('a pen drag on a scrollbar or on selection handles in editable text goes to the page', async () => {
@@ -981,7 +1004,6 @@ describe('lifecycle', () => {
     rig.cap.adopt(buffered);
     expect(rig.starts).toHaveLength(1);
     // The pen is still down; live events continue the same stroke.
-    await pointer('mousePressed', 70, 500, { pen: true, force: 0.5 });
     expect(rig.ends).toHaveLength(0);
     const mv = new PointerEvent('pointermove', {
       pointerType: 'pen',
@@ -1002,7 +1024,6 @@ describe('lifecycle', () => {
         bubbles: true,
       }),
     );
-    await pointer('mouseReleased', 70, 500, { pen: true });
     expect(rig.ends).toHaveLength(1);
     expect(rig.ends[0]?.samples.map((q) => q.x)).toEqual([40, 50, 60, 80]);
   });
@@ -1300,5 +1321,174 @@ describe('pen guard fallback', () => {
       rig.cap.destroy();
       expect(guardStyles()).toHaveLength(0);
     });
+  });
+});
+
+/**
+ * A pen or a mouse held down may go on into another document, which then gets the rest of the
+ * stroke and its lift, with no word to this one. A stroke here stays open until its lift however
+ * long the pointer is held still, and ends at its last move only on a sign that the pointer went on.
+ */
+describe('a stroke whose pointer may go into another document', () => {
+  type K = 'pen' | 'mouse' | 'touch';
+  const ev = (
+    type: string,
+    kind: K,
+    id: number,
+    x: number,
+    y = 500,
+    buttons = 1,
+    target: EventTarget = document.body,
+  ) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        pointerType: kind,
+        pointerId: id,
+        button: type === 'pointermove' ? -1 : 0,
+        buttons: type === 'pointerup' ? 0 : buttons,
+        clientX: x,
+        clientY: y,
+        pressure: buttons ? 0.5 : 0,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  /** Down at 40, moves to 40 + 10 n. */
+  const begin = (kind: K, id = 7, n = 4) => {
+    ev('pointerdown', kind, id, 40);
+    for (let i = 1; i <= n; i++) ev('pointermove', kind, id, 40 + 10 * i);
+  };
+  const xs = (g?: Gesture) => g?.samples.map((q) => q.x);
+
+  for (const kind of ['pen', 'mouse', 'touch'] as K[])
+    test(`a ${kind} held still for 3 s mid-stroke stays one stroke`, async () => {
+      rig.state.draw = true;
+      begin(kind);
+      await new Promise((r) => setTimeout(r, 3000));
+      expect(rig.ends).toHaveLength(0);
+      for (const x of [90, 100]) ev('pointermove', kind, 7, x);
+      ev('pointerup', kind, 7, 100);
+      expect(rig.ends).toHaveLength(1);
+      expect(xs(rig.ends[0])).toEqual([40, 50, 60, 70, 80, 90, 100]);
+      expect(rig.ends[0]!.part).toBeUndefined();
+      expect(rig.arrived).toEqual([]);
+    }, 10_000);
+
+  test('another document says a pen is there: the stroke ends at its last move, as a part', () => {
+    begin('pen');
+    const last = performance.timeOrigin + performance.now();
+    // Word from before its last move changes nothing: the pointer came back here since.
+    rig.cap.away('pen', last - 1000);
+    rig.cap.away('mouse', last + 5);
+    expect(rig.ends).toHaveLength(0);
+    rig.cap.away('pen', last + 5);
+    expect(rig.ends).toHaveLength(1);
+    expect(xs(rig.ends[0])).toEqual([40, 50, 60, 70, 80]);
+    expect(rig.ends[0]!.part).toBe(true);
+    // Its lift may come here later: nothing more is written.
+    ev('pointerup', 'pen', 7, 80);
+    expect(rig.ends).toHaveLength(1);
+  });
+
+  test('a pointer that comes here held starts a part, and the host hears it at its second move', () => {
+    // Chrome's held move just before a pointerdown: no word to the host.
+    ev('pointermove', 'pen', 9, 40);
+    ev('pointerdown', 'pen', 9, 40);
+    ev('pointermove', 'pen', 9, 50);
+    ev('pointerup', 'pen', 9, 50);
+    expect(rig.arrived).toEqual([]);
+    expect(rig.ends).toHaveLength(1);
+    // From another document: held moves and a lift, no pointerdown.
+    for (const x of [60, 70, 80]) ev('pointermove', 'pen', 9, x);
+    expect(rig.arrived.map((a) => a[0])).toEqual(['pen']);
+    expect(rig.arrived[0]![1]).toBeGreaterThan(performance.timeOrigin);
+    ev('pointerup', 'pen', 9, 80);
+    expect(rig.ends).toHaveLength(2);
+    expect(xs(rig.ends[1])).toEqual([60, 70, 80]);
+    expect(rig.ends[1]!.part).toBe(true);
+    expect(rig.arrived).toHaveLength(1);
+  });
+
+  test('a lift of a pointer that went down elsewhere tells the host', () => {
+    ev('pointerup', 'pen', 11, 80);
+    expect(rig.arrived.map((a) => a[0])).toEqual(['pen']);
+    expect(rig.ends).toHaveLength(0);
+  });
+
+  test('the stroke’s pointer moving with nothing held ends it at its last move', () => {
+    rig.state.draw = true;
+    begin('mouse');
+    ev('pointermove', 'mouse', 7, 300, 300, 0);
+    expect(rig.ends).toHaveLength(1);
+    expect(xs(rig.ends[0])).toEqual([40, 50, 60, 70, 80]);
+  });
+
+  test('a second pen goes down while a stroke is open: the first ends whole, the second starts and ends', () => {
+    begin('pen', 7);
+    ev('pointerdown', 'pen', 8, 200, 200);
+    expect(rig.ends).toHaveLength(1);
+    expect(xs(rig.ends[0])).toEqual([40, 50, 60, 70, 80]);
+    for (const x of [210, 220]) ev('pointermove', 'pen', 8, x, 200);
+    // The first pen's late events go nowhere.
+    ev('pointermove', 'pen', 7, 90);
+    ev('pointerup', 'pen', 7, 90);
+    ev('pointerup', 'pen', 8, 220, 200);
+    expect(rig.starts).toHaveLength(2);
+    expect(rig.ends).toHaveLength(2);
+    expect(xs(rig.ends[1])).toEqual([200, 210, 220]);
+  });
+
+  test('the window loses the focus mid-stroke: the stroke ends at its last move and is kept', () => {
+    begin('pen');
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(rig.ends).toHaveLength(1);
+    expect(xs(rig.ends[0])).toEqual([40, 50, 60, 70, 80]);
+    // A field losing the focus is not the window losing it.
+    begin('pen', 8);
+    const f = document.createElement('input');
+    document.body.append(f);
+    f.focus();
+    f.blur();
+    expect(rig.ends).toHaveLength(1);
+  });
+
+  test('pointercancel drops the stroke', () => {
+    begin('pen');
+    ev('pointercancel', 'pen', 7, 80);
+    expect(rig.ends).toHaveLength(0);
+    expect(rig.cancels).toBe(1);
+  });
+
+  test('the pointer goes onto a frame: the stroke ends there as a part; out of the window it goes on', () => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:absolute;left:300px;top:450px;width:100px;height:100px;border:0';
+    document.body.append(f);
+    begin('pen');
+    document.body.dispatchEvent(
+      new PointerEvent('pointerout', {
+        pointerType: 'pen',
+        pointerId: 7,
+        buttons: 1,
+        clientX: 90,
+        clientY: 500,
+        bubbles: true,
+      }),
+    );
+    expect(rig.ends).toHaveLength(0);
+    ev('pointermove', 'pen', 7, 90);
+    document.body.dispatchEvent(
+      new PointerEvent('pointerout', {
+        pointerType: 'pen',
+        pointerId: 7,
+        buttons: 1,
+        clientX: 300,
+        clientY: 500,
+        bubbles: true,
+        relatedTarget: f,
+      }),
+    );
+    expect(rig.ends).toHaveLength(1);
+    expect(rig.ends[0]!.part).toBe(true);
+    f.remove();
   });
 });

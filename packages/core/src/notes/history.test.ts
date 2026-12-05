@@ -107,6 +107,28 @@ describe('createHistory', () => {
     expect(h.undo(r3)).toEqual({ del: [re.add![0]!.id] });
   });
 
+  it('takes the parts of one stroke as one step, and only into the note the last step wrote', () => {
+    const h = createHistory();
+    const r0 = record();
+    const n = note({ id: 'n1', strokes: [stroke({ id: 's1', d: 'a' })] });
+    const r1 = applyPatch(r0, { add: [n] }, 10);
+    h.record({ add: [n] }, r0);
+    const part: Patch = { addStrokes: [{ note: 'n1', strokes: [stroke({ id: 's2', d: 'b' })] }] };
+    const r2 = applyPatch(r1, part, 20);
+    h.record(part, r1, 'n1');
+    // A note the last step did not write is a step of its own.
+    const other: Patch = { addStrokes: [{ note: 'n1', strokes: [stroke({ id: 's3', d: 'c' })] }] };
+    const r3 = applyPatch(r2, other, 30);
+    h.record(other, r2, 'n9');
+    const r4 = applyPatch(r3, h.undo(r3)!, 40);
+    expect(sig(r4)).toEqual(sig(r2));
+    const r5 = applyPatch(r4, h.undo(r4)!, 50);
+    expect(r5.notes).toEqual([]);
+    expect(h.canUndo()).toBe(false);
+    const r6 = applyPatch(r5, h.redo(r5)!, 60);
+    expect(sig(r6)).toEqual(sig(r2));
+  });
+
   it('undoes an update by restoring the old fields', () => {
     const h = createHistory();
     const n = note({ id: 'n1' });

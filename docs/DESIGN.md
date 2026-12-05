@@ -251,8 +251,12 @@ the re-anchoring.
   takes no space.
 - **Never in the way:** buttons, links and form fields on the page stay tappable with the pen unless a
   stroke is already in progress. Palm contact is ignored while a pen is down. Drags on sliders,
-  scrollbars, draggable items, media controls, selection handles and parts marked `data-ink-off` go
-  to the page.
+  scrollbars, draggable items, selection handles and parts marked `data-ink-off` go to the page: a
+  reader moves a slider with the pen as with a finger.
+- **The pen writes over players.** Readers write over videos. Wherever the pen writes on the page, it
+  writes over a video or audio player and its controls, a canvas game, a map and a page shown in a
+  frame or an object, from its first point. A finger and a mouse play, pause, seek and pan them as
+  without PageInk. Where the pen needs Draw on to write, it needs it here too.
 - **Only the reader's own input counts.** Events a page script makes are never trusted, so a page
   cannot write, erase, undo, place a note or press the bar.
 - **Draw mode is kept per site.** Switched on at a site, it comes back on there on the next visit, with

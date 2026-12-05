@@ -2,7 +2,15 @@
  * Messages between the parts of the extension. Every message has an `ink`
  * field so foreign messages are ignored cheaply.
  */
-import type { ElementPath, Gesture, InkColor, SyncReport, Tool, TouchDraw } from 'pageink-core/types';
+import type {
+  ElementPath,
+  Gesture,
+  InkColor,
+  PointerKind,
+  SyncReport,
+  Tool,
+  TouchDraw,
+} from 'pageink-core/types';
 import type { Dest, Problem, ProviderId } from './connect/dest';
 import type { AuthDetail } from './connect/explain';
 
@@ -31,7 +39,9 @@ export type ToContent =
   /** To the top frame, from subframe `id`: a message for the one bar. Reply: what it asks for. */
   | { ink: 'up'; id: number; m: BarUp }
   /** To every frame, from the top frame's bar. */
-  | { ink: 'down'; m: BarDown };
+  | { ink: 'down'; m: BarDown }
+  /** To every frame: a pen or a mouse went on into another frame at wall clock time `t` (Capture.away). */
+  | { ink: 'here'; k: PointerKind; t: number };
 
 /** The pen as the one bar chose it. Every frame writes with it. */
 export interface Pen {
@@ -87,6 +97,13 @@ export type ToBackground =
   | { ink: 'up'; m: BarUp }
   /** From the top frame's bar: relayed to every frame of the tab. */
   | { ink: 'down'; m: BarDown }
+  /**
+   * From any frame: a pen or a mouse (`k`) that went down in another frame is here since wall clock
+   * time `t`. Relayed to every frame of the tab, where a stroke of that kind still open ends. Pointer
+   * ids differ from one process to another, so the kind names it. With no `k`, from a frame whose
+   * tools just came in. Reply: the last such word in the tab, if any.
+   */
+  | { ink: 'here'; k?: PointerKind; t?: number }
   /** From the top frame's bar: where the frame at this path starts on the top page's screen. Reply: Point. */
   | { ink: 'offset'; p: number[] }
   /**

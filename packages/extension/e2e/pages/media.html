@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Players and controls</title>
+<style>
+  body { font: 16px/1.5 sans-serif; margin: 20px; }
+  .row { display: flex; gap: 20px; margin: 16px 0; align-items: center; }
+  #video, #canvas, #map, #obj { width: 320px; height: 180px; border: 1px solid #888; display: block; }
+  #map { overflow: hidden; position: relative; background: #dfe8d8; touch-action: none; }
+  #tiles { position: absolute; left: 0; top: 0; width: 640px; height: 360px;
+    background: repeating-linear-gradient(45deg, #cfd8c8 0 20px, #e8eee4 20px 40px); }
+  #range { width: 300px; }
+</style>
+</head>
+<body>
+<p id="intro">Players and controls a reader may write over.</p>
+<div class="row"><video id="video" controls muted><track kind="captions"></video><audio id="audio" controls><track kind="captions"></audio></div>
+<div class="row"><canvas id="canvas" width="320" height="180"></canvas><div id="map"><div id="tiles"></div></div></div>
+<div class="row"><input id="range" type="range" min="0" max="100" value="10"><object id="obj" data="child.html" type="text/html" title="A page in an object" aria-label="A page in an object"></object></div>
+<script>
+  // A video that plays with no network: frames drawn on a canvas.
+  const src = document.createElement('canvas');
+  src.width = 160; src.height = 90;
+  const c2 = src.getContext('2d');
+  let f = 0;
+  setInterval(() => { f += 7; c2.fillStyle = `hsl(${f % 360} 60% 60%)`; c2.fillRect(0, 0, 160, 90); }, 50);
+  document.getElementById('video').srcObject = src.captureStream(20);
+  const ac = new AudioContext();
+  document.getElementById('audio').srcObject = ac.createMediaStreamDestination().stream;
+  // A game that takes the pointer for itself, and a map that pans.
+  window.game = [];
+  const cv = document.getElementById('canvas');
+  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); window.game.push('down'); });
+  cv.addEventListener('pointermove', (e) => { if (e.buttons) window.game.push('move'); });
+  const map = document.getElementById('map');
+  const tiles = document.getElementById('tiles');
+  let x0 = 0, y0 = 0, tx = 0, ty = 0, on = false;
+  map.addEventListener('pointerdown', (e) => { on = true; x0 = e.clientX - tx; y0 = e.clientY - ty; map.setPointerCapture(e.pointerId); });
+  map.addEventListener('pointermove', (e) => { if (!on) return; tx = e.clientX - x0; ty = e.clientY - y0; tiles.style.transform = `translate(${tx}px,${ty}px)`; });
+  map.addEventListener('pointerup', () => { on = false; });
+  window.panned = () => [tx, ty];
+</script>
+</body>
+</html>
