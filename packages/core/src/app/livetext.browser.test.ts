@@ -254,7 +254,9 @@ describe('live text in the viewer', () => {
     await settle();
     // Within a load, minute by minute across an hour, and with two cities at the same time.
     for (let t = t0; t < t0 + 70; t++) {
-      CITIES.forEach(([, o], i) => setCity(i, cityTime(t, o)));
+      CITIES.forEach(([, o], i) => {
+        setCity(i, cityTime(t, o));
+      });
       if (t % 7 === 0) setCity(3, $('#t2').textContent!);
       await settle();
       bad.push(...off(rig, `minute ${t}`));
@@ -345,7 +347,10 @@ describe('live text in the viewer', () => {
     const q = JSON.stringify(note.anchor.quote.exact);
     for (let i = 0; i < 4; i++) {
       tick();
-      await until(() => !!rig.placed(note.id) && Math.abs(gap() - g0) < 3, `with Tokyo after tick ${i}, quote ${q}`);
+      await until(
+        () => !!rig.placed(note.id) && Math.abs(gap() - g0) < 3,
+        `with Tokyo after tick ${i}, quote ${q}`,
+      );
     }
   });
 });
