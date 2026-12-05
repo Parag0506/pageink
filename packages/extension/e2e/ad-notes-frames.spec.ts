@@ -6,6 +6,7 @@
  * frame that comes late, and the same-origin document frame. Cases: e2e/ad-notes/README.md.
  */
 import {
+  budget,
   cycle,
   extPage,
   type LabCfg,
@@ -55,32 +56,32 @@ async function kind(
 }
 
 test('F01 same-origin ad frames', async ({ context, origin }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   await kind('F01', { context, origin }, 'same');
 });
 
 test('F02 blank ad frames a script writes', async ({ context, origin }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   await kind('F02', { context, origin }, 'blank');
 });
 
 test('F03 sandboxed ad frames', async ({ context, origin }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   await kind('F03', { context, origin }, 'sandbox');
 });
 
 test('F04 ad frames nested two deep', async ({ context, origin }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   await kind('F04', { context, origin }, 'nest2');
 });
 
 test('F05 ad frames nested three deep', async ({ context, origin }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   await kind('F05', { context, origin }, 'nest3');
 });
 
 test('F06 a frame the extension cannot enter, written with Draw on', async ({ context, origin }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   await kind('F06', { context, origin }, 'silent');
 });
 
@@ -88,12 +89,12 @@ test('F09 ad slots that are elements a script puts into the page, not frames', a
   context,
   origin,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   await kind('F09', { context, origin }, 'div');
 });
 
 test('F07 the video-like frame arrives late', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, refs } = await seededLab(context, written, origin);
   const out = new Outcomes('F07');
   for (const label of ['clip late 2 s, load 1', 'clip late 2 s, load 2'])
@@ -114,7 +115,7 @@ test('F08 the same-origin document frame: the note follows its words when a line
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, refs } = await seededLab(context, written, origin);
   const out = new Outcomes('F08');
   out.load('document, load 1', await cycle(page, { cfg: {}, ms: 5000 }), refs, { mayClip: ['scroller'] });
@@ -138,7 +139,7 @@ test('F10 a document frame of another origin: the note follows the page round th
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, refs } = await seededLab(context, written, origin);
   const out = new Outcomes('F10');
   out.load('document, load 1', await cycle(page, { cfg: {}, ms: 5000 }), refs, { mayClip: ['scroller'] });
@@ -162,7 +163,7 @@ test('F11 the same-origin document frame’s words are gone: the note stays over
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page } = await seededLab(context, written, origin);
   const refs = [
     ...written.refs.filter((r) => !r.name.includes('@') && r.name !== 'doc'),

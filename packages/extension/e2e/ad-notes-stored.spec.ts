@@ -13,6 +13,7 @@
  */
 import { seed } from '../src/testing/records';
 import {
+  budget,
   cycle,
   dump,
   expect,
@@ -73,7 +74,7 @@ test('D01 records saved by 0.2.2: a note kept inside a frame without its box wai
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const rec = recordOf(written, origin);
   const plain = rec.notes.find((n) => n.id === written.refs.find((r) => r.name === 'plain')!.id)!;
   const inside = rec.notes.find((n) => n.id === written.refs.find((r) => r.name === 'inside')!.id)!;
@@ -117,7 +118,7 @@ test('D02 records saved by f4e6da7: a note kept inside a frame with the frame’
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const rec = recordOf(written, origin);
   const insideRef = written.refs.find((r) => r.name === 'inside')!;
   const inside = rec.notes.find((n) => n.id === insideRef.id)!;
@@ -150,7 +151,7 @@ test('D03 records saved by 226fe77: notes of the page on a box, with slots that 
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, ext, refs } = await seededLab(context, written, origin);
   expect((await notesOf(ext, labUrl(origin))).length).toBe(refs.length);
   const out = new Outcomes('D03');

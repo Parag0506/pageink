@@ -9,6 +9,7 @@ import type { Page } from '@playwright/test';
 import {
   barClick,
   boxOf,
+  budget,
   clearSamples,
   cycle,
   dump,
@@ -44,7 +45,7 @@ test('W01 writing: a cold pen stroke over an ad, a finger and a mouse with Draw 
   context,
   origin,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   const ext = await extPage(context);
   const page = await openLab(context, origin);
   await labReady(page);
@@ -117,7 +118,7 @@ test('W02 pen and mouse strokes across the edge of an ad frame are stored whole'
   context,
   origin,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   const ext = await extPage(context);
   const page = await openLab(context, origin);
   await labReady(page);
@@ -185,7 +186,7 @@ test('W03 a cold pen stroke that starts in a cross-origin ad and leaves it is st
   context,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const ext = await extPage(context);
   const page = await openLab(context, origin);
   await labReady(page);
@@ -210,7 +211,7 @@ test('W03 a cold pen stroke that starts in a cross-origin ad and leaves it is st
 });
 
 test('E01 lasso move of a note over an ad, then reload', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, ext, refs } = await seededLab(context, written, origin);
   await labReady(page);
   const url = labUrl(origin);
@@ -249,7 +250,7 @@ test('E01 lasso move of a note over an ad, then reload', async ({ context, writt
 });
 
 test('E02 erase part of a joined note, then reload', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, ext, refs } = await seededLab(context, written, origin);
   await labReady(page);
   const url = labUrl(origin);
@@ -287,7 +288,7 @@ test('E02 erase part of a joined note, then reload', async ({ context, written, 
 });
 
 test('E03 undo and redo, then reload', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, ext, refs } = await seededLab(context, written, origin);
   await labReady(page);
   const url = labUrl(origin);
@@ -316,7 +317,7 @@ test('E04 Clear page, then reload: nothing comes back, also when the same creati
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, ext } = await seededLab(context, written, origin);
   await labReady(page);
   const url = labUrl(origin);

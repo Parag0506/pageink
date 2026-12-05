@@ -9,6 +9,7 @@
 import type { Page } from '@playwright/test';
 import {
   type Action,
+  budget,
   cycle,
   type Dump,
   dump,
@@ -86,7 +87,7 @@ function lateAfter(d: Dump, refs: NoteRef[], t: number): string[] {
 }
 
 test('P01 a cookie banner comes above everything, then goes', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const cfg: LabCfg = { banner: { at: 1000, h: 90, off: 3500 } };
   await rows('P01', { context, written, origin }, [
     { label: 'banner, load 1', cfg },
@@ -95,7 +96,7 @@ test('P01 a cookie banner comes above everything, then goes', async ({ context, 
 });
 
 test('P02 a notice bar there at load goes', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const cfg: LabCfg = { notice: { h: 60, off: 1500 } };
   await rows('P02', { context, written, origin }, [
     { label: 'notice, load 1', cfg },
@@ -104,7 +105,7 @@ test('P02 a notice bar there at load goes', async ({ context, written, origin })
 });
 
 test('P03 a picture with no set size loads late above the slots', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const cfg: LabCfg = { image: 1000 };
   await rows('P03', { context, written, origin }, [
     { label: 'image, load 1', cfg },
@@ -113,7 +114,7 @@ test('P03 a picture with no set size loads late above the slots', async ({ conte
 });
 
 test('P04 a font swap', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const cfg: LabCfg = { font: 1000 };
   await rows(
     'P04',
@@ -133,7 +134,7 @@ test('P05 clocks, a counter and a price next to the notes change every second', 
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const cfg: LabCfg = { tick: true };
   await rows('P05', { context, written, origin }, [
     { label: 'tick, load 1', cfg, ms: 6000 },
@@ -142,7 +143,7 @@ test('P05 clocks, a counter and a price next to the notes change every second', 
 });
 
 test('P06 the window gets narrower, then wide again', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const page = await rows('P06', { context, written, origin }, [
     {
       label: 'resize, load 1',
@@ -157,7 +158,7 @@ test('P06 the window gets narrower, then wide again', async ({ context, written,
 });
 
 test('P07 width and height swap, as when a tablet turns', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   await rows('P07', { context, written, origin }, [
     {
       label: 'turn, load 1',
@@ -171,7 +172,7 @@ test('P07 width and height swap, as when a tablet turns', async ({ context, writ
 });
 
 test('P08 zoom to 125% and 150%', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   await rows('P08', { context, written, origin }, [
     {
       label: 'zoom, load 1',
@@ -186,7 +187,7 @@ test('P08 zoom to 125% and 150%', async ({ context, written, origin }) => {
 });
 
 test('P09 a right-to-left page: written there, back in place on each load', async ({ context, origin }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(budget(180_000));
   const ext = await extPage(context);
   const page = await openLab(context, origin, { rtl: true });
   await labReady(page);
@@ -214,7 +215,7 @@ test('P10 the slots’ section is built again by script with the same content', 
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const cfg: LabCfg = { rerender: 1500 };
   await rows('P10', { context, written, origin }, [
     { label: 'rebuilt, load 1', cfg },
@@ -223,7 +224,7 @@ test('P10 the slots’ section is built again by script with the same content', 
 });
 
 test('P11 a page app route change and return', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, refs } = await seededLab(context, written, origin);
   const out = new Outcomes('P11');
   const d = await cycle(page, {
@@ -253,7 +254,7 @@ test('P11 a page app route change and return', async ({ context, written, origin
 });
 
 test('P12 back and forward', async ({ context, written, origin }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, refs } = await seededLab(context, written, origin);
   const out = new Outcomes('P12');
   await cycle(page, { ms: 3000 });
@@ -280,7 +281,7 @@ test('P13 city clocks: two show the same time, and the row is reordered', async 
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   await rows('P13', { context, written, origin }, [
     { label: 'same digits', cfg: { tick: true, same: true }, ms: 6000 },
     { label: 'Tokyo moves to the front', cfg: { tick: true, reorder: 1500 }, ms: 6000 },
@@ -294,7 +295,7 @@ test('P14 a block comes inside the slots’ section, right above them, after the
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const cfg: LabCfg = { inner: { at: 300, h: 81 } };
   await rows('P14', { context, written, origin }, [
     { label: 'block at 0.3 s, load 1', cfg },
@@ -307,7 +308,7 @@ test('G01 the section that held the notes is removed: only then they go to the t
   written,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const { page, refs } = await seededLab(context, written, origin);
   const out = new Outcomes('G01');
   const pair = refs.filter((r) => PAIR.includes(r.name));

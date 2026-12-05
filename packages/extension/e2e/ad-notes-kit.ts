@@ -51,6 +51,34 @@ export const TOL_PX = 2;
 
 type Origin = { a: string; b: string };
 
+/**
+ * Slow devices. INK_CPU_THROTTLE=4 or 6 slows every page's CPU that many times (fixtures.ts), and
+ * INK_NET=slow4g slows the lab page's network to Chromium's slow 4G. Time bounds and the windows the
+ * probe samples grow with the CPU factor, so a slower page has the same chance to show its notes;
+ * the outcomes and their margins stay the same.
+ */
+export const CPU = Math.max(1, Number(process.env.INK_CPU_THROTTLE ?? 1));
+export const NET = process.env.INK_NET ?? '';
+export const SLOW = Math.max(1, CPU / 2);
+/** A time bound for a test, grown for a slow device. */
+export const budget = (ms: number): number => Math.round(ms * CPU * (NET ? 1.5 : 1));
+
+/** Slow 4G as Chromium's tools define it. */
+const SLOW_4G = {
+  offline: false,
+  latency: 150,
+  downloadThroughput: (1.6 * 1024 * 1024) / 8,
+  uploadThroughput: (750 * 1024) / 8,
+};
+
+async function slowNetwork(page: Page): Promise<void> {
+  if (NET !== 'slow4g') return;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', SLOW_4G);
+  // The session stays open for the page's life: closing it ends the throttling.
+}
+
 export const labUrl = (o: Origin): string => `${o.a}/adlab/index.html?ads=${encodeURIComponent(o.b)}`;
 
 // ---------------------------------------------------------------------------
@@ -92,7 +120,7 @@ export const test = base.extend<{ written: Written }>({
     async ({ origin }, use) => {
       await use(await standardSet(origin));
     },
-    { timeout: 240_000 },
+    { timeout: budget(240_000) },
   ],
 });
 
@@ -137,6 +165,7 @@ export type LabCfg = {
 /** Open the lab in a new tab, set up so. */
 export async function openLab(ctx: BrowserContext, origin: Origin, cfg: LabCfg = {}): Promise<Page> {
   const page = await ctx.newPage();
+  await slowNetwork(page);
   await page.goto(`${origin.a}/plain.html`);
   await page.evaluate((c) => {
     localStorage.setItem('adlab', JSON.stringify(c));
@@ -208,7 +237,7 @@ export async function cycle(
     if (wait > 0) await page.waitForTimeout(wait);
     await a.run(page);
   }
-  const rest = (o.ms ?? 5000) - (Date.now() - t0);
+  const rest = (o.ms ?? 5000) * SLOW - (Date.now() - t0);
   if (rest > 0) await page.waitForTimeout(rest);
   return dump(page);
 }
@@ -255,6 +284,8 @@ export type Verdict = {
   moves: string[];
   splits: string[];
   drift: number;
+  /** How far from its place the note was the first time it showed, CSS px. */
+  firstOff: number | null;
   shownAtEnd: boolean;
 };
 
@@ -298,6 +329,7 @@ export function judge(d: Dump, refs: NoteRef[], o: JudgeOpts = {}): Verdict[] {
       moves: [],
       splits: [],
       drift: 0,
+      firstOff: null,
       shownAtEnd: false,
     };
     let gapAt: number | null = null;
@@ -332,6 +364,9 @@ export function judge(d: Dump, refs: NoteRef[], o: JudgeOpts = {}): Verdict[] {
       const lm = s.lm[r.lm];
       if (!lm || o.noDrift?.includes(r.name)) continue;
       const [lx, ly] = cornerOf(lm, r.corner);
+      if (v.firstOff === null)
+        v.firstOff =
+          Math.round(Math.max(Math.abs(n[0] - lx - r.rel[0]), Math.abs(n[1] - ly - r.rel[1])) * 10) / 10;
       const dv = Math.max(
         Math.abs(n[0] - lx - r.rel[0]),
         Math.abs(n[1] - ly - r.rel[1]),
@@ -409,6 +444,7 @@ export function numbers(d: Dump, refs: NoteRef[], o: JudgeOpts = {}): Record<str
       first: v.first === null ? null : Math.round(v.first),
       late: v.late,
       drift: v.drift,
+      firstOff: v.firstOff,
       gaps: v.gaps.length,
       moves: v.moves.length,
     };

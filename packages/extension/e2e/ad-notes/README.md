@@ -46,15 +46,31 @@ Run one test: `corepack pnpm exec playwright test e2e/ad-notes-slots.spec.ts -g 
 Run the whole set: `corepack pnpm exec playwright test e2e/ad-notes-`.
 Each load prints a line that starts with `ADNOTES` with the numbers per note.
 
+Slow devices: `INK_CPU_THROTTLE=4` (or 6) slows every page's CPU that many times, and `INK_NET=slow4g`
+slows the lab page's network to Chromium's slow 4G. Time bounds and sampling windows grow with the
+CPU factor; the outcomes and their margins stay the same. Each note's `firstOff` in the `ADNOTES`
+line is how far from its place it was the first time it showed.
+
 ## Live pages
 
 `corepack pnpm ad-notes:sites -- --out <folder>` (in `packages/extension`, after the bench build) is not
-part of the test run. It loads the bench build and the probe in headless Chromium, opens a few live
-pages, writes four notes with a pen (inside an ad or embed, across its left edge, beside it, on plain
-words), reloads each page three times and records per note: ms from the start of the load to the
-first time it shows, gaps over 5 s, drift against the nearest block of the page's own words, and the
-moved notes count. It writes `results.json` and `tables.txt`. It takes the choice that declines
-cookies that are not needed when a banner offers one, signs in nowhere and fills no forms.
+part of the test run. It loads the bench build and the probe in headless Chromium, serves the lab on
+two local ports and runs it first, then opens each live page. On each it writes notes inside an ad or
+embed, beside it and on plain words with a pen, Draw off, and one across the box's left edge with a
+finger, Draw on (see W02 for why). It reloads each page three times and records per note: ms from the
+start of the load to the first time it shows, how much later than the plain note, gaps over 5 s,
+drift against three blocks of the page's own words near it (found again by their words, in the same
+column, those above first; the median is the drift), drift against the box itself, how far off it was
+the first time it showed, and the moved notes count. It also records what lies under each stroke, the
+box's place on each load, the bar's warning when a save fails, and every stored record. `--cpu 4`
+and `--net slow4g` throttle the page. A cost pass loads each page twice with PageInk and twice with no
+extension and records scripting time, long tasks, the load event and PageInk's own timing marks
+(`--no-cost` leaves it out). `--raw` keeps every load's samples. It writes `results.json` and
+`tables.txt`.
+
+It takes the choice that declines cookies that are not needed when a banner offers one, signs in
+nowhere and fills no forms. A page that refuses a headless browser is skipped with what it said; the
+runner never changes the user agent or hides that it is headless.
 
 ## The notes of the standard set
 

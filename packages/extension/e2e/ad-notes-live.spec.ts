@@ -14,6 +14,7 @@
 
 import {
   boxOf,
+  budget,
   cycle,
   dump,
   expect,
@@ -42,7 +43,7 @@ test('L01 a note on a video inside an inline link is stored and shown, and the p
   context,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const ext = await extPage(context);
   const page = await openLab(context, origin);
   await labReady(page);
@@ -78,7 +79,7 @@ test('L02 a note on an item of a list a script builds after load, in another ord
   context,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const ext = await extPage(context);
   const page = await openLab(context, origin);
   await labReady(page);
@@ -116,7 +117,7 @@ test('L03 after a pen stroke whose end the page never sees, the next stroke is a
   context,
   origin,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(budget(120_000));
   const ext = await extPage(context);
   const page = await openLab(context, origin);
   await labReady(page);
