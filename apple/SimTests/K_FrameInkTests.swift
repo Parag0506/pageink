@@ -421,6 +421,7 @@ final class K_FrameInkTests: XCTestCase {
       // A page of another kind first, so the page's content showing again is the new load's.
       Page.currentPath = nil
       Page.open("off.html")
+      let opened = Date()
       Sim.safari.open(url)
       guard waitFor(30, poll: 0.05, { shown(local ? lastLoad : nil) }) else {
         rows.append("load \(load): the page did not show")
@@ -429,22 +430,24 @@ final class K_FrameInkTests: XCTestCase {
       }
       let from = Date()
       lastLoad = local ? Page.report()?.values["load"] : nil
-      // Shots for 8 s, and where the pictures are now and then: a query of the tree is slow on
-      // the real site, so it is made every 2 s there.
+      // Shots for 8 s, and where the pictures are now and then. A query of the tree takes seconds
+      // on the real site, so there it is made only after the 8 s, and the shots come about every
+      // 0.3 s.
       var samples: [(t: Double, pts: [[CGPoint]])] = []
       var pictures = pictures0
-      var asked = -9.0
+      var asked = 0.0
       while Date().timeIntervalSince(from) < 8 {
         let t = Date().timeIntervalSince(from)
         let shot = Shot()
         samples.append((t, strokes.map { shot.inkPoints(in: $0.search) }))
-        if t - asked >= (local ? 1 : 2) {
+        if local && t - asked >= 1 {
           pictures += layout().pictures
           asked = t
         }
       }
       pictures += layout().pictures
       pictures0 += pictures
+      rows.append(String(format: "load %d: clocks shown %.2f s after the address was opened, %d shots in 8 s, the first at %.2f s", load, from.timeIntervalSince(opened), samples.count, samples.first?.t ?? -1))
       for (i, s) in strokes.enumerated() {
         let counts = samples.map { outside($0.pts[i], pictures).count }
         let first = counts.firstIndex { $0 > 10 }
