@@ -136,7 +136,46 @@ export function pdfjsAlias(): { find: RegExp; replacement: string }[] {
 
 const PDFJS_FILE = /[\\/]pdfjs-dist[\\/]build[\\/]pdf(?:\.worker)?\.mjs$/;
 
-/** Vite plugin: applies stripNetwork to the PDF.js modules. */
+/** What the removed test font path throws, if it is ever reached. */
+export const NO_TEST_FONT_TEXT = 'PDF.js font load test removed: this browser has no Font Loading API.';
+
+/**
+ * PDF.js keeps a small font as base64 text, decoded with atob, to test when a font has loaded
+ * in a browser without the Font Loading API (document.fonts). Every supported browser has
+ * that API, so the path never runs. Store review reads base64 decoded at run time as hidden
+ * code, so the font is replaced by a plain error. Throws unless pdf.mjs holds it exactly once,
+ * so a new PDF.js release is checked by hand.
+ */
+export function dropTestFont(code: string, file = 'pdf.mjs'): string {
+  const ast = parseAst(code) as unknown as Node;
+  const hits: Node[] = [];
+  const visit = (node: Node): void => {
+    if (node.type === 'AssignmentExpression') {
+      const left = node.left as Node;
+      const right = node.right as Node;
+      const prop = left.type === 'MemberExpression' ? (left.property as Node) : null;
+      const callee = right.type === 'CallExpression' ? (right.callee as Node) : null;
+      if (prop?.name === '_loadTestFont' && callee?.type === 'Identifier' && callee.name === 'atob')
+        hits.push(right);
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'type' || k === 'start' || k === 'end') continue;
+      if (Array.isArray(v)) {
+        for (const c of v) if (isNode(c)) visit(c);
+      } else if (isNode(v)) visit(v);
+    }
+  };
+  visit(ast);
+  const expected = /pdf\.mjs$/.test(file) && !/worker/.test(file) ? 1 : 0;
+  if (hits.length !== expected)
+    throw new Error(`${file}: expected ${expected} test font, found ${hits.length}`);
+  const hit = hits[0];
+  if (!hit) return code;
+  const text = `(() => { throw new Error(${JSON.stringify(NO_TEST_FONT_TEXT)}); })()`;
+  return code.slice(0, hit.start) + text + code.slice(hit.end);
+}
+
+/** Vite plugin: applies stripNetwork and dropTestFont to the PDF.js modules. */
 export function pdfjsOffline(): Plugin {
   return {
     name: 'ink-pdfjs-offline',
@@ -144,7 +183,7 @@ export function pdfjsOffline(): Plugin {
     transform(code, id) {
       const file = id.split('?')[0] ?? id;
       if (!PDFJS_FILE.test(file)) return null;
-      return { code: stripNetwork(code, file), map: null };
+      return { code: dropTestFont(stripNetwork(code, file), file), map: null };
     },
   };
 }

@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { NO_NET_TEXT, pdfjsDir, stripNetwork } from '../build/pdfjs';
+import { dropTestFont, NO_NET_TEXT, NO_TEST_FONT_TEXT, pdfjsDir, stripNetwork } from '../build/pdfjs';
 import { builds, files, read } from './builds';
 
 describe('stripNetwork', () => {
@@ -44,6 +44,21 @@ describe('stripNetwork', () => {
       const out = stripNetwork(readFileSync(join(pdfjsDir, f), 'utf8'), f);
       expect(out.match(/\bfetch\s*\(|XMLHttpRequest/g)).toBeNull();
     }
+  });
+});
+
+describe('dropTestFont', () => {
+  test('the base64 test font leaves pdf.mjs for a plain error, and the worker has none', () => {
+    const src = readFileSync(join(pdfjsDir, 'build/pdf.mjs'), 'utf8');
+    expect(src).toMatch(/_loadTestFont \?\?= atob\("T1RUTw/);
+    const out = dropTestFont(src, 'build/pdf.mjs');
+    expect(out).not.toContain('T1RUTw');
+    expect(out).toContain(NO_TEST_FONT_TEXT);
+    // The path runs only without the Font Loading API, which every supported browser has.
+    expect(out).toContain('!!this._document?.fonts');
+    const worker = readFileSync(join(pdfjsDir, 'build/pdf.worker.mjs'), 'utf8');
+    expect(dropTestFont(worker, 'build/pdf.worker.mjs')).toBe(worker);
+    expect(() => dropTestFont('const a = 1;', 'build/pdf.mjs')).toThrow(/expected 1 test font, found 0/);
   });
 });
 
