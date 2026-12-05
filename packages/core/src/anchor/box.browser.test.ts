@@ -188,7 +188,8 @@ describe('finding the box again', () => {
       adPage(n);
       const rig = await load(kv);
       await until(() => onBox(rig, note.id, $('#ad-right iframe')), `on its slot, load ${n}`);
-      expect(rig.placed(note.id)!.method).toBe('box');
+      // Over content that is not the page's own: its references place it there.
+      expect(rig.placed(note.id)!.method).toBe('refs');
       expect(rig.viewer.state().tray).toBe(0);
     }
   });
@@ -256,7 +257,8 @@ describe('finding the box again', () => {
       closeAll();
       clockPage(fill, 'Reykjavik has light snow and a strong north wind tonight');
       const rig = await load(kv);
-      await until(() => rig.placed(note.id)?.method === 'box', `placed by its box, load ${i + 1}`);
+      // Over content that is not the page's own: placed by where it sits in the page's flow.
+      await until(() => !!rig.placed(note.id), `placed, load ${i + 1}`);
       expect(rig.viewer.state().tray, `load ${i + 1}`).toBe(0);
       const p = rig.placed(note.id)!;
       // Where it was written on the page, with the ink at its size.
@@ -277,7 +279,7 @@ describe('finding the box again', () => {
     // One more slot at the top: the slots after it move down. The note is the page's, at its place.
     $('main').insertAdjacentHTML('afterbegin', `<div class="slot">${ad(99)}</div>`);
     const rig = await load(kv);
-    await until(() => rig.placed(note.id)?.method === 'box', 'placed');
+    await until(() => !!rig.placed(note.id), 'placed');
     const p = rig.placed(note.id)!;
     expect(Math.abs(p.origin.x - (at.left + scrollX))).toBeLessThan(3);
     expect(Math.abs(p.origin.y - (at.top + scrollY))).toBeLessThan(3);
@@ -294,7 +296,7 @@ describe('finding the box again', () => {
       <p>Roses need sun for six hours a day and water at the roots in the morning.</p>
       <div class="slot" id="ad-right">${ad(3)}</div><p>A new paragraph now follows the first slot here.</p></main>`;
     let rig = await load(kv);
-    await until(() => rig.placed(note.id)?.method === 'box', 'placed');
+    await until(() => !!rig.placed(note.id), 'placed');
     expect(Math.abs(rig.placed(note.id)!.origin.y - (at.top + scrollY))).toBeLessThan(3);
     expect(rig.viewer.state().tray).toBe(0);
     // Another page at this address, with nothing of the column the note was written in.

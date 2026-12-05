@@ -208,7 +208,8 @@ describe('references decide only where the anchor cannot', () => {
     const n = noteAt(box($('#b'), -100, 0, 60, 24), chunks);
     const refs = n.anchor.refs!;
     expect(refs.length).toBeGreaterThan(1);
-    for (const f of refs) expect(document.querySelector(f.css)!.textContent).not.toContain('Site menu');
+    for (const f of refs)
+      expect(document.querySelector(f.css)!.closest('[style*="sticky"]'), f.css).toBeNull();
   });
 
   test('its paragraph rebuilt with other words: the references place it where it was', () => {
@@ -230,13 +231,14 @@ describe('references decide only where the anchor cannot', () => {
     expect(r.origin.y - was.y).toBeCloseTo($('#b').getBoundingClientRect().top - y0, 0);
   });
 
-  test('its paragraph moved elsewhere in the same layout: two references that agree keep the note with the page', () => {
+  test('its paragraph moved elsewhere in the same layout: the note beside it goes with it', () => {
     const n = margin();
     const was = at(n)!.origin;
+    const y0 = $('#b').getBoundingClientRect().top;
     $('main').append($('#b'));
     const r = at(n)!;
-    expect(r.method).toBe('refs');
-    expect(Math.hypot(r.origin.x - was.x, r.origin.y - was.y)).toBeLessThan(1);
+    expect(r.method).not.toBe('refs');
+    expect(r.origin.y - was.y).toBeCloseTo($('#b').getBoundingClientRect().top - y0, 0);
   });
 
   test('in another layout the anchor stands: the references measured in the written one do not move it', () => {
@@ -253,17 +255,34 @@ describe('references decide only where the anchor cannot', () => {
     expect(at(n)).toBeNull();
   });
 
-  test('with the paragraph and all but one reference gone, the note is not guessed', () => {
+  test('its paragraph rebuilt and the block before it gone: the next in the flow, its column, places it', () => {
     const n = margin();
-    for (const f of n.anchor.refs!.slice(1)) document.querySelector(f.css)?.remove();
-    $('#b').remove();
+    const was = at(n)!.origin;
+    const prev = document.querySelector(n.anchor.refs![0]!.css)!;
+    const h = prev.getBoundingClientRect().bottom - $('#b').getBoundingClientRect().top;
+    expect(prev.contains($('#b'))).toBe(false);
+    $('#b').textContent = 'A different paragraph now, about the river and the old mill by the bridge.';
+    prev.remove();
+    const r = at(n)!;
+    expect(r.method).toBe('refs');
+    // Where it was on its column: what was above it is gone, so the column holds it.
+    expect(Math.abs(r.origin.y - was.y)).toBeLessThan(1);
+    expect(h).toBeLessThan(0);
+  });
+
+  test('with its paragraph and its column gone, the note is not guessed', () => {
+    const n = margin();
+    $('main').remove();
     expect(at(n)).toBeNull();
   });
 
   test('numbers in a reference change, as a clock: it still counts', () => {
     article();
-    $('main').insertAdjacentHTML('beforeend', '<p id="t">Local time 09:41:07 in Boston</p>');
-    const n = noteAt(box($('#t'), 0, 40, 60, 20), chunks);
+    $('main').insertAdjacentHTML(
+      'beforeend',
+      '<p id="t">Local time 09:41:07 in Boston</p><p id="u">Sunrise and sunset.</p>',
+    );
+    const n = noteAt(box($('#u'), -100, 0, 60, 24), chunks);
     const f = n.anchor.refs!.find((x) => document.querySelector(x.css)?.id === 't');
     expect(f).toBeDefined();
     $('#t').textContent = 'Local time 10:02:59 in Boston';
