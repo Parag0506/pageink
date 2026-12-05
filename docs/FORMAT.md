@@ -125,8 +125,8 @@ just outside the box. A picture keeps its address, alt text and caption in `medi
 
 | field  | meaning                                                                                                                                                                                 |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `up`   | the box, then each element round it whose area is at most 1.5 times the box's, at most 6 in all, then the nearest ancestor with a stable id or a landmark tag, if one is within 8 steps |
-| `up[]` | `{ tag, id?, x, y, w, h }`: the tag, the id when it looks stable, the note origin on that element as fractions of its width and height, and its width and height in CSS px when written |
+| `up`   | the box, then each element round it whose area is at most 1.5 times the box's or that holds the box alone, at most 6 in all, then the nearest ancestor with a stable id or a landmark tag, if one is within 8 steps |
+| `up[]` | `{ tag, id?, x, y, w, h }`: the tag, the id when it looks stable, the note origin on that element as fractions of its width and height (from where its content starts, for an element that scrolls it), and its width and height in CSS px when written |
 | `n`    | how many of `up`, from the box, are the box and the elements round it that are mostly the box                                                                                           |
 | `pre`  | the text just before `up[n - 1]`, inside its row, at most 32 characters. The row is the nearest element round it that holds words outside it                                            |
 | `post` | the text just after it, inside its row, at most 32 characters                                                                                                                           |
@@ -134,8 +134,8 @@ just outside the box. A picture keeps its address, alt text and caption in `medi
 
 **Finding it.** A box from outside the page (a frame, a video, a canvas, an embed, an object) is placed
 by the stable ancestor in `up` (the last entry, when there are more than `n`), the page's own element
-round it: by its id, else as the nearest element with its tag round the element at `path` less `n`
-steps. The note keeps the distance it was written at from it. Only without one is the box itself
+round it: by its id alone when it has one, else as the nearest element with its tag round the element
+at `path` less `n` steps. An ancestor that scrolls holds the note in its content. The note keeps the distance it was written at from it. Only without one is the box itself
 found, by its box alone, before any words: its address and words change. Records saved before this
 version have the same fields and are placed the same way. A picture is found by its own ladder
 first (its address, file name, caption or alt text); a picture found only by the text round it must not

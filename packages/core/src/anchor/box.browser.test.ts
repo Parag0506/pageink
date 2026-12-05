@@ -308,6 +308,52 @@ describe('finding the box again', () => {
     expect(rig.placed(note.id)).toBeUndefined();
   });
 
+  test('the section round a slot is removed: the note goes to the tray, not to what now sits at its old path', async () => {
+    const page = (both: boolean) => {
+      const pair = `<section id="pairsec"><p>Two boxes below are filled by another site, and the column beside them.</p>
+        <div id="pair" style="display:flex;gap:20px"><div class="slot" id="sa">${ad(1)}</div>
+        <p id="side">Visitors today and the gold price are listed in this side column.</p></div></section>`;
+      document.body.innerHTML = `${STYLE}<main><h1>World clock</h1>${both ? pair : ''}
+        <section id="story"><div class="slot" id="sc">${ad(2)}</div>
+        <p>Railway companies needed one time for a whole line of stations.</p></section></main>`;
+    };
+    page(true);
+    const note = noteOver(rectOf($('#sa iframe')));
+    expect(note.anchor.box!.up.at(-1)!.id).toBe('pair');
+    const kv = await seed([note]);
+    // The section is gone. The story's slot now sits where the old path to the section led.
+    page(false);
+    const rig = await load(kv);
+    await until(() => rig.viewer.state().tray === 1, 'in the tray');
+    expect(rig.placed(note.id)).toBeUndefined();
+  });
+
+  test('a slot that holds its ad alone is part of the slot: removed from a scrolling box, the note stays in that box where it was', async () => {
+    const page = (slot: boolean, top = 0) => {
+      document.body.innerHTML = `${STYLE}<main><h1>Clocks</h1><div id="scroller" style="height:220px;overflow:auto;padding:8px">
+        <p id="sp1">This box scrolls on its own. Its first line stays put inside it.</p>
+        ${slot ? `<div class="slot" id="sd" style="width:600px;margin:0 0 12px">${ad(4).replace('height="250"', 'height="100"')}</div>` : ''}
+        <p>Below the small box the scrolling text carries on with notes about daylight saving.</p>
+        <p style="height:400px">Some countries changed their clocks twice a year, others never did.</p></div></main>`;
+      $('#scroller').scrollTop = top;
+    };
+    page(true);
+    const note = noteOver(rectOf($('#sd iframe'), 10));
+    const b = note.anchor.box!;
+    expect(b.n).toBe(2);
+    expect(b.up.at(-1)!.id).toBe('scroller');
+    const from = (el: Element) => note.anchor && el.getBoundingClientRect().bottom + scrollY;
+    const gap = rectOf($('#sd iframe'), 10).y - 10 - from($('#sp1'));
+    const kv = await seed([note]);
+    // The slot is removed, and the box is scrolled: the note stays under the first line, in the box.
+    page(false, 30);
+    const rig = await load(kv);
+    await until(() => rig.placed(note.id)?.method === 'box', 'placed');
+    const p = rig.placed(note.id)!;
+    expect(Math.abs(p.origin.y - from($('#sp1')) - gap)).toBeLessThan(3);
+    expect(rig.viewer.state().tray).toBe(0);
+  });
+
   test('a player whose timer runs and whose title changes, and which replaces its video, keeps the note', async () => {
     const player = (title: string) => `<div class="player" style="position:relative;width:480px;height:270px">
         <video style="width:480px;height:270px;background:#222;display:block"></video>

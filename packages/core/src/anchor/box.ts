@@ -37,14 +37,12 @@ import type {
   ResolveStep,
 } from '../types';
 import { isStableId, pathOf, resolvePath } from './path';
-import { flatParent, fold, getModel, type Span, type TextModel } from './text';
+import { around, flatParent, fold, getModel, posOf, type TextModel, words } from './text';
 
 /** Content the page does not control. Ink over it belongs to the box, and the box is looked for first. */
 export const FOREIGN = new Set(['iframe', 'frame', 'video', 'canvas', 'embed', 'object']);
 /** Every box a note can be tied to. Pictures keep their own ladder first and never climb. */
 const BOXES = new Set([...FOREIGN, 'img', 'svg', 'picture']);
-/** Characters of text kept on each side of a box. */
-const SIDE = 32;
 /** A wrapper is mostly the box when its area is at most this many times the box's. */
 const WRAP = 1.5;
 /** Smallest box, CSS px each way. */
@@ -67,16 +65,35 @@ const viewOf = (doc: Document): View => ({
 const area = (r: DOMRect): number => r.width * r.height;
 const r4 = (n: number): number => Math.round(n * 1e4) / 1e4;
 
-/** The outermost ancestor of a box that is mostly the box: a player, a slot. At most MAX_WRAP levels. */
+/**
+ * The outermost ancestor of a box that is mostly the box: a player, a slot. At most MAX_WRAP levels.
+ * An ancestor that holds the box alone, as a wide ad slot round a small ad, is the slot too.
+ */
 function wrapsOf(el: Element): Element[] {
   const out = [el];
   const a0 = area(el.getBoundingClientRect());
   const body = el.ownerDocument.body;
   for (let p = flatParent(el); p && p !== body && out.length < MAX_WRAP; p = flatParent(p)) {
-    if (p === el.ownerDocument.documentElement || area(p.getBoundingClientRect()) > WRAP * a0) break;
+    if (
+      p === el.ownerDocument.documentElement ||
+      (area(p.getBoundingClientRect()) > WRAP * a0 && (p.childElementCount > 1 || p.textContent!.trim()))
+    )
+      break;
     out.push(p);
   }
   return out;
+}
+
+/**
+ * Where a level is measured from, in client space: its corner, or for an element that scrolls its
+ * content, where that content starts, so a scroll inside it does not change the note's place.
+ */
+function cornerOf(el: Element): [number, number, boolean] {
+  const r = el.getBoundingClientRect();
+  const sc = /auto|scroll/.test(getComputedStyle(el).overflow);
+  return sc
+    ? [r.left + el.clientLeft - el.scrollLeft, r.top + el.clientTop - el.scrollTop, true]
+    : [r.left, r.top, false];
 }
 
 const LANDMARK = /^(main|nav|header|footer|aside|article|section|form)$/;
@@ -87,41 +104,6 @@ function stableAbove(el: Element): Element | null {
     if ((p.id && isStableId(p.id)) || LANDMARK.test(p.localName)) return p;
   }
   return null;
-}
-
-const words = (s: string): number => s.match(/\p{L}/gu)?.length ?? 0;
-
-/** Where an element sits in the text: its own text, else the first box inside it. */
-function posOf(m: TextModel, el: Element): Span | null {
-  const s = m.spanOf(el);
-  if (s) return s;
-  for (const x of m.media) if (x.el === el || el.contains(x.el)) return { start: x.at, end: x.at };
-  // Nothing in it, as an empty ad slot: where the text after it starts.
-  for (let e: Element | null = el; e && e !== m.doc.body; e = flatParent(e))
-    for (let n = e.nextElementSibling; n; n = n.nextElementSibling) {
-      const sp = m.spanOf(n);
-      if (sp) return { ...sp, end: sp.start };
-    }
-  return null;
-}
-
-/**
- * The text just outside an element, before and after it, inside its row: the nearest element round
- * it that holds words of its own outside it, such as a card and its title, or the article round an
- * ad slot. Null when it has no place in the text.
- */
-function around(m: TextModel, el: Element): { pre: string; post: string } | null {
-  const p = posOf(m, el);
-  if (!p) return null;
-  const t = m.text;
-  for (let a = flatParent(el); a; a = flatParent(a)) {
-    const sp = m.spanOf(a);
-    if (!sp) continue;
-    const pre = t.slice(Math.max(sp.start, p.start - SIDE), p.start);
-    const post = t.slice(p.end, Math.min(sp.end, p.end + SIDE));
-    if (words(pre) + words(post) >= 3 || a === m.doc.body) return { pre, post };
-  }
-  return { pre: t.slice(Math.max(0, p.start - SIDE), p.start), post: t.slice(p.end, p.end + SIDE) };
 }
 
 /** Numbers count as any number, with am or pm after them. */
@@ -142,10 +124,11 @@ export function side(cur: string, saved: string, before: boolean): number {
 /** A level of a box anchor for el, with the note origin o in document space. */
 function level(el: Element, o: Point, v: View): BoxLevel {
   const r = el.getBoundingClientRect();
+  const [cx, cy] = cornerOf(el);
   const L: BoxLevel = {
     tag: el.localName,
-    x: r4(r.width ? (o.x - r.left - v.sx) / r.width : 0),
-    y: r4(r.height ? (o.y - r.top - v.sy) / r.height : 0),
+    x: r4(r.width ? (o.x - cx - v.sx) / r.width : 0),
+    y: r4(r.height ? (o.y - cy - v.sy) / r.height : 0),
     w: r4(r.width),
     h: r4(r.height),
   };
@@ -393,14 +376,15 @@ function trimPath(p: { css: string; xpath: string }, k: number): { css: string; 
 
 /**
  * The stable ancestor of a box from outside the page: the page's own element round it, by its id,
- * or round the place the box's wrappers sat in. It holds the note at the distance it was written
+ * or, without one, round the place the box's wrappers sat in. It holds the note at the distance it was written
  * at, so the note never waits for the frame, never follows it and never goes when it does.
  */
 function stableOf(ctx: AnchorContext, b: BoxAnchor): { el: Element; k: number } | null {
   const L = b.up[b.n];
   const p = L && trimPath(b.path, b.n);
+  // One with an id is that element or gone: another element at its old path is not it.
   const el =
-    L && ((L.id && ctx.doc.getElementById(L.id)) || (p && resolvePath(ctx, p).next().value?.closest(L.tag)));
+    L && (L.id ? ctx.doc.getElementById(L.id) : p && resolvePath(ctx, p).next().value?.closest(L.tag));
   // Shown and of about its width: not a slot container an ad script folded away, and not a nearer
   // element of its tag. Otherwise the box is looked for itself.
   return el && painted(el) && wide(el.getBoundingClientRect(), L) ? { el, k: b.n } : null;
@@ -468,8 +452,9 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
     const L = b.up[k]!;
     const v = viewOf(ctx.doc);
     const r = el.getBoundingClientRect();
-    let x = r.left;
-    let y = r.top;
+    const c = cornerOf(el);
+    let x = c[0];
+    let y = c[1];
     let w = r.width;
     let h = r.height;
     if (inFrame && !k) {
@@ -495,8 +480,9 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
         const q = e.getBoundingClientRect();
         const Lj = b.up[j]!;
         if (Math.abs(q.width - Lj.w) > SAME_PX) continue;
-        ox = q.left + Lj.x * Lj.w;
-        oy = q.top + Lj.y * Lj.h;
+        const [qx, qy] = cornerOf(e);
+        ox = qx + Lj.x * Lj.w;
+        oy = qy + Lj.y * Lj.h;
         break;
       }
     }
@@ -508,8 +494,12 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
       method: 'box',
       score: 0.6,
     };
-    const sc = memo.scroller(el);
-    if (sc) out.scroller = sc;
+    // A level that scrolls its content holds the note in that content: the box was inside it.
+    const s =
+      c[2] && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+        ? el
+        : memo.scroller(el);
+    if (s) out.scroller = s;
     if (memo.pinned(el)) out.pinned = true;
     // A box folded away for now, as a slot between two ads, leaves the note shown where it was:
     // a note never goes and comes back as ads are swapped.

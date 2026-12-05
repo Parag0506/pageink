@@ -72,6 +72,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * map of clip owners instead of copying it, and checks its own hosts once. The limits did not change.
  * The approximate search went to a chunk of its own (anchor/fuzzy.ts, FUZZY_BUDGET), with the first
  * paint hidden until it is in when a note is not found: view 111,210 B, split view 116,089 B.
+ * Where a box sits in the text and the text round it, moved from the box chunk to the text model
+ * so the box chunk has room, and a note whose part of the page is gone sent to the tray: view
+ * 111,524 B, split view 117,086 B.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -135,7 +138,9 @@ export const LIVE_BUDGET = 6_700;
  * Boxes (anchor/box.ts): ink over an ad, a video, a frame, a canvas or a picture tied to that box,
  * found again without its content, and a frame note drawn over its frame. A chunk of its own,
  * loaded together with the live text chunk. Measured at 6,885 B. The live text chunk is 6,683 B
- * beside it; its limit did not change.
+ * beside it; its limit did not change. A slot that holds its box alone counted as the slot, a
+ * scrolling level measured from its content, and a stable part with an id found by that id alone,
+ * with where a box sits in the text moved to the view: 6,666 B. The limit did not change.
  */
 export const BOX_BUDGET = 7_000;
 /**

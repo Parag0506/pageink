@@ -651,3 +651,40 @@ export function dropModel(doc: Document): void {
   cache.delete(doc);
   partial.delete(doc);
 }
+
+// Where a box sits in the text, and the text round it (anchor/box.ts). Here, so the box chunk shares them.
+
+export const words = (s: string): number => s.match(/\p{L}/gu)?.length ?? 0;
+
+/** Where an element sits in the text: its own text, else the first box inside it. */
+export function posOf(m: TextModel, el: Element): Span | null {
+  const s = m.spanOf(el);
+  if (s) return s;
+  for (const x of m.media) if (x.el === el || el.contains(x.el)) return { start: x.at, end: x.at };
+  // Nothing in it, as an empty ad slot: where the text after it starts.
+  for (let e: Element | null = el; e && e !== m.doc.body; e = flatParent(e))
+    for (let n = e.nextElementSibling; n; n = n.nextElementSibling) {
+      const sp = m.spanOf(n);
+      if (sp) return { ...sp, end: sp.start };
+    }
+  return null;
+}
+
+/**
+ * The text just outside an element, before and after it, inside its row: the nearest element round
+ * it that holds words of its own outside it, such as a card and its title, or the article round an
+ * ad slot. Null when it has no place in the text.
+ */
+export function around(m: TextModel, el: Element): { pre: string; post: string } | null {
+  const p = posOf(m, el);
+  if (!p) return null;
+  const t = m.text;
+  for (let a = flatParent(el); a; a = flatParent(a)) {
+    const sp = m.spanOf(a);
+    if (!sp) continue;
+    const pre = t.slice(Math.max(sp.start, p.start - 32), p.start);
+    const post = t.slice(p.end, Math.min(sp.end, p.end + 32));
+    if (words(pre) + words(post) >= 3 || a === m.doc.body) return { pre, post };
+  }
+  return { pre: t.slice(Math.max(0, p.start - 32), p.start), post: t.slice(p.end, p.end + 32) };
+}

@@ -399,6 +399,14 @@ words or an element of its own).
 before its paint. With the body among them, the pass runs right there, so the notes move in the same
 frame as the page. Other changes are placed in the next frame.
 
+**Truly gone.** A note that only its references place goes to the tray when the part of the page it
+was written in is gone: the first of its references (the page's own element nearest to it) is not in
+the document, or the element with a stable id round its anchor is not. For a note on a box that
+element is the page's own part round the box, never the slot; for one on words it is the element
+round them, unless they are live text. A slot that never comes, comes late, changes or is removed
+leaves both there, so its notes stay. A stable part round a box that has an id is found by that id
+alone: another element now at its old path is not it.
+
 **Blinks.** A note found again stays painted until its new place is painted. A note whose anchor and
 references are gone goes at once, and comes back when its content comes back. There is no hold: a note
 over content that is gone would be painted over what took its place.
