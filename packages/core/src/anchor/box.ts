@@ -474,8 +474,12 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
     let ox = x + L.x * L.w * k2;
     let oy = y + L.y * L.h * k2;
     if (!even) {
-      for (let j = k; j < b.up.length; j++) {
-        const e = levelEl(el, b, k, j);
+      // The page round the box took another layout (another width, a zoom, a turn): the box or a
+      // wrapper that kept its width, where the page put it now, places the note.
+      const low = k >= b.n && Math.abs(w - L.w) > SAME_PX ? find(ctx, b, true) : null;
+      const f = low && low.k < k ? low : hit;
+      for (let j = f.k; j < b.up.length; j++) {
+        const e = levelEl(f.el, b, f.k, j);
         if (!e) break;
         const q = e.getBoundingClientRect();
         const Lj = b.up[j]!;

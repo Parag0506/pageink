@@ -354,6 +354,26 @@ describe('finding the box again', () => {
     expect(rig.viewer.state().tray).toBe(0);
   });
 
+  test('the page round a slot takes another width: the note follows the slot that kept its size, as the page centres it', async () => {
+    document.body.innerHTML = `${STYLE}<main><p>The article starts here, with words of the page's own above the bar.</p></main>
+      <div id="bar" style="position:absolute;left:0;right:0;top:200px;height:110px;display:flex;justify-content:center;align-items:center">
+      <span>Advertisement</span><div id="se" style="width:600px;height:90px">${ad(5).replace('width="300" height="250"', 'width="600" height="90"')}</div></div>`;
+    const note = noteOver(rectOf($('#se iframe'), 20));
+    expect(note.anchor.box!.up.at(-1)!.id).toBe('bar');
+    const kv = await seed([note]);
+    const at = (): number =>
+      rig.placed(note.id)!.origin.x - ($('#se').getBoundingClientRect().left + scrollX);
+    const rig = await load(kv);
+    await until(() => rig.placed(note.id)?.method === 'box', 'placed');
+    const x0 = at();
+    await page.viewport(800, 900);
+    await settle();
+    expect(Math.abs(at() - x0)).toBeLessThan(2);
+    await page.viewport(1000, 900);
+    await settle();
+    expect(Math.abs(at() - x0)).toBeLessThan(2);
+  });
+
   test('a player whose timer runs and whose title changes, and which replaces its video, keeps the note', async () => {
     const player = (title: string) => `<div class="player" style="position:relative;width:480px;height:270px">
         <video style="width:480px;height:270px;background:#222;display:block"></video>

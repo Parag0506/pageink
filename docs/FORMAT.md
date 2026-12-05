@@ -150,7 +150,10 @@ When the element has the shape written (`w` over `h` within 4%), the note is pla
 `x, y` times the size written, scaled by its width now over `w`. When it has another shape, as an ad
 slot that serves a banner where it served a box, the ink keeps its own size: it is placed at `x, y`
 times the size written from the corner of the nearest level, that element or one above it, whose width
-is the one written, else from the element's own corner. A box of no size, such as an ad slot that folded
+is the one written, else from the element's own corner. When that element is the stable ancestor and
+its width changed (another window width, a zoom, a turn of the device), the box or the wrapper nearest
+it that kept its width, where the page put it now, places the note: a slot the page centres in a bar
+takes its note with it. A box of no size, such as an ad slot that folded
 away, leaves its note shown where it was. A note on a box does not dock.
 
 Notes saved without `box` cannot be placed by their box: they are found by their words or go to the
