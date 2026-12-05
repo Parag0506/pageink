@@ -30,14 +30,15 @@ export const GLOBAL = 'globalThis.__ink';
  * notes are missing, when one sits on live text, or with the tools. The box chunk comes with it:
  * notes on an ad, a video or a frame, found again without their content. The refs chunk comes
  * with it too: notes that are not on words, held by the page's own elements round them. So does the
- * fuzzy chunk: the approximate search that finds a note whose words changed. The bar chunk links the
+ * fuzzy chunk: the approximate search that finds a note whose words changed, and the inframe chunk:
+ * notes that follow the words of a frame the top page can read. The bar chunk links the
  * top page's one bar to the frames. The off chunk is the viewer of a site where ink is off.
  * Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
  */
 export const modulesFor = (t: Target): string[] =>
   t === 'safari'
-    ? ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'fuzzy', 'bar', 'reach', 'off']
-    : ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'fuzzy', 'bar', 'reach', 'off', 'pdf'];
+    ? ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'fuzzy', 'inframe', 'bar', 'reach', 'off']
+    : ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'fuzzy', 'inframe', 'bar', 'reach', 'off', 'pdf'];
 
 function base(t: Target, mode: string): InlineConfig {
   return {
@@ -217,7 +218,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))
     .sort();
-  if (chunks.join() !== 'bar.js,box.js,brief.js,fuzzy.js,live.js,off.js,reach.js,refs.js,tools.js')
+  if (chunks.join() !== 'bar.js,box.js,brief.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,tools.js')
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
   const out = resolve(outDir, 'content');
@@ -234,6 +235,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
         { spec: /^\.\/chunks\/box\.js$/, name: 'box' },
         { spec: /^\.\/chunks\/refs\.js$/, name: 'refs' },
         { spec: /^\.\/chunks\/fuzzy\.js$/, name: 'fuzzy' },
+        { spec: /^\.\/chunks\/inframe\.js$/, name: 'inframe' },
         { spec: /^\.\/chunks\/bar\.js$/, name: 'bar' },
         { spec: /^\.\/chunks\/off\.js$/, name: 'off' },
       ],
@@ -242,6 +244,10 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     refs: toScript(read('chunks/refs.js'), 'refs', { from: { spec: '../loader.js', name: 'loader' } }),
     // The approximate search, which comes with live text: notes whose words changed.
     fuzzy: toScript(read('chunks/fuzzy.js'), 'fuzzy', { from: { spec: '../loader.js', name: 'loader' } }),
+    // Notes that follow the words of a frame the top page can read, which come with live text.
+    inframe: toScript(read('chunks/inframe.js'), 'inframe', {
+      from: { spec: '../loader.js', name: 'loader' },
+    }),
     // Notes on embedded boxes, which come with live text, and the top page's frame boxes.
     box: toScript(read('chunks/box.js'), 'box', { from: { spec: '../loader.js', name: 'loader' } }),
     // One bar for the page: the top page's bar and its frames.

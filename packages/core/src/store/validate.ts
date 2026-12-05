@@ -110,6 +110,7 @@ const box = obj({
   pre: str(),
   post: str(),
   path,
+  'doc?': obj({ tag: str(40), t: str(), x: num(), y: num() }),
 });
 
 const note = obj<Note>({

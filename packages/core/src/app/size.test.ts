@@ -163,6 +163,12 @@ export const REFS_BUDGET = 3_850;
  * 118,670 B to 116,089 B; the live chunk 6,683 B to 6,514 B. Those limits did not change.
  */
 export const FUZZY_BUDGET = 3_200;
+/**
+ * Words in a frame (anchor/inframe.ts): a note over a frame whose document the top page can read
+ * follows the frame's words. A chunk of its own, loaded with the live text chunk. New and
+ * unreleased: its limit was set once to what it measures (1,578 B), plus a little.
+ */
+export const INFRAME_BUDGET = 1_650;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
@@ -199,12 +205,14 @@ const isOff = (id: string) => id === './off' || /[\\/]app[\\/]off(\.ts)?$/.test(
 const isBox = (id: string) => id === '../anchor/box' || /[\\/]anchor[\\/]box(\.ts)?$/.test(id);
 const isRefs = (id: string) => id === '../anchor/refs' || /[\\/]anchor[\\/]refs(\.ts)?$/.test(id);
 const isFuzzy = (id: string) => id === '../anchor/fuzzy' || /[\\/]anchor[\\/]fuzzy(\.ts)?$/.test(id);
+const isInFrame = (id: string) => id === '../anchor/inframe' || /[\\/]anchor[\\/]inframe(\.ts)?$/.test(id);
 
 describe('chunks', () => {
   test('the view chunk has no capture, ui or notes code and fits its budget', async () => {
     const [view, ...rest] = await bundle(
       './view.ts',
-      (id) => isTools(id) || isLive(id) || isBox(id) || isRefs(id) || isOff(id) || isFuzzy(id),
+      (id) =>
+        isTools(id) || isLive(id) || isBox(id) || isRefs(id) || isOff(id) || isFuzzy(id) || isInFrame(id),
     );
     expect(rest).toEqual([]);
     const banned = view!.modules.filter((m) =>
@@ -218,6 +226,7 @@ describe('chunks', () => {
     expect(view!.code).toContain('../anchor/box');
     expect(view!.code).toContain('../anchor/refs');
     expect(view!.code).toContain('../anchor/fuzzy');
+    expect(view!.code).toContain('../anchor/inframe');
     expect(view!.modules.filter((m) => /approx-string-match/.test(m))).toEqual([]);
     console.info(`view chunk: ${view!.size} bytes minified, ${view!.gz} gzipped`);
     expect(view!.size).toBeLessThan(VIEW_BUDGET);
@@ -254,10 +263,14 @@ describe('chunks', () => {
     );
     expect(fuzzy).toHaveLength(1);
     expect(fuzzy[0]!.modules.filter((m) => !/anchor[\\/]fuzzy\.ts$|approx-string-match/.test(m))).toEqual([]);
-    const later = chunks.filter(
-      (c) =>
-        !up.has(c.name) && c !== live[0] && c !== box[0] && c !== refs[0] && c !== off[0] && c !== fuzzy[0],
+    // The words in a frame the top page can read.
+    const inframe = chunks.filter(
+      (c) => !up.has(c.name) && c.modules.some((m) => /anchor[\\/]inframe\.ts$/.test(m)),
     );
+    expect(inframe).toHaveLength(1);
+    expect(inframe[0]!.modules.filter((m) => !/anchor[\\/]inframe\.ts$/.test(m))).toEqual([]);
+    const lazy = new Set([live[0], box[0], refs[0], off[0], fuzzy[0], inframe[0]]);
+    const later = chunks.filter((c) => !up.has(c.name) && !lazy.has(c));
     const main = later.find((c) => c.modules.some((m) => /app[\\/]tools\.ts$/.test(m)));
     expect(main).toBeTruthy();
     // The tools: their chunk and what it imports statically. The brief chunk loads only on its first use.
@@ -274,7 +287,7 @@ describe('chunks', () => {
     const gz = tools.reduce((n, c) => n + c.gz, 0);
     const briefSize = brief.reduce((n, c) => n + c.size, 0);
     console.info(
-      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes`,
+      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes, inframe ${inframe[0]!.size} bytes`,
     );
     expect(viewSize).toBeLessThan(VIEW_SPLIT_BUDGET);
     expect(size).toBeLessThan(TOOLS_BUDGET);
@@ -283,5 +296,6 @@ describe('chunks', () => {
     expect(box[0]!.size).toBeLessThan(BOX_BUDGET);
     expect(refs[0]!.size).toBeLessThan(REFS_BUDGET);
     expect(fuzzy[0]!.size).toBeLessThan(FUZZY_BUDGET);
+    expect(inframe[0]!.size).toBeLessThan(INFRAME_BUDGET);
   }, 60_000);
 });

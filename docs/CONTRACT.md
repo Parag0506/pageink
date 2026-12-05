@@ -257,8 +257,9 @@ tools.ts:  attachTools: AttachTools
 ```
 `view.ts` must not import `capture`, `ui`, `notes`, or the describe half of `anchor` statically.
 They arrive with `tools.ts` through a dynamic import. This split is the lazy loading of DESIGN 5.
-`anchor/live.ts`, `anchor/box.ts`, `anchor/refs.ts` and `anchor/fuzzy.ts` (the approximate search, which
-the resolver takes through `useFuzzy`) arrive the same way, together, the first time notes
+`anchor/live.ts`, `anchor/box.ts`, `anchor/refs.ts`, `anchor/fuzzy.ts` (the approximate search, which
+the resolver takes through `useFuzzy`) and `anchor/inframe.ts` (`useInFrame`: notes on the words of a
+frame the top page can read) arrive the same way, together, the first time notes
 are missing after a pass, when a note on the page is not on words or has `live`, `refs` or `frame`, or
 when the tools load (so the words under a note just written are watched, and new ink gets its
 references). When a shown note needs them, the first pass waits for them, so every note of the page
@@ -406,7 +407,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   under 3,850 B in core and 3,920 B as `content/refs.js`: new and unreleased, its limit was set once
   to what the finished mechanism measures, plus a little. The approximate search
   (`content/fuzzy.js`, `anchor/fuzzy.ts`) comes with them. It left the viewer to make room, and stays
-  under 3,200 B in core and 3,300 B as `content/fuzzy.js`.
+  under 3,200 B in core and 3,300 B as `content/fuzzy.js`. So do the words in a frame
+  (`content/inframe.js`, `anchor/inframe.ts`), under 1,650 B in core and 1,750 B as a script: new and
+  unreleased, its limit was set once to what it measures, plus a little.
 - One bar per tab (`content/bar.js`). Only the top frame shows PageInk controls and notes. The bar
   chunk links the frames through the background, with `runtime.sendMessage` from a frame and
   `tabs.sendMessage` with a `frameId` from the background, which Safari has too:

@@ -57,6 +57,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const box = read(b.dir, 'content/box.js');
   const refs = read(b.dir, 'content/refs.js');
   const fuzzy = read(b.dir, 'content/fuzzy.js');
+  const inframe = read(b.dir, 'content/inframe.js');
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
 
@@ -70,6 +71,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
           'brief.js',
           'cover.js',
           'fuzzy.js',
+          'inframe.js',
           'live.js',
           'loader.js',
           'off.js',
@@ -84,6 +86,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
           'brief.js',
           'cover.js',
           'fuzzy.js',
+          'inframe.js',
           'live.js',
           'loader.js',
           'off.js',
@@ -330,6 +333,14 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(fuzzy).toMatch(/=globalThis\.__ink\.loader;/);
     expect(loader).not.toContain('lastRowMask');
     expect(Buffer.byteLength(fuzzy)).toBeLessThan(3_300);
+  });
+
+  // Notes over a frame whose document the top page can read follow the frame's words. New and
+  // unreleased: the limit was set once to what the chunk measures (1,659 B), plus a little.
+  test('the viewer asks for the inframe chunk through the stub, and it fits its budget', () => {
+    expect(loader.match(/globalThis\.__ink\.need\(`inframe`\)/g)).toHaveLength(1);
+    expect(inframe.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).inframe)return;')).toBe(true);
+    expect(Buffer.byteLength(inframe)).toBeLessThan(1_750);
   });
 });
 

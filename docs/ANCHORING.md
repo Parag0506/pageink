@@ -415,7 +415,12 @@ over content that is gone would be painted over what took its place.
 site, not an ad, with stable words the frame's own PageInk can anchor to. Ink over any other frame
 (another site, blank, filled by script, an ad) belongs to the top page and follows the page round the
 frame (section 3, step 5). When the frame's words cannot be found again, the page's rule takes over: the
-note stays over the frame's place in the page. It does not go to the tray for that reason alone.
+note stays over the frame's place in the page. It does not go to the tray for that reason alone. The
+frame's PageInk shows and saves nothing, so the top page does it: when it can read the frame's
+document (same origin, loaded from an address, not blank or filled by script), it writes which words
+the ink is on (`box.doc`, FORMAT "Boxes") and places the note on them, in the same frame as the frame's
+own layout, since a change in that document asks for a pass. Its own words alone decide: a line added
+above them moves the note with them.
 
 **Edge cases.** Where each is tested: core (`anchor/stable.browser.test.ts`,
 `place/hold.browser.test.ts`, `anchor/box.browser.test.ts`), the comparison page (cmp), the end-to-end
@@ -448,8 +453,8 @@ pages (e2e, written apart), or not yet.
 | dot, very large, highlighter, joined strokes over different things           | e2e       |
 | lasso move, partial erase, undo and redo, Clear page, then reload            | e2e       |
 
-**Limits.** Notes in a same-site frame with stable words are still drawn by the top page over the
-frame's box, so they do not yet follow those words when they move inside the frame. A page rebuilt wholly by script on every load (most single page apps) has few elements
+**Limits.** A frame of the same site but another origin cannot be read by the top page, so its
+notes follow the page round the frame. A page rebuilt wholly by script on every load (most single page apps) has few elements
 that hold still, so most notes there keep no references and rely on their anchor, as before. A
 narrower column reflows the paragraphs round a note: there the anchor decides, which put two notes
 24 px from the cmp truth. A slot that folds shifts what is below it: a note in the gap below a

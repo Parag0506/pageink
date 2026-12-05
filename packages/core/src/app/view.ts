@@ -461,8 +461,9 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
       import('../anchor/box'),
       import('../anchor/refs'),
       import('../anchor/fuzzy'),
+      import('../anchor/inframe'),
     ]).then(
-      ([m, b, r, z]) => {
+      ([m, b, r, z, w]) => {
         chunksIn = true;
         if (destroyed) return;
         useFuzzy(z);
@@ -471,6 +472,8 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
         // In the top page: references round notes that are not on words (anchor/refs.ts).
         if (!f) {
           r.useRefs(resolver, ctx, () => rec, commit, hashKey);
+          // A frame whose document the top page can read: its notes follow its words.
+          w.useInFrame(resolver, ctx, () => placer?.refresh());
           // A note that only its references place, whose own part of the page is gone, is truly gone:
           // the tray, not a place the rest of the page guesses (ANCHORING 8, "Truly gone").
           resolver.use?.(() => (a, _f, ladder) => {

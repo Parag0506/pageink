@@ -151,6 +151,12 @@ export interface BoxAnchor {
   post: string;
   /** Structural address of the box itself. */
   path: ElementPath;
+  /**
+   * For a frame whose document the top page can read: the words the ink is on, by the tag of the
+   * element that holds them and their first characters, and the note origin less that element's
+   * corner, CSS px (anchor/inframe.ts).
+   */
+  doc?: { tag: string; t: string; x: number; y: number };
 }
 
 /** One element of a box anchor, with the note origin on it. */

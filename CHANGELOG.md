@@ -8,6 +8,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - When the part of the page that held some notes is removed, those notes go to the moved notes tray
   with their markers, instead of staying drawn over what took its place. A slot that never comes or
   is removed leaves the page round it there, so its notes stay.
+- A note over a frame that shows a document of the same site follows the document's words when they
+  move inside the frame. When they are gone, it stays over the frame.
 - A note over an ad in a bar or a box that changes width with the window, as a sticky bottom bar that
   centres its ad, follows the ad's slot when the window gets narrower, turns or zooms.
 - A note over an ad in a scrolling box stays in that box when the ad's slot is removed.

@@ -131,6 +131,7 @@ just outside the box. A picture keeps its address, alt text and caption in `medi
 | `pre`  | the text just before `up[n - 1]`, inside its row, at most 32 characters. The row is the nearest element round it that holds words outside it                                            |
 | `post` | the text just after it, inside its row, at most 32 characters                                                                                                                           |
 | `path` | the structural address of the box itself, as `path` is for the anchor                                                                                                                   |
+| `doc`  | for a frame whose document the top page can read: `{ tag, t, x, y }`, the tag of the element in it that holds the words the ink is on, their first 48 characters, and the note origin less that element's corner in CSS px. Optional |
 
 **Finding it.** A box from outside the page (a frame, a video, a canvas, an embed, an object) is placed
 by the stable ancestor in `up` (the last entry, when there are more than `n`), the page's own element
@@ -155,6 +156,10 @@ its width changed (another window width, a zoom, a turn of the device), the box 
 it that kept its width, where the page put it now, places the note: a slot the page centres in a bar
 takes its note with it. A box of no size, such as an ad slot that folded
 away, leaves its note shown where it was. A note on a box does not dock.
+
+With `doc`, a frame whose document the top page can read places the note on those words, in the one
+element with that tag whose words start so. When none or two do, the place above stands: over the
+frame, never the tray for that reason. Readers that do not know `doc` leave it out.
 
 Notes saved without `box` cannot be placed by their box: they are found by their words or go to the
 tray, as before. Readers that do not know `box` leave it out and find the note as a `media` note. An

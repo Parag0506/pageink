@@ -17,6 +17,7 @@ import type { AnchorContext, BoxAnchor, Note, PageRecord, Point, Rect } from '..
 import { boxed, boxPart, boxUnder, side } from './box';
 import { describe as describeInk } from './describe';
 import { pageIdentity } from './identity';
+import { useInFrame } from './inframe';
 import { dropModel } from './text';
 
 beforeAll(async () => {
@@ -503,6 +504,59 @@ function frameAt(b: BoxAnchor, o: Point, v: View): BoxAnchor {
 }
 
 /** The outermost svg of an svg element. */
+
+describe('a frame whose document the top page can read', () => {
+  test('the note follows the frame’s words when a line comes above them, and stays over the frame when they are gone', async () => {
+    document.body.innerHTML = `${STYLE}<main><h1>A document shown in a box</h1>
+      <iframe id="doc" style="width:600px;height:200px;border:1px solid #999;display:block" src="/src/anchor/inframe.fixture.html"></iframe></main>`;
+    const f = $('#doc') as HTMLIFrameElement;
+    await until(() => !!f.contentDocument?.getElementById('d2'), 'the frame loaded');
+    const fd = f.contentDocument!;
+    const words = fd.getElementById('d2')!.getBoundingClientRect();
+    const fr = f.getBoundingClientRect();
+    const r = { x: fr.left + 1 + words.left + scrollX, y: fr.top + 1 + words.top + scrollY, w: 200, h: 20 };
+    dropModel(document);
+    const c: AnchorContext = ctx();
+    c.boxed = boxed(c);
+    useInFrame({ resolve: () => null, invalidate: () => {} }, c, () => {});
+    const d = c.boxed!(describeInk(c, r), r);
+    expect(d.anchor.box?.doc?.tag).toBe('p');
+    const s = makeStroke(
+      [
+        { x: r.x, y: r.y, p: 0.5, t: 0 },
+        { x: r.x + r.w, y: r.y + r.h, p: 0.5, t: 10 },
+      ],
+      d.origin,
+      { tool: 'pen', color: 'ink-1', w: 2 },
+    );
+    const note: Note = {
+      id: newId(),
+      createdAt: 1,
+      updatedAt: 1,
+      device: 't',
+      kind: 'ink',
+      anchor: d.anchor,
+      frame: d.frame,
+      strokes: [s],
+    };
+    const kv = await seed([note]);
+    const rig = await load(kv);
+    await until(() => !!rig.placed(note.id), 'placed');
+    const y0 = rig.placed(note.id)!.origin.y;
+    // A line comes at the top of the frame's document: the note moves down with the words.
+    const p = fd.createElement('p');
+    p.textContent = 'A line added later, at the top of the shown document.';
+    fd.body.prepend(p);
+    const dy = fd.getElementById('d2')!.getBoundingClientRect().top - words.top;
+    expect(dy).toBeGreaterThan(10);
+    await until(() => Math.abs(rig.placed(note.id)!.origin.y - y0 - dy) < 2, 'on the words');
+    // The words are gone: the note stays over the frame, out of the tray.
+    fd.body.innerHTML = '<p>This document was replaced. It holds a short notice and nothing else now.</p>';
+    await until(() => Math.abs(rig.placed(note.id)!.origin.y - y0) < 2, 'over the frame');
+    await settle();
+    expect(rig.viewer.state().tray).toBe(0);
+  });
+});
 
 describe('a frame note in the top page', () => {
   test('a note written in a frame that no frame can show is drawn over that frame, at its place', async () => {
