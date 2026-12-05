@@ -295,6 +295,26 @@ group('while the page is open', () => {
     expect(told).toHaveLength(1);
   });
 
+  test('a clock box moved to the front of its row keeps the note at its size, its label smaller than its time', () => {
+    document.body.innerHTML = `${STYLE}<main><div id="row" style="display:flex;gap:10px">
+      <div class="c"><b style="display:block;font-size:13px">Paris</b><span>07:31pm</span></div>
+      <div class="c" id="tk"><b style="display:block;font-size:13px">Tokyo</b><span id="t">03:31am</span></div></div>
+      <p>Two boxes below are filled by a third party.</p></main>`;
+    const d = write($('#tk'));
+    expect(d.frame.fontPx).toBe(13);
+    const { r } = liveResolver();
+    const first = r.resolve(d.anchor, d.frame)!;
+    expect(first.scale).toBeCloseTo(1, 3);
+    // The time ticks and the page puts the box first, as a reordered row of city clocks does.
+    $('#t').textContent = '03:32am';
+    $('#row').prepend($('#tk'));
+    r.invalidate();
+    const got = r.resolve(d.anchor, d.frame)!;
+    expect(got.method).toBe('live');
+    expect(got.scale).toBeCloseTo(1, 3);
+    near(got.origin, textBox($('#tk b')), 2);
+  });
+
   test('the next load finds a live note by its element and its row, without its words', () => {
     document.body.innerHTML = `${STYLE}<main><h2>Breaking</h2><div class="row"><span class="lbl">Top story:</span>
       <div id="head">Harbour lights switched on for the winter</div></div><p>Other news follows below this line.</p></main>`;

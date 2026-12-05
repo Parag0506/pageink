@@ -117,8 +117,8 @@ because it was found.
    ladder found the same number in another row, the masked match wins if its surroundings agree better.
    Then the element that held the words: the same node while the page is open, and on a later load, for a note whose words were seen to
    change, the element whose row agrees with the row saved in the anchor's `live` part. The note keeps its
-   offset from the start of that element's text, scaled by the text size where that text starts, as
-   the note was measured when written (a clock's box may hold a smaller label above its time). This step is a chunk of its own (`anchor/live.ts`). It
+   offset from the start of that element's text, scaled by the font of that text, as the ladder scales
+   it. A label in a smaller font at the start of a clock's box keeps the note at its size. This step is a chunk of its own (`anchor/live.ts`). It
    runs after the ladder, except for an anchor known to be live, where the masked numbers come first: a
    number alone can match a look-alike, and the row label tells them apart. FORMAT "Live text" has the
    stored part.

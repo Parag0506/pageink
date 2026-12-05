@@ -307,19 +307,26 @@ function maskedContext(m: TextModel, a: Anchor, s: number, e: number): number {
   });
 }
 
-/** Where a note is measured from on el: its text start, or the corner a block anchor uses. */
-function baseOf(m: TextModel, a: Anchor, el: Element, v: View): Point | null {
+/**
+ * Where a note is measured from on el: its text start, or the corner a block anchor uses. With the
+ * element whose font size scales the note there, as the resolver takes it: the block itself, or
+ * the element round that text.
+ */
+function baseOf(m: TextModel, a: Anchor, el: Element, v: View): (Point & { f: Element }) | null {
   const rect = el.getBoundingClientRect();
   if (a.type === 'block') {
     return {
       x: (a.place === 'right' ? rect.right : rect.left) + v.sx,
       y: (a.place === 'below' ? rect.bottom : rect.top) + v.sy,
+      f: el,
     };
   }
   const span = m.spanOf(el);
   const r = span && m.range(span.start, Math.min(span.end, span.start + 8));
   const f = r ? firstRect(r) : null;
-  return f ? { x: f.left + v.sx, y: f.top + v.sy } : { x: rect.left + v.sx, y: rect.top + v.sy };
+  return f
+    ? { x: f.left + v.sx, y: f.top + v.sy, f: r!.startContainer.parentElement ?? el }
+    : { x: rect.left + v.sx, y: rect.top + v.sy, f: el };
 }
 
 /** A note held on el at `off` from its base point. */
@@ -334,12 +341,7 @@ function holdOn(
 ): Resolved | null {
   const b = baseOf(m, a, el, v);
   if (!b) return null;
-  const span = m.spanOf(el);
-  const range = span && m.range(span.start, span.end);
-  // The text size is read where the words start, as when the note was written: a clock's box may
-  // hold a smaller label above its time.
-  const fontEl = (a.type === 'text' && range?.startContainer.parentElement) || el;
-  const scale = frame.fontPx > 0 ? memo.fontPx(fontEl) / frame.fontPx : 1;
+  const scale = frame.fontPx > 0 ? memo.fontPx(b.f) / frame.fontPx : 1;
   const out: Resolved = {
     origin: { x: b.x + off.x * scale, y: b.y + off.y * scale },
     scale,
@@ -348,6 +350,8 @@ function holdOn(
     method: 'live',
     score: 0.7,
   };
+  const span = m.spanOf(el);
+  const range = span && m.range(span.start, span.end);
   if (range) out.range = range;
   const sc = memo.scroller(el);
   if (sc) out.scroller = sc;
