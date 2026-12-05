@@ -75,16 +75,20 @@ export function useRefs(
   // What the page adds after it was first seen.
   const late = new WeakSet<Node>();
   const memo = new Map<Element, boolean>();
-  // Those of them that are elements, for "mostly not its own" below. Kept while in the page.
+  // Those of them that are elements, to find what ink meets. Kept while in the page.
   let lateEls: Element[] = [];
   let keep = 64;
   new MutationObserver((rs) => {
     memo.clear();
+    // A node taken out and put back in the same turn is moved, as a row reordered: still the page's.
+    const out = new Set(rs.flatMap((r) => [...r.removedNodes]));
+    const put = new Set(rs.flatMap((r) => [...r.addedNodes]));
     for (const r of rs) {
-      const els = (l: NodeList) => [...l].some((n) => n.nodeType === 1);
+      const add = [...r.addedNodes].filter((n) => !out.has(n));
+      const els = (l: Node[]) => l.some((n) => n.nodeType === 1);
       // An element whose elements are taken out and others put in is rebuilt while watched, as a
       // player or a rotating ad is: not the page's own either.
-      const ns = els(r.removedNodes) && els(r.addedNodes) ? [r.target, ...r.addedNodes] : r.addedNodes;
+      const ns = els([...r.removedNodes].filter((n) => !put.has(n))) && els(add) ? [r.target, ...add] : add;
       for (const n of ns) {
         late.add(n);
         if (n.nodeType === 1) lateEls.push(n as Element);
@@ -211,7 +215,9 @@ export function useRefs(
     if (!a.refs || (r && (r.pinned || r.scroller || moved(f, r.scale) || (held(a) && !foreign(r.el)))))
       return r;
     // Measured in the layout written in, they say nothing in another.
-    if (!r && (moved(f, 1) || resolver.hidden?.(a))) return null;
+    // Hidden with the page's own content its anchor is on; content not the page's own does not
+    // hide it.
+    if (!r && (moved(f, 1) || (held(a) && resolver.hidden?.(a)))) return null;
     return byRefs(a) ?? r;
   };
   resolver.use?.(() => (a, f, ladder) => place(a, f, ladder()));
