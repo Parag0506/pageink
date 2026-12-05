@@ -246,7 +246,10 @@ describe('one note has one stable place', () => {
   // is about the same; the step and what holds the note change with the clock's digits. On the real
   // site the log shows the same kind of turns between the references and the live text step for a
   // loop below the player, and between the box step and the references for a note over the sticky
-  // ad; those two are not reproduced here.
+  // ad. On the simulator's clock page (apple/sim/pages/clockads.html) a note written across a 300
+  // by 250 ad's edge changed between the references and the box step 1958 times in one long load
+  // that served a 336 by 280 ad. Those turns are not reproduced here: the variant with an ad of
+  // another size stays on the references.
   test.fails('once the page is at rest, the step that places each note does not change from pass to pass', async () => {
     const n = strokes();
     const kv = await seed([n.sticky, n.loop, n.ad, n.clock, n.city, n.words]);
@@ -263,6 +266,13 @@ describe('one note has one stable place', () => {
         },
       ],
       ['never', () => clockSite()],
+      [
+        'ad of another size',
+        () => {
+          clockSite({ player: true, sticky: true });
+          $('#slot').innerHTML = AD(336, 280);
+        },
+      ],
     ] as [string, () => void][]) {
       closeAll();
       make();
@@ -287,7 +297,7 @@ describe('one note has one stable place', () => {
       seen.map(({ steps: _s, ...r }) => r),
       JSON.stringify(seen),
     ).toEqual(
-      ['present', 'late', 'never'].map((name) => ({
+      ['present', 'late', 'never', 'ad of another size'].map((name) => ({
         name,
         rest: true,
         sticky: 0,
