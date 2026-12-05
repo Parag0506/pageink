@@ -68,6 +68,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - Notes written before this version come back on a clock or a counter by themselves when only its
   numbers changed and its label is still there.
 - A note becomes a moved note only when the part of the page that held its words is gone.
+- A note on one of several look-alike boxes, such as a row of city clocks, stays on its own box
+  while the times change, when two boxes show the same time, and when the page puts the boxes in
+  another order. It never moves to a neighbour. When its box is removed, it goes to the moved notes
+  tray. A note on a paragraph that is removed goes to the tray too, not to the next paragraph.
 - This works on the page and in frames, in scrolling areas and pinned bars, and after the window
   changes size or the device turns.
 - The code for this loads only on pages that need it.

@@ -175,17 +175,18 @@ function elementOf(m: TextModel, s: number, e: number): Element | null {
   return !n ? null : n.nodeType === 1 ? (n as Element) : n.parentElement;
 }
 
-/** The saved row of a live anchor agrees with the row round el. */
+/**
+ * The saved row of a live anchor agrees with the row round el: one side has all its saved words,
+ * and the other does not disagree. A neighbour that took the place of a removed element agrees on
+ * one side only, so it never takes the note.
+ */
 function rowAgrees(m: TextModel, el: Element, live: LiveAnchor): boolean {
   const span = m.spanOf(el);
   const sd = span && sides(m, el, span.start, span.end);
   if (!sd) return false;
-  return (
-    both(
-      agree(sd.pre, sd.preWhole, live.pre, live.pre.length < SIDE, true),
-      agree(sd.post, sd.postWhole, live.post, live.post.length < SIDE, false),
-    ) === 2
-  );
+  const p = agree(sd.pre, sd.preWhole, live.pre, live.pre.length < SIDE, true);
+  const n = agree(sd.post, sd.postWhole, live.post, live.post.length < SIDE, false);
+  return both(p, n) > 1 && p * n >= 0;
 }
 
 interface Hit {
@@ -402,10 +403,6 @@ function element(
   a: Anchor,
   was: Seen | undefined,
 ): { el: Element; off: Point } | null {
-  // The same node, still in the page, in the same row: its words changed under the note.
-  const same = was?.el;
-  if (same?.isConnected && (!hasWords(was!.live) || rowAgrees(m, same, was!.live)))
-    return { el: same, off: was!.live };
   const live = a.live ?? was?.live;
   if (!live || !hasWords(live)) return null;
   const tag = live.tag;
@@ -448,12 +445,13 @@ export function liveStep(
   { finish, blockFor, near: places }: Parts,
   onLive?: OnLive,
 ): ResolveStep {
-  const seen = new WeakMap<Anchor, Seen>();
+  // By quote: storing the live part makes a new anchor with the same quote, and what was seen stays.
+  const seen = new WeakMap<Quote, Seen>();
   const told = new WeakSet<Anchor>();
   return (a, frame, ladder, memo) => {
     if (a.type !== 'text' && a.type !== 'block') return ladder();
     const v = viewOf(ctx.doc);
-    const was = seen.get(a);
+    const was = seen.get(a.quote);
     const done = (hit: Hit | null): Resolved | null => {
       if (!hit) return null;
       const m = getModel(ctx);
@@ -490,10 +488,25 @@ export function liveStep(
           out = done(hit) ?? out;
       }
     }
-    if (!out) {
-      const held = element(ctx, m, a, was);
-      if (held) out = holdOn(m, memo as StyleMemo, a, frame, held.el, held.off, v);
-    }
+    // The node this page saw the note on is still there and is shown to be the same: in the same row
+    // (its words changed under the note), or with the same words as then, numbers masked, wherever
+    // the page moved it, as a reordered row of clocks does. Words, not a number alone, which any
+    // reused node would show. It keeps the note, also when the ladder found a look-alike where the
+    // note was. Else the element is looked for by its row, only when the ladder found nothing.
+    const same = was?.el;
+    const sl = was?.live;
+    const mt = mask(was?.text ?? '').t;
+    const held =
+      same?.isConnected &&
+      !same.contains(out && smallest(a, out)) &&
+      (!hasWords(sl!) ||
+        rowAgrees(m, same, sl!) ||
+        (letters(mt) > 1 && mask(fold(same.textContent!)).t === mt))
+        ? { el: same, off: sl! }
+        : out
+          ? null
+          : element(ctx, m, a, was);
+    if (held) out = holdOn(m, memo as StyleMemo, a, frame, held.el, held.off, v);
     if (!out) return null;
     // The words under the note changed while the page was open: they are live. Other words
     // of its element may change without that, a clock's seconds beside its minutes. Words that
@@ -506,7 +519,7 @@ export function liveStep(
     if (was && (a.live || (!moved && was.el === smallest(a, out)))) return out;
     const now = see(m, a, out, v);
     if (now) {
-      seen.set(a, now);
+      seen.set(a.quote, now);
       if (
         moved &&
         was &&
