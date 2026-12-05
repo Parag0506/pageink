@@ -571,8 +571,13 @@ every `scripting` entry.
 - `import()` in a Safari content script is still not documented to work [12]. Nothing in the page
   code uses it: modules are plain scripts that the background registers or injects.
 - Safari before 18.4 does not inject into `about:blank` and `srcdoc` frames, with `executeScript`
-  either [13]. Safari 18.4 added `match_about_blank` and `match_origin_as_fallback`. Before it, such
-  frames are covered by the page round them while Draw is on.
+  either [13]. Safari 18.4 added `match_about_blank` and `match_origin_as_fallback` [6], [11].
+  Before it, such frames are covered by the page round them while Draw is on. The two keys do not
+  stop the extension from loading in Safari 17 to 18.3: Apple says Safari ignores manifest keys it does not support
+  [16]. WebKit's public manifest reader takes each key by name and has no error for one it does not
+  know. It read `match_about_blank` before the change that made both keys work, and
+  `match_origin_as_fallback` came with that change [17]. Safari's own code before 18.4 is not public,
+  so for those versions Apple's statement is the source. No iOS simulator older than 18.4 was at hand.
 
 What the iPad simulator showed (iOS 26.5, `apple/sim`, phase H): the registered viewer ran at
 document start on every load of a page with ink, after Safari was quit and after the simulator
@@ -602,6 +607,10 @@ https://github.com/WebKit/WebKit/blob/main/Source/WebKit/UIProcess/Extensions/Co
 and `freshlyCreatedTimeout` (5 seconds) in `WebExtensionController.cpp` beside it. Safari's own
 code is not public, so this is read from WebKit and from what the simulator showed, above.
 [15] Apple Developer Forums thread 679429, https://developer.apple.com/forums/thread/679429.
+[16] Apple, "Assessing your Safari web extension's browser compatibility",
+https://developer.apple.com/documentation/safariservices/assessing-your-safari-web-extension-s-browser-compatibility.
+[17] WebKit commit 8f690ea, "Add support for match_about_blank and match_origin_as_fallback", WebKit bug 275622,
+https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd.
 
 ## 5. Budgets (DESIGN 11)
 
