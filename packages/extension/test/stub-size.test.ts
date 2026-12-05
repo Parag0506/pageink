@@ -279,7 +279,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
-    expect(Buffer.byteLength(live)).toBeLessThan(6_800);
+    expect(Buffer.byteLength(live)).toBeLessThan(6_610);
   });
 
   // One bar per page, and notes on embedded boxes. The box chunk ties ink over an ad, a video, a
@@ -291,7 +291,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // change. The stub can load the tools in the top frame when a pen writes in a frame; to make room
   // its message check and its frame path answer are shorter: 3,046 B, and 3,061 B in Safari.
   test('the box, bar and off chunks fit their budgets', () => {
-    expect(Buffer.byteLength(box)).toBeLessThan(7_100);
+    expect(Buffer.byteLength(box)).toBeLessThan(6_900);
     expect(Buffer.byteLength(bar)).toBeLessThan(3_000);
     expect(Buffer.byteLength(off)).toBeLessThan(900);
     // The frames show no bar: the bar chunk carries none of the bar's words.
@@ -330,7 +330,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(3_920);
+    expect(Buffer.byteLength(refs)).toBeLessThan(3_940);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it
@@ -342,7 +342,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(fuzzy.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).fuzzy)return;')).toBe(true);
     expect(fuzzy).toMatch(/=globalThis\.__ink\.loader;/);
     expect(loader).not.toContain('lastRowMask');
-    expect(Buffer.byteLength(fuzzy)).toBeLessThan(3_300);
+    expect(Buffer.byteLength(fuzzy)).toBeLessThan(3_210);
   });
 
   // Notes over a frame whose document the top page can read follow the frame's words. New and
@@ -350,7 +350,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   test('the viewer asks for the inframe chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`inframe`\)/g)).toHaveLength(1);
     expect(inframe.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).inframe)return;')).toBe(true);
-    expect(Buffer.byteLength(inframe)).toBeLessThan(1_750);
+    expect(Buffer.byteLength(inframe)).toBeLessThan(1_720);
   });
 
   // What the tools do now and then went to a chunk of its own, share.js: the page's picture, files,
@@ -361,7 +361,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(tools.match(/globalThis\.__ink\.need\(`share`\)/g)).toHaveLength(1);
     expect(loader).not.toContain('need(`share`)');
     expect(share.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).share)return;')).toBe(true);
-    expect(Buffer.byteLength(share)).toBeLessThan(3_700);
+    expect(Buffer.byteLength(share)).toBeLessThan(3_660);
   });
 });
 

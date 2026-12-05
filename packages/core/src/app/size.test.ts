@@ -141,7 +141,7 @@ export const BRIEF_BUDGET = 66_230;
  * are destroyed: view 113,745 B, split view 118,556 B, tools 90,695 B. Saying in the brief that
  * words are live took it to 66,160 B. The other limits did not change.
  */
-export const LIVE_BUDGET = 6_700;
+export const LIVE_BUDGET = 6_600;
 /**
  * Boxes (anchor/box.ts): ink over an ad, a video, a frame, a canvas or a picture tied to that box,
  * found again without its content, and a frame note drawn over its frame. A chunk of its own,
@@ -152,17 +152,17 @@ export const LIVE_BUDGET = 6_700;
  * width placing the note when the page round the box takes another width: 6,737 B. The limit did not
  * change.
  */
-export const BOX_BUDGET = 7_000;
+export const BOX_BUDGET = 6_870;
 /**
  * References round notes that are not on words (anchor/refs.ts). A chunk of its own, loaded
  * together with the live text chunk. Measured at 3,241 B. With the placing by references in it, a
  * choice that keeps the page above content not its own, and votes by count: 3,279 B. References
  * per axis from the flow of the page (the row and what comes before the content), content rebuilt
  * while watched, and renewal at the load event: 4,625 B. Where the note sits in the flow of its
- * column instead of votes: 3,822 B. The chunk is new and unreleased, so its limit was set once to
- * what the finished mechanism measures, plus a little.
+ * column instead of votes: 3,822 B. Notes on live text left to the live step: 3,863 B. The chunk is
+ * new and unreleased, so its limit is what the finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 3_850;
+export const REFS_BUDGET = 3_880;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
@@ -170,19 +170,19 @@ export const REFS_BUDGET = 3_850;
  * Measured at 3,141 B. Taking it out of the view: view 113,837 B to 111,210 B, split view
  * 118,670 B to 116,089 B; the live chunk 6,683 B to 6,514 B. Those limits did not change.
  */
-export const FUZZY_BUDGET = 3_200;
+export const FUZZY_BUDGET = 3_160;
 /**
  * Words in a frame (anchor/inframe.ts): a note over a frame whose document the top page can read
  * follows the frame's words. A chunk of its own, loaded with the live text chunk. New and
  * unreleased: its limit was set once to what it measures (1,578 B), plus a little.
  */
-export const INFRAME_BUDGET = 1_650;
+export const INFRAME_BUDGET = 1_640;
 /**
  * What the tools do now and then (app/share.ts): the picture of the page, files, the clipboard for
  * chat and the thumbnail of a note on the screen. A chunk of its own, which the tools load the first
  * time one is used. Taking it out of the tools took them from 90,943 B to 88,067 B. Measured at 3,574 B.
  */
-export const SHARE_BUDGET = 3_650;
+export const SHARE_BUDGET = 3_590;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

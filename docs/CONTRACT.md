@@ -474,11 +474,11 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   for the tools, the first time notes are missing after a pass, when a note is not on words or has
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them. The refs chunk stays
-  under 3,850 B in core and 3,920 B as `content/refs.js`: new and unreleased, its limit was set once
+  under 3,880 B in core and 3,940 B as `content/refs.js`: new and unreleased, its limit was set once
   to what the finished mechanism measures, plus a little. The approximate search
   (`content/fuzzy.js`, `anchor/fuzzy.ts`) comes with them. It left the viewer to make room, and stays
-  under 3,200 B in core and 3,300 B as `content/fuzzy.js`. So do the words in a frame
-  (`content/inframe.js`, `anchor/inframe.ts`), under 1,650 B in core and 1,750 B as a script: new and
+  under 3,160 B in core and 3,210 B as `content/fuzzy.js`. So do the words in a frame
+  (`content/inframe.js`, `anchor/inframe.ts`), under 1,640 B in core and 1,720 B as a script: new and
   unreleased, its limit was set once to what it measures, plus a little.
 - One bar per tab (`content/bar.js`). Only the top frame shows PageInk controls and notes. The bar
   chunk links the frames through the background, with `runtime.sendMessage` from a frame and
@@ -621,15 +621,15 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,061 B in Chrome, 3,065 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 120,103 B in Chrome                                                     |
-| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 88,944 B in Chrome                                                      |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 119,781 B in Chrome                                                     |
+| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 88,620 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
-| Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,870 B in Chrome                                                       |
-| Live text (`content/live.js`), minified      | under 6,800 B (`test/stub-size.test.ts`)                                                                                          | 6,688 B in Chrome                                                       |
-| Boxes (`content/box.js`), minified           | under 7,100 B (`test/stub-size.test.ts`)                                                                                          | 7,028 B in Chrome                                                       |
+| Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,869 B in Chrome                                                       |
+| Live text (`content/live.js`), minified      | under 6,610 B (`test/stub-size.test.ts`)                                                                                          | 6,592 B in Chrome                                                       |
+| Boxes (`content/box.js`), minified           | under 6,900 B (`test/stub-size.test.ts`)                                                                                          | 6,886 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Share (`content/share.js`), minified         | under 3,700 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
+| Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Site off viewer (`content/off.js`), minified | under 900 B (`test/stub-size.test.ts`)                                                                                            | 780 B (482 B gzip) in Chrome                                            |
 | Ink visible after its anchor content exists  | within 50 ms, when the page's first layout allows                                                                                 | `docs/RESULTS.md`, with the page's own time to first paint it           |
 | Ink visible after its content's first paint  | same frame, or within one frame (16.7 ms), in every case                                                                          | `docs/RESULTS.md`                                                       |
