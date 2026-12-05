@@ -173,15 +173,3 @@ export function* resolvePath(ctx: AnchorContext, p: ElementPath): Generator<Elem
     if (ok(e)) yield e;
   }
 }
-
-/** The path of the element `k` steps above the one p names. */
-export function trimPath(p: ElementPath, k: number): ElementPath | null {
-  if (!k) return p;
-  const css = p.css.split(' > ');
-  const xp = p.xpath.split('/');
-  if (css.length <= k && xp.length <= k + 1) return null;
-  return {
-    css: css.length > k ? css.slice(0, -k).join(' > ') : '',
-    xpath: xp.length > k + 1 ? xp.slice(0, -k).join('/') : '',
-  };
-}

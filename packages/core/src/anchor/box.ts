@@ -36,7 +36,7 @@ import type {
   Resolver,
   ResolveStep,
 } from '../types';
-import { isStableId, pathOf, resolvePath, trimPath } from './path';
+import { isStableId, pathOf, resolvePath } from './path';
 import { flatParent, fold, getModel, type Span, type TextModel } from './text';
 
 /** Content the page does not control. Ink over it belongs to the box, and the box is looked for first. */
@@ -323,7 +323,7 @@ function score(m: TextModel, b: BoxAnchor, k: number, el: Element, onPath: boole
   if (L.id) s += 3;
   // A box of about its size, shown: not a hidden twin, such as a second video a player keeps.
   const r = el.getBoundingClientRect();
-  if (r.height > 0 && Math.abs(r.width - L.w) <= L.w / 4) s++;
+  if (r.height > 0 && wide(r, L)) s++;
   if (painted(el)) s += 2;
   for (let j = k + 1; j < b.n; j++) if (upFrom(el, j - k)?.localName === b.up[j]!.tag) s++;
   const stable = b.up[b.n];
@@ -377,6 +377,20 @@ function against(m: TextModel, b: BoxAnchor, el: Element): boolean {
   return !!a && (side(a.pre, b.pre, true) < 0 || side(a.post, b.post, false) < 0);
 }
 
+/** The path of the element `k` steps above the one p names. */
+/** About as wide as when written: within a quarter. */
+const wide = (r: DOMRect, L: { w: number }): boolean => Math.abs(r.width - L.w) <= L.w / 4;
+
+function trimPath(p: { css: string; xpath: string }, k: number): { css: string; xpath: string } | null {
+  if (!k) return p;
+  const css = p.css.split(' > ');
+  const xp = p.xpath.split('/');
+  // A part no longer than k steps leaves nothing of it.
+  return css.length > k || xp.length > k + 1
+    ? { css: css.slice(0, -k).join(' > '), xpath: xp.slice(0, -k).join('/') }
+    : null;
+}
+
 /**
  * The stable ancestor of a box from outside the page: the page's own element round it, by its id,
  * or round the place the box's wrappers sat in. It holds the note at the distance it was written
@@ -389,12 +403,7 @@ function stableOf(ctx: AnchorContext, b: BoxAnchor): { el: Element; k: number } 
     L && ((L.id && ctx.doc.getElementById(L.id)) || (p && resolvePath(ctx, p).next().value?.closest(L.tag)));
   // Shown and of about its width: not a slot container an ad script folded away, and not a nearer
   // element of its tag. Otherwise the box is looked for itself.
-  return el &&
-    el.localName === L.tag &&
-    painted(el) &&
-    Math.abs(el.getBoundingClientRect().width - L.w) <= L.w / 4
-    ? { el, k: b.n }
-    : null;
+  return el && painted(el) && wide(el.getBoundingClientRect(), L) ? { el, k: b.n } : null;
 }
 
 /** Which level of b is on the page now, and its element. Null when none, or when two agree as well. */
@@ -449,17 +458,12 @@ type Memo = {
  * picture after its own ladder.
  */
 export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
-  const seen = new WeakMap<BoxAnchor, Element>();
   const place = (b: BoxAnchor, memo: Memo, inFrame: boolean): Resolved | null => {
     const climb = inFrame || FOREIGN.has(b.up[0]!.tag);
-    // The same box as before, still in the page: nothing to look for. A box from outside the page
-    // is placed by the page's own part round it when that is there, whatever the box holds or when.
-    const was = seen.get(b);
-    const hit =
-      (climb && stableOf(ctx, b)) ||
-      (was?.isConnected && painted(was) ? { el: was, k: 0 } : find(ctx, b, climb));
+    // A box from outside the page is placed by the page's own part round it when that is there,
+    // whatever the box holds or when.
+    const hit = (climb && stableOf(ctx, b)) || find(ctx, b, climb);
     if (!hit) return null;
-    if (!hit.k) seen.set(b, hit.el);
     const { el, k } = hit;
     const L = b.up[k]!;
     const v = viewOf(ctx.doc);
