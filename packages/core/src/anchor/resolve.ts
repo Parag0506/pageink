@@ -696,8 +696,11 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
         got = { m: new TextModel(ctx, { lazy: true }), f: findViewport(ctx, null, anchor) };
         // A note on a box is placed by the box rung alone, which keeps its size and place as the
         // box shows other content. The quick rung would stretch it with the box.
+        // A note on live text is placed by the live text step, which masks its numbers. The path
+        // rung needs its exact words, so it would answer only while they show what they showed when
+        // the note was written, and the step that places the note would change with them.
       } else if (anchor.type === 'media') got = anchor.box ? undefined : quickMedia(ctx, anchor, local);
-      else got = quickQuoted(ctx, anchor, local);
+      else got = anchor.live ? undefined : quickQuoted(ctx, anchor, local);
       if (!got) return undefined;
       const r = finish(got.m, memo, anchor, frame, got.f, viewOf(ctx.doc));
       return r && r !== STALE ? r : undefined;

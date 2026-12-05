@@ -237,20 +237,14 @@ describe('a note across the edge of a sticky bar at the bottom of the screen', (
 });
 
 describe('one note has one stable place', () => {
-  // Known fault. What each engine shows today: the notes round the ticking clocks are placed by
-  // the path rung in one pass and by the live text step in the next, and back, while nothing moves.
-  // live.ts liveStep() runs the ladder first for an anchor not yet marked live. The ladder's path
-  // rung (resolve.ts findQuoted) needs the quote's exact digits, so it answers only in a pass in
-  // which the clock shows what it showed when the note was written. In the other passes the ladder
-  // finds nothing and the live step places the note by its node or by its masked words. The place
-  // is about the same; the step and what holds the note change with the clock's digits. On the real
-  // site the log shows the same kind of turns between the references and the live text step for a
-  // loop below the player, and between the box step and the references for a note over the sticky
-  // ad. On the simulator's clock page (apple/sim/pages/clockads.html) a note written across a 300
-  // by 250 ad's edge changed between the references and the box step 1958 times in one long load
-  // that served a 336 by 280 ad. Those turns are not reproduced here: the variant with an ad of
-  // another size stays on the references.
-  test.fails('once the page is at rest, the step that places each note does not change from pass to pass', async () => {
+  // The notes round the ticking clocks were placed by the path rung in one pass and by the live
+  // text step in the next, and back, while nothing moved: the quick path rung needs the quote's
+  // exact digits, so it answered only in a pass in which the clock showed what it showed when the
+  // note was written. An anchor known to be live is left to the live text step (resolve.ts quick).
+  // On the simulator's clock page (apple/sim/pages/clockads.html) a note written across a 300 by
+  // 250 ad's edge changed between the references and the box step many times in one long load that
+  // served a 336 by 280 ad: the variant with an ad of another size.
+  test('once the page is at rest, the step that places each note does not change from pass to pass', async () => {
     const n = strokes();
     const kv = await seed([n.sticky, n.loop, n.ad, n.clock, n.city, n.words]);
     const seen: Record<string, unknown>[] = [];
