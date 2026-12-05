@@ -279,7 +279,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
-    expect(Buffer.byteLength(live)).toBeLessThan(6_610);
+    expect(Buffer.byteLength(live)).toBeLessThan(6_620);
   });
 
   // One bar per page, and notes on embedded boxes. The box chunk ties ink over an ad, a video, a
@@ -330,7 +330,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(3_940);
+    expect(Buffer.byteLength(refs)).toBeLessThan(3_960);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it

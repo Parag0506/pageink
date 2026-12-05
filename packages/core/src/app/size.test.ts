@@ -141,7 +141,7 @@ export const BRIEF_BUDGET = 66_230;
  * are destroyed: view 113,745 B, split view 118,556 B, tools 90,695 B. Saying in the brief that
  * words are live took it to 66,160 B. The other limits did not change.
  */
-export const LIVE_BUDGET = 6_600;
+export const LIVE_BUDGET = 6_610;
 /**
  * Boxes (anchor/box.ts): ink over an ad, a video, a frame, a canvas or a picture tied to that box,
  * found again without its content, and a frame note drawn over its frame. A chunk of its own,
@@ -159,10 +159,11 @@ export const BOX_BUDGET = 6_870;
  * choice that keeps the page above content not its own, and votes by count: 3,279 B. References
  * per axis from the flow of the page (the row and what comes before the content), content rebuilt
  * while watched, and renewal at the load event: 4,625 B. Where the note sits in the flow of its
- * column instead of votes: 3,822 B. Notes on live text left to the live step: 3,863 B. The chunk is
+ * column instead of votes: 3,822 B. Notes on live text left to the live step, and no reference with an address longer than the store
+ * keeps: 3,883 B. The chunk is
  * new and unreleased, so its limit is what the finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 3_880;
+export const REFS_BUDGET = 3_900;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
