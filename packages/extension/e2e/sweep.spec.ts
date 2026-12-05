@@ -78,11 +78,15 @@ test('a page that stops every event at the window and traps focus: the pen write
   // One stroke on the text inside #app, which the page lets through, then one in the margin, which it stops.
   await stroke(page, circle(w));
   await expect.poll(async () => (await layerInfo(page))?.notes.length).toBe(1);
-  await stroke(page, line({ x: 760, y: 200 }, { x: 900, y: 240 }));
-  await expect.poll(async () => (await layerInfo(page))?.notes.length).toBe(2);
+  // The trap is live: a mouse that only moves over the margin is the page's, and the page stops it.
+  // A pen's moves there are PageInk's from the first one, so they do not show that.
+  await page.mouse.move(700, 180);
+  await page.mouse.move(720, 190);
   expect(
     await page.evaluate(() => (window as unknown as { __stopped?: number }).__stopped ?? 0),
   ).toBeGreaterThan(0);
+  await stroke(page, line({ x: 760, y: 200 }, { x: 900, y: 240 }));
+  await expect.poll(async () => (await layerInfo(page))?.notes.length).toBe(2);
 
   // The bar: Undo removes the margin stroke, Redo brings it back.
   await barClick(page, 'Undo');
