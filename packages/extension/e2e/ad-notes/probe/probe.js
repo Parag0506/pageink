@@ -1,5 +1,6 @@
 // Tests only. Watches the notes PageInk draws in its closed layer and the page's own landmarks.
-// It writes nothing to the page. Every 50 ms, right after a frame is painted, it reads each note:
+// It writes nothing to the page. Every 50 ms, right after a frame is painted and before the page
+// changes again, it reads each note:
 // its box, whether it shows, and how many of its strokes show. It also reads the box of every
 // landmark (elements with data-lm, and the selectors in sessionStorage "adprobe-lm") and the
 // moved notes count and markers. It keeps a sample only when something changed. For the first
@@ -156,6 +157,42 @@
     if (samples.length > MAX) samples = samples.slice(-MAX);
   };
 
+  // The page changed after the last painted frame: what a read sees now was never painted, and
+  // PageInk places its notes only in the next frame. Such a sample is skipped (three in a row at
+  // most). Changes inside PageInk's own layer do not count.
+  let dirty = false;
+  let skipped = 0;
+  const own = (n) => {
+    for (let e = n; e; e = e.parentNode) if (e.localName === 'ink-layer') return true;
+    return false;
+  };
+  const mo = new MutationObserver((recs) => {
+    for (const r of recs)
+      if (!own(r.target)) {
+        dirty = true;
+        return;
+      }
+  });
+  const watchDoc = () => {
+    if (document.documentElement)
+      mo.observe(document.documentElement, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        characterData: true,
+      });
+  };
+  if (document.documentElement) watchDoc();
+  else
+    new MutationObserver((_, o) => {
+      if (!document.documentElement) return;
+      o.disconnect();
+      watchDoc();
+    }).observe(document, { childList: true });
+  addEventListener('resize', () => {
+    dirty = true;
+  });
+
   // A sample right after the next painted frame, or now when no frame comes in time.
   let pending = false;
   const tick = () => {
@@ -166,9 +203,17 @@
       if (done) return;
       done = true;
       pending = false;
+      if (dirty && skipped < 3) {
+        skipped++;
+        return;
+      }
+      skipped = 0;
       take();
     };
-    requestAnimationFrame(() => setTimeout(go, 0));
+    requestAnimationFrame(() => {
+      dirty = false;
+      setTimeout(go, 0);
+    });
     setTimeout(go, SAMPLE_MS * 2);
   };
   setInterval(tick, SAMPLE_MS);

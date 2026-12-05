@@ -29,7 +29,11 @@ For every note, on every load:
   to the page.
 - `pages/adlab/`: the lab page. A heading, paragraphs, a row of city clocks, two side by side slots
   (`sa`, `sb`), an in-text slot (`sc`), a slot in a scrolling box (`sd`), a sticky bottom slot (`se`), a
-  video-like frame and a same-origin document frame. `lab.js` lists every option.
+  player the page's own script builds from ordinary elements (`sp`, no frame: its markup and words
+  change while it plays and differ on each load), a video-like frame and a same-origin document
+  frame. Every slot option (late, never, other content, other size, collapse, expand, replace, move,
+  remove) works on `sp` too, and `frame: "div"` makes any slot such injected elements. `lab.js`
+  lists every option.
 - The standard set is written once per run. Notes that stay on one side of a frame's edge are
   written with a pen, Draw off, the first stroke cold over an ad. Notes that cross a frame's edge are
   written with one finger, Draw on: in Chromium a synthetic pen or mouse that crosses into or out of
@@ -44,28 +48,31 @@ Each load prints a line that starts with `ADNOTES` with the numbers per note.
 
 ## The notes of the standard set
 
-| name         | where it is written                                            | landmark           |
-| ------------ | -------------------------------------------------------------- | ------------------ |
-| `plain`      | a ring round words of the first paragraph                      | `p1`               |
-| `inside`     | fully inside slot `sa`                                         | `pair`             |
-| `edgeTop`    | across the top edge of `sa`                                    | `pair`             |
-| `edgeRight`  | across the right edge of `sa`                                  | `pair`             |
-| `edgeBottom` | across the bottom edge of `sa`                                 | `pair`             |
-| `edgeLeft`   | across the left edge of `sa`                                   | `pair`             |
-| `inOut`      | starts inside `sb`, ends outside it                            | `pair`             |
-| `outIn`      | starts below `sb`, ends inside it                              | `pair`             |
-| `across`     | one stroke from `sa` into `sb`                                 | `pair`             |
-| `beside`     | just right of `sb`, over no slot                               | `pair`             |
-| `dot`        | a dot inside `sb`                                              | `pair`             |
-| `large`      | a large ring round both slots and the words round them         | `pair`             |
-| `hi`         | a highlighter stroke inside `sa`                               | `pair`             |
-| `joined`     | three strokes in one note: over words, over `sa`, over the gap | `pair`             |
-| `textslot`   | inside the in-text slot `sc`                                   | `p3`, bottom left  |
-| `scroller`   | inside slot `sd` in the scrolling box                          | `sp1`, bottom left |
-| `sticky`     | inside the sticky bottom slot `se`, whose room the page keeps  | `se`               |
-| `video`      | inside the video-like frame                                    | `vidhead`          |
-| `videoEdge`  | across the left edge of the video-like frame                   | `vidhead`          |
-| `doc`        | a ring round words inside the same-origin document frame       | `docfig`           |
+| name         | where it is written                                              | landmark           |
+| ------------ | ---------------------------------------------------------------- | ------------------ |
+| `plain`      | a ring round words of the first paragraph                        | `p1`               |
+| `inside`     | fully inside slot `sa`                                           | `pair`             |
+| `edgeTop`    | across the top edge of `sa`                                      | `pair`             |
+| `edgeRight`  | across the right edge of `sa`                                    | `pair`             |
+| `edgeBottom` | across the bottom edge of `sa`                                   | `pair`             |
+| `edgeLeft`   | across the left edge of `sa`                                     | `pair`             |
+| `inOut`      | starts inside `sb`, ends outside it                              | `pair`             |
+| `outIn`      | starts below `sb`, ends inside it                                | `pair`             |
+| `across`     | one stroke from `sa` into `sb`                                   | `pair`             |
+| `beside`     | just right of `sb`, over no slot                                 | `pair`             |
+| `dot`        | a dot inside `sb`                                                | `pair`             |
+| `large`      | a large ring round both slots and the words round them           | `pair`             |
+| `hi`         | a highlighter stroke inside `sa`                                 | `pair`             |
+| `joined`     | three strokes in one note: over words, over `sa`, over the gap   | `pair`             |
+| `textslot`   | inside the in-text slot `sc`                                     | `p3`, bottom left  |
+| `scroller`   | inside slot `sd` in the scrolling box                            | `sp1`, bottom left |
+| `sticky`     | inside the sticky bottom slot `se`, whose room the page keeps    | `se`               |
+| `clock`      | a ring round the time in the Tokyo box of the row of city clocks | `c-tk`             |
+| `player`     | inside the player the page's own script builds (no frame)        | `plhead`           |
+| `playerEdge` | across the left edge of that player                              | `plhead`           |
+| `video`      | inside the video-like frame                                      | `vidhead`          |
+| `videoEdge`  | across the left edge of the video-like frame                     | `vidhead`          |
+| `doc`        | a ring round words inside the same-origin document frame         | `docfig`           |
 
 ## Cases
 
@@ -96,6 +103,7 @@ One test per row. The id starts the test's title.
 | F05 | frames nested three deep                                                                      | frames |
 | F06 | a frame the extension cannot enter, written with Draw on                                      | frames |
 | F07 | the video-like frame arrives late                                                             | frames |
+| F09 | the side by side slots are elements a script puts into the page, not frames                   | frames |
 | F08 | the same-origin document frame, and a line added above its words (rule to confirm)            | frames |
 | P01 | a cookie banner comes above everything, then goes                                             | page   |
 | P02 | a notice bar there at load goes                                                               | page   |
@@ -109,8 +117,11 @@ One test per row. The id starts the test's title.
 | P10 | the slots' section is built again by script with the same content                             | page   |
 | P11 | a page app route change and return                                                            | page   |
 | P12 | back and forward                                                                              | page   |
+| P13 | city clocks: two boxes show the same time, and the row is reordered                           | page   |
 | G01 | the section that held the notes is removed: only then they go to the tray with markers        | page   |
 | W01 | writing: a cold pen stroke over an ad, a finger and a mouse with Draw on, a warm pen          | edit   |
+| W02 | pen and mouse strokes across the edge of an ad frame, into it and out of it, Draw off and on  | edit   |
+| W03 | a cold pen stroke that starts in a cross-origin ad and leaves it                              | edit   |
 | E01 | lasso move of a note over an ad, then reload                                                  | edit   |
 | E02 | erase part of a joined note, then reload                                                      | edit   |
 | E03 | undo and redo, then reload                                                                    | edit   |
@@ -118,6 +129,17 @@ One test per row. The id starts the test's title.
 | D01 | records saved by 0.2.2: a note kept inside a frame without its box, and under an ad's address | stored |
 | D02 | records saved by f4e6da7: a note kept inside a frame with the frame's box                     | stored |
 | D03 | records saved by 226fe77: notes of the page on a box, with slots that never come              | stored |
+
+### P04: notes on words
+
+A font swap moves words inside their paragraphs. A note the record ties to words (anchor `text` or
+`block` with no `box`) follows its words, and the probe has no landmark for single words. So P04
+checks those notes for gaps, splits and the tray, and measures the others against their landmark.
+
+### Samples the page never painted
+
+The probe skips a sample when the page changed after the last painted frame: PageInk places notes in
+the next frame, so such a read shows a state no one saw. At most three samples in a row are skipped.
 
 ### F08: the rule to confirm
 

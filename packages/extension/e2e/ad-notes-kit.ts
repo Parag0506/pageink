@@ -103,7 +103,7 @@ export type SlotCfg = {
   at?: number | 'never' | 'scroll';
   creative?: 'fixed' | 'random' | number;
   size?: 'fixed' | 'random' | [number, number];
-  frame?: 'cross' | 'same' | 'blank' | 'sandbox' | 'nest2' | 'nest3' | 'silent';
+  frame?: 'cross' | 'same' | 'blank' | 'sandbox' | 'nest2' | 'nest3' | 'silent' | 'div';
   collapse?: number;
   expand?: number;
   replace?: number;
@@ -112,7 +112,7 @@ export type SlotCfg = {
   insert?: 'random';
 };
 export type LabCfg = {
-  slots?: Partial<Record<'sa' | 'sb' | 'sc' | 'sd' | 'se', SlotCfg>>;
+  slots?: Partial<Record<'sa' | 'sb' | 'sc' | 'sd' | 'se' | 'sp', SlotCfg>>;
   swap?: number;
   reserve?: boolean;
   banner?: { at?: number; h?: number; off?: number };
@@ -120,6 +120,8 @@ export type LabCfg = {
   image?: number;
   font?: number;
   tick?: boolean;
+  same?: boolean;
+  reorder?: number;
   rtl?: boolean;
   rerender?: number;
   gone?: number;
@@ -261,6 +263,8 @@ export type JudgeOpts = {
   mayClip?: string[];
   /** Notes judged only for what they show, not for when they first show. */
   noTiming?: string[];
+  /** Notes not measured against their landmark, as notes on words when the words themselves move. */
+  noDrift?: string[];
 };
 
 /** What the probe saw, note by note. */
@@ -320,7 +324,7 @@ export function judge(d: Dump, refs: NoteRef[], o: JudgeOpts = {}): Verdict[] {
         split = null;
       }
       const lm = s.lm[r.lm];
-      if (!lm) continue;
+      if (!lm || o.noDrift?.includes(r.name)) continue;
       const [lx, ly] = cornerOf(lm, r.corner);
       const dv = Math.max(
         Math.abs(n[0] - lx - r.rel[0]),
@@ -350,6 +354,12 @@ export function judge(d: Dump, refs: NoteRef[], o: JudgeOpts = {}): Verdict[] {
     v.shownAtEnd = !!last?.[4];
     return v;
   });
+}
+
+/** How many notes wait in the tray, by the bar's count, else the corner badge, else the markers. */
+export function trayNumber(tr: Sample['tr']): number {
+  const [badge, text, marks, cnt] = tr;
+  return Number(cnt) || (badge ? Number(text) || 0 : 0) || marks.length;
 }
 
 /** Moments the tray, its count or a moved note marker showed, in the window. */
@@ -792,6 +802,32 @@ export const STANDARD: ProbeSpec[] = [
     },
   },
   {
+    name: 'clock',
+    lm: 'c-tk',
+    strokes: async (p) => {
+      const t = (await textBox(p, '03:31am'))!;
+      return [ring({ x: t.x + t.w / 2, y: t.y + t.h / 2 }, t.w / 2 + 6, t.h / 2 + 5)];
+    },
+  },
+  {
+    name: 'player',
+    lm: 'plhead',
+    near: '#plhead',
+    strokes: async (p) => {
+      const v = await boxOf(p, '#sp > *');
+      return [scribble({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, 80, 40)];
+    },
+  },
+  {
+    name: 'playerEdge',
+    lm: 'plhead',
+    near: '#plhead',
+    strokes: async (p) => {
+      const v = await boxOf(p, '#sp > *');
+      return [wave({ x: v.x - 14, y: v.y + 50 }, { x: v.x + 90, y: v.y + 70 }, 6)];
+    },
+  },
+  {
     name: 'video',
     lm: 'vidhead',
     near: '#vidhead',
@@ -828,6 +864,7 @@ export async function labReady(page: Page): Promise<void> {
   await page.locator('#sa iframe').waitFor();
   await page.locator('#sb iframe').waitFor();
   await page.locator('#sc iframe').waitFor();
+  await page.locator('#sp > *').waitFor();
   await page.waitForFunction(() => {
     const d = document.querySelector<HTMLIFrameElement>('#doc')?.contentDocument;
     return d?.readyState === 'complete' && !!d.getElementById('d1');
@@ -869,6 +906,19 @@ async function standardSet(origin: Origin): Promise<Written> {
 /** Refs of the standard set by name. */
 export const pick = (w: Written, names?: string[]): NoteRef[] =>
   names ? w.refs.filter((r) => names.includes(r.name)) : w.refs;
+
+/** Names of the notes the record anchors to words (text or block), not to a box. */
+export function wordNotes(w: Written): string[] {
+  const rec = Object.values(w.items).find((v) => (v as { notes?: unknown[] })?.notes) as {
+    notes: { id: string; anchor: { type: string; box?: unknown } }[];
+  };
+  return w.refs
+    .filter((r) => {
+      const n = rec.notes.find((x) => x.id === r.id);
+      return n && !n.anchor.box && (n.anchor.type === 'text' || n.anchor.type === 'block');
+    })
+    .map((r) => r.name);
+}
 
 /** Names of the notes over, across or beside the side by side slots. */
 export const PAIR = [
