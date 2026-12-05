@@ -77,7 +77,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * 111,524 B, split view 117,086 B. Words in a frame loaded with the chunks, a note written before the
  * box chunk given its box part, and the part of a box left visible moved from the tools to the
  * anchor geometry, to make room in the tools for the choice of anchor at writing time: view
- * 111,892 B, split view 117,891 B. The limits did not change.
+ * 111,892 B, split view 117,891 B. The first paint held while notes near the screen wait for the
+ * next frame: view 112,020 B, split view 118,019 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
