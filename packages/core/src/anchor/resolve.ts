@@ -697,7 +697,15 @@ export function byRefs(
  * elsewhere. Not when the anchor's own content is there but hidden: the note hides with it.
  */
 const withRefs = (ctx: AnchorContext, a: Anchor, f: NoteFrame, r: Resolved | null): Resolved | null => {
-  if (!a.refs || (r && (r.scale !== 1 || Math.abs((ctx.doc.defaultView?.innerWidth ?? 0) - f.viewportW) > 1)))
+  // A note on a pinned bar or in a scrolling area moves with it, apart from the page round it.
+  if (
+    !a.refs ||
+    (r &&
+      (r.pinned ||
+        r.scroller ||
+        r.scale !== 1 ||
+        Math.abs((ctx.doc.defaultView?.innerWidth ?? 0) - f.viewportW) > 1))
+  )
     return r;
   if (!r && hiddenAnchor(ctx, a)) return null;
   const q = byRefs(ctx, a, undefined, r ? 2 : undefined);

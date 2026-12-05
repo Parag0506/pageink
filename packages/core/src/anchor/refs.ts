@@ -69,7 +69,7 @@ export function useRefs(
     ({ byRefs, refKey } = p);
     return (a, _f, ladder) => {
       const r = ladder();
-      if (!r || !a.refs || r.method === 'refs' || !unstable(r.el)) return r;
+      if (!r || !a.refs || r.method === 'refs' || r.pinned || r.scroller || !unstable(r.el)) return r;
       return byRefs(ctx, a, (el) => !unstable(el)) ?? r;
     };
   });
@@ -222,6 +222,9 @@ export function useRefs(
       if (p.docked || p.collapsed || p.scale !== 1 || Math.abs(n.frame.viewportW - win.innerWidth) > 1)
         continue;
       told.add(a);
+      // A note on a pinned bar moves with the bar, not with the page round it.
+      const el = resolvePath(ctx, a.path).next().value;
+      if (el && pinned(el)) continue;
       if (a.refs && healthy(a.refs, p.origin)) continue;
       cs ??= candidates();
       const refs = pick(p.bbox, p.origin, cs);
