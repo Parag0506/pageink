@@ -484,6 +484,8 @@ final class K_FrameInkTests: XCTestCase {
       _ = waitFor(30) { shown(nil) }
       Thread.sleep(forTimeInterval: 2)
     }
+    // A new load starts with Draw off and the bar hidden: Draw is turned on for Clear page.
+    XCTAssertTrue(Popup.setDraw(true))
     XCTAssertTrue(clearPage(), "Clear page was not found on the bar")
     XCTAssertTrue(Popup.setDraw(false))
   }
