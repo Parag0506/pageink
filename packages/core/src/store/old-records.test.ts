@@ -111,7 +111,7 @@ const cases: [string, () => unknown, (n: Note) => void][] = [
   [
     'a newer build: references written without their gap',
     () => note({ id: 'old1', anchor: { ...anchor(), refs: [{ css: 'p', h: 'h', x: 1, y: 2 }] as never } }),
-    (n) => expect(n.anchor.refs).toBeUndefined(),
+    (n) => expect(n.anchor.refs).toEqual([{ css: 'p', h: 'h', x: 1, y: 2 }]),
   ],
   [
     'a newer minor version: fields this version does not know, on the note, its anchor and its strokes',
