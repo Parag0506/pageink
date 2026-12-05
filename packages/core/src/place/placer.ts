@@ -1,3 +1,4 @@
+import { hasPainted } from '../render/geom';
 import type { InkLayer } from '../render/layer';
 import type {
   ClipEdge,
@@ -382,6 +383,8 @@ export const createPlacer: CreatePlacer = (host) => {
   /** Grows whenever the layout may have changed, so spots read before it are read again. */
   let layoutGen = 0;
   let raf = 0;
+  /** A frame pass has run. */
+  let passed = false;
   let idle = 0;
   let idleIsTimeout = false;
   let fullPass = false;
@@ -425,6 +428,14 @@ export const createPlacer: CreatePlacer = (host) => {
     // delivered, the browser would skip it and report a resize loop to the page. A second
     // frame callback is the fallback.
     raf = win.requestAnimationFrame(() => {
+      // The first pass on a page that has not painted yet runs right after that frame's paint:
+      // in the frame, its time would hold back the page's first paint. The layout is clean then,
+      // so its reads force none, and its ink is in the next frame.
+      if (!passed && !hasPainted(win)) {
+        // A pass after the placer is gone does nothing.
+        win.setTimeout(framePass);
+        return;
+      }
       raf = win.requestAnimationFrame(framePass);
       post.observe(doc.documentElement);
     });
@@ -730,6 +741,7 @@ export const createPlacer: CreatePlacer = (host) => {
 
   const framePass = (): void => {
     raf = 0;
+    passed = true;
     post.disconnect();
     pass('frame');
   };

@@ -1,5 +1,16 @@
 import type { Rect, Stroke } from '../types';
 
+/** True once the page has painted. A browser that does not report paints counts as painted. */
+export function hasPainted(win: Window): boolean {
+  try {
+    const w = win as Window & typeof globalThis;
+    if (!w.PerformanceObserver?.supportedEntryTypes?.includes('paint')) return true;
+    return w.performance.getEntriesByType('paint').length > 0;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Ink bounding box in note-local units, padded by the stroke width.
  * Read from the stored points so no layout is needed. Falls back to the

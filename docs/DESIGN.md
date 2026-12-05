@@ -54,9 +54,9 @@ The record format (section 6) is in `FORMAT.md`.
 - **The code is there before the record.** On a site with ink the renderer runs at document start, and
   a small boot script, run before the renderer, starts reading this address's record beside the stub's
   index read, so the reply is on its way while the renderer is compiled. The chunks its first pass may
-  need come with it. The viewer
-  starts as soon as storage answers, with nothing left to load, and places the first notes right after
-  the page's first layout, so they are in its first paint.
+  need come with it. The viewer starts as soon as storage answers, with nothing left to load. On a page
+  that has not painted yet, its first pass runs right after the page's first paint, when the layout is
+  clean, so that paint does not wait for it and the first notes are in the next frame.
 - **No style pass of our own before the page's.** Until the page has painted, the renderer reads the
   page's colours in its first placement, after the page's own style pass, not before it.
 - **While the page loads,** notes whose content has just arrived are tried in the next frame, right
@@ -65,8 +65,9 @@ The record format (section 6) is in `FORMAT.md`.
 - **Near the screen first.** Notes within two screens of the viewport are placed first. The rest are placed
   from an `IntersectionObserver` as the reader scrolls.
 - **The first paint waits only for the first screen.** Everything the viewer does before the page's first
-  paint holds that paint back, so a pass that runs in a frame places only notes whose anchors are on the
-  screen. Notes never drawn whose anchors lie off it are placed in idle time right after.
+  paint holds that paint back, so the first pass waits for that paint, and a pass that runs in a frame
+  places only notes whose anchors are on the screen. Notes never drawn whose anchors lie off it are
+  placed in idle time right after.
 - **Target:** ink visible within 50 ms of its anchor content existing in the page, when the page's own
   first layout allows it, and in every case within one frame of that content's first paint.
 - **Writing is low-latency:** the live stroke is drawn on a small canvas from raw pointer samples, including

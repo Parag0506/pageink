@@ -1,7 +1,7 @@
 import { LAYER_TAG } from '../brand';
 import { addSheet, setDecls } from '../css';
 import type { CreateLayer, InkColor, Layer, Note, NotePose, Point, Rect, StrokeTool, Theme } from '../types';
-import { inkBox, intersects, n1, unionRects } from './geom';
+import { hasPainted, inkBox, intersects, n1, unionRects } from './geom';
 import { markPath, seedOf } from './marks';
 import { keepOnScreen } from './screen';
 import { detectTheme, realColor, themeVars, varColor } from './theme';
@@ -475,15 +475,6 @@ export const createLayer: CreateLayer = (doc, opts) => {
   // ahead of the page's own, and hold back that paint. The first placement reads them after
   // layout and applies them before any ink is drawn.
   // A browser that does not report paints counts as painted, so its colours are read at once.
-  const painted = (): boolean => {
-    try {
-      const w = win as Window & typeof globalThis;
-      if (!w.PerformanceObserver?.supportedEntryTypes?.includes('paint')) return true;
-      return w.performance.getEntriesByType('paint').length > 0;
-    } catch {
-      return true;
-    }
-  };
   // The badge, the handle and the tools' bar stay on the screen on a pinch zoomed page. Reading the
   // zoom forces a style pass and a layout, so while the page loads, or before its first paint, it
   // starts in the first measure, after the page's own layout, as the colours are read then.
@@ -491,8 +482,8 @@ export const createLayer: CreateLayer = (doc, opts) => {
   const screenNow = (): void => {
     stopScreen ??= keepOnScreen(win, ui);
   };
-  if (doc.readyState !== 'loading' && painted()) screenNow();
-  if (mode === 'auto' && (doc.readyState === 'loading' || !painted())) {
+  if (doc.readyState !== 'loading' && hasPainted(win)) screenNow();
+  if (mode === 'auto' && (doc.readyState === 'loading' || !hasPainted(win))) {
     applyTheme('light');
     pendingTheme = null;
     themeLate = true;

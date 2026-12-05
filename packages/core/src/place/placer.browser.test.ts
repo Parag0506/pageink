@@ -127,6 +127,50 @@ describe('placement', () => {
     expect(r.changes.at(-1)!.placed.length).toBe(1);
   });
 
+  test('before the page has painted, the first pass runs right after that frame’s paint, not in it; later passes run in their frame', async () => {
+    para('a', 'position:absolute;left:100px;top:200px;width:300px');
+    const entries = performance.getEntriesByType;
+    // A page that has not painted yet. Only browsers that report paints can tell.
+    const reports = PerformanceObserver.supportedEntryTypes?.includes('paint') ?? false;
+    let painted = false;
+    performance.getEntriesByType = ((type: string) =>
+      type === 'paint' && !painted ? [] : entries.call(performance, type)) as typeof performance.getEntriesByType;
+    try {
+      const r = rig();
+      const n = inkNote('a');
+      const drawn = () => !!r.layer.root.querySelector(`[data-stroke="${n.strokes[0]!.id}"]`);
+      r.placer.setNotes([n]);
+      // After the frame's layout, before its paint: where a pass in that frame would have drawn.
+      const inFrame = await new Promise<boolean>((res) =>
+        requestAnimationFrame(() => {
+          const ro = new ResizeObserver(() => {
+            ro.disconnect();
+            res(drawn());
+          });
+          ro.observe(document.documentElement);
+        }),
+      );
+      if (reports) expect(inFrame).toBe(false);
+      await settle(r, drawn);
+      painted = true;
+      // A later pass, after a change, is in its frame again.
+      r.resolver.nudge = { x: 10, y: 0 };
+      r.placer.refresh();
+      const moved = await new Promise<number>((res) =>
+        requestAnimationFrame(() => {
+          const ro = new ResizeObserver(() => {
+            ro.disconnect();
+            res(r.placer.get(n.id)!.origin.x);
+          });
+          ro.observe(document.documentElement);
+        }),
+      );
+      expect(moved).toBe(110);
+    } finally {
+      performance.getEntriesByType = entries;
+    }
+  });
+
   test('upsert with a known pose draws at once and does not jump', async () => {
     para('a', 'position:absolute;left:100px;top:200px;width:300px');
     const r = rig();
