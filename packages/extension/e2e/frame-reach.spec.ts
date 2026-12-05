@@ -494,9 +494,9 @@ test('with Draw on, frames added, rewritten, moved and resized afterwards take a
   await write('inscroll', 'a blank frame written again after Draw on');
 });
 
-// Known fault: the stroke is kept, but its start is drawn about 355 px too high (a blank frame in a
-// box scrolled by 100 px, the stroke leaving through the box's bottom edge).
-test.fixme('a first stroke that leaves a frame through the edge of the scrolling box that cuts it off arrives whole', async ({
+// A blank frame in a box scrolled by 100 px, the stroke leaving through the box's bottom edge. While
+// PageInk loaded, the text selection the stroke started dragged on and scrolled the box under the pen.
+test('a first stroke that leaves a frame through the edge of the scrolling box that cuts it off arrives whole', async ({
   context,
   origin,
   ext,

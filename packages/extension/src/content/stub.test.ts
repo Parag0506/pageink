@@ -97,7 +97,7 @@ function setup(
     });
   const pointer = (type: string, pointerType: string, mod = false) => {
     const e = new Event(type) as PointerEvent;
-    Object.assign(e, { pointerType, getModifierState: () => mod });
+    Object.assign(e, { pointerType, pointerId: 1, getModifierState: () => mod });
     win.dispatchEvent(e);
     return e;
   };
@@ -134,10 +134,12 @@ describe('stub', () => {
     expect(s.get).toHaveBeenCalledTimes(1);
     expect(s.get).toHaveBeenCalledWith([idxKey('a.test'), 'cfg']);
     expect(s.added).toEqual(
-      ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dragstart'].map((type) => ({
-        type,
-        opts: true,
-      })),
+      ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dragstart', 'selectstart'].map(
+        (type) => ({
+          type,
+          opts: true,
+        }),
+      ),
     );
     expect(s.load).not.toHaveBeenCalled();
     // One property read, no layout: is this the browser's PDF viewer.
@@ -284,8 +286,8 @@ describe('stub', () => {
 
   test('ignores messages that are not ours', async () => {
     const s = setup();
+    // The runtime hands on only this extension's messages, each an object.
     expect(await s.send({ other: 1 })).toBe('sync');
-    expect(await s.send(null)).toBe('sync');
   });
 
   test('penReady blocks stylus touches only', async () => {
@@ -377,6 +379,7 @@ describe('stub', () => {
       'pointercancel',
       'click',
       'dragstart',
+      'selectstart',
     ]);
   });
 
@@ -428,7 +431,7 @@ describe('stub', () => {
     await s.flush();
     const held = (pointerType: string, buttons = 1) => {
       const e = new Event('pointermove') as PointerEvent;
-      Object.assign(e, { pointerType, buttons, getModifierState: () => false });
+      Object.assign(e, { pointerType, pointerId: 1, buttons, getModifierState: () => false });
       s.win.dispatchEvent(e);
       return e;
     };
@@ -469,6 +472,20 @@ describe('stub', () => {
       m: { k: 'pen', s: { draw: false, tool: 'pen', color: 'ink-1', touchDraw: 'finger' } },
     });
     expect(touchOf('direct')).toBe(false);
+  });
+
+  test('while a pen stroke waits for the tools, a text selection is stopped; with no stroke it is the page’s', async () => {
+    const s = setup();
+    await s.flush();
+    const sel = () => {
+      const e = new Event('selectstart', { cancelable: true });
+      s.win.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(sel()).toBe(false);
+    s.viewer.tools.mockReturnValueOnce(new Promise(() => {}));
+    s.pointer('pointerdown', 'pen');
+    expect(sel()).toBe(true);
   });
 
   test('when the tools fail to load, the stub lets go: drags are the page’s and no event is kept', async () => {

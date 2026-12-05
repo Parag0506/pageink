@@ -27,13 +27,14 @@ export interface StubEnv {
  * And dragstart: while the tools load, a pen stroke that began on a picture or a link would drag
  * it, and the browser then keeps the rest of the stroke and its lift from the page.
  */
-const FRONT: (FrontType | 'dragstart')[] = [
+const FRONT: (FrontType | 'dragstart' | 'selectstart')[] = [
   'pointerdown',
   'pointermove',
   'pointerup',
   'pointercancel',
   'click',
   'dragstart',
+  'selectstart',
 ];
 
 /** The stylus listeners, which hold a Pencil touch back before the tools load. */
@@ -102,10 +103,10 @@ export function startStub(env: StubEnv): void {
       // While the tools load, more pen-downs join the buffer. Once they are in, capture has them.
       if (!list?.length && (!ready || buf)) pen(e as PointerEvent);
     } else if (buf && e.type !== FRONT[4]) {
-      // Of the types that come here, only dragstart sorts before the pointer ones. It is stopped
-      // only while a stroke is truly starting: a pointer that writes went down and is held.
-      if (e.type < 'p') buf.length && e.preventDefault();
-      else buf.push(e as PointerEvent);
+      // A drag or a text selection is stopped only while a stroke is truly starting: a pointer that
+      // writes went down and is held. A selection dragged on would scroll the boxes round the frame.
+      if ((e as PointerEvent).pointerId >= 0) buf.push(e as PointerEvent);
+      else buf.length && e.preventDefault();
     }
     // A consumer that stops the event, such as a stroke swallowing its click, stops the rest.
     if (list) for (const f of [...list]) if (!e.cancelBubble) f(e);
@@ -241,8 +242,7 @@ export function startStub(env: StubEnv): void {
 
   // Only this extension's own messages reach here, and each has `ink`.
   api.runtime.onMessage.addListener((m: ToContent, _s, reply: (r?: unknown) => void) => {
-    if (!m?.ink) return;
-    if (m.ink === 'state') {
+    if (m?.ink === 'state') {
       const r: StateReply = { loaded: false, off, draw: false, notes: 0 };
       if (!viewer || off) return reply(r);
       // The whole state goes: the popup reads the fields of StateReply in it.
