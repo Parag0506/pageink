@@ -30,7 +30,8 @@
     "test:e2e": "INK_NO_LOCAL_IDS=1 wxt build && INK_NO_LOCAL_IDS=1 wxt build --mode bench && INK_CLOUD_FAKE=1 wxt build && wxt build --mode agent && playwright test",
     "smoke:firefox": "wxt build -b firefox && node scripts/firefox-smoke.mjs",
     "build:bench": "wxt build --mode bench",
-    "build:agent": "wxt build --mode agent"
+    "build:agent": "wxt build --mode agent",
+    "ad-notes:sites": "node scripts/ad-notes-sites.mjs"
   },
   "dependencies": {
     "pageink-core": "workspace:*",

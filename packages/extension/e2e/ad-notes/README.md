@@ -46,6 +46,16 @@ Run one test: `corepack pnpm exec playwright test e2e/ad-notes-slots.spec.ts -g 
 Run the whole set: `corepack pnpm exec playwright test e2e/ad-notes-`.
 Each load prints a line that starts with `ADNOTES` with the numbers per note.
 
+## Live pages
+
+`corepack pnpm ad-notes:sites -- --out <folder>` (in `packages/extension`, after the bench build) is not
+part of the test run. It loads the bench build and the probe in headless Chromium, opens a few live
+pages, writes four notes with a pen (inside an ad or embed, across its left edge, beside it, on plain
+words), reloads each page three times and records per note: ms from the start of the load to the
+first time it shows, gaps over 5 s, drift against the nearest block of the page's own words, and the
+moved notes count. It writes `results.json` and `tables.txt`. It takes the choice that declines
+cookies that are not needed when a banner offers one, signs in nowhere and fills no forms.
+
 ## The notes of the standard set
 
 | name         | where it is written                                              | landmark           |
