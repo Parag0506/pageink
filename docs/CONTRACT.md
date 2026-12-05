@@ -361,6 +361,13 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   it, so a first stroke made before the top frame loaded its tools is never lost. A frame reads no
   record of its own address, so a note an earlier version kept under a frame's address never shows
   in a frame; the library lists it, where it can be deleted.
+- A stroke that crosses the edge of a frame (`capture/capture.ts`): a frame of another process does
+  not keep a pointer that leaves it, and the browser sends the rest of the stroke, and its lift, to
+  the page round it. So a stroke ends where its pointer goes out of its document or onto a frame,
+  and a pen or a mouse that moves with a button held into a document that did not see it go down
+  starts a stroke there. Each part goes to the top page, where they join into one note. A frame
+  whose stroke lost its lift ends that stroke at its last move when the same pointer next goes down
+  there, and keeps it.
 - A frame no extension gets into (an error page, another extension's page, a frame on a site the
   reader did not allow in Safari, a blank frame in a Safari before 18.4) never takes a pen stroke
   once the top page has its tools, nor any stroke while Draw is on. When the tools load, when Draw

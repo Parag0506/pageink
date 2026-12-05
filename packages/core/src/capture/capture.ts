@@ -63,6 +63,8 @@ interface G {
   moved: boolean;
   /** Replayed from a buffer: the page saw these events first. */
   replay: boolean;
+  /** Its latest move, to end it at if its lift goes to another document. */
+  last?: PointerEvent;
 }
 
 interface Pan {
@@ -381,6 +383,10 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   // ---- pointer events ----------------------------------------------------------
 
   function down(e: PointerEvent, replay = false): void {
+    // The same pointer down again: its last lift went to another document, as when a stroke left a
+    // frame of another process. That stroke ends at its last move, and is kept.
+    if (g?.id === e.pointerId && g.last) up(g.last, true);
+    pressed = e.pointerId;
     const kind = kindOf(e.pointerType);
     if (!kind) return;
     if (kind === 'touch') fingers.add(e.pointerId);
@@ -438,8 +444,9 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
         return;
       }
       // Button 5 is the eraser end of a pen.
+      // A pointer that came in with its button held (over) has button -1.
       if (e.button === 5 || e.buttons & 32) tool = 'eraser';
-      else if (e.button !== 0) {
+      else if (e.button > 0) {
         skip('button');
         return;
       }
@@ -447,7 +454,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       // A finger that does not write scrolls and zooms the page natively.
       if (!fingerInks()) return;
     } else {
-      if (e.button !== 0) return;
+      if (e.button > 0) return;
       if (!host.draw() && !modifierHeld(e)) return;
     }
 
@@ -476,6 +483,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
 
   function move(e: PointerEvent, replay = false): void {
     const kind = kindOf(e.pointerType);
+    if (!g && e.buttons && kind !== 'touch' && e.pointerId !== pressed) down(e, replay);
     if (kind === 'pen' && !g && e.buttons === 0) near(e.timeStamp, e);
     else if (kind === 'mouse' && guard && g?.kind !== 'pen') disarm();
 
@@ -493,6 +501,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       if (gs?.kind === 'pen' && kind === 'touch') block(e, replay);
       return;
     }
+    gs.last = e;
     const list = samplesOf(e, gs.kind, false, true);
     pr?.move(list.length);
     if (gs.mode === 'pending') {
@@ -509,6 +518,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   }
 
   function up(e: PointerEvent, replay = false): void {
+    pressed = -1;
     const kind = kindOf(e.pointerType);
     if (kind === 'touch') {
       fingers.delete(e.pointerId);
@@ -573,6 +583,21 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
 
   function over(e: PointerEvent): void {
     if (e.pointerType === 'pen' && e.buttons === 0) near(e.timeStamp, e);
+  }
+
+  /**
+   * A frame of another process does not keep a pointer that leaves it, and a page does not keep one
+   * that goes over such a frame: the browser sends the rest of the stroke to the other document. So
+   * a stroke ends where its pointer leaves this document or goes onto a frame, and a pen or a mouse
+   * that moves here with a button held and no stroke starts one (move). Each part goes to the top
+   * page, where strokes made one after the other in the same place join into one note.
+   */
+  /** The pointer this document saw go down, until it went up: its held moves start nothing. */
+  let pressed = -1;
+
+  function out(e: PointerEvent): void {
+    const to = (e.relatedTarget as Element | null)?.localName;
+    if ((!to || to.endsWith('frame')) && g?.mode === 'ink') up(e);
   }
 
   // ---- touch events --------------------------------------------------------------
@@ -652,14 +677,9 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
 
   const cap = { capture: true } as const;
   const active = { capture: true, passive: false } as const;
-  const onDown = (e: Event) => down(e as PointerEvent);
-  const onMove = (e: Event) => move(e as PointerEvent);
-  const onUp = (e: Event) => up(e as PointerEvent);
-  const onCancel = (e: Event) => cancelled(e as PointerEvent);
-  const onOver = (e: Event) => over(e as PointerEvent);
-  const onTouchStart = (e: Event) => touchStart(e as TouchEvent);
-  const onTouchMove = (e: Event) => touchMove(e as TouchEvent);
-  const onMouse = (e: Event) => mouseAfter(e as MouseEvent);
+  // Each handler takes the event alone: a listener passes nothing else, so replay stays false.
+  type On = (e: Event) => void;
+  const onMouse = mouseAfter as On;
 
   // Each event is handled once, whether the host's early listener or ours sees it first.
   // Only input the browser made counts: a page script can make events, never trusted ones.
@@ -674,13 +694,14 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     };
 
   const listeners: [string, (e: Event) => void, AddEventListenerOptions][] = [
-    ['pointerdown', onDown, cap],
-    ['pointermove', onMove, cap],
-    ['pointerup', onUp, cap],
-    ['pointercancel', onCancel, cap],
-    ['pointerover', onOver, cap],
-    ['touchstart', onTouchStart, active],
-    ['touchmove', onTouchMove, active],
+    ['pointerdown', down as On, cap],
+    ['pointermove', move as On, cap],
+    ['pointerup', up as On, cap],
+    ['pointercancel', cancelled as On, cap],
+    ['pointerover', over as On, cap],
+    ['pointerout', out as On, cap],
+    ['touchstart', touchStart as On, active],
+    ['touchmove', touchMove as On, active],
     ['mousedown', onMouse, cap],
     ['mousemove', onMouse, cap],
     ['mouseup', onMouse, cap],
@@ -698,35 +719,25 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   win.addEventListener('pagehide', onPageHide, cap);
   doc.addEventListener('visibilitychange', onVisibility, cap);
   // Pages that stop events at the window block the listeners above. The front sees them first.
-  const FRONT: FrontType[] = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click'];
+  // The front's types (FrontType): the first four listeners, and click.
   const offFront = host.front
-    ? FRONT.map((t) => host.front!.on(t, listeners.find((l) => l[0] === t)![1]))
+    ? [0, 1, 2, 3, 11].map((i) => host.front!.on(listeners[i]![0] as FrontType, listeners[i]![1]))
     : [];
 
-  /** Buffered events, seen before the tools were in, go through the same handlers. */
+  /**
+   * Buffered events, seen before the tools were in, go through the same handlers. pointerrawupdate
+   * is skipped: in a same-process frame Chrome gives it the top page's coordinates, and pointermove
+   * carries the same samples as coalesced events.
+   */
+  const again: Record<string, (e: PointerEvent, replay: boolean) => void> = {
+    pointerdown: down,
+    pointermove: move,
+    pointerup: up,
+    pointercancel: cancelled,
+    pointerover: over,
+  };
   function replay(events: Event[]): void {
-    for (const e of events as PointerEvent[]) {
-      if (!real(e)) continue;
-      switch (e.type) {
-        case 'pointerdown':
-          down(e, true);
-          break;
-        // pointerrawupdate is skipped: in a same-process frame Chrome gives it the top
-        // page's coordinates, and pointermove carries the same samples as coalesced events.
-        case 'pointermove':
-          move(e, true);
-          break;
-        case 'pointerup':
-          up(e, true);
-          break;
-        case 'pointercancel':
-          cancelled(e);
-          break;
-        case 'pointerover':
-          over(e);
-          break;
-      }
-    }
+    for (const e of events as PointerEvent[]) if (real(e)) again[e.type]?.(e, true);
   }
 
   return {

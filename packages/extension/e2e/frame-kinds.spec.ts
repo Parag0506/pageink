@@ -504,6 +504,84 @@ test('Undo, Redo, Escape and the tool keys work with the focus in a frame, and n
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(false);
 });
 
+test('strokes that start in a frame and leave it, or start outside and enter it, or cross two frames, are whole notes of the page, with Draw off and on', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  test.setTimeout(120_000);
+  const top = kindsUrl(origin, await silentUrl(ext));
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  const tab = await tabId(ext, `${origin.a}/kinds.html*`);
+  // A pen on the page's words first: the frame no extension gets into is covered for a pen.
+  const intro = (await page.locator('#intro').boundingBox())!;
+  await stroke(page, scribble({ x: intro.x + 200, y: intro.y + intro.height / 2 }));
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  // A stroke in each frame first, so each has its tools: a stroke that leaves a frame whose tools
+  // are still loading keeps only its part outside (see the changelog).
+  for (const id of ['cross', 'blank']) {
+    const fb = await boxOfFrame(page, id);
+    const was = (await notesOf(ext, top)).length;
+    await stroke(page, scribble({ x: fb.x + 100, y: fb.y + 40 }));
+    await expect.poll(async () => (await notesOf(ext, top)).length).toBe(was + 1);
+  }
+  await page.waitForTimeout(1600);
+  const cases: { id: string; down: boolean }[] = [];
+  for (const id of ['cross', 'blank', 'silent']) for (const down of [true, false]) cases.push({ id, down });
+  for (const [draw, kind] of [
+    [false, 'pen'],
+    [true, 'mouse'],
+  ] as const) {
+    await setDraw(ext, tab, draw);
+    await expect.poll(async () => !!(await layerInfo(page))?.bar?.draw).toBe(draw);
+    for (const [i, { id, down }] of cases.entries()) {
+      const b = await boxOfFrame(page, id);
+      // Across the frame's bottom edge: from inside out, or from below in, each at its own place.
+      // Under "blank" is the next frame, so that stroke crosses two frames.
+      const x = b.x + 30 + (i + (draw ? cases.length : 0)) * 20;
+      const a = { x, y: b.y + b.h - 50 };
+      const z = { x, y: b.y + b.h + 50 };
+      const n = (await notesOf(ext, top)).length;
+      await stroke(page, down ? line(a, z) : line(z, a), { kind });
+      const covers = (y0: number, y1: number) => async () =>
+        (await layerInfo(page))?.notes.some(
+          (o) =>
+            o.box.x <= x + 4 &&
+            o.box.x + o.box.w >= x - 4 &&
+            o.box.y <= y0 + 8 &&
+            o.box.y + o.box.h >= y1 - 8,
+        ) ?? false;
+      const edge = b.y + b.h;
+      if (id === 'cross' && down) {
+        // A frame of another process: the browser sends the rest of the stroke to the top page and
+        // never the lift to the frame. The part outside is drawn at once; the part inside ends at
+        // its last move when the pen next goes down in that frame, and is kept then.
+        await expect.poll(covers(edge + 2, z.y), { message: `${kind}: the part outside` }).toBe(true);
+        await stroke(page, scribble({ x: b.x + 60, y: b.y + 30 }), { kind });
+        await expect.poll(covers(a.y, edge - 2), { message: `${kind}: the part inside` }).toBe(true);
+        continue;
+      }
+      // Kept: as a note of its own, or joined to the note of the stroke before it.
+      await expect.poll(async () => (await notesOf(ext, top)).length).toBeGreaterThanOrEqual(n);
+      // Drawn whole: as one note, or as two strokes that meet at the frame's edge.
+      await expect
+        .poll(async () => (await covers(a.y, edge - 2)()) && (await covers(edge + 2, z.y)()), {
+          message: `${id} ${down ? 'out of' : 'into'} the frame, ${kind}: drawn whole`,
+        })
+        .toBe(true);
+    }
+  }
+  // Back after a reload, whole, with no note in the tray.
+  const total = (await notesOf(ext, top)).length;
+  await page.reload();
+  await ready(page);
+  await expect.poll(async () => (await layerInfo(page))?.notes.length ?? 0).toBe(total);
+  const bar = (await layerInfo(page))?.bar;
+  expect(!bar || bar.trayHidden || bar.tray === '' || bar.tray === '0').toBe(true);
+});
+
 test('the tool keys and Escape work in a frame the focus reached by Tab alone, which loads nothing else', async ({
   context,
   origin,

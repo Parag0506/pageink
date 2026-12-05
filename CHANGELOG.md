@@ -42,6 +42,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   beside it, or across two ads, is one note held the same way. It goes to the tray only when the part
   of the page round it is gone. Before, on reload such a note waited for the ad, and with another ad
   it could go to the tray.
+- A stroke that starts in an ad or a frame and goes out of it, or starts beside it and goes in, or
+  crosses two frames, is kept whole, with Draw on and off. A frame of another site does not keep a
+  pen that leaves it: the part outside is drawn at once, and the part inside comes when the pen next
+  goes down in that frame. Before, such a stroke could vanish, and the frame then took no more ink.
 - Ink never squeezes or stretches. It grows or shrinks only with a box that kept its shape, as when
   the page gets wider or the iPad turns. When a slot serves an ad of another size, such as a wide
   banner where a square ad was, or nothing, the ink keeps its size and its place on the page.
