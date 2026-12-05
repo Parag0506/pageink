@@ -88,8 +88,12 @@ the extension makes no network requests until you connect a cloud. A test parses
 address in code, and any remote style or prefetch link, outside two places: the one PDF read, pinned
 to its exact call, and `cloud.js`, whose one request function and five host names are pinned by
 count. The content security policy of the extension's pages and background allows `connect-src`
-only to the cloud hosts (and to nothing on Safari); in Chromium this was checked to govern the
-service worker's fetch too. Each request also checks its address against the connected provider's
+only to the extension's own package (`'self'`) and the cloud hosts (and to the package alone on
+Safari); in Chromium this was checked to govern the service worker's fetch too. The PDF viewer
+reads its cmaps, fonts and image decoders from the package, from three folders only, and a test
+pins that one call. On Chrome, Edge and Firefox `script-src` also has `'wasm-unsafe-eval'`, so the
+viewer can start the two WebAssembly image decoders it ships; scripts still come from the package
+only. Each request also checks its address against the connected provider's
 list before it is sent, so a "next page" or "delta" link from a provider cannot point it elsewhere.
 The browser tests record every request the extension starts: none in the ordinary tests, and only
 to the local fake in the cloud tests. See [PRIVACY.md](PRIVACY.md).

@@ -290,7 +290,10 @@ Safari has `scripting` like the other browsers (section 10). Its app signs in to
 `identity` either. The only web accessible file is `pdf.html`, the
 PDF viewer, which a page shows in a frame; on Chrome and Edge its address changes every session.
 
-The content security policy allows `connect-src` only to the cloud hosts, and nothing on Safari. A test
+The content security policy allows `connect-src` only to the extension's own package and the cloud
+hosts, and to the package alone on Safari. The PDF viewer reads its data files from the package, from
+three folders only (CONTRACT section 6). On Chrome, Edge and Firefox `script-src` adds
+`'wasm-unsafe-eval'` for the two WebAssembly image decoders the viewer ships. A test
 parses every built file, including the bench build and a diagnostics build when one exists, and fails
 on any network call outside the one cloud file and the PDF read, and on any address outside the pinned
 cloud hosts. Another checks each manifest field by field.

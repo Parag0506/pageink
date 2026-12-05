@@ -242,8 +242,10 @@ is no account, no server of ours and no analytics. You can check this. The manif
   up front because it cannot be asked for later; it shows no warning);
 - `nativeMessaging` on Safari only, to reach the app on the same device.
 
-The content security policy lets extension pages connect only to the cloud providers' addresses, and to
-nothing on Safari. A test fails the build if any network call or remote address appears outside the one
+The content security policy lets extension pages connect only to the extension's own package and the
+cloud providers' addresses, and to the package alone on Safari. The PDF viewer reads its character maps,
+fonts and image decoders from the package; on Chrome, Edge and Firefox it may run the two WebAssembly
+image decoders it ships (`'wasm-unsafe-eval'`). A test fails the build if any network call or remote address appears outside the one
 cloud file and the PDF read. The PDF read goes once more to the PDF address you opened, to hand the bytes
 to the extension's own viewer ([docs/CONTRACT.md](docs/CONTRACT.md) section 6).
 [PRIVACY.md](PRIVACY.md) lists the facts and how to check each one.

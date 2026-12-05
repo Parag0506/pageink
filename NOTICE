@@ -61,9 +61,11 @@ The PDF viewer
 ======================================================================
 
 The extension's PDF viewer page ships PDF.js and the files below. Each one is
-copied into the built pdf/ folder with its licence file next to it. The
-Liberation fonts, the ICC profiles and the qcms and QuickJS decoders in
-pdfjs-dist are not copied, so they are not part of any build.
+copied unchanged into the built pdf/ folder with its licence file next to it.
+The Liberation fonts, the ICC profiles and the qcms and QuickJS decoders in
+pdfjs-dist are not copied, so they are not part of any build. The image
+decoders ship as WebAssembly in the Chrome, Edge and Firefox builds, and as
+plain script in the Safari build.
 
 Package: pdfjs-dist
 Version: 6.5.438
@@ -75,26 +77,28 @@ code removed. Full licence text: pdf/LICENSE-pdfjs.txt.
 Part of pdfjs-dist: the Adobe character maps
 Licence: BSD-3-Clause
 Copyright 1990-2009 Adobe Systems Incorporated
-Ships as: pdf/cmaps/*.bcmap.js. Licence text: pdf/LICENSE-cmaps.txt.
+Ships as: pdf/cmaps/*.bcmap. Licence text: pdf/LICENSE-cmaps.txt.
 
 Part of pdfjs-dist: the Foxit standard fonts
 Licence: BSD-3-Clause
 Copyright 2014 PDFium Authors
-Ships as: pdf/fonts/Foxit*.pfb.js. Licence text: pdf/LICENSE-foxit.txt.
+Ships as: pdf/standard_fonts/Foxit*.pfb. Licence text: pdf/LICENSE-foxit.txt.
 
 Part of pdfjs-dist: the OpenJPEG image decoder
 Licence: BSD-2-Clause
 Copyright (c) 2002-2014, Universite catholique de Louvain (UCL), Belgium, and
 the other authors named in its licence file
 Copyright (c) 2024, Mozilla Foundation (the PDF.js build of it, BSD-2-Clause)
-Ships as: pdf/wasm/openjpeg_nowasm_fallback.js. Licence texts:
+Ships as: pdf/wasm/openjpeg.wasm (Chrome, Edge, Firefox) or
+pdf/wasm/openjpeg_nowasm_fallback.js (Safari). Licence texts:
 pdf/wasm/LICENSE_OPENJPEG and pdf/wasm/LICENSE_PDFJS_OPENJPEG.
 
 Part of pdfjs-dist: the JBIG2 image decoder
 Licence: BSD-3-Clause
 Copyright 2014 The PDFium Authors
 Copyright 2026 Mozilla Foundation (the PDF.js build of it, Apache-2.0)
-Ships as: pdf/wasm/jbig2_nowasm_fallback.js. Licence texts:
+Ships as: pdf/wasm/jbig2.wasm (Chrome, Edge, Firefox) or
+pdf/wasm/jbig2_nowasm_fallback.js (Safari). Licence texts:
 pdf/wasm/LICENSE_JBIG2 and pdf/wasm/LICENSE_PDFJS_JBIG2.
 
 ======================================================================

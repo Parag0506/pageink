@@ -25,8 +25,9 @@ extension there is not the Safari build (no `nativeMessaging`, a Chrome or Firef
 `use_dynamic_url`), when the page scripts are not the current layout (`stub.js`, and
 `content/boot.js`, `loader.js` and `tools.js`, with `scripting` in the permissions and no viewer
 inside the stub), when a file that the manifest, a page or a script names is missing, when
-`LICENSE`, `NOTICE`, the PDF viewer page or its PDF.js files are missing, or when a file is left
-from an earlier build. `test` and `check` also run `check-names.sh` (see "Change the name").
+`LICENSE`, `NOTICE`, the PDF viewer page or its PDF.js files are missing (the worker, the plain
+script image decoders, and the cmaps and standard fonts as the binary files PDF.js ships under
+`pdf/cmaps/` and `pdf/standard_fonts/`), or when a file is left from an earlier build. `test` and `check` also run `check-names.sh` (see "Change the name").
 
 It also checks that the app and the extension can meet. Both must name one App Group. A signed
 Mac pair must either claim that group, which must not be named exactly like the app, or carry the
@@ -179,7 +180,10 @@ What to check on the Mac:
 The PDF viewer uses the modern build of PDF.js 6. The few newer built-ins it needs that Safari 17
 lacks are added in plain code (packages/extension/src/pdf/compat.ts), so PDFs open on every
 Safari the app supports (17 and later, on iOS, iPadOS and macOS). If a browser still
-cannot run it, the PDF page says so and Safari's own viewer keeps the file.
+cannot run it, the PDF page says so and Safari's own viewer keeps the file. The Safari build
+decodes JPEG 2000 and JBIG2 images with the plain script decoders PDF.js ships, not with
+WebAssembly: WebKit bug 290153 refused WebAssembly in Safari web extensions on Safari 18 even
+when the extension's policy allowed it, so its policy has no `'wasm-unsafe-eval'`.
 
 ## (b) Install on an iPad over a cable with free signing
 

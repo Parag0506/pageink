@@ -42,7 +42,9 @@ A folder imports only from `../types`, `../hash`, its own files, npm packages al
 - No network calls anywhere in `pageink-core`, `extension` or `embed`: no `fetch`, `XMLHttpRequest`,
   `WebSocket`, `EventSource`, `sendBeacon`, no remote `import()`, no remote fonts or images.
   Two exceptions, both in section 6: the PDF read, and `packages/extension/src/cloud/`, which is
-  built on its own as `cloud.js` and talks only to the cloud the reader connected.
+  built on its own as `cloud.js` and talks only to the cloud the reader connected. Reading a file
+  of the extension's own package is not a network call; the PDF viewer page does it for its data
+  files only, from three folders (section 6, "PDF data files").
 - Nothing is bundled into the product that is not MIT, BSD, ISC or Apache 2.0. Check the licence file
   before adding a dependency. Tools that only run during development may use other open source licences.
 - Docs, comments and UI text: short plain sentences. No em dashes. Comments say why, not what.
@@ -649,6 +651,25 @@ budget in `packages/core/src/app/size.test.ts`.
 - **PDF bytes.** A content script on a PDF address re-reads that same address once and hands the bytes
   to the bundled viewer in a frame. Outside `cloud.js` this is the only network read in the product. It
   is listed in `network-allow.json` by file and exact count, and the no-network test checks that its address is the page's own. Local PDF files are opened from the viewer page with a file picker.
+- **PDF data files.** The cmaps, the Foxit standard fonts and the image decoders ship as the files
+  pdfjs-dist has, unchanged, under `pdf/cmaps/`, `pdf/standard_fonts/` and `pdf/wasm/`. No data
+  ships as base64 text. The viewer page reads them with `fetch` from its own origin, which is the
+  extension's package, and from those three folders only (`src/pdf/pdfjs.ts`). The extension page
+  policy has `connect-src 'self'` for this. Chrome and Firefox were seen to allow such a read
+  without it; it is there so the policy says what the page does, and because Safari's extension
+  pages cannot be checked without a person at the device. The no-network test checks the one call is
+  `fetch(new URL(path, location.origin))` with a path in one of the folders, and the browser tests
+  fail on any other read of the package. `web_accessible_resources` stays `pdf.html` alone: an
+  extension page reads its own files without it.
+- **Image decoders.** Chrome, Edge and Firefox decode JPEG 2000, JBIG2 and CCITT fax images with
+  the WebAssembly decoders of PDF.js (`openjpeg.wasm`, `jbig2.wasm`). Their extension page policy
+  adds `'wasm-unsafe-eval'` to `script-src`, which Manifest V3 allows there; nothing else changes
+  in the policy, and code still comes from the package only. Their builds leave out the plain script
+  copies of the decoders and remove PDF.js's import of them. PDF.js would also compile PostScript
+  functions inside a PDF into WebAssembly; the build keeps those on its plain interpreter, so the
+  only WebAssembly that runs is the two decoders. Safari keeps the plain script decoders, unchanged
+  from pdfjs-dist, and no `'wasm-unsafe-eval'`: WebKit bug 290153 refused WebAssembly in Safari web
+  extensions on Safari 18 even with the keyword, and the app supports Safari from 17.
 - **Print is the PDF export.** The layer prints with the page.
 - **Thumbnails** for viewport anchors come from the `captureVisible` hook.
 - **In-page navigation** is detected in the content script (Navigation API, `popstate`, `hashchange`,
