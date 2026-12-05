@@ -218,7 +218,10 @@ long tail has a box that reaches the next button or the next line while no ink i
 walks along the strokes and takes the share of their length that lies on a text line, image or control
 (`inkOn`). Up to a fifth, the note stays: a tail or a loop may cross a line. Over a fifth, the note
 would lie on the content, and it docks. A note that would reach past a side of the page docks in any
-layout.
+layout. A note under a block's last words (`text` with `place` `below`) is tied to those words so
+that it follows them when the block wraps again; it keeps its place by them in every layout, also on
+content of another flow that its words came over (the paragraph after a row whose height an ad
+sets), and docks only past a side of the page.
 
 When it has to leave, it docks into free space near its block, in this order: the same side, when
 the gutter beside the text is wide enough for at least three quarters of the ink's size; the other

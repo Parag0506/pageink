@@ -584,7 +584,7 @@ describe('notes under words', () => {
     const w0 = wordsAt($('#s'), last);
     const s = $('#s').getBoundingClientRect();
     // Under the paragraph, a little to the left of its last line, over nothing.
-    const n = noteAt({ x: s.left + scrollX - 54, y: s.bottom + scrollY + 50, w: 30, h: 30 }, chunks);
+    const n = noteAt({ x: s.left + scrollX - 54, y: s.bottom + scrollY + 10, w: 30, h: 30 }, chunks);
     const at = () => {
       dropModel(document);
       const c = ctx();
@@ -609,6 +609,43 @@ describe('notes under words', () => {
       expect(r.origin.y - was.y, `${width}: down`).toBeCloseTo(w1.y - w0.y, 0);
     }
   });
+  test('in a narrower window a note under the last line of a side column follows those words, also onto the paragraph after the row', async () => {
+    document.body.innerHTML = `${STYLE}<main style="width:auto;max-width:560px;margin:20px"><p>Above the row.</p><div id="row" style="display:flex"><div id="box" style="flex:none;width:300px;height:110px"></div><div id="side" style="flex:1;min-width:120px;margin-left:30px;font-size:14px"><p id="s" style="margin:0">Sunrise and sunset times for every city of the world and its harbour towns are listed further down.</p></div></div><p id="after" style="font-size:20px;line-height:20px">${'Below the row the article goes on with more words. '.repeat(6)}</p></main>`;
+    const last = 'down.';
+    const s = $('#s').getBoundingClientRect();
+    const ink = s.bottom + scrollY + 10 - wordsAt($('#s'), last).y;
+    const n = noteAt({ x: s.left + scrollX - 54, y: s.bottom + scrollY + 10, w: 30, h: 30 }, chunks);
+    expect([n.anchor.type, n.anchor.place, n.anchor.quote.exact.endsWith(last)]).toEqual([
+      'text',
+      'below',
+      true,
+    ]);
+    const v = await watch(await seed([n]));
+    await until(() => v.now().has(n.id), 'placed');
+    // Its place is measured from the start of the words it is tied to.
+    const q = n.anchor.quote.exact;
+    const gap = () => {
+      const p = v.now().get(n.id)!;
+      const w = wordsAt($('#s'), q);
+      return { x: p.origin.x - w.x, y: p.origin.y - w.y, docked: p.docked };
+    };
+    const g0 = gap();
+    const w0 = wordsAt($('#s'), last);
+    await page.viewport(490, 900);
+    try {
+      await until(() => wordsAt($('#s'), last).y > w0.y + 40, 'the words wrap lower');
+      // Where its words put it now, the ink is on the paragraph after the row.
+      const a = $('#after').getBoundingClientRect();
+      const w = wordsAt($('#s'), last);
+      expect(w.y + ink + 25).toBeGreaterThan(a.top + scrollY);
+      await wait(300);
+      const g = gap();
+      expect([g.x - g0.x, g.y - g0.y, g.docked]).toEqual([expect.closeTo(0, 0), expect.closeTo(0, 0), false]);
+    } finally {
+      await page.viewport(1000, 900);
+    }
+  });
+
   test('a note under words a script puts in and keeps changing keeps the block they are in, and is found in another layout when they changed', async () => {
     clockSite();
     const c = ctx();

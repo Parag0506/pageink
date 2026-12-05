@@ -5,6 +5,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note written under the last line of a side column stays with those words while the window is
+  narrower, also when they wrap down onto the paragraph after the row, instead of moving to a free
+  spot elsewhere.
 - A ring round a city clock whose label is smaller than its time keeps its size when the row of
   clocks is reordered. It grew by the ratio of the two text sizes before.
 - A note written under the title of a player that a script builds no longer goes to the moved notes
