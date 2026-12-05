@@ -13,24 +13,57 @@
 <h1>Placement log</h1>
 <p>A diagnostics build hands this page what placed each note on each load. The page sends it to the Mac.</p>
 <p id="out">place waiting end</p>
+<p id="sum">steps waiting end</p>
 <script>
   // Test only. Asks the diagnostics build for its log and posts the placing decisions to the
-  // simulator page server, which keeps them beside the run's logs.
+  // simulator page server, which keeps them beside the run's logs. The first full answer is the
+  // one kept and counted: after it the log is cleared, so later answers are short or empty.
   const out = document.getElementById('out');
-  let sent = -1;
+  const sum = document.getElementById('sum');
+  let done = false;
+  // Per load, in the order the loads began, and per note in the order of its id (ids grow with
+  // time, so the order the notes were written): the step that placed it first and when, in ms
+  // after the page began to load, the steps after that, how often the step changed, and how
+  // often after 5 s, when every late part of the test pages has come.
+  const steps = (place) => {
+    const loads = new Map();
+    for (const p of place) {
+      if (!p || !p.load || !p.id) continue;
+      if (!loads.has(p.load)) loads.set(p.load, []);
+      loads.get(p.load).push(p);
+    }
+    const rows = [...loads.values()].sort((a, b) => a[0].at - b[0].at).map((list, i) => {
+      const ids = [...new Set(list.map((p) => p.id))].sort();
+      const notes = ids.map((id) => {
+        const mine = list.filter((p) => p.id === id).sort((a, b) => a.ms - b.ms);
+        let changes = 0;
+        let late = 0;
+        for (let k = 1; k < mine.length; k++) {
+          if (mine[k].step === mine[k - 1].step) continue;
+          changes++;
+          if (mine[k].ms > 5000) late++;
+        }
+        const seq = [...new Set(mine.map((p) => p.step))].join('+');
+        return `${id}:${mine[0].step}@${mine[0].ms}/${seq}/c${changes}/l${late}`;
+      });
+      return `L${i}[${notes.join(',')}]`;
+    });
+    return `steps loads=${rows.length} ${rows.join(' ')} end`;
+  };
   addEventListener('message', async (e) => {
-    if (e.origin !== location.origin || !e.data || e.data['ink-diag'] !== 'log' || !Array.isArray(e.data.place)) return;
-    if (e.data.place.length === sent) return;
-    sent = e.data.place.length;
-    const r = await fetch('/place', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e.data.place) }).catch(() => null);
-    const tray = e.data.place.filter((p) => p && p.step === 'tray').length;
-    const hidden = e.data.place.filter((p) => p && (p.step === 'hidden' || p.step === 'gone')).length;
-    out.textContent = `place entries=${sent} tray=${tray} hidden=${hidden} saved=${r && r.ok ? 'yes' : 'no'} end`;
-    // Each run starts its log afresh.
+    if (done || e.origin !== location.origin || !e.data || e.data['ink-diag'] !== 'log' || !Array.isArray(e.data.place)) return;
+    done = true;
+    const place = e.data.place;
+    const r = await fetch('/place', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(place) }).catch(() => null);
+    const tray = place.filter((p) => p && p.step === 'tray').length;
+    const hidden = place.filter((p) => p && (p.step === 'hidden' || p.step === 'gone')).length;
+    sum.textContent = steps(place);
+    out.textContent = `place entries=${place.length} tray=${tray} hidden=${hidden} saved=${r && r.ok ? 'yes' : 'no'} end`;
+    // Each run starts its log afresh. A post that failed is tried again at the next answer.
     if (r && r.ok) {
       clearInterval(timer);
       postMessage({ 'ink-check': 'clear' }, location.origin);
-    }
+    } else done = false;
   });
   const ask = () => postMessage({ 'ink-check': 'log' }, location.origin);
   const timer = setInterval(ask, 1000);

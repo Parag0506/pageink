@@ -526,6 +526,18 @@ struct Shot {
     return n > 0 ? CGPoint(x: sx / n, y: sy / n) : nil
   }
 
+  /// The points in a rectangle (in points) that have ink, one sample per point.
+  func inkPoints(in rect: CGRect) -> [CGPoint] {
+    guard rect.width.isFinite, rect.height.isFinite, rect.width < 5000, rect.height < 5000 else { return [] }
+    var out: [CGPoint] = []
+    for y in stride(from: rect.minY, through: rect.maxY, by: 1) {
+      for x in stride(from: rect.minX, through: rect.maxX, by: 1) {
+        if let (px, py) = pixel(CGPoint(x: x, y: y)), let c = rgb(px, py), Shot.isInk(c) { out.append(CGPoint(x: x, y: y)) }
+      }
+    }
+    return out
+  }
+
   /// How many sampled points in a rectangle are dark grey or black, like printed text.
   func textCount(in rect: CGRect) -> Int {
     var n = 0
@@ -574,8 +586,14 @@ enum Popup {
     Toolbar.show()
     let b = Sim.safari.buttons.matching(NSPredicate(format: "label == %@", Sim.name)).firstMatch
     if !b.waitForExistence(timeout: 10) { return false }
-    b.tap()
-    return drawSwitch.waitForExistence(timeout: 10)
+    // A tap on the button while a busy page is still loading can be lost: no popup comes, and the
+    // tree shows none. Then it is tapped again, up to three times.
+    for _ in 0..<3 {
+      if b.isHittable { b.tap() } else if !b.frame.isEmpty { Touch.tap(CGPoint(x: b.frame.midX, y: b.frame.midY)) }
+      if drawSwitch.waitForExistence(timeout: 6) { return true }
+      Toolbar.show()
+    }
+    return drawSwitch.exists
   }
 
   static func close() {

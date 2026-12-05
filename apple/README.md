@@ -260,9 +260,19 @@ diagnostics variant that the device check uses, with the test server as its one 
 `F_DiagnosticsTests`: the check page channel and the website check in Mobile Safari. Strokes in
 the PDF viewer still need an iPad and a Pencil. Runs are silent: `simctl` boots the simulator with no window, and when the Simulator app is open,
 which would show it in a window, `sim/run.sh` and the iPad part of `build.sh test` stop unless
-`INK_SIM_VISIBLE=1`. `INK_SIM_DIAG=1 INK_SIM_ONLY=K` runs the time.is
-part of phase K with the diagnostics build instead, `INK_SIM_K_RUNS` times in a row, and keeps
-the placing log of each run (`place-*.json`) in `apple/build/sim`.
+`INK_SIM_VISIBLE=1`. A plain run never visits time.is. `INK_SIM_DIAG=1 INK_SIM_ONLY=K` runs the
+time.is part of phase K with the diagnostics build instead, `INK_SIM_K_RUNS` times in a row, and
+keeps the placing log of each run (`place-*.json`) in `apple/build/sim`. With
+`INK_SIM_K_TEST=test03_OwnerStrokes` it writes the owner's strokes instead: across the left ad's
+edge, across the player's edge, a loop below the player, round the big clock, round a city clock,
+and across the top edge of the sticky ad at the bottom of the screen. Then it loads the page three
+times and samples each load for 8 s from the moment the page's clocks show. Per stroke it says when
+the ink first showed, how often it was out after that, and how far it moved. Ink is counted in the
+pen's colour outside every ad and player seen, the same parts for both shots compared. From the
+placing log it says which step placed each note first, and how often the step changed. A run in
+which Draw could not be turned on is skipped and says so. `INK_SIM_K_PAGE=clockads.html` uses a
+page of the run's own server instead of time.is: the same layout, with ads and a player that come
+late, change from load to load or do not come, and a sticky ad that comes 3 s late or not at all.
 
 ### How the extension is turned on by automation
 

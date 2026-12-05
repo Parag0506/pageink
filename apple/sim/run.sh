@@ -7,8 +7,7 @@
 # iOS runtime, turns the extension on through the Settings app, serves the test pages from this
 # Mac and drives Safari with the SimTests UI tests. Before phase C it shuts the simulator down
 # and boots it again. Phase H times the stub and the first ink from the bench build's marks.
-# Phase K writes over ads of another origin and a blank frame a script fills, on a served page and
-# on the real https://time.is. Phase I turns Safari's "Hide Tab Bar While Scrolling" on, checks that the popup is still
+# Phase K writes over ads of another origin and a blank frame a script fills, on a served page. Phase I turns Safari's "Hide Tab Bar While Scrolling" on, checks that the popup is still
 # reached after Safari shrinks its toolbar, and turns it off again. Phase E sets All Websites to
 # Ask, checks what the popup and the app say, and sets it back to Allow. At the end it deletes
 # the simulator.
@@ -24,8 +23,9 @@
 #                     With INK_SIM_ONLY=K it runs the time.is part of phase K with that build
 #                     instead, INK_SIM_K_RUNS times (default 1), and keeps its placing log
 #                     (place-*.json) in apple/build/sim.
-#                     INK_SIM_K_TEST=test03_OwnerStrokes runs the owner's five strokes instead,
-#                     on time.is or on INK_SIM_K_PAGE, a page of this run's server.
+#                     INK_SIM_K_TEST=test03_OwnerStrokes runs the owner's strokes instead, on
+#                     time.is or on INK_SIM_K_PAGE, a page of this run's server, such as
+#                     clockads.html, which copies the layout of time.is with its own late ads.
 #
 # Logs, result bundles and summary.txt go to apple/build/sim.
 set -euo pipefail
@@ -165,7 +165,7 @@ if [ "${INK_SIM_DIAG:-}" = 1 ] && [ "$only" = K ]; then
     [ "$n" -gt 1 ] && [ -n "${INK_SIM_K_GAP:-}" ] && sleep "$INK_SIM_K_GAP"
     say "Phase K with the diagnostics build, run $n"
     TEST_RUNNER_INK_PORT="$port" TEST_RUNNER_INK_DIAG=1 TEST_RUNNER_INK_CLOUD_IDS="$cloud_ids" \
-      TEST_RUNNER_INK_K_OWNER=1 TEST_RUNNER_INK_K_PAGE="${INK_SIM_K_PAGE:-}" TEST_RUNNER_INK_K_TREE="${INK_SIM_K_TREE:-}" xcodebuild -project "$proj" \
+      TEST_RUNNER_INK_K_ASKED=1 TEST_RUNNER_INK_K_PAGE="${INK_SIM_K_PAGE:-}" TEST_RUNNER_INK_K_TREE="${INK_SIM_K_TREE:-}" xcodebuild -project "$proj" \
       -derivedDataPath "$dd" -scheme SimTests -destination "id=$id" "${sign[@]}" \
       -only-testing:"SimTests/K_FrameInkTests/${INK_SIM_K_TEST:-test02_RealTimeIs}" -resultBundlePath "$out/K_run$n.xcresult" \
       -collect-test-diagnostics never test-without-building > "$out/K_run$n.log" 2>&1 || status=1
@@ -183,7 +183,8 @@ elif [ $status -eq 0 ]; then
     phase C_AfterRebootTests || status=1
   fi
   if [ -z "$only" ] || [ "$only" = H ]; then phase H_TimingTests || status=1; fi
-  # Writing over ads, on a served page and on the real https://time.is. After the phases before
+  # Writing over ads, on a served page. The real https://time.is is visited only when asked for
+  # (INK_SIM_DIAG=1 INK_SIM_ONLY=K). After the phases before
   # it, Safari in the simulator may not answer accessibility queries ("has not loaded
   # accessibility"): it starts afresh, and the phase launches it.
   if [ -z "$only" ] || [ "$only" = K ]; then

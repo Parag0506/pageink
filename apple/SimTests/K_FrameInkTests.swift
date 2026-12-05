@@ -4,7 +4,7 @@ import XCTest
 /// under its row of city clocks, and a blank ad frame a script writes. What is written over them is
 /// the page's: it is drawn at once and stays drawn, it is back at the same place on every load while
 /// the slot serves a box, a banner, product cards or nothing, and Clear page takes it. Then the
-/// same on the real https://time.is, when the simulator can reach it.
+/// same on the real https://time.is, only when asked for.
 final class K_FrameInkTests: XCTestCase {
   /// A fresh Safari, so its accessibility is loaded: the phases before this one leave it in a state
   /// where queries can fail with "has not loaded accessibility".
@@ -125,8 +125,11 @@ final class K_FrameInkTests: XCTestCase {
     XCTAssertTrue(Popup.setDraw(false))
   }
 
-  /// The real site, with the ads it serves today. Skipped when the simulator cannot reach it.
+  /// The real site, with the ads it serves today. Only when asked for (sim/run.sh with
+  /// INK_SIM_DIAG=1 INK_SIM_ONLY=K), so a plain run never visits it. Skipped when the simulator
+  /// cannot reach it.
   func test02_RealTimeIs() throws {
+    guard ProcessInfo.processInfo.environment["INK_K_ASKED"] == "1" else { throw XCTSkip("Runs only when asked for with INK_SIM_DIAG=1 INK_SIM_ONLY=K") }
     Sim.safari.open(URL(string: "https://time.is/")!)
     let la = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Los Angeles'")).firstMatch
     guard la.waitForExistence(timeout: 30) else { throw XCTSkip("https://time.is did not load in the simulator") }
@@ -240,120 +243,232 @@ final class K_FrameInkTests: XCTestCase {
     }
   }
 
-  /// What is on the first screen, by what Safari's accessibility tree says of it.
+
+  /// What is on the first screen, in screen points.
   struct Layout {
     var clock: CGRect?
     var city: CGRect?
     var ad: CGRect?
     var video: CGRect?
+    var sticky: CGRect?
+    /// Every picture on the screen that is not the page's own: the ads and the player.
+    var pictures: [CGRect] = []
+
+    var text: String {
+      let s = { (r: CGRect?) in r.map { "\(Int($0.minX)),\(Int($0.minY)),\(Int($0.width)),\(Int($0.height))" } ?? "none" }
+      return "clock \(s(clock)) city \(s(city)) ad \(s(ad)) video \(s(video)) sticky \(s(sticky))"
+    }
   }
 
-  func layout() -> Layout {
+  /// On a page of this run's server (clockads.html), from the page's own report.
+  func localLayout() -> Layout? {
+    guard let r = Page.report() else { return nil }
     var l = Layout()
-    let web = Sim.safari.webViews.firstMatch
-    let screen = Sim.safari.frame
-    let onScreen = { (r: CGRect) -> Bool in r.width > 0 && r.minY >= 0 && r.maxY <= screen.height && r.minX >= 0 }
-    let times = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]{1,2}:[0-9]{2}.*")).allElementsBoundByIndex
-      .map(\.frame).filter(onScreen)
-    // The big clock: the tallest time, when it is much taller than the others.
-    if let big = times.max(by: { $0.height < $1.height }), big.height > 40 { l.clock = big }
-    // A city clock: the time under the word Tokyo.
-    let tk = web.staticTexts.matching(NSPredicate(format: "label == 'Tokyo'")).firstMatch
-    if tk.exists, onScreen(tk.frame) {
-      l.city = times.filter { $0.minY >= tk.frame.minY && abs($0.midX - tk.frame.midX) < 80 && $0.height < 40 }
-        .min(by: { $0.minY < $1.minY }) ?? tk.frame
-    }
-    // The left ad: the leftmost frame of some size below the city row.
-    let below = l.city?.maxY ?? screen.height * 0.4
-    // Ad frames show in the tree under their titles, such as "Advertisement".
-    let frames = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'advert'"))
-      .allElementsBoundByIndex.map(\.frame)
-      .filter { onScreen($0) && $0.width > 120 && $0.height > 60 && $0.minY > below }
-    l.ad = frames.min(by: { $0.minX < $1.minX })
-    // A video player: an element Safari names as one.
-    let v = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'video' OR label CONTAINS[c] 'player' OR label CONTAINS[c] 'clip'"))
-      .allElementsBoundByIndex.map(\.frame).filter { onScreen($0) && $0.width > 160 && $0.height > 90 }
-    l.video = v.max(by: { $0.width * $0.height < $1.width * $1.height })
+    l.clock = onScreen(r, "clk")
+    l.city = onScreen(r, "tok")
+    l.ad = onScreen(r, "ad")
+    l.video = onScreen(r, "vid")
+    l.sticky = onScreen(r, "st")
+    l.pictures = [l.ad, l.video, l.sticky].compactMap { $0 }
     return l
   }
 
-  /// The five strokes the owner writes: across the left ad's right edge, across the video's left
-  /// edge, a loop below the video, a circle round the big clock and one on a city clock. Each is
-  /// looked for over three reloads: drawn, never out while the page settles, and where it was. The
-  /// page is time.is, or a page of this run's server (INK_K_PAGE, such as the ad lab).
+  /// On the real time.is, from Safari's accessibility tree. The big clock's digits are texts of
+  /// their own, far taller than any other text. A city clock is a link whose label begins with
+  /// its city (the plain word Tokyo is far below, in a list). Ad frames are named Advertisement:
+  /// the still ad is the one on the left under the city clocks, about 300 wide, and the sticky ad
+  /// is the one pinned to the bottom of the screen, a banner. So the same ad is chosen every run.
+  func siteLayout() -> Layout {
+    var l = Layout()
+    let web = Sim.safari.webViews.firstMatch
+    let screen = Sim.safari.frame
+    let shown = { (r: CGRect) -> Bool in
+      r.width > 0 && r.height > 0 && r.minY >= 0 && r.maxY <= screen.height + 1 && r.minX >= -1 && r.maxX <= screen.width + 1
+    }
+    let digits = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9:]$")).allElementsBoundByIndex
+      .map(\.frame).filter { shown($0) && $0.height > 80 }
+    if !digits.isEmpty { l.clock = digits.reduce(CGRect.null) { $0.union($1) } }
+    l.city = web.links.matching(NSPredicate(format: "label BEGINSWITH 'Tokyo'")).allElementsBoundByIndex.map(\.frame)
+      .filter(shown).min { $0.minY < $1.minY }
+    let frames = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'Advertisement'"))
+      .allElementsBoundByIndex.map(\.frame).filter(shown)
+    let videos = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'Video Player'"))
+      .allElementsBoundByIndex.map(\.frame).filter(shown)
+    let below = l.city?.maxY ?? screen.height * 0.4
+    l.sticky = frames.first { $0.maxY >= screen.height - 4 && $0.width >= 600 }
+    l.ad = frames.filter { $0.minX < 60 && $0.width >= 250 && $0.width <= 360 && $0.minY > below && $0.maxY < screen.height - 90 }
+      .min { $0.minY < $1.minY }
+    l.video = videos.first { $0.minY > below }
+    l.pictures = frames + videos
+    return l
+  }
+
+  /// One stroke: where the finger went, and the part of the screen its ink is looked for in.
+  struct Stroke {
+    let name: String
+    let box: CGRect
+    var search: CGRect { box.insetBy(dx: -40, dy: -40) }
+  }
+
+  /// The ink of a stroke that counts: pen colour points outside every picture seen. The pen's dark
+  /// blue is in no colour of the served page; on a real site an ad or a player may show it, so the
+  /// pictures are left out, the same ones for both shots that are compared.
+  func outside(_ pts: [CGPoint], _ pictures: [CGRect]) -> [CGPoint] {
+    let mask = pictures.map { $0.insetBy(dx: -3, dy: -3) }
+    return pts.filter { p in !mask.contains { $0.contains(p) } }
+  }
+
+  func centre(_ pts: [CGPoint]) -> CGPoint? {
+    guard !pts.isEmpty else { return nil }
+    let n = CGFloat(pts.count)
+    return CGPoint(x: pts.map(\.x).reduce(0, +) / n, y: pts.map(\.y).reduce(0, +) / n)
+  }
+
+  /// The owner's strokes: across the left ad's right edge, across the player's left edge, a loop
+  /// below the player, a circle round the big clock, one round a city clock, and one across the
+  /// top edge of the sticky ad at the bottom of the screen. Then three loads. From the moment the
+  /// page's own clocks show, each load is sampled for 8 s: when each stroke's ink first shows, how
+  /// often it is out after that, and how far it is from where it was written. With the
+  /// diagnostics build, the placing log says per load which step placed each note first and how
+  /// often the step changed. The page is time.is, or a page of this run's server (INK_K_PAGE,
+  /// such as clockads.html). A run in which Draw could not be turned on is not run: it is skipped
+  /// with a note that says so.
   func test03_OwnerStrokes() throws {
     let env = ProcessInfo.processInfo.environment
-    // Only when asked (sim/run.sh, INK_SIM_K_TEST), so the full run visits time.is no more often.
-    guard env["INK_K_OWNER"] == "1" else { throw XCTSkip("Runs only when asked for with INK_SIM_K_TEST") }
+    // Only when asked (sim/run.sh, INK_SIM_K_TEST), so a plain run never visits time.is.
+    guard env["INK_K_ASKED"] == "1" else { throw XCTSkip("Runs only when asked for with INK_SIM_K_TEST") }
     let t0 = Date()
     let at = { String(format: "%.0f s", Date().timeIntervalSince(t0)) }
     let page = env["INK_K_PAGE"] ?? ""
-    let url = page.isEmpty ? URL(string: "https://time.is/")! : Sim.url(page.replacingOccurrences(of: "PORT", with: "\(Sim.port)"))
+    let local = !page.isEmpty
+    let url = local ? Sim.url(page.replacingOccurrences(of: "PORT", with: "\(Sim.port)")) : URL(string: "https://time.is/")!
+    let tokyo = Sim.safari.webViews.links.matching(NSPredicate(format: "label BEGINSWITH 'Tokyo'")).firstMatch
+    // The page's own content is on the screen: its clocks, on a load after `was`.
+    let shown = { (was: String?) -> Bool in
+      if local {
+        guard let r = Page.report() else { return false }
+        return r.values["load"] != was && r.values["clk"] != nil && self.onScreen(r, "clk") != nil
+      }
+      return tokyo.exists
+    }
+    let layout = { local ? self.localLayout() ?? Layout() : self.siteLayout() }
     Page.currentPath = nil
-    Sim.safari.open(url)
-    let tk = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label == 'Tokyo'")).firstMatch
-    guard tk.waitForExistence(timeout: 30) else { throw XCTSkip("\(url) did not load in the simulator") }
-    Thread.sleep(forTimeInterval: 6)
+    // The served page starts its round of loads again, so the first load serves every ad.
+    Sim.safari.open(local ? Sim.url("\(page)#reset") : url)
+    guard waitFor(30, { shown(nil) }) else { throw XCTSkip("\(url) did not load in the simulator") }
+    // The sticky ad comes 3 s after the page.
+    var l = Layout()
+    _ = waitFor(12, poll: 1) {
+      l = layout()
+      return l.sticky != nil && l.ad != nil && l.video != nil
+    }
     attach(self, "owner before")
-    let l = layout()
-    note("ownerlayout", "at \(at()): screen \(Sim.safari.frame.size) clock \(String(describing: l.clock)) city \(String(describing: l.city)) ad \(String(describing: l.ad)) video \(String(describing: l.video))")
     if env["INK_K_TREE"] == "1" {
       for line in Sim.safari.webViews.firstMatch.debugDescription.split(separator: "\n").prefix(300) { print("SIMTREE \(line)") }
     }
-    XCTAssertTrue(Popup.setDraw(true))
-    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
-    var strokes: [(String, CGRect)] = []
+    guard Popup.setDraw(true) else {
+      note("ownerstrokes", "not run: Draw could not be turned on in the popup")
+      throw XCTSkip("not run: Draw could not be turned on")
+    }
+    guard Fingers.write() else {
+      note("ownerstrokes", "not run: One finger writes could not be chosen on the bar")
+      throw XCTSkip("not run: One finger writes could not be chosen")
+    }
+    // Where things are once the popup is gone.
+    l = layout()
+    note("ownerlayout", "at \(at()): screen \(Sim.safari.frame.size) \(l.text)")
+    var strokes: [Stroke] = []
     let write = { (name: String, pts: [CGPoint]) in
       do { try self.path(pts) } catch { XCTFail("\(name): \(error)"); return }
       let xs = pts.map(\.x), ys = pts.map(\.y)
-      strokes.append((name, CGRect(x: xs.min()! - 6, y: ys.min()! - 6, width: xs.max()! - xs.min()! + 12, height: ys.max()! - ys.min()! + 12)))
-      // Apart enough that each stroke is a note of its own.
-      Thread.sleep(forTimeInterval: 2.5)
+      strokes.append(Stroke(name: name, box: CGRect(x: xs.min()! - 6, y: ys.min()! - 6, width: xs.max()! - xs.min()! + 12, height: ys.max()! - ys.min()! + 12)))
+      // Apart enough that each stroke is a note of its own, with ids in the order written.
+      Thread.sleep(forTimeInterval: 3)
     }
-    if let a = l.ad { write("ad edge", line(CGPoint(x: a.maxX - 50, y: a.midY - 20), CGPoint(x: a.maxX + 50, y: a.midY + 20))) } else { note("ownerskip", "no ad on the first screen") }
+    var missing: [String] = []
+    if let a = l.ad { write("ad edge", line(CGPoint(x: a.maxX - 50, y: a.midY - 20), CGPoint(x: a.maxX + 50, y: a.midY + 20))) } else { missing.append("still ad") }
     if let v = l.video {
       write("video edge", line(CGPoint(x: v.minX - 50, y: v.midY + 20), CGPoint(x: v.minX + 50, y: v.midY - 20)))
       write("loop below video", circle(CGPoint(x: v.midX, y: v.maxY + 40), 50, 18, turns: 1.4))
-    } else { note("ownerskip", "no video player on the first screen") }
-    if let c = l.clock { write("clock circle", circle(CGPoint(x: c.midX, y: c.midY), c.width / 2 + 14, c.height / 2 + 10)) } else { note("ownerskip", "no big clock on the first screen") }
-    if let c = l.city { write("city clock", circle(CGPoint(x: c.midX, y: c.midY), c.width / 2 + 8, c.height / 2 + 6)) } else { note("ownerskip", "no city clock on the first screen") }
+    } else { missing.append("video player") }
+    if let c = l.clock { write("clock circle", circle(CGPoint(x: c.midX, y: c.midY), c.width / 2 + 14, c.height / 2 + 10)) } else { missing.append("big clock") }
+    if let c = l.city { write("city clock", circle(CGPoint(x: c.midX, y: c.midY), c.width / 2 + 8, c.height / 2 + 6)) } else { missing.append("city clock") }
+    // Left of the bar, which sits over the middle of the sticky ad.
+    if let s = l.sticky { write("sticky ad edge", line(CGPoint(x: s.minX + 70, y: s.minY - 40), CGPoint(x: s.minX + 120, y: s.minY + 40))) } else { missing.append("sticky ad") }
+    if !missing.isEmpty { note("ownerskip", "not on the first screen: \(missing.joined(separator: ", "))") }
+    XCTAssertTrue(missing.isEmpty, "Not on the first screen: \(missing)")
     attach(self, "owner written")
-    for (name, r) in strokes { XCTAssertTrue(waitFor(4) { self.inkIn(r) > 10 }, "\(name) was not drawn") }
-    let centres = strokes.map { Shot().inkCenter(in: $0.1.insetBy(dx: -40, dy: -40)) }
-    let diag = env["INK_DIAG"] == "1"
-    let diagLine = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "\(Sim.name) ")).firstMatch
+    let ref = Shot()
+    let written = strokes.map { ref.inkPoints(in: $0.search) }
+    var pictures0 = l.pictures
+    for (i, s) in strokes.enumerated() {
+      XCTAssertGreaterThan(outside(written[i], pictures0).count, 10, "\(s.name) was not drawn")
+    }
     var rows: [String] = []
+    var lastLoad = Page.report()?.values["load"]
     for load in 1...3 {
+      // A page of another kind first, so the page's content showing again is the new load's.
+      Page.currentPath = nil
+      Page.open("off.html")
       Sim.safari.open(url)
-      _ = tk.waitForExistence(timeout: 30)
-      Thread.sleep(forTimeInterval: 6)
-      // Sampled for four seconds while the page settles: how often each stroke is out.
-      var out = [Int](repeating: 0, count: strokes.count)
-      for _ in 0..<16 {
-        Thread.sleep(forTimeInterval: 0.25)
+      guard waitFor(30, poll: 0.05, { shown(local ? lastLoad : nil) }) else {
+        rows.append("load \(load): the page did not show")
+        XCTFail("load \(load): \(url) did not show")
+        continue
+      }
+      let from = Date()
+      lastLoad = local ? Page.report()?.values["load"] : nil
+      // Shots for 8 s, and where the pictures are now and then: a query of the tree is slow on
+      // the real site, so it is made every 2 s there.
+      var samples: [(t: Double, pts: [[CGPoint]])] = []
+      var pictures = pictures0
+      var asked = -9.0
+      while Date().timeIntervalSince(from) < 8 {
+        let t = Date().timeIntervalSince(from)
         let shot = Shot()
-        for (i, s) in strokes.enumerated() where shot.inkCount(in: s.1) <= 10 { out[i] += 1 }
+        samples.append((t, strokes.map { shot.inkPoints(in: $0.search) }))
+        if t - asked >= (local ? 1 : 2) {
+          pictures += layout().pictures
+          asked = t
+        }
       }
-      let shot = Shot()
+      pictures += layout().pictures
+      pictures0 += pictures
       for (i, s) in strokes.enumerated() {
-        let c = shot.inkCenter(in: s.1.insetBy(dx: -40, dy: -40))
-        let moved = c.flatMap { b in centres[i].map { a in String(format: "%.1f", hypot(b.x - a.x, b.y - a.y)) } } ?? "none"
-        rows.append("load \(load) \(s.0): out \(out[i])/16, moved \(moved) pt")
-        XCTAssertEqual(out[i], 0, "load \(load): \(s.0) went out \(out[i]) of 16 times")
-        XCTAssertTrue((Double(moved) ?? 99) <= 6, "load \(load): \(s.0) moved \(moved) pt")
+        let counts = samples.map { outside($0.pts[i], pictures).count }
+        let first = counts.firstIndex { $0 > 10 }
+        let out = first.map { f in counts[f...].filter { $0 <= 10 }.count } ?? counts.count
+        let a = centre(outside(written[i], pictures))
+        let b = centre(outside(samples.last?.pts[i] ?? [], pictures))
+        let moved = a.flatMap { a in b.map { b in hypot(b.x - a.x, b.y - a.y) } }
+        let when = first.map { String(format: "%.2f s", samples[$0].t) } ?? "never in 8 s"
+        rows.append("load \(load) \(s.name): shown at \(when), out \(out)/\(counts.count), moved \(moved.map { String(format: "%.1f pt", $0) } ?? "none")")
+        XCTAssertNotNil(first, "load \(load): \(s.name) was not shown in 8 s")
+        XCTAssertEqual(out, 0, "load \(load): \(s.name) went out \(out) of \(counts.count) times")
+        XCTAssertLessThanOrEqual(moved ?? 99, 6, "load \(load): \(s.name) moved \(moved.map { String(format: "%.1f", $0) } ?? "none") pt")
       }
-      if diag { note("ownerplace\(load)", "at \(at()): " + (diagLine.exists ? diagLine.label : "no line")) }
       attach(self, "owner load \(load)")
     }
     note("ownerstrokes", "at \(at()): " + rows.joined(separator: "; "))
-    if diag {
+    if env["INK_DIAG"] == "1" {
+      // The whole log goes to the Mac, beside the run's other logs, and the page sums it up per
+      // load: per note in the order written, the first step and when, every step, the changes.
       Page.open("placelog.html")
       let saved = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'place entries='")).firstMatch
-      _ = waitFor(10) { saved.exists && saved.label.contains("saved=yes") }
+      let sum = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'steps loads='")).firstMatch
+      _ = waitFor(15) { saved.exists && saved.label.contains("saved=yes") }
       note("ownerplacelog", saved.exists ? saved.label : "the log page did not answer")
+      let steps = sum.exists ? sum.label : ""
+      note("ownersteps", "notes in the order written: \(strokes.map(\.name).joined(separator: ", ")); \(steps.isEmpty ? "no summary" : steps)")
+      // The last three loads are the reloads: none of them may send a note to the tray, and once
+      // the page is at rest the step that places a note does not change.
+      for part in steps.split(separator: " ").filter({ $0.hasPrefix("L") }).suffix(3) {
+        XCTAssertFalse(part.contains("tray"), "A note went to the tray: \(part)")
+        XCTAssertFalse(part.range(of: "/l[1-9]", options: .regularExpression) != nil, "A note changed its step after 5 s: \(part)")
+      }
       Sim.safari.open(url)
-      _ = tk.waitForExistence(timeout: 30)
-      Thread.sleep(forTimeInterval: 4)
+      _ = waitFor(30) { shown(nil) }
+      Thread.sleep(forTimeInterval: 2)
     }
     XCTAssertTrue(clearPage(), "Clear page was not found on the bar")
     XCTAssertTrue(Popup.setDraw(false))
