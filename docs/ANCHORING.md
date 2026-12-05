@@ -392,7 +392,9 @@ margin are needed: there is one place per axis, and which one is fixed by the fl
 
 **Renewal.** Once the page has loaded (its load event), at the first pass that places a note on the
 screen in the layout it was written in, a note gets new references, measured where it is drawn, when it
-has none or some are not found. When all are found, the page round the note may only have another
+has none or some are not found. A note that strokes join gets new ones at the next pass that shows it:
+its anchor is from its first stroke, and the ink may now be over more, such as an ad. So a note begun
+on the page's words and carried on over a slot is placed by the slot's column. When all are found, the page round the note may only have another
 shape for now (a slot with no room yet), and references measured then could be wrong later.
 
 **Constants.** One is left. "Mostly" is two thirds of an element's area. Measured with the core tests
@@ -454,7 +456,7 @@ pages (e2e, written apart), or not yet.
 | note inside, across an edge, beside, below a player                          | core      |
 | note on a player's own words                                                 | core      |
 | scroll container, sticky bar: no references                                  | core      |
-| a note joined from strokes over words and a slot: refs from the first stroke | not yet   |
+| a note joined from strokes over words and a slot: refs renewed on the join   | core, e2e |
 | content hidden: the note hides with it                                       | core      |
 | truly gone: the tray, never a guess                                          | core      |
 | a note saved before references                                               | core      |

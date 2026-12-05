@@ -209,7 +209,7 @@ the note hides with it. Content that is not the page's own never hides a note.
 
 **Renewal.** Once the page has loaded, at the first pass that places it on the screen in the layout it
 was written in, a note gets new references measured where it is drawn when it has none, or when some
-are not found. That is a note update; the ink does not move.
+are not found, and when strokes join it. That is a note update; the ink does not move.
 
 Readers that do not know `refs` leave it out and find the note by its anchor alone, as before.
 

@@ -305,6 +305,46 @@ describe('references decide only where the anchor cannot', () => {
     expect(Math.hypot(r.origin.x - was.x, r.origin.y - was.y)).toBeLessThan(1);
   });
 
+  test('strokes join a note over a slot: it gets references for what it is over now, and they place it', () => {
+    clockSite();
+    $('#slot').innerHTML = '<iframe style="width:300px;height:200px;border:0;display:block"></iframe>';
+    // The first stroke is on the page's own words above the slot.
+    const n = noteAt(box($('#top'), 300, 4, 80, 16), chunks);
+    const c = ctx();
+    let notes = [n];
+    const updates: Note[] = [];
+    useRefs(
+      createResolver(c),
+      c,
+      () => ({ notes }),
+      (p) => updates.push(...(p.update ?? [])),
+      hashKey,
+    );
+    const f = $('#slot iframe').getBoundingClientRect();
+    const first = at(n)!;
+    const pass = (h: number) =>
+      c.placed!([
+        {
+          id: n.id,
+          origin: first.origin,
+          scale: 1,
+          bbox: { x: first.origin.x, y: first.origin.y, w: 80, h },
+          docked: false,
+          method: first.method,
+        } as Placed,
+      ]);
+    pass(16);
+    expect(updates).toEqual([]);
+    // A later stroke goes down over the slot and joins the note.
+    notes = [{ ...n, strokes: [...n.strokes, n.strokes[0]!] }];
+    pass(f.top + scrollY + 40 - first.origin.y);
+    expect(updates.length).toBe(1);
+    const col = updates[0]!.anchor.refs!.find((x) => x.k === 2)!;
+    expect(document.querySelector(col.css)).toBe($('#rec'));
+    // The slot's row is its column now, not the anchor's paragraph's: the references place it.
+    expect(at(updates[0]!)?.method).toBe('refs');
+  });
+
   test('with its paragraph and its column gone, the note is not guessed', () => {
     const n = margin();
     $('main').remove();

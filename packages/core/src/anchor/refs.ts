@@ -300,12 +300,13 @@ export function useRefs(
 
   /**
    * A note keeps references unless its place on the document is not fixed (in a frame or an inner
-   * scrolling area) or it is on words of the page's own, which it holds to alone.
+   * scrolling area) or it is on words of the page's own, which it holds to alone, and no strokes
+   * joined it here over anything else (g).
    */
-  const want = (a: Anchor): boolean => {
+  const want = (a: Anchor, g?: boolean): boolean => {
     const el = resolvePath(ctx, a.path).next().value;
     // None learned for a note on live text: the live step holds it, where the page may have moved it.
-    return !a.scroller && !a.frame && !a.live && (a.type !== 'text' || !!a.refs || !!(el && foreign(el)));
+    return !a.scroller && !a.frame && !a.live && (g || a.type !== 'text' || !!a.refs || !!(el && foreign(el)));
   };
 
   // Writing: a note gets its references as it is written.
@@ -316,9 +317,11 @@ export function useRefs(
     return refs.length ? { ...d, anchor: { ...d.anchor, refs } } : d;
   };
 
-  // Learning, once per note and load, at the first pass that places it once the page has loaded.
-  // A pass before the load event is learned from when the load event comes.
+  // Learning, once per note and load, at the first pass that places it once the page has loaded,
+  // and again when strokes join it. A pass before the load event is learned from when the load
+  // event comes.
   const told = new WeakSet<object>();
+  const count = new Map<string, number>();
   let last: readonly Placed[] = [];
   const learn = (): void => {
     const byId = new Map(record().notes.map((n) => [n.id, n]));
@@ -327,11 +330,16 @@ export function useRefs(
       const n = byId.get(p.id);
       const a = n?.anchor as Anchor;
       const b = p.bbox;
+      // Strokes joined it here: its anchor and references are from its first stroke, and the
+      // ink may now be over more, such as content that is not the page's own.
+      const k = n?.strokes.length ?? 0;
+      const grown = k > (count.get(p.id) ?? k);
+      count.set(p.id, k);
       // Only on the screen, where what is under it can be seen, and in the layout the note was
       // written in, where its place is the one written.
       if (
         !n ||
-        told.has(a) ||
+        (told.has(a) && !grown) ||
         n.kind !== 'ink' ||
         p.docked ||
         p.collapsed ||
@@ -340,11 +348,11 @@ export function useRefs(
       )
         continue;
       told.add(a);
-      if (!want(a)) continue;
+      if (!want(a, grown)) continue;
       // New ones only when some are not found: the next in the flow placed it, and new ones are
       // measured where it is drawn. When all are found, the page round the note may have another
       // shape for now (a slot with no room yet), and new ones measured now could be wrong later.
-      if (a.refs && locate(a).length === a.refs.length) continue;
+      if (!grown && a.refs && locate(a).length === a.refs.length) continue;
       const refs = pick(b, p.origin, a);
       if (refs.length) update.push({ ...n, anchor: { ...a, refs } });
     }

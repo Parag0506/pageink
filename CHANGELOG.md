@@ -31,6 +31,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - A note written over an ad that a script builds into the page, not in a frame, is placed by the
   page round it from the first moment on the next load, also before the ad changes. A block put in
   at the top of a column no longer loses the notes that column holds.
+- A note begun on the page's words and carried on over an ad holds to the page round the ad, as a
+  note written over the ad does.
 - A part of the page that a script moves, such as a clock moved to the front of its row, stays the
   page's own, and a note on it goes with it.
 - A note written over a video inside a link on a line of text is stored and shown again. Before, the

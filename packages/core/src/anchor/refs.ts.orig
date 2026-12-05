@@ -1,0 +1,348 @@
+/**
+ * References round notes that are not on words (Anchor.refs, FORMAT "References"), and which parts
+ * of the page are its own.
+ *
+ * A note beside the words, over a box or between blocks is tied to one element by its anchor. When
+ * that element is content the page builds late or keeps changing, such as a player a script puts
+ * in, it may be gone, elsewhere or rebuilt on the next load. So the note also keeps where it sits in
+ * the flow of the page's own content: the block right before what it is on, and the column round
+ * both. While its anchor is found on its own element of the page's own, the anchor places it, as
+ * before. Otherwise the first reference found places it. The viewer loads this chunk before its
+ * first pass when a note of the page has references, so such a note is placed once, with the others.
+ *
+ * The page's own content is what was there when the page was first seen. Not its own: an element
+ * added after that, an embedded box (a frame, a video, a canvas, an embed or an object), and an
+ * element that is mostly one that is not its own or holds only such (a slot, a player round its
+ * video).
+ *
+ * Learning: once the page has loaded, a note whose references are missing gets new ones, measured
+ * where it is drawn, in the layout it was written in. The ink does not move. Notes saved without
+ * references get them the same way.
+ */
+import type {
+  Anchor,
+  AnchorContext,
+  AnchorRef,
+  Described,
+  Note,
+  NoteFrame,
+  Patch,
+  Placed,
+  Point,
+  Rect,
+  Resolved,
+  Resolver,
+} from '../types';
+import { pathOf, resolvePath } from './path';
+import { flatParent, fold } from './text';
+
+/** Embedded boxes. A frame set has no body to write on, so its frames are left out. */
+const BOXES = 'iframe,video,canvas,embed,object';
+
+/** An element is mostly one in it that covers at least this share of its area. */
+const MOST = 2 / 3;
+
+const r1 = (n: number): number => Math.round(n * 10) / 10;
+
+export function useRefs(
+  resolver: Resolver,
+  ctx: AnchorContext,
+  record: () => { notes: Note[] },
+  commit: (p: Patch) => void,
+  hash: (s: string) => string,
+): void {
+  const doc = ctx.doc;
+  /**
+   * The words of a reference (Anchor.refs) as hashes, first the one written. Digits count as 0, so
+   * a clock or a price keeps it. Its own drawn words: not those of what in it is not the page's
+   * own, as a slot's ad or a player, nor a style's. A column's are its first words, and it is
+   * found by any of its texts: a block may come before them, and they say which column it is.
+   */
+  function* refKeys(el: Element, c?: unknown): Generator<string> {
+    let s = '';
+    const w = doc.createTreeWalker(el, 5, {
+      acceptNode: (n) =>
+        n.nodeType === 3 ? 1 : own(n as Element) && (n as Element).getClientRects().length ? 3 : 2,
+    });
+    for (let t = w.nextNode(); t; t = w.nextNode()) {
+      s = (c ? '' : s) + (t as Text).data;
+      if (c && /\p{L}/u.test(s)) yield hash(fold(s).replace(/\d/g, '0'));
+    }
+    if (!c) yield hash(fold(s).replace(/\d/g, '0'));
+  }
+  const win = doc.defaultView!;
+  // What the page adds after it was first seen.
+  const late = new WeakSet<Node>();
+  const memo = new Map<Element, boolean>();
+  // Those of them that are elements, to find what ink meets. Kept while in the page.
+  let lateEls: Element[] = [];
+  let keep = 64;
+  new MutationObserver((rs) => {
+    memo.clear();
+    // A node taken out and put back in the same turn is moved, as a row reordered: still the page's.
+    const out = new Set(rs.flatMap((r) => [...r.removedNodes]));
+    const put = new Set(rs.flatMap((r) => [...r.addedNodes]));
+    for (const r of rs) {
+      const add = [...r.addedNodes].filter((n) => !out.has(n));
+      const els = (l: Node[]) => l.some((n) => n.nodeType === 1);
+      // An element whose elements are taken out and others put in is rebuilt while watched, as a
+      // player or a rotating ad is: not the page's own either.
+      const ns = els([...r.removedNodes].filter((n) => !put.has(n))) && els(add) ? [r.target, ...add] : add;
+      for (const n of ns) {
+        late.add(n);
+        if (n.nodeType === 1) lateEls.push(n as Element);
+      }
+    }
+    // Amortised: the list is cut to what is still in the page each time it doubles.
+    if (lateEls.length > keep) {
+      lateEls = lateEls.filter((e) => e.isConnected);
+      keep = 2 * lateEls.length + 64;
+    }
+  }).observe(doc, { childList: true, subtree: true });
+
+  /** The element at a CSS path, or null, also for a path that is not a selector. */
+  const q = (css: string): Element | null => {
+    try {
+      return doc.querySelector(css);
+    } catch {
+      return null;
+    }
+  };
+  const docRect = (el: Element): Rect => {
+    const q = el.getBoundingClientRect();
+    return { x: q.left + win.scrollX, y: q.top + win.scrollY, w: q.width, h: q.height };
+  };
+  /** Drawn area of an element, CSS px squared. */
+  const area = (e: Element): number => {
+    const r = e.getBoundingClientRect();
+    return r.width * r.height;
+  };
+  /**
+   * The page's own: not added late, not an embedded box, not mostly one element that is not the
+   * page's own, and, when it has drawn elements in it, with words of its own or one of them the
+   * page's own. So a slot that holds only an ad, or a player with its title and buttons round its
+   * video, is not; a section with one paragraph of its own is.
+   */
+  const own = (e: Element): boolean => {
+    // Kept for the task that asks: the page does not change within it.
+    if (!memo.size) queueMicrotask(() => memo.clear());
+    let o = memo.get(e);
+    if (o === undefined) {
+      o = mine(e);
+      memo.set(e, o);
+    }
+    return o;
+  };
+  const mine = (e: Element): boolean => {
+    if (late.has(e) || e.matches(BOXES)) return false;
+    const ks = [...e.children].filter((k) => k.getClientRects().length);
+    const a = MOST * area(e);
+    return (
+      !ks.some((k) => area(k) >= a && !own(k)) &&
+      (!ks.length ||
+        [...e.childNodes].some((n) => n.nodeType === 3 && !late.has(n) && /\p{L}/u.test((n as Text).data)) ||
+        ks.some(own))
+    );
+  };
+  /** The outermost element from el up that is not the page's own, or null. */
+  const foreign = (el: Element): Element | null => {
+    let out: Element | null = null;
+    for (let e: Element | null = el; e && e !== doc.body; e = flatParent(e)) if (!own(e)) out = e;
+    return out;
+  };
+  /** On a fixed or sticky bar: its place on the document changes as the page scrolls. */
+  const pinned = (el: Element): boolean => {
+    for (let e: Element | null = el; e && e !== doc.body; e = flatParent(e)) {
+      const c = win.getComputedStyle(e);
+      // In a scrolling area, its place on the document changes as the area scrolls too.
+      if (/fixed|sticky/.test(c.position) || (e !== el && /auto|scroll/.test(c.overflowX + c.overflowY)))
+        return true;
+    }
+    return false;
+  };
+  /** The page's element at a point of the document, under our own layer. */
+  const at = (x: number, y: number): Element | undefined =>
+    doc.elementsFromPoint(x - win.scrollX, y - win.scrollY).find((e) => !ctx.isOurs?.(e));
+
+  /**
+   * Per reference found by its path and its words: the origin it says, x and y, NaN on an axis it
+   * does not tell. A block before (`k` 1) tells y from its bottom
+   * edge. A column (`k` 2) is known by its first words.
+   */
+  const has = (el: Element, f: AnchorRef): boolean => {
+    for (const h of refKeys(el, f.k === 2)) if (h === f.h) return true;
+    return false;
+  };
+  const locate = (a: Anchor): [number, number, Element][] => {
+    const gs: [number, number, Element][] = [];
+    for (const f of a.refs!) {
+      const el = q(f.css);
+      const r = el && docRect(el);
+      if (r && r.w + r.h && has(el, f)) gs.push([r.x + f.x!, r.y + (f.k === 1 ? r.h : 0) + f.y!, el]);
+    }
+    return gs;
+  };
+  /**
+   * On each axis the first reference found that tells it. They are kept in the order of the flow:
+   * the block right before the note's content, then its container. One that is gone or whose words
+   * changed is passed over, and the next one takes over.
+   */
+  const byRefs = (a: Anchor): Resolved | null => {
+    const gs = locate(a);
+    const x = gs.find((g) => !Number.isNaN(g[0]));
+    const y = gs.find((g) => !Number.isNaN(g[1]));
+    return x && y
+      ? { origin: { x: x[0], y: y[1] }, scale: 1, box: docRect(x[2]), el: x[2], method: 'refs', score: 0.5 }
+      : null;
+  };
+  /** Not the layout the note was written in: another scale or window width. */
+  const moved = (f: NoteFrame, scale: number): boolean =>
+    scale !== 1 || Math.abs(win.innerWidth - f.viewportW) > 1;
+  /**
+   * The anchor's own element is there, is the page's own, and is right inside the note's column.
+   * The column is the element right round what the note was on: when that was not the anchor's
+   * element, the ink was over content that was not the page's own when it was written. Content a
+   * script builds before the page is first seen looks like the page's own until it changes; the
+   * references know better from when the note was written.
+   */
+  const held = (a: Anchor): boolean => {
+    const el = resolvePath(ctx, a.path).next().value;
+    const c = a.refs?.find((f) => f.k === 2);
+    return !!el && !foreign(el) && (!c || q(c.css) === flatParent(el));
+  };
+  /**
+   * Every result of the resolver passes here, from the full ladder and from the quick rung. An
+   * anchor found on the page's own content places the note, as before. When it is found on
+   * content that is not the page's own, or not found, the references place it, in the layout the
+   * note was written in. Not when the anchor's own content is there but hidden: the note hides
+   * with it. A note on a pinned bar or in a scrolling area keeps no references, so it moves with
+   * them.
+   */
+  const place = (a: Anchor, f: NoteFrame, r: Resolved | null): Resolved | null => {
+    // Found by its own element, or by what is round it when that is gone (a slot's place): only
+    // the first is the anchor found on the page's own content.
+    if (!a.refs || (r && (r.pinned || r.scroller || moved(f, r.scale) || (held(a) && !foreign(r.el)))))
+      return r;
+    // Measured in the layout written in, they say nothing in another.
+    // Hidden with the page's own content its anchor is on; content not the page's own does not
+    // hide it.
+    if (!r && (moved(f, 1) || (held(a) && resolver.hidden?.(a)))) return null;
+    return byRefs(a) ?? r;
+  };
+  resolver.use?.(() => (a, f, ladder) => place(a, f, ladder()));
+  // The quick rung too. When it does not decide, a note on content that is not the page's own, or
+  // whose element is gone, is placed by its references now; any other goes on to the full ladder.
+  const quick = resolver.quick;
+  if (quick)
+    resolver.quick = (a, f) => {
+      const r = quick(a, f);
+      return !r && held(a) ? undefined : (place(a, f, r ?? null) ?? undefined);
+    };
+
+  /**
+   * References for ink in box with its origin at o: where it sits in the flow of its column. None
+   * when the ink is on a pinned bar or in a scrolling area, which is its own flow.
+   */
+  const pick = (box: Rect, o: Point, a: Anchor): AnchorRef[] => {
+    const c = at(box.x + box.w / 2, box.y + box.h / 2);
+    if (c && pinned(c)) return [];
+    // The content not the page's own that the ink is on: its anchor's, else the first that meets
+    // the ink.
+    const meets = (e: Element): boolean => {
+      const r = docRect(e);
+      return r.x < box.x + box.w && r.x + r.w > box.x && r.y < box.y + box.h && r.y + r.h > box.y;
+    };
+    const el = resolvePath(ctx, a.path).next().value;
+    let s = el && foreign(el);
+    for (const e of [...lateEls, ...doc.querySelectorAll(BOXES)]) s ||= meets(e) && foreign(e);
+    // The block the note is on (that content, else its anchor's element, else the one under the
+    // ink), and its column: the page's own element right round it.
+    const k = s || el;
+    const col = k ? flatParent(k) : c;
+    if (!col) return [];
+    /** The page's own, drawn, not pinned, and found again by its own path. */
+    const ok = (e: Element): boolean => {
+      const r = docRect(e);
+      return !!(r.w + r.h) && !foreign(e) && !pinned(e) && q(pathOf(e).css) === e;
+    };
+    // The block right before the content in its column, the nearest of the page's own that ends
+    // above it: in the flow of a page that is what places it. Then the column itself.
+    const top = k ? docRect(k).y : box.y;
+    let b = k ? k.previousElementSibling : col.lastElementChild;
+    for (; b; b = b.previousElementSibling) {
+      const r = docRect(b);
+      if (r.y + r.h <= top && ok(b)) break;
+    }
+    const out: AnchorRef[] = [];
+    for (const e of [b, col])
+      if (e && ok(e)) {
+        const r = docRect(e);
+        const f = e === b;
+        out.push({
+          css: pathOf(e).css,
+          h: refKeys(e, !f).next().value!,
+          x: r1(o.x - r.x),
+          y: r1(o.y - r.y - (f ? r.h : 0)),
+          k: f ? 1 : 2,
+        });
+      }
+    return out;
+  };
+
+  /**
+   * A note keeps references unless its place on the document is not fixed (in a frame or an inner
+   * scrolling area) or it is on words of the page's own, which it holds to alone.
+   */
+  const want = (a: Anchor): boolean => {
+    const el = resolvePath(ctx, a.path).next().value;
+    return !a.scroller && !a.frame && (a.type !== 'text' || !!a.refs || !!(el && foreign(el)));
+  };
+
+  // Writing: a note gets its references as it is written.
+  const prev = ctx.boxed;
+  ctx.boxed = (d0: Described, box: Rect): Described => {
+    const d = prev ? prev(d0, box) : d0;
+    const refs = want(d.anchor) ? pick(box, d.origin, d.anchor) : [];
+    return refs.length ? { ...d, anchor: { ...d.anchor, refs } } : d;
+  };
+
+  // Learning, once per note and load, at the first pass that places it once the page has loaded.
+  // A pass before the load event is learned from when the load event comes.
+  const told = new WeakSet<object>();
+  let last: readonly Placed[] = [];
+  const learn = (): void => {
+    const byId = new Map(record().notes.map((n) => [n.id, n]));
+    const update: Note[] = [];
+    for (const p of last) {
+      const n = byId.get(p.id);
+      const a = n?.anchor as Anchor;
+      const b = p.bbox;
+      // Only on the screen, where what is under it can be seen, and in the layout the note was
+      // written in, where its place is the one written.
+      if (
+        !n ||
+        told.has(a) ||
+        n.kind !== 'ink' ||
+        p.docked ||
+        p.collapsed ||
+        moved(n.frame, p.scale) ||
+        !at(b.x + b.w / 2, b.y + b.h / 2)
+      )
+        continue;
+      told.add(a);
+      if (!want(a)) continue;
+      // New ones only when some are not found: the next in the flow placed it, and new ones are
+      // measured where it is drawn. When all are found, the page round the note may have another
+      // shape for now (a slot with no room yet), and new ones measured now could be wrong later.
+      if (a.refs && locate(a).length === a.refs.length) continue;
+      const refs = pick(b, p.origin, a);
+      if (refs.length) update.push({ ...n, anchor: { ...a, refs } });
+    }
+    if (update.length) commit({ update });
+  };
+  win.addEventListener('load', learn);
+  ctx.placed = (p) => {
+    last = p;
+    if (doc.readyState === 'complete') learn();
+  };
+}
