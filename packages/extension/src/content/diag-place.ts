@@ -18,12 +18,14 @@ import { diagOf } from './modules';
 
 /** Storage key of the entries. */
 export const PLACE_KEY = 'diag:place';
-/** How many entries are kept. */
-const KEEP = 300;
+/** How many entries are kept: a long session on the iPad, read once at its end. */
+const KEEP = 2000;
 
 export interface PlaceEntry {
   /** Wall clock. */
   at: number;
+  /** Time since this page started loading, ms: the first entry of a note says when it showed. */
+  ms: number;
   /** This page load, the same for every entry of one load. */
   load: string;
   /** The first characters of the note's id. */
@@ -125,7 +127,7 @@ export function placeLog(
   let chain: Promise<unknown> = Promise.resolve();
   return (placed, hidden, tray) => {
     const notes = new Map((record()?.notes ?? []).map((n) => [n.id, n]));
-    const now = new Map<string, Omit<PlaceEntry, 'at' | 'load' | 'id'>>();
+    const now = new Map<string, Omit<PlaceEntry, 'at' | 'ms' | 'load' | 'id'>>();
     for (const p of placed) {
       now.set(p.id, {
         step: STEP[p.method] ?? p.method,
@@ -149,7 +151,7 @@ export function placeLog(
       if (last.get(id) === key) continue;
       if (e.step === 'gone') last.delete(id);
       else last.set(id, key);
-      fresh.push({ at: Date.now(), load, id: id.slice(0, 6), ...e });
+      fresh.push({ at: Date.now(), ms: Math.round(performance.now()), load, id: id.slice(0, 6), ...e });
     }
     if (!fresh.length) return;
     for (const f of fresh) shown.push(`${f.id} ${f.step}${f.box ? ` ${f.box.join(',')}` : ''}`);
