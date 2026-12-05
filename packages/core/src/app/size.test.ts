@@ -140,7 +140,9 @@ export const LIVE_BUDGET = 6_700;
  * loaded together with the live text chunk. Measured at 6,885 B. The live text chunk is 6,683 B
  * beside it; its limit did not change. A slot that holds its box alone counted as the slot, a
  * scrolling level measured from its content, and a stable part with an id found by that id alone,
- * with where a box sits in the text moved to the view: 6,666 B. The limit did not change.
+ * with where a box sits in the text moved to the view: 6,666 B. The box or a wrapper that kept its
+ * width placing the note when the page round the box takes another width: 6,737 B. The limit did not
+ * change.
  */
 export const BOX_BUDGET = 7_000;
 /**
