@@ -60,15 +60,17 @@ export function useRefs(
    */
   function* refKeys(el: Element, c?: unknown): Generator<string> {
     let s = '';
+    let found = 0;
     const w = doc.createTreeWalker(el, 5, {
       acceptNode: (n) =>
         n.nodeType === 3 ? 1 : own(n as Element) && (n as Element).getClientRects().length ? 3 : 2,
     });
     for (let t = w.nextNode(); t; t = w.nextNode()) {
       s = (c ? '' : s) + (t as Text).data;
-      if (c && /\p{L}/u.test(s)) yield hash(fold(s).replace(/\d/g, '0'));
+      if (c && /\p{L}/u.test(s) && ++found) yield hash(fold(s).replace(/\d/g, '0'));
     }
-    if (!c) yield hash(fold(s).replace(/\d/g, '0'));
+    // A column with no words: its last text, as written before, so it is still found.
+    if (!found) yield hash(fold(s).replace(/\d/g, '0'));
   }
   const win = doc.defaultView!;
   // What the page adds after it was first seen.

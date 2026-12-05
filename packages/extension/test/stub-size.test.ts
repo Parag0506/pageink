@@ -326,7 +326,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // of the page: 4,696 B. Where the note sits in the flow of its column instead of votes: 3,893 B.
   // With an anchor outside its column placed by the references, a column found by any of its
   // texts, references renewed when strokes join a note, the element itself first in a row, and bars
-  // and scrolling areas as flows of their own: 4,361 B. The chunk is new and unreleased, so its
+  // and scrolling areas as flows of their own: 4,370 B. The chunk is new and unreleased, so its
   // limit was set once more to what the finished mechanism measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);

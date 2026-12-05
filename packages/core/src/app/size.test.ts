@@ -161,7 +161,7 @@ export const BOX_BUDGET = 6_870;
  * while watched, and renewal at the load event: 4,625 B. Where the note sits in the flow of its
  * column instead of votes: 3,822 B. With an anchor outside its column placed by the references,
  * a column found by any of its texts, references renewed when strokes join a note, the element
- * itself first in a row, and bars and scrolling areas as flows of their own: 4,290 B. Notes on
+ * itself first in a row, and bars and scrolling areas as flows of their own: 4,299 B. Notes on
  * live text left to the live step, no reference with an address longer than the store keeps, and
  * placed by them while nothing holds a note on live text. The chunk is new and unreleased, so its
  * limit was set once more to what the finished mechanism measures, plus a little.
