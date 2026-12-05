@@ -375,7 +375,10 @@ thirds of its area) one element that is not its own (a player round its video), 
 drawn elements are all not its own and which has no words of its own (a slot that holds only an ad).
 A node taken out and put back in the same turn is moved, not added: a clock moved to the front of
 its row stays the page's own. An element whose elements are taken out and others put in is rebuilt
-while watched and is not. Roles such as player or ad are never the rule.
+while watched and is not. Roles such as player or ad are never the rule. A surface the host marked
+for ink (`data-ink-media`), as a page of the PDF viewer, is its own with all in it, whenever it is
+built: the host draws it, often on a canvas it draws again at every zoom, and says it is what the page
+shows. So its size is the layout, and a note on it is scaled with it when the page is zoomed.
 
 **Where it sits in the flow.** Votes between references in different layout contexts were the root
 of the last misses: for a note over an in-text slot, words in the side column (whose place across

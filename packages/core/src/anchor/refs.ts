@@ -10,10 +10,10 @@
  * before. Otherwise the first reference found places it. The viewer loads this chunk before its
  * first pass when a note of the page has references, so such a note is placed once, with the others.
  *
- * The page's own content is what was there when the page was first seen. Not its own: an element
- * added after that, an embedded box (a frame, a video, a canvas, an embed or an object), and an
- * element that is mostly one that is not its own or holds only such (a slot, a player round its
- * video).
+ * The page's own content is what was there when the page was first seen, and a surface the host
+ * marked for ink with all in it. Not its own: an element added after that, an embedded box (a
+ * frame, a video, a canvas, an embed or an object), and an element that is mostly one that is not
+ * its own or holds only such (a slot, a player round its video).
  *
  * Learning: once the page has loaded, a note whose references are missing gets new ones, measured
  * where it is drawn, in the layout it was written in. The ink does not move. Notes saved without
@@ -139,6 +139,10 @@ export function useRefs(
     return o;
   };
   const mine = (e: Element): boolean => {
+    // A surface the host marked for ink (data-ink-media), as a PDF page, and what the host draws in
+    // it, as its canvas and its text, are its own whenever they are built: the host says they are
+    // what the page shows.
+    if (e.closest('[data-ink-media]')) return true;
     if (late.has(e) || e.matches(BOXES)) return false;
     const ks = [...e.children].filter((k) => k.getClientRects().length);
     const a = MOST * area(e);
