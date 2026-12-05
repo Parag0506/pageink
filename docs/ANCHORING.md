@@ -57,6 +57,10 @@ the caret and element hit tests.
   article round it, never to a side rail's list level with it, which a script may build in another
   order on every load. `place` records the side (`left`, `right`, `on`, `above`, `below`). The
   quote is the line the note is level with, or the first or last line for notes above or below.
+  A note below a block is tied to the words of the block's last line, as `text` with `place`
+  `below`: when the block wraps again, as in a column that gets wider or narrower, the note keeps
+  its place by the start of those words, not by the block's bottom edge. Words that are not the page's
+  own (section 8), such as a player's, change: under them the note keeps the block's bottom edge.
   A note written over a frame, a video or a canvas before the box chunk came in gets its box part
   (FORMAT "Boxes") once it is placed, from where it is drawn: no write path stores a note on such a
   box that no read path can place once the box shows other content.

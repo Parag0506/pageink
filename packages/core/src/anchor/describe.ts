@@ -236,6 +236,13 @@ export function blockAnchor(
       line = lineAt(m, span, y);
     }
   }
+  // Under a block, the note belongs to the words of its last line, not to the block's bottom
+  // edge: it is tied to them as text, so it keeps its place by them when the block wraps again.
+  const t = place === 'below' && line ? textAnchor(m, memo, line, v, box) : null;
+  if (t) {
+    t.anchor.place = place;
+    return t;
+  }
   const a = base('block', el, m, memo, box);
   a.place = place;
   let qTop = rect.top;

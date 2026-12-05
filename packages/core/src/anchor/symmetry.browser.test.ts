@@ -118,7 +118,8 @@ group('describe then resolve gives the same origin', () => {
           reveal(box);
           const d = describe(ctx, box);
           types.set(d.anchor.type, (types.get(d.anchor.type) ?? 0) + 1);
-          if (d.anchor.type === 'block') places.add(d.anchor.place);
+          // A note under a block is tied to the words of its last line, with its side kept.
+          if (d.anchor.type === 'block' || d.anchor.place !== 'on') places.add(d.anchor.place);
           // Resolve at another scroll position: the result is in document space.
           scrollTo(0, 0);
           const res = resolver.resolve(d.anchor, d.frame);

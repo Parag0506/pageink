@@ -163,10 +163,12 @@ export const BOX_BUDGET = 6_870;
  * a column found by any of its texts, references renewed when strokes join a note, the element
  * itself first in a row, and bars and scrolling areas as flows of their own: 4,299 B. Notes on
  * live text left to the live step, no reference with an address longer than the store keeps, and
- * placed by them while nothing holds a note on live text: 4,363 B. The chunk is new and unreleased, so its
- * limit was set once more to what the finished mechanism measures, plus a little.
+ * placed by them while nothing holds a note on live text: 4,363 B. The live text step's element held
+ * to the same rule as the anchor, and a note under words not the page's own kept on the block's
+ * edge: 4,577 B. The chunk is new and unreleased, so its limit was set once more to what the
+ * finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 4_375;
+export const REFS_BUDGET = 4_587;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was

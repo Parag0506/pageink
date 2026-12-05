@@ -445,3 +445,64 @@ describe('references decide only where the anchor cannot', () => {
     expect(Math.hypot(r.origin.x - was.origin.x, r.origin.y - was.origin.y)).toBeLessThan(1);
   });
 });
+
+describe('notes under words', () => {
+  /** The top left corner of the first line box of the words w in el, document px. */
+  const wordsAt = (el: Element, w: string) => {
+    const t = el.firstChild!;
+    const i = t.textContent!.indexOf(w);
+    const r = document.createRange();
+    r.setStart(t, i);
+    r.setEnd(t, i + w.length);
+    const q = r.getClientRects()[0]!;
+    return { x: q.left + scrollX, y: q.top + scrollY };
+  };
+
+  test('a note under the last line of a paragraph keeps its place by those words when the column narrows or widens and the paragraph wraps again', () => {
+    document.body.innerHTML = `${STYLE}<main style="width:900px"><p>Above the row.</p><div id="row" style="display:flex;gap:40px"><div id="box" style="width:300px;height:250px"></div><div id="side" style="flex:none;width:190px;font-size:14px"><p id="s">Sunrise and sunset times for every city are listed further down.</p></div></div><p>Below the row.</p></main>`;
+    const last = 'down.';
+    const w0 = wordsAt($('#s'), last);
+    const s = $('#s').getBoundingClientRect();
+    // Under the paragraph, a little to the left of its last line, over nothing.
+    const n = noteAt({ x: s.left + scrollX - 54, y: s.bottom + scrollY + 50, w: 30, h: 30 }, chunks);
+    const at = () => {
+      dropModel(document);
+      const c = ctx();
+      const res = createResolver(c);
+      useRefs(
+        res,
+        c,
+        () => ({ notes: [] }),
+        () => {},
+        hashKey,
+      );
+      return res.resolve(n.anchor, n.frame)!;
+    };
+    const was = at().origin;
+    for (const width of ['500px', '150px']) {
+      $('#side').style.width = width;
+      const w1 = wordsAt($('#s'), last);
+      expect(w1.x === w0.x && w1.y === w0.y, `${width}: the words moved`).toBe(false);
+      const r = at();
+      expect(r, width).not.toBeNull();
+      expect(r.origin.x - was.x, `${width}: across`).toBeCloseTo(w1.x - w0.x, 0);
+      expect(r.origin.y - was.y, `${width}: down`).toBeCloseTo(w1.y - w0.y, 0);
+    }
+  });
+  test('a note under words a script puts in and keeps changing keeps the block they are in, and is found in another layout when they changed', async () => {
+    clockSite();
+    const c = ctx();
+    const boxed = chunks(c);
+    put('slot', 'China: Weihe river floods');
+    $('#slot .bar').textContent = 'Now playing: clip 7 part 1';
+    await wait(0);
+    const bar = $('#slot .bar').getBoundingClientRect();
+    const n = noteAt({ x: bar.left + scrollX + 20, y: bar.bottom + scrollY + 8, w: 40, h: 16 }, () => boxed);
+    expect(n.anchor).toMatchObject({ type: 'block', place: 'below' });
+    expect(document.querySelector(n.anchor.path.css)).toBe($('#slot .bar'));
+    $('#slot .bar').textContent = 'Now playing: clip 7 part 9';
+    dropModel(document);
+    const r = createResolver(ctx()).resolve(n.anchor, { ...n.frame, viewportW: n.frame.viewportW + 200 });
+    expect(r?.el).toBe($('#slot .bar'));
+  });
+});

@@ -82,8 +82,9 @@ group('layout changes', () => {
     const gap = noteAt(ctx, { x: pc.x + 40, y: pc.y + pc.h + 2, w: 90, h: 12 });
     expect(left.anchor).toMatchObject({ type: 'block', place: 'left' });
     expect(right.anchor).toMatchObject({ type: 'block', place: 'right' });
-    expect(gap.anchor.type).toBe('block');
+    // Under a paragraph a note is tied to the words of its last line; above one, to the block.
     expect(['below', 'above']).toContain(gap.anchor.place);
+    expect(gap.anchor.type).toBe(gap.anchor.place === 'below' ? 'text' : 'block');
 
     for (const w of [390, 820, 1280]) {
       await page.viewport(w, 800);
@@ -368,13 +369,17 @@ group('page structures', () => {
     const { ctx, resolve } = setup();
     const pa = docRect(p('pa'));
     const d = noteAt(ctx, { x: pa.x + 50, y: pa.y + pa.h + 2, w: 100, h: 10 });
-    expect(d.anchor).toMatchObject({ type: 'block', place: 'below' });
+    // Tied to the words of the paragraph's last line, measured from where they start.
+    expect(d.anchor).toMatchObject({ type: 'text', place: 'below' });
+    expect(d.origin.x).toBeCloseTo(pa.x, 1);
+    expect(d.origin.y).toBeGreaterThan(pa.y);
+    expect(d.origin.y).toBeLessThan(pa.y + pa.h);
     p('title').after(Object.assign(document.createElement('p'), { textContent: paragraph(rng(8), 2) }));
     resolve.invalidate();
     const r = resolve.resolve(d.anchor, d.frame)!;
     expect(r.el).toBe(p('pa'));
     const now = docRect(p('pa'));
-    expectNear(r.origin, { x: now.x, y: now.y + now.h });
+    expectNear(r.origin, { x: d.origin.x + now.x - pa.x, y: d.origin.y + now.y - pa.y });
   });
 
   test('viewport notes follow their tied element, else the page fraction', () => {

@@ -5,6 +5,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note written under a paragraph keeps its place by the words of the paragraph's last line. When a
+  side column gets wider or narrower and the paragraph wraps again, the note goes with those words
+  instead of staying at the paragraph's left edge.
 - A note over an ad that a script builds into the page, whose words keep changing, no longer jumps
   to another ad that shows the same words with other numbers, and no longer vanishes when the ad is
   replaced. The page round it places it.

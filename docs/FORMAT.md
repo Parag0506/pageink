@@ -69,6 +69,10 @@ The origin depends on the anchor:
 | `media`                              | left edge of the element                                       | top edge of the element                                        |
 | `viewport`                           | left of the tied element, or `frac.x` times the document width | top of the tied element, or `frac.y` times the document height |
 
+A note below a block is written as `text` on the block's last line, with `place` `below`, so its
+origin is the start of those words, unless the words are not the page's own (see "References"),
+such as a player's: then it is `block` with `below`. Such an anchor is read as the table says.
+
 **Scale on placement.** One factor for the whole note.
 `text` and `block`: current font size of the anchor element over `frame.fontPx`.
 `media`: current element width over `frame.w`. `viewport`: 1.
@@ -176,7 +180,8 @@ know.
 
 A note that is not on words (beside them, over a box, between blocks), and a note on words that a
 script builds late or keeps changing (a player's title), keeps where it sits in the flow of the page's
-own content: the block right before what it is on, and the column that holds both. They place the
+own content: the block right before what it is on, and the column that holds both. So does a note
+tied to the words it is under (`text` with `place` other than `on`). They place the
 note when its anchor is not found, or is found on content that is not the page's own.
 
 **`refs`.** A list of at most 3 (8 are read), in flow order:

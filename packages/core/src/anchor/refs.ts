@@ -328,18 +328,31 @@ export function useRefs(
 
   /**
    * A note keeps references unless it is in a frame or on words of the page's own, which it holds to alone, and no strokes
-   * joined it here over anything else (g).
+   * joined it here over anything else (g). A note tied to words it is under is not on them, and keeps them.
    */
   const want = (a: Anchor, g?: boolean): boolean => {
     const el = resolvePath(ctx, a.path).next().value;
     // None learned for a note on live text: the live step holds it, where the page may have moved it.
-    return !a.frame && !a.live && (g || a.type !== 'text' || !!a.refs || !!(el && foreign(el)));
+    return (
+      !a.frame && !a.live && (g || a.type !== 'text' || a.place !== 'on' || !!a.refs || !!(el && foreign(el)))
+    );
   };
 
   // Writing: a note gets its references as it is written.
   const prev = ctx.boxed;
   ctx.boxed = (d0: Described, box: Rect): Described => {
-    const d = prev ? prev(d0, box) : d0;
+    let d = prev ? prev(d0, box) : d0;
+    // Under words that are not the page's own, as a player's, which change: the block's bottom edge.
+    const a = d.anchor;
+    const el = resolvePath(ctx, a.path).next().value;
+    if (a.place === 'below' && a.type === 'text' && el && foreign(el)) {
+      const r = docRect(el);
+      d = {
+        anchor: { ...a, type: 'block' },
+        frame: { ...d.frame, w: r.w, h: r.h },
+        origin: { x: r.x, y: r.y + r.h },
+      };
+    }
     const refs = want(d.anchor) ? pick(box, d.origin, d.anchor) : [];
     return refs.length ? { ...d, anchor: { ...d.anchor, refs } } : d;
   };
