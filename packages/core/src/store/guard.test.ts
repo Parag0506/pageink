@@ -137,7 +137,7 @@ describe('deep checks', () => {
     ['points that are not integer triples', { pts: [1, 2] }, 'stroke'],
     ['points with fractions', { pts: [1.5, 2, 3] }, 'stroke'],
     ['a colour that is not a name or hex', { color: 'red;background:url(x)' }, 'stroke'],
-    ['a width out of range', { w: 1e9 }, 'stroke'],
+    ['a width that is not a number', { w: 'wide' }, 'stroke'],
     ['an anchor type it does not know', { type: 'eval' }, 'anchor'],
     [
       'a quote that is far too long',

@@ -104,6 +104,11 @@ const cases: [string, () => unknown, (n: Note) => void][] = [
     (n) => expect(n.anchor.path).toEqual({ css: '', xpath: '' }),
   ],
   [
+    '0.2.x: a stroke of a note moved between text of other sizes, wider than 1000',
+    () => note({ id: 'old1', strokes: [{ ...note().strokes[0]!, w: 1500 }] }),
+    (n) => expect(n.strokes[0]!.w).toBe(1000),
+  ],
+  [
     'a newer build: references written without their gap',
     () => note({ id: 'old1', anchor: { ...anchor(), refs: [{ css: 'p', h: 'h', x: 1, y: 2 }] as never } }),
     (n) => expect(n.anchor.refs).toBeUndefined(),

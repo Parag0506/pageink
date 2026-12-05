@@ -131,12 +131,17 @@ const pts: Check<number[]> = (v, at) => {
 };
 
 /**
- * The note origin on a level of a box, as a share of the level's size. In the second check, one out
- * of range is read at the nearest end: the level stays, so `n` and the text round `up[n - 1]` keep
- * their meaning, and the note is placed exactly while its box is found.
+ * A number with a range. In the second check, one out of range is read at the nearest end. A box
+ * level's `x` or `y` so read keeps the level, so `n` and the text round `up[n - 1]` keep their
+ * meaning, and the note is placed exactly while its box is found.
  */
-const share: Check = (v, at) =>
-  fixes && typeof v === 'number' && (v < -10 || v > 10) ? fix(at, v < 0 ? -10 : 10) : num(-10, 10)(v, at);
+const clamp =
+  (min: number, max: number): Check =>
+  (v, at) =>
+    fixes && typeof v === 'number' && (v < min || v > max)
+      ? fix(at, v < min ? min : max)
+      : num(min, max)(v, at);
+const share = clamp(-10, 10);
 const boxOf = obj<{ up: unknown[]; n: number }>({
   up: list(obj({ tag: str(40), 'id?': str(), x: share, y: share, w: num(0), h: num(0) }), 8),
   n: num(0, 8),
@@ -183,7 +188,7 @@ const note = obj<Note>({
       t: time,
       tool: oneOf('pen', 'hi'),
       color,
-      w: num(0, 1000),
+      w: clamp(0, 1000),
       pts,
       d: str(LIMITS.d, PATH),
     }),

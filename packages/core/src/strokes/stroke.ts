@@ -38,7 +38,8 @@ export const rebaseStroke: RebaseStroke = (s, dx, dy, scale) => {
   return {
     ...s,
     id: newId(),
-    w: Math.round(s.w * scale * 100) / 100,
+    // A width the store keeps: at most 1000. The outline is what is painted, and it keeps its scale.
+    w: Math.min(1000, Math.round(s.w * scale * 100) / 100),
     pts: encodePts(moved),
     d,
   };

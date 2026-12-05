@@ -356,11 +356,13 @@ one note never harms anything else:
 
 - **A part that only places a note fails.** An optional part of the anchor (`media`, `scroller`,
   `frame` or `frame.box`, `frac`, `link`, `live`, `box`, `refs`) is left out alone, and the note
-  stays with all its ink. It is found by what is left, or waits in the tray. Some parts are read
+  stays with all its ink. It is found by what is left, or waits in the tray. Some values are read
   another way instead: a box level's `x` or `y` out of range is read at the nearest end of the range,
-  so the level stays and the note is placed exactly while its box is found; a structural address
-  longer than 8192 characters is read as no address; an address in `urls` that is too long, or past
-  the cap, is left out. Each is reported once.
+  so the level stays and the note is placed exactly while its box is found; a stroke's `w` over 1000
+  is read as 1000 (its outline `d` is what is painted); a structural address longer than 8192
+  characters is read as no address; an address in `urls` that is too long, or past the cap, is left
+  out. Each is reported once. A note moved between text of other sizes keeps its strokes' `w` at
+  1000 or less.
 - **A field this version does not know** is ignored when read, and the record is read and written as
   usual. It is not written back: a later version must add only parts a note can be found without, as
   `live`, `box` and `refs` are.
