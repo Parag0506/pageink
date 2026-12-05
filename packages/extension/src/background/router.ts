@@ -145,7 +145,7 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
       return framePathFrom(api, tabId, m.frameId);
     case 'wakeFrames':
       if (tabId === undefined) return Promise.resolve(undefined);
-      return toTab(api, tabId, m.u ? { ink: 'wake', u: m.u } : { ink: 'wake' }).catch(() => undefined);
+      return toTab(api, tabId, { ink: 'wake' }).catch(() => undefined);
     case 'frame':
       // A subframe tells the top frame, which gives out the frame notes, where it is.
       if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);

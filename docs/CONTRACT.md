@@ -298,6 +298,8 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   A host in `cfg.off` gets nothing more. In the browser's own PDF viewer the stub stops and starts the
   PDF chunk. When `penReady` is on and the pen does not need the toggle, the stub also cancels stylus
   touches (`touchType` `stylus`) until the tools load, so a Pencil does not scroll or start Scribble.
+  In a subframe whose bar pen has Draw on and `touchDraw` `finger`, it cancels finger touches too
+  until that frame's tools load, so a finger's first stroke over an ad is not taken by a scroll.
   If the host has an index entry, the stub starts the viewer with the record the index maps the page
   address to. If the host is in `cfg.drawOn` (and `rememberDraw` is not off), it starts the viewer,
   which turns draw mode back on. On a phone or a tablet (`ViewerOptions.touchFirst`; by default a

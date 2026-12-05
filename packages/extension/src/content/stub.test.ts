@@ -445,6 +445,32 @@ describe('stub', () => {
     expect(s.viewer.adopt.mock.calls[0]![0]).toEqual([a, b]);
   });
 
+  test('in a frame, with Draw on and one finger writing, a finger touch is held back until the tools load', async () => {
+    const s = setup({ top: false });
+    await s.flush();
+    const touchOf = (touchType: string) => {
+      const e = new Event('touchstart', { cancelable: true });
+      Object.defineProperty(e, 'changedTouches', { value: [{ touchType }] });
+      s.win.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    // A frame of a build that does not hold the pen back hears no touch at all.
+    expect(touchOf('direct')).toBe(false);
+    await s.send({ ink: 'down', m: { k: 'pen', s: { draw: true, tool: 'pen', color: 'ink-1' } } });
+    expect(touchOf('direct')).toBe(false);
+    await s.send({
+      ink: 'down',
+      m: { k: 'pen', s: { draw: true, tool: 'pen', color: 'ink-1', touchDraw: 'finger' } },
+    });
+    expect(touchOf('direct')).toBe(true);
+    // Draw off: fingers scroll again.
+    await s.send({
+      ink: 'down',
+      m: { k: 'pen', s: { draw: false, tool: 'pen', color: 'ink-1', touchDraw: 'finger' } },
+    });
+    expect(touchOf('direct')).toBe(false);
+  });
+
   test('when the tools fail to load, the stub lets go: drags are the page’s and no event is kept', async () => {
     const s = setup();
     await s.flush();

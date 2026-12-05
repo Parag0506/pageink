@@ -11,12 +11,10 @@ export type ToContent =
   /** Toggle draw, or set it when `on` is given. Sent to the top frame only. */
   | { ink: 'draw'; on?: boolean }
   /**
-   * Load the viewer in a subframe because the top page has notes written in frames. With `u`, only
-   * a frame whose address starts with one of them: the addresses those notes were written at, up
-   * to their query. To the top frame
-   * with `t`: load the tools, so the one bar shows, because a pen wrote in a frame.
+   * Load the viewer in a subframe, as the agent build does on load. To the top frame with `t`: load
+   * the tools, so the one bar shows, because a pen wrote in a frame.
    */
-  | { ink: 'wake'; t?: 1; u?: string[] }
+  | { ink: 'wake'; t?: 1 }
   /** Ask the top frame for its state. Reply: StateReply. */
   | { ink: 'state' }
   /** Ask the frame that holds the frame element with this id for its path. Reply: ElementPath. */
@@ -75,8 +73,8 @@ export type ToBackground =
   | { ink: 'top' }
   /** From a subframe. Relayed to every frame of the tab. Reply: ElementPath or undefined. */
   | { ink: 'framePath'; frameId: number }
-  /** From the top frame with notes written in frames. Relays `wake` to every frame, with `u`. */
-  | { ink: 'wakeFrames'; u?: string[] }
+  /** From the top frame in the agent build. Relays `wake` to every frame. */
+  | { ink: 'wakeFrames' }
   /**
    * From a subframe with a viewer: where it is, or, with no address, that it is gone. Relayed to
    * the top frame with the sender's frame id. Reply: FrameReply.

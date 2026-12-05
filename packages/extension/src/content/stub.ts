@@ -162,11 +162,18 @@ export function startStub(env: StubEnv): void {
       tools(e);
   }
 
-  // A Pencil touch would scroll before the tools load. Block it for stylus only.
+  /** The bar's pen draws with one finger too. */
+  const fingers = () => bar?.draw && bar.touchDraw === 'finger';
+
+  // A Pencil touch would scroll before the tools load. Block it for stylus only, and for a finger
+  // that writes (fingers).
   function stylus(ev: Event) {
     if (!real(ev)) return;
     const e = ev as TouchEvent;
-    if ([...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === 'stylus')) {
+    if (
+      fingers() ||
+      [...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === 'stylus')
+    ) {
       e.preventDefault();
       if (__INK_DIAG__) {
         const d = diagOf();
@@ -238,11 +245,9 @@ export function startStub(env: StubEnv): void {
     if (m.ink === 'state') {
       const r: StateReply = { loaded: false, off, draw: false, notes: 0 };
       if (!viewer || off) return reply(r);
+      // The whole state goes: the popup reads the fields of StateReply in it.
       viewer.then(
-        (v) => {
-          const s = v.state();
-          reply({ ...r, loaded: true, draw: s.draw, notes: s.notes });
-        },
+        (v) => reply({ ...r, ...v.state(), loaded: true }),
         () => reply(r),
       );
       return true;
@@ -259,18 +264,16 @@ export function startStub(env: StubEnv): void {
         () => reply(),
       );
       return true;
-    } else if (m.ink === 'down') bar = m.m.s;
-    else if (m.ink === 'wake') {
+    } else if (m.ink === 'down') {
+      bar = m.m.s;
+      // Draw on with one finger writing: in a frame whose tools are not in, a finger would scroll
+      // the page and the browser would take the stroke from it. Its touches are held back too.
+      if (!top && fingers()) listen(true, TOUCH, stylus, block);
+    } else if (m.ink === 'wake') {
       // With t, in the top frame: a pen wrote in a frame, so the one bar shows here. A frame too
-      // small to write in, or hidden, loads nothing, and nor does one at an address no note of
-      // the page was written at (u: the start of each such address).
+      // small to write in, or hidden, loads nothing.
       if (m.t) tools();
-      else if (
-        win.innerWidth >= MIN_FRAME &&
-        win.innerHeight >= MIN_FRAME &&
-        (!m.u || m.u.some((u) => win.location.href.startsWith(u)))
-      )
-        view();
+      else if (win.innerWidth >= MIN_FRAME && win.innerHeight >= MIN_FRAME) view();
     }
   });
 

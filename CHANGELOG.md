@@ -101,6 +101,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   time.is about half of the first strokes over ads wrote nothing. Now none is lost. A reader who is
   not writing still drags links, pictures, text and sliders as before, and if PageInk fails to load,
   nothing is held back.
+- With Draw on and one finger writing, a finger's first stroke over an ad is kept. Before, the
+  page scrolled under it and nothing was stored.
 - A pen or a mouse held still for a second in the middle of a stroke cuts it in two, and the two
   parts join into one note. A lasso is never cut.
 - Every frame takes ink: blank ad frames a script fills, frames with their page written inline, blob
