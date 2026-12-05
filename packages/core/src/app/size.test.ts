@@ -177,7 +177,7 @@ export const BOX_BUDGET = 6_870;
  * The chunk is new and unreleased, so its limit was set once more to what the finished mechanism
  * measures, plus a little.
  */
-export const REFS_BUDGET = 5_222;
+export const REFS_BUDGET = 6_355;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
