@@ -150,15 +150,18 @@ export function useRefs(
     for (let e: Element | null = el; e && e !== doc.body; e = flatParent(e)) if (!own(e)) out = e;
     return out;
   };
-  /** On a fixed or sticky bar: its place on the document changes as the page scrolls. */
-  const pinned = (el: Element): boolean => {
+  /**
+   * The flow an element's place on the document goes with: the nearest fixed or sticky bar from it
+   * up, which moves as the page scrolls, or the inner scrolling area round it, which moves its
+   * content as it scrolls. Null for the page itself.
+   */
+  const flow = (el: Element): Element | null => {
     for (let e: Element | null = el; e && e !== doc.body; e = flatParent(e)) {
       const c = win.getComputedStyle(e);
-      // In a scrolling area, its place on the document changes as the area scrolls too.
       if (/fixed|sticky/.test(c.position) || (e !== el && /auto|scroll/.test(c.overflowX + c.overflowY)))
-        return true;
+        return e;
     }
-    return false;
+    return null;
   };
   /** The page's element at a point of the document, under our own layer. */
   const at = (x: number, y: number): Element | undefined =>
@@ -191,9 +194,20 @@ export function useRefs(
     const gs = locate(a);
     const x = gs.find((g) => !Number.isNaN(g[0]));
     const y = gs.find((g) => !Number.isNaN(g[1]));
-    return x && y
-      ? { origin: { x: x[0], y: y[1] }, scale: 1, box: docRect(x[2]), el: x[2], method: 'refs', score: 0.5 }
-      : null;
+    if (!x || !y) return null;
+    const out: Resolved = {
+      origin: { x: x[0], y: y[1] },
+      scale: 1,
+      box: docRect(x[2]),
+      el: x[2],
+      method: 'refs',
+      score: 0.5,
+    };
+    // On a bar or in a scrolling area, the note moves with it as its anchor does.
+    const h = flow(x[2]);
+    if (h && /fixed|sticky/.test(win.getComputedStyle(h).position)) out.pinned = true;
+    else if (h) out.scroller = h;
+    return out;
   };
   /** Not the layout the note was written in: another scale or window width. */
   const moved = (f: NoteFrame, scale: number): boolean =>
@@ -215,8 +229,8 @@ export function useRefs(
    * anchor found on the page's own content places the note, as before. When it is found on
    * content that is not the page's own, or not found, the references place it, in the layout the
    * note was written in. Not when the anchor's own content is there but hidden: the note hides
-   * with it. A note on a pinned bar or in a scrolling area keeps no references, so it moves with
-   * them.
+   * with it. On a fixed or sticky bar or in a scrolling area, an anchor found stands, and the
+   * references there place it when it is not.
    */
   const place = (a: Anchor, f: NoteFrame, r: Resolved | null): Resolved | null => {
     // Found by its own element, or by what is round it when that is gone (a slot's place): only
@@ -248,12 +262,11 @@ export function useRefs(
     };
 
   /**
-   * References for ink in box with its origin at o: where it sits in the flow of its column. None
-   * when the ink is on a pinned bar or in a scrolling area, which is its own flow.
+   * References for ink in box with its origin at o: where it sits in the flow of its column. Ink
+   * on a fixed or sticky bar or in a scrolling area takes them there only: it is a flow of its own.
    */
   const pick = (box: Rect, o: Point, a: Anchor): AnchorRef[] => {
     const c = at(box.x + box.w / 2, box.y + box.h / 2);
-    if (c && pinned(c)) return [];
     // The content not the page's own that the ink is on: its anchor's, else the first that meets
     // the ink.
     const meets = (e: Element): boolean => {
@@ -268,11 +281,12 @@ export function useRefs(
     const k = s || el;
     const col = k ? flatParent(k) : c;
     if (!col) return [];
-    /** The page's own, drawn, not pinned, and found again by its own path. */
+    const home = flow(k || col);
+    /** The page's own, drawn, in the same flow, and found again by its own path. */
     const ok = (e: Element): boolean => {
       const r = docRect(e);
       const c = pathOf(e).css;
-      return !!(r.w + r.h) && !foreign(e) && !pinned(e) && c.length <= 8192 && q(c) === e;
+      return !!(r.w + r.h) && !foreign(e) && flow(e) === home && c.length <= 8192 && q(c) === e;
     };
     // The block right before the content in its column, the nearest of the page's own that ends
     // above it: in the flow of a page that is what places it. Then the column itself.
@@ -308,14 +322,13 @@ export function useRefs(
   };
 
   /**
-   * A note keeps references unless its place on the document is not fixed (in a frame or an inner
-   * scrolling area) or it is on words of the page's own, which it holds to alone, and no strokes
+   * A note keeps references unless it is in a frame or on words of the page's own, which it holds to alone, and no strokes
    * joined it here over anything else (g).
    */
   const want = (a: Anchor, g?: boolean): boolean => {
     const el = resolvePath(ctx, a.path).next().value;
     // None learned for a note on live text: the live step holds it, where the page may have moved it.
-    return !a.scroller && !a.frame && !a.live && (g || a.type !== 'text' || !!a.refs || !!(el && foreign(el)));
+    return !a.frame && !a.live && (g || a.type !== 'text' || !!a.refs || !!(el && foreign(el)));
   };
 
   // Writing: a note gets its references as it is written.

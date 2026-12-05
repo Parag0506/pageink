@@ -384,9 +384,15 @@ describe('references decide only where the anchor cannot', () => {
     expect(hashKey(fold($('#t').textContent ?? '').replace(/\d/g, '0'))).toBe(f!.h);
   });
 
-  test('a note in an inner scrolling area keeps no references', () => {
-    document.body.innerHTML = `${STYLE}<main><div id="pane" style="height:120px;overflow:auto"><p>${'Scroll me. '.repeat(80)}</p></div></main>`;
-    const n = noteAt(box($('#pane p'), 0, 40, 60, 20), chunks);
-    expect(n.anchor.refs).toBeUndefined();
+  test('a note in an inner scrolling area keeps references in it only, and they place it there when its slot goes', () => {
+    document.body.innerHTML = `${STYLE}<main><p>Above the box.</p><div id="pane" style="height:160px;overflow:auto"><p id="p0">The first line of the box.</p><div id="slot"><iframe style="width:300px;height:100px;border:0;display:block"></iframe></div><p>${'Scroll me. '.repeat(80)}</p></div></main>`;
+    const n = noteAt(box($('#slot iframe'), 100, 30, 60, 20), chunks);
+    expect(n.anchor.refs?.map((f) => document.querySelector(f.css))).toEqual([$('#p0')]);
+    const was = at(n)!;
+    $('#slot').remove();
+    const r = at(n)!;
+    expect(r.method).toBe('refs');
+    expect(r.scroller).toBe($('#pane'));
+    expect(Math.hypot(r.origin.x - was.origin.x, r.origin.y - was.origin.y)).toBeLessThan(1);
   });
 });

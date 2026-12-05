@@ -193,8 +193,9 @@ anchor's element. Its column is the element right round it. The block before it 
 element before it in that column, of the page's own, drawn, that ends above its top. Elements of the
 page's own: there when the page was first seen (a node moved within the page stays its own), not a
 frame, a video, a canvas, an embed or an object, not mostly (two thirds of its area) one element that is
-not its own, and, when it has drawn elements, with words of its own or one of them its own. An
-element on a fixed or sticky bar, or in a scrolling area, is not taken; such a note keeps none.
+not its own, and, when it has drawn elements, with words of its own or one of them its own. A fixed
+or sticky bar and an inner scrolling area are each a flow of their own: a note in one takes elements
+in it only, and a note outside takes none in them.
 
 **Finding.** Each reference is found by `css`, and its words must give `h`. Each found one says where
 the note's origin is: its left edge plus `x`, its top (or bottom) edge plus `y`. On each axis the

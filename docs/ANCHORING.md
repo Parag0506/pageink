@@ -372,8 +372,10 @@ The block before tells the place from its bottom edge, the column from its top e
 their left edge across. Kept in that order, the first found decides on each axis: when the block
 before is gone or its words changed, the column takes over. The column is known by its path and its
 first words, found anywhere in it, so a change in any of its blocks or a block put in before them
-does not lose it, and another page with the same path does not find it. Content that is not the page's own is never a reference. A note on a fixed or
-sticky bar or in a scrolling area keeps none and moves with its anchor there.
+does not lose it, and another page with the same path does not find it. Content that is not the
+page's own is never a reference. A fixed or sticky bar and an inner scrolling area are each a flow of
+their own: a note in one takes references in it only, as its place there does not change with the
+page's scroll (or the area's), and moves with them like its anchor.
 
 So a note inside a slot, across any of its edges or on its bottom edge stays where it was in its
 column when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a
@@ -457,7 +459,7 @@ pages (e2e, written apart), or not yet.
 | another window width or text size: the anchor stands                         | core      |
 | note inside, across an edge, beside, below a player                          | core      |
 | note on a player's own words                                                 | core      |
-| scroll container, sticky bar: no references                                  | core      |
+| scroll container, sticky bar: references inside it only                     | core, e2e |
 | a note joined from strokes over words and a slot: refs renewed on the join   | core, e2e |
 | content hidden: the note hides with it                                       | core      |
 | truly gone: the tray, never a guess                                          | core      |
