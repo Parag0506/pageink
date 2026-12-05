@@ -5,6 +5,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
+  pass runs between the rebuild and the search that reads it, as could happen while the window was
+  resized or turned.
 - A note under the last line of a side column stays under those words when the page is zoomed so
   far that the row is wider than the window and the words lie past its right edge. It moved to the
   margin before.

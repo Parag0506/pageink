@@ -214,7 +214,9 @@ frame's layout. A placed note whose element moved there and kept its size is pla
 result, moved by as much, so it moves in the frame that first paints its content in the new place: a
 reordered row, a block put in above, a slot moved elsewhere. The full search, with the page's new text,
 runs once the changes settle (25 ms, at most 100 ms). A full pass that runs before then, from a change
-of size, reads the new text at once and takes the place of that search.
+of size, reads the new text at once and takes the place of that search. A pass before it that still
+reads the old text, such as one for a fixed note on scroll, never takes a drawn note off: not found
+there is not an answer, so the note keeps its drawing until the full search decides.
 
 **Docking.** A margin note stays where it was written while that spot is inside the page and on no
 content. Two rules say when it is on content. The first: in the layout the note was written in, it

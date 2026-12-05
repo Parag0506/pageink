@@ -466,6 +466,36 @@ describe('re-placement triggers', () => {
     expect(stale).toEqual([]);
   });
 
+  test('a drawn note stays drawn while changes to the page wait to be read, though the text before them no longer finds it', async () => {
+    addSpacer(4000);
+    const bar = document.createElement('div');
+    bar.dataset.pinned = '';
+    bar.style.cssText = 'position:fixed;left:0;top:0;width:400px;height:40px;background:#eee';
+    stage.append(bar);
+    para('fx', '', 'fixed text', bar);
+    const b = para('b', 'width:300px', 'Now playing: part 1');
+    const log: string[] = [];
+    const r = rig({ spyLayer: true, log });
+    const n = inkNote('fx');
+    r.placer.setNotes([n]);
+    await settle(r, () => r.layer.drawn().includes(n.id));
+    for (let i = 0; i < 3; i++) await frame();
+    // A resolver whose text is from before the change finds nothing, as when a script rebuilt the
+    // content round the note; once it reads the page again it finds the note.
+    const resolve = r.resolver.resolve.bind(r.resolver);
+    const inv = r.resolver.invalidations;
+    r.resolver.resolve = (an, fr) => (r.resolver.invalidations === inv ? null : resolve(an, fr));
+    log.length = 0;
+    b.firstChild!.nodeValue = 'Now playing: part 2';
+    // A scroll places the fixed note again in the next frame, before the changes are read.
+    window.scrollTo(0, 800);
+    await settle(r, () => r.resolver.invalidations > inv && log.includes('|'));
+    for (let i = 0; i < 3; i++) await frame();
+    expect(log.filter((e) => e.startsWith('W:removeNote'))).toEqual([]);
+    expect(r.layer.drawn()).toContain(n.id);
+    expect(r.placer.unplaced()).toEqual([]);
+  });
+
   test('a picture loads above a note far down the page: the drawn note is written in the frame pass that places it', async () => {
     const img = document.createElement('img');
     img.style.cssText = 'display:block';

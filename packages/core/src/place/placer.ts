@@ -1362,6 +1362,10 @@ export const createPlacer: CreatePlacer = (host) => {
       e.shapes = r ? shapes : undefined;
       e.top = r ? top : undefined;
       if (!r) {
+        // Not found from the text before changes to the page that wait to be read: a note that is
+        // drawn keeps its drawing until the full pass that reads them decides. A note that has a
+        // place is never taken off while its new place is worked out.
+        if (moTimer && moContent && e.drawnKey !== undefined) continue;
         // Not found. When its element is still there but not shown, the note hides with it.
         e.state = hiddenEl ? 'hidden' : 'unplaced';
         e.placed = undefined;
