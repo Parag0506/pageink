@@ -134,7 +134,9 @@ describe('placement', () => {
     const reports = PerformanceObserver.supportedEntryTypes?.includes('paint') ?? false;
     let painted = false;
     performance.getEntriesByType = ((type: string) =>
-      type === 'paint' && !painted ? [] : entries.call(performance, type)) as typeof performance.getEntriesByType;
+      type === 'paint' && !painted
+        ? []
+        : entries.call(performance, type)) as typeof performance.getEntriesByType;
     try {
       const r = rig();
       const n = inkNote('a');
