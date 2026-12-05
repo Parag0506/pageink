@@ -369,8 +369,8 @@ comes before it in that column. So a note keeps exactly that, at block level:
 The block before tells the place from its bottom edge, the column from its top edge; both from
 their left edge across. Kept in that order, the first found decides on each axis: when the block
 before is gone or its words changed, the column takes over. The column is known by its path and its
-first words, so a change in any of its blocks does not lose it, and another page with the same path
-does not find it. Content that is not the page's own is never a reference. A note on a fixed or
+first words, found anywhere in it, so a change in any of its blocks or a block put in before them
+does not lose it, and another page with the same path does not find it. Content that is not the page's own is never a reference. A note on a fixed or
 sticky bar or in a scrolling area keeps none and moves with its anchor there.
 
 So a note inside a slot, across any of its edges or on its bottom edge stays where it was in its
@@ -382,7 +382,11 @@ moves them.
 on or right under the page's words belongs to them and follows them when they reflow. References
 decide, in the layout the note was written in, when the anchor's own element is gone, is not the
 page's own, or the anchor is found only by what is round its element (a box found by its slot's
-place). When the quick rung does not decide and the anchor's element is there and the page's own,
+place). They also decide when the anchor's element is not right inside the column: the column is
+the element right round what the note was on, so the ink was then over content that was not the
+page's own. That matters for content a script builds before the page is first seen, such as an ad
+network's markup: it looks like the page's own until it changes, but the note written over it
+knows better. When the quick rung does not decide and the anchor's element is there and the page's own,
 the full ladder runs; otherwise the references place the note at once. No vote and no agreement
 margin are needed: there is one place per axis, and which one is fixed by the flow.
 

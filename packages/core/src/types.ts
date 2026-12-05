@@ -112,9 +112,9 @@ export interface Anchor {
    */
   box?: BoxAnchor;
   /**
-   * For a note that is not on words: up to four elements of the page's own round it, each with
-   * the distance the note was written at. When the anchor is not found, or is on content the page
-   * builds late or keeps changing, they place the note by what most of them agree on (FORMAT
+   * For a note that is not on words: where it sits in the flow of the page's own content, the
+   * block right before what it is on and the column round both. When the anchor is not found, or
+   * is on content the page builds late or keeps changing, the first found places it (FORMAT
    * "References").
    */
   refs?: AnchorRef[];

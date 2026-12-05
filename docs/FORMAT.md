@@ -198,9 +198,12 @@ element on a fixed or sticky bar, or in a scrolling area, is not taken; such a n
 
 **Finding.** Each reference is found by `css`, and its words must give `h`. Each found one says where
 the note's origin is: its left edge plus `x`, its top (or bottom) edge plus `y`. On each axis the
-first found decides; one that is gone or whose words changed is passed over. They are used when the
-anchor's own element is gone or is not the page's own, or the anchor is found only by what is round
-its element, in the layout the note was written in (the same window width and text size). The
+first found decides; one that is gone or whose words changed is passed over. A column (`k` 2) is
+found when `h` is the hash of any text of its own in it, so a block put in before its first words
+does not lose it. They are used when the anchor's own element is gone or is not the page's own, is
+not right inside the column (the ink was then over content that was not the page's own), or the
+anchor is found only by what is round its element, in the layout the note was written in (the same
+window width and text size). The
 anchor found on its own element of the page's own stands. Not when that content is there but hidden:
 the note hides with it. Content that is not the page's own never hides a note.
 

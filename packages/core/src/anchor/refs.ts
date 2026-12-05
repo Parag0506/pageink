@@ -52,20 +52,24 @@ export function useRefs(
   hash: (s: string) => string,
 ): void {
   const doc = ctx.doc;
-  /** The words of a reference (Anchor.refs) as a hash. Digits count as 0, so a clock or a price keeps it. */
-  const refKey = (el: Element, c?: unknown): string => {
-    // Its own drawn words: not those of what in it is not the page's own, as a slot's ad or a
-    // player, nor a style's.
-    // A column's are its first words: any of its blocks may change, and they say which it is.
+  /**
+   * The words of a reference (Anchor.refs) as hashes, first the one written. Digits count as 0, so
+   * a clock or a price keeps it. Its own drawn words: not those of what in it is not the page's
+   * own, as a slot's ad or a player, nor a style's. A column's are its first words, and it is
+   * found by any of its texts: a block may come before them, and they say which column it is.
+   */
+  function* refKeys(el: Element, c?: unknown): Generator<string> {
     let s = '';
     const w = doc.createTreeWalker(el, 5, {
       acceptNode: (n) =>
         n.nodeType === 3 ? 1 : own(n as Element) && (n as Element).getClientRects().length ? 3 : 2,
     });
-    for (let t = w.nextNode(); t && !(c && /\p{L}/u.test(s)); t = w.nextNode())
+    for (let t = w.nextNode(); t; t = w.nextNode()) {
       s = (c ? '' : s) + (t as Text).data;
-    return hash(fold(s).replace(/\d/g, '0'));
-  };
+      if (c && /\p{L}/u.test(s)) yield hash(fold(s).replace(/\d/g, '0'));
+    }
+    if (!c) yield hash(fold(s).replace(/\d/g, '0'));
+  }
   const win = doc.defaultView!;
   // What the page adds after it was first seen.
   const late = new WeakSet<Node>();
@@ -165,13 +169,16 @@ export function useRefs(
    * does not tell. A block before (`k` 1) tells y from its bottom
    * edge. A column (`k` 2) is known by its first words.
    */
+  const has = (el: Element, f: AnchorRef): boolean => {
+    for (const h of refKeys(el, f.k === 2)) if (h === f.h) return true;
+    return false;
+  };
   const locate = (a: Anchor): [number, number, Element][] => {
     const gs: [number, number, Element][] = [];
     for (const f of a.refs!) {
       const el = q(f.css);
       const r = el && docRect(el);
-      if (r && refKey(el, f.k === 2) === f.h && r.w + r.h)
-        gs.push([r.x + f.x!, r.y + (f.k === 1 ? r.h : 0) + f.y!, el]);
+      if (r && r.w + r.h && has(el, f)) gs.push([r.x + f.x!, r.y + (f.k === 1 ? r.h : 0) + f.y!, el]);
     }
     return gs;
   };
@@ -191,10 +198,17 @@ export function useRefs(
   /** Not the layout the note was written in: another scale or window width. */
   const moved = (f: NoteFrame, scale: number): boolean =>
     scale !== 1 || Math.abs(win.innerWidth - f.viewportW) > 1;
-  /** The anchor's own element is there and is the page's own. */
+  /**
+   * The anchor's own element is there, is the page's own, and is right inside the note's column.
+   * The column is the element right round what the note was on: when that was not the anchor's
+   * element, the ink was over content that was not the page's own when it was written. Content a
+   * script builds before the page is first seen looks like the page's own until it changes; the
+   * references know better from when the note was written.
+   */
   const held = (a: Anchor): boolean => {
     const el = resolvePath(ctx, a.path).next().value;
-    return !!el && !foreign(el);
+    const c = a.refs?.find((f) => f.k === 2);
+    return !!el && !foreign(el) && (!c || q(c.css) === flatParent(el));
   };
   /**
    * Every result of the resolver passes here, from the full ladder and from the quick rung. An
@@ -275,7 +289,7 @@ export function useRefs(
         const f = e === b;
         out.push({
           css: pathOf(e).css,
-          h: refKey(e, !f),
+          h: refKeys(e, !f).next().value!,
           x: r1(o.x - r.x),
           y: r1(o.y - r.y - (f ? r.h : 0)),
           k: f ? 1 : 2,

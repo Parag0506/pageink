@@ -28,6 +28,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   moves or goes, or when a side column or a row of clocks next to it changes, and moves when a block
   or a picture comes above. When the block before it goes, the column places it. When the whole
   column is gone, it goes to the moved notes tray.
+- A note written over an ad that a script builds into the page, not in a frame, is placed by the
+  page round it from the first moment on the next load, also before the ad changes. A block put in
+  at the top of a column no longer loses the notes that column holds.
 - A part of the page that a script moves, such as a clock moved to the front of its row, stays the
   page's own, and a note on it goes with it.
 - A note written over a video inside a link on a line of text is stored and shown again. Before, the

@@ -270,6 +270,41 @@ describe('references decide only where the anchor cannot', () => {
     expect(h).toBeLessThan(0);
   });
 
+  test('a block comes before the first words of its column: the column is still found', () => {
+    const n = margin();
+    $('#b').textContent = 'A different paragraph now, about the river and the old mill by the bridge.';
+    document.querySelector(n.anchor.refs![0]!.css)!.remove();
+    const col = document.querySelector(n.anchor.refs![1]!.css)!;
+    col.insertAdjacentHTML('afterbegin', '<p>Breaking: a new first paragraph put in by the site.</p>');
+    expect(at(n)?.method).toBe('refs');
+  });
+
+  test('content a script built before the page was first seen: once a note was written over it, the references place that note from the first pass on', async () => {
+    const ad = (t: number) =>
+      `<div class="t">Now playing: clip 7 part ${t}</div><div class="b" style="height:150px">Live 7.${t}.0 and the next clip</div>`;
+    const site = (pre = '') => {
+      clockSite();
+      $('#slot').innerHTML = `<div class="ad">${pre}${ad(0)}</div>`;
+    };
+    site();
+    // Written while the page was open: the ad was rebuilt, so it is known not to be the page's own.
+    const c = ctx();
+    const boxed = chunks(c);
+    $('#slot .ad').innerHTML = ad(5);
+    await wait(0);
+    const n = noteAt(box($('#slot .b'), 40, 40, 60, 30), () => boxed);
+    expect(document.querySelector(n.anchor.path.css)?.closest('.ad')).not.toBeNull();
+    const was = at(n)!.origin;
+    const side = $('#side').getBoundingClientRect();
+    // On the next load the ad is there before the page is first seen, so it looks like the page's
+    // own, and its markup has another shape: the anchor's path finds other words in it.
+    site('<div class="x">Sponsored</div>');
+    expect($('#side').getBoundingClientRect().top).toBe(side.top);
+    const r = at(n)!;
+    expect(r.method).toBe('refs');
+    expect(Math.hypot(r.origin.x - was.x, r.origin.y - was.y)).toBeLessThan(1);
+  });
+
   test('with its paragraph and its column gone, the note is not guessed', () => {
     const n = margin();
     $('main').remove();
