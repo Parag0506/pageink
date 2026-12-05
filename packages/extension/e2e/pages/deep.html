@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Three deep</title>
+<style>body { margin: 4px; font: 13px/1.3 sans-serif; background: #e8eef4; } iframe { border: 0; display: block; width: 100%; height: 90px; }</style>
+</head>
+<body>
+<script>
+  // A frame of another origin that holds a blank frame, which holds another: three deep, as ad
+  // servers nest their creatives. Each blank frame is written by the script of the frame round it.
+  const write = (doc, inner) => {
+    doc.open();
+    doc.write(`<!doctype html><html><body style="margin:0;font:15px/1.4 sans-serif;background:#f4efe6">${inner}</body></html>`);
+    doc.close();
+  };
+  const f = document.createElement('iframe');
+  f.id = 'mid';
+  document.body.append(f);
+  write(f.contentDocument, '<iframe id="deepest" style="border:0;display:block;width:100%;height:84px"></iframe>');
+  write(f.contentDocument.getElementById('deepest').contentDocument, '<p style="margin:6px">Words three frames deep.</p>');
+</script>
+</body>
+</html>

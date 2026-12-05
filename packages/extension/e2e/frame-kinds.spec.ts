@@ -56,6 +56,19 @@ async function boxOfFrame(page: Page, id: string): Promise<{ x: number; y: numbe
   return { x: b.x, y: b.y, w: b.width, h: b.height };
 }
 
+/** A pen that hovers over a point, its tip off the screen. */
+async function hover(page: Page, p: Pt): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: p.x,
+    y: p.y,
+    pointerType: 'pen',
+    buttons: 0,
+  });
+  await cdp.detach();
+}
+
 /** A small scribble around a point. */
 const scribble = (c: Pt): Pt[] => [
   ...line({ x: c.x - 40, y: c.y - 10 }, { x: c.x + 30, y: c.y + 12 }),
@@ -269,9 +282,11 @@ test('a frame no extension gets into: a pen writes there with Draw off and Draw 
   const intro = (await page.locator('#intro').boundingBox())!;
   await stroke(page, scribble({ x: intro.x + 200, y: intro.y + intro.height / 2 }));
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
-  // A pen over the frame is the page's: it writes there too.
+  // A pen over the frame is the page's: it writes there too. The light cover is up for a pen seen in
+  // the last second: here a pen that hovers over the page on its way.
   await expect
     .poll(async () => {
+      await hover(page, { x: intro.x + 200, y: intro.y + intro.height / 2 });
       await stroke(page, scribble(c));
       await page.waitForTimeout(300);
       return (await notesOf(ext, top)).length;
@@ -291,6 +306,8 @@ test('a frame no extension gets into: a pen writes there with Draw off and Draw 
   // A finger tap reaches the frame too while the cover is aside.
   await touch(page, [[c]]);
   await expect.poll(async () => (await seen())['down-touch'] ?? 0).toBe(1);
+  // Its click too.
+  await expect.poll(async () => (await seen()).click ?? 0).toBe(2);
   expect((await notesOf(ext, top)).length).toBe(2);
 
   // Draw on: the cover takes the mouse too.
@@ -304,12 +321,15 @@ test('a frame no extension gets into: a pen writes there with Draw off and Draw 
     .toBe(3);
   // Draw off: back to a light cover, down until a pen is seen on the page again.
   await setDraw(ext, tab, false);
+  // A mouse that moves steps the cover aside at once.
+  await page.mouse.move(c.x - 10, c.y, { steps: 2 });
   await page.mouse.click(c.x, c.y);
-  await expect.poll(async () => (await seen()).click ?? 0).toBe(2);
+  await expect.poll(async () => (await seen()).click ?? 0).toBe(3);
   await stroke(page, scribble({ x: intro.x + 300, y: intro.y + intro.height / 2 }));
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(4);
   await expect
     .poll(async () => {
+      await hover(page, { x: intro.x + 200, y: intro.y + intro.height / 2 });
       await stroke(page, scribble({ x: c.x, y: c.y - 20 }));
       await page.waitForTimeout(300);
       return (await notesOf(ext, top)).length;
@@ -519,8 +539,8 @@ test('strokes that start in a frame and leave it, or start outside and enter it,
   const intro = (await page.locator('#intro').boundingBox())!;
   await stroke(page, scribble({ x: intro.x + 200, y: intro.y + intro.height / 2 }));
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
-  // A stroke in each frame first, so each has its tools: a stroke that leaves a frame whose tools
-  // are still loading keeps only its part outside (see the changelog).
+  // A stroke in each frame first, so each has its tools. Strokes that cross an edge with nothing
+  // loaded yet are in frame-reach.spec.ts.
   for (const id of ['cross', 'blank']) {
     const fb = await boxOfFrame(page, id);
     const was = (await notesOf(ext, top)).length;
@@ -544,6 +564,8 @@ test('strokes that start in a frame and leave it, or start outside and enter it,
       const a = { x, y: b.y + b.h - 50 };
       const z = { x, y: b.y + b.h + 50 };
       const n = (await notesOf(ext, top)).length;
+      // A light cover is up for a pen seen in the last second: one that hovers on its way.
+      if (kind === 'pen') await hover(page, { x: intro.x + 200, y: intro.y + intro.height / 2 });
       await stroke(page, down ? line(a, z) : line(z, a), { kind });
       const covers = (y0: number, y1: number) => async () =>
         (await layerInfo(page))?.notes.some(
@@ -554,15 +576,6 @@ test('strokes that start in a frame and leave it, or start outside and enter it,
             o.box.y + o.box.h >= y1 - 8,
         ) ?? false;
       const edge = b.y + b.h;
-      if (id === 'cross' && down) {
-        // A frame of another process: the browser sends the rest of the stroke to the top page and
-        // never the lift to the frame. The part outside is drawn at once; the part inside ends at
-        // its last move when the pen next goes down in that frame, and is kept then.
-        await expect.poll(covers(edge + 2, z.y), { message: `${kind}: the part outside` }).toBe(true);
-        await stroke(page, scribble({ x: b.x + 60, y: b.y + 30 }), { kind });
-        await expect.poll(covers(a.y, edge - 2), { message: `${kind}: the part inside` }).toBe(true);
-        continue;
-      }
       // Kept: as a note of its own, or joined to the note of the stroke before it.
       await expect.poll(async () => (await notesOf(ext, top)).length).toBeGreaterThanOrEqual(n);
       // Drawn whole: as one note, or as two strokes that meet at the frame's edge.

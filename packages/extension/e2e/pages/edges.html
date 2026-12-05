@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Frames in awkward places</title>
+<style>
+  body { font: 15px/1.5 sans-serif; margin: 0; width: 980px; height: 2400px; position: relative; }
+  iframe { border: 0; display: block; background: #f4efe6; }
+  header { position: sticky; top: 0; height: 70px; background: #dde; z-index: 5; display: flex; gap: 12px; align-items: center; padding: 0 10px; }
+  .at { position: absolute; }
+  #scroller { left: 10px; top: 90px; width: 360px; height: 160px; overflow: auto; border: 1px solid #888; }
+  #scroller .room { height: 600px; position: relative; }
+  #xfwrap { left: 400px; top: 90px; transform: scale(0.8); transform-origin: 0 0; }
+  #zoomwrap { left: 680px; top: 90px; zoom: 1.25; }
+  #overlap { left: 10px; top: 290px; width: 360px; height: 170px; }
+  #over { position: absolute; left: 60px; top: 50px; }
+  #rtlbox { left: 400px; top: 290px; width: 300px; }
+  #offwrap { left: -120px; top: 480px; }
+  #tinybox { left: 400px; top: 480px; display: flex; gap: 20px; align-items: center; }
+  #deepwrap { left: 620px; top: 290px; }
+  #playerwrap { left: 620px; top: 480px; }
+  #words { left: 10px; top: 750px; width: 900px; }
+</style>
+</head>
+<body>
+<header id="bar">
+  <span>A pinned bar with an ad in it:</span>
+</header>
+<div class="at" id="scroller"><div class="room"><p>A scrolling box. Its frame is further down.</p></div></div>
+<div class="at" id="xfwrap"></div>
+<div class="at" id="zoomwrap"></div>
+<div class="at" id="overlap"></div>
+<div class="at" id="rtlbox" dir="rtl"><p>نص من اليمين إلى اليسار حول إطار.</p></div>
+<div class="at" id="offwrap"></div>
+<div class="at" id="tinybox"></div>
+<div class="at" id="deepwrap"></div>
+<div class="at" id="playerwrap"></div>
+<p class="at" id="words">Words of the top page, for a pen to write on first.</p>
+<script>
+  // ?b=<origin of the frames of another site>.
+  const q = new URLSearchParams(location.search);
+  const b = q.get('b') || '';
+  const add = (id, where, w, h, set) => {
+    const f = document.createElement('iframe');
+    f.id = id;
+    f.title = id;
+    f.style.width = `${w}px`;
+    f.style.height = `${h}px`;
+    set(f);
+    document.getElementById(where).append(f);
+    return f;
+  };
+  const cross = (f) => { f.src = `${b}/child.html`; };
+  // An ad in the pinned bar, which stays put while the page scrolls under it.
+  add('sticky', 'bar', 300, 60, cross);
+  // A blank frame a script fills, inside a box that scrolls.
+  const ins = add('inscroll', 'scroller', 300, 100, () => {});
+  ins.style.cssText += ';position:absolute;top:160px;left:10px';
+  document.querySelector('#scroller .room').append(ins);
+  const d = ins.contentDocument;
+  d.open();
+  d.write('<!doctype html><body style="margin:6px;font:15px sans-serif;background:#f4efe6"><p>A frame in a scrolling box.</p></body>');
+  d.close();
+  // Under a CSS transform and under zoom.
+  add('xf', 'xfwrap', 300, 120, cross);
+  add('zoomed', 'zoomwrap', 200, 80, cross);
+  // Two frames, one over the other.
+  add('under', 'overlap', 300, 120, cross);
+  const over = add('over', 'overlap', 280, 110, cross);
+  over.style.position = 'absolute';
+  // Right to left.
+  add('rtl', 'rtlbox', 280, 100, cross);
+  // Partly off the left of the screen.
+  add('off', 'offwrap', 300, 120, cross);
+  // The smallest ad in use, and a tracking pixel.
+  add('small', 'tinybox', 88, 31, cross);
+  add('pixel', 'tinybox', 10, 10, cross);
+  // Three deep.
+  add('deep', 'deepwrap', 300, 110, (f) => { f.src = `${b}/deep.html`; });
+  // A player and a map: a play button and an area that pans when dragged, in a frame of another site.
+  add('player', 'playerwrap', 300, 150, (f) => { f.src = `${b}/player.html`; });
+  // ?silent=<address>: a frame no extension gets into, added after ?silentlate ms (0: at once).
+  if (q.get('silent'))
+    setTimeout(() => {
+      const w = document.createElement('div');
+      w.className = 'at';
+      w.id = 'silentwrap';
+      w.style.cssText = 'left:400px;top:540px';
+      document.body.append(w);
+      add('silent', 'silentwrap', 200, 70, (f) => { f.src = q.get('silent'); });
+    }, Number(q.get('silentlate') || 0));
+  // ?late=1: a frame of another site added a moment after the page loads.
+  if (q.get('late'))
+    setTimeout(() => {
+      const w = document.createElement('div');
+      w.className = 'at';
+      w.id = 'latewrap';
+      w.style.cssText = 'left:10px;top:630px';
+      document.body.append(w);
+      add('late', 'latewrap', 300, 100, cross);
+    }, Number(q.get('late')));
+</script>
+</body>
+</html>

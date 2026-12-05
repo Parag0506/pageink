@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Player and map</title>
+<style>
+  body { margin: 0; font: 13px sans-serif; background: #222; color: #eee; }
+  #play { position: absolute; left: 10px; top: 10px; width: 80px; height: 40px; }
+  #map { position: absolute; left: 110px; top: 10px; width: 180px; height: 130px; overflow: hidden; background: #3a5; touch-action: none; }
+  #tiles { width: 400px; height: 400px; background: repeating-linear-gradient(45deg, #2a4 0 20px, #4c6 20px 40px); }
+  #hover { position: absolute; left: 10px; top: 60px; width: 80px; height: 40px; background: #555; }
+  #hover:hover { background: #a55; }
+</style>
+</head>
+<body>
+<button id="play">Play</button>
+<div id="hover">hover</div>
+<div id="map"><div id="tiles"></div></div>
+<script>
+  // What the reader did here, for a test to read: plays and pauses, how far the map moved, hovers.
+  const s = { plays: 0, pan: 0, hovers: 0 };
+  window.seen = s;
+  const play = document.getElementById('play');
+  play.addEventListener('click', () => {
+    s.plays++;
+    play.textContent = s.plays % 2 ? 'Pause' : 'Play';
+  });
+  document.getElementById('hover').addEventListener('mouseenter', () => s.hovers++);
+  const map = document.getElementById('map');
+  let last = null;
+  map.addEventListener('pointerdown', (e) => {
+    last = [e.clientX, e.clientY];
+    map.setPointerCapture(e.pointerId);
+  });
+  map.addEventListener('pointermove', (e) => {
+    if (!last) return;
+    s.pan += Math.hypot(e.clientX - last[0], e.clientY - last[1]);
+    last = [e.clientX, e.clientY];
+  });
+  map.addEventListener('pointerup', () => { last = null; });
+</script>
+</body>
+</html>

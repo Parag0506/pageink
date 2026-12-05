@@ -62,6 +62,14 @@
     a.innerHTML = `<img id="toppic" src="${svg}" width="270" height="100" alt="top ad">`;
     document.getElementById('outro').before(a);
   }
+  // ?ctl=1: a slider on the top page, for a reader who drags it with a mouse or a finger.
+  if (q.get('ctl')) {
+    const r = document.createElement('input');
+    r.type = 'range';
+    r.id = 'rng';
+    r.style.cssText = 'display:block;width:300px;margin:8px 0';
+    document.getElementById('outro').before(r);
+  }
   // A frame no extension gets into: a page the browser could not load shows its own error page.
   if (q.get('silent')) add('silent', (f) => { f.src = q.get('silent'); });
   // Frames no one writes in: a tracking pixel and a hidden frame.
