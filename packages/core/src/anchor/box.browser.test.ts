@@ -365,7 +365,8 @@ describe('finding the box again', () => {
     const at = (): number =>
       rig.placed(note.id)!.origin.x - ($('#se').getBoundingClientRect().left + scrollX);
     const rig = await load(kv);
-    await until(() => rig.placed(note.id)?.method === 'box', 'placed');
+    // In the layout it was written in, the flow of its column places it; in another, the slot.
+    await until(() => /^(box|refs)$/.test(rig.placed(note.id)?.method ?? ''), 'placed');
     const x0 = at();
     await page.viewport(800, 900);
     await settle();
