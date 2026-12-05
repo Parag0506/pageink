@@ -844,6 +844,47 @@ describe('on a pinch zoomed page', () => {
     }
   });
 
+  test('before the page has painted, the zoom is read in the first measure, not when the layer is made', () => {
+    const z = zoomModel();
+    cleanups.push(unzoom);
+    zoomTo(2, 0, 300, false);
+    // Reading the zoom brings style and layout up to date: count the reads.
+    let reads = 0;
+    let scale = z.scale;
+    Object.defineProperty(z, 'scale', {
+      configurable: true,
+      get: () => {
+        reads++;
+        return scale;
+      },
+      set: (v: number) => {
+        scale = v;
+      },
+    });
+    const entries = performance.getEntriesByType;
+    // A page that has not painted yet. Only browsers that report paints can tell.
+    const reports = PerformanceObserver.supportedEntryTypes?.includes('paint') ?? false;
+    performance.getEntriesByType = ((type: string) =>
+      type === 'paint' ? [] : entries.call(performance, type)) as typeof performance.getEntriesByType;
+    try {
+      const l = mkLayer();
+      if (reports) {
+        // Read now, it would force a layout ahead of the page's own first one.
+        expect(reads).toBe(0);
+        expect(l.ui.style.transform).toBe('');
+      }
+      l.measure();
+      expect(reads).toBeGreaterThan(0);
+      expect(l.ui.style.transform).toBe('scale(0.5)');
+      // Read once: a later measure leaves the zoom to the visual viewport's events.
+      const n = reads;
+      l.measure();
+      expect(reads).toBe(n);
+    } finally {
+      performance.getEntriesByType = entries;
+    }
+  });
+
   test('the badge stays on the screen at its own size, and a tap at its middle finds it', () => {
     const l = zoomed();
     l.setBadge(3, () => {});

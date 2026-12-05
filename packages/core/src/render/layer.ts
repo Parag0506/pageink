@@ -279,8 +279,6 @@ export const createLayer: CreateLayer = (doc, opts) => {
   root.append(pop);
 
   doc.documentElement.append(host);
-  // The badge, the handle and the tools' bar stay on the screen on a pinch zoomed page.
-  const stopScreen = keepOnScreen(win, ui);
 
   // View state, filled by measure(). Draw calls only use it.
   const hostOff: Point = main.off;
@@ -399,6 +397,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
   };
 
   const measure = (): void => {
+    screenNow();
     readView();
     // The host has no box. A document surface sits where the host's box would.
     const r = main.hiDoc.svg.getBoundingClientRect();
@@ -485,6 +484,14 @@ export const createLayer: CreateLayer = (doc, opts) => {
       return true;
     }
   };
+  // The badge, the handle and the tools' bar stay on the screen on a pinch zoomed page. Reading the
+  // zoom forces a style pass and a layout, so while the page loads, or before its first paint, it
+  // starts in the first measure, after the page's own layout, as the colours are read then.
+  let stopScreen: (() => void) | undefined;
+  const screenNow = (): void => {
+    stopScreen ??= keepOnScreen(win, ui);
+  };
+  if (doc.readyState !== 'loading' && painted()) screenNow();
   if (mode === 'auto' && (doc.readyState === 'loading' || !painted())) {
     applyTheme('light');
     pendingTheme = null;
@@ -1141,7 +1148,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       pop.removeEventListener('pointerleave', hideSoon);
       mq?.removeEventListener?.('change', onScheme);
       badge.removeEventListener('click', onBadge);
-      stopScreen();
+      stopScreen?.();
       clear();
       for (const sv of scrollers.values()) {
         sv.hiSvg.remove();
