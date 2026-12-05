@@ -2,7 +2,8 @@
 // It writes nothing to the page. Every 50 ms, right after a frame is painted and before the page
 // changes again, it reads each note:
 // its box, whether it shows, and how many of its strokes show. It also reads the box of every
-// landmark (elements with data-lm, and the selectors in sessionStorage "adprobe-lm") and the
+// landmark (elements with data-lm, also inside frames the page can read, the selectors in
+// sessionStorage "adprobe-lm" and the blocks whose words start as in "adprobe-lmtext") and the
 // moved notes count and markers. It keeps a sample only when something changed. For the first
 // 15 s it also checks every frame, so the time a note first shows is exact to a frame.
 // The page asks with postMessage({ adProbe: 'dump' }) or ({ adProbe: 'clear' }).
@@ -119,17 +120,46 @@
     return out;
   };
 
+  // Text landmarks: blocks of the page's own words found again by how their words start.
+  const BLOCKS = 'p, h1, h2, h3, h4, li, td, th, figcaption, dd, dt, blockquote';
+  const norm = (t) => (t ?? '').replace(/\s+/g, ' ').trim();
+  const found = new Map();
+  const byText = (snippet) => {
+    const had = found.get(snippet);
+    if (had?.isConnected && norm(had.textContent).startsWith(snippet)) return had;
+    for (const el of document.querySelectorAll(BLOCKS))
+      if (norm(el.textContent).startsWith(snippet)) {
+        found.set(snippet, el);
+        return el;
+      }
+    found.delete(snippet);
+    return null;
+  };
+
   const landmarks = () => {
     const out = {};
-    const add = (name, el) => {
+    const add = (name, el, dx = 0, dy = 0) => {
       if (!el || name in out) return;
       const r = el.getBoundingClientRect();
-      out[name] = [r1(r.left), r1(r.top), r1(r.width), r1(r.height)];
+      out[name] = [r1(r.left + dx), r1(r.top + dy), r1(r.width), r1(r.height)];
     };
     for (const el of document.querySelectorAll('[data-lm]')) add(el.getAttribute('data-lm'), el);
+    // Landmarks inside frames this page can read, in the page's coordinates.
+    for (const f of document.querySelectorAll('iframe')) {
+      let d = null;
+      try {
+        d = f.contentDocument;
+      } catch {}
+      if (!d) continue;
+      const fr = f.getBoundingClientRect();
+      for (const el of d.querySelectorAll('[data-lm]'))
+        add(el.getAttribute('data-lm'), el, fr.left + f.clientLeft, fr.top + f.clientTop);
+    }
     try {
       const more = JSON.parse(sessionStorage.getItem('adprobe-lm') || '{}');
       for (const [name, sel] of Object.entries(more)) add(name, document.querySelector(sel));
+      const text = JSON.parse(sessionStorage.getItem('adprobe-lmtext') || '{}');
+      for (const [name, snippet] of Object.entries(text)) add(name, byText(snippet));
     } catch {}
     return out;
   };
