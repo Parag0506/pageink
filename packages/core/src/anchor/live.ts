@@ -18,7 +18,6 @@
  * under a note change while the page is open, its anchor gets `live`.
  */
 
-import approxSearch from 'approx-string-match';
 import type {
   Anchor,
   AnchorContext,
@@ -199,7 +198,7 @@ interface Hit {
 }
 
 /** Rung 1: the quote with its numbers masked, in the row whose words agree. */
-function masked(m: TextModel, a: Anchor): Hit | null {
+function masked(m: TextModel, a: Anchor, places: Parts['near']): Hit | null {
   const q = a.quote;
   if (!q.exact) return null;
   const mq = mask(q.exact).t;
@@ -232,7 +231,7 @@ function masked(m: TextModel, a: Anchor): Hit | null {
     if (ev < 1) continue;
     hits.push({ s, e, el: el!, ev, ctx: contextScore(T, i, j, mctx) });
   }
-  if (!hits.length && mq.length >= NEAR_LEN) return near(m, M, a, mq, mctx);
+  if (!hits.length && mq.length >= NEAR_LEN) return near(m, M, a, mq, mctx, places);
   hits.sort((x, y) => y.ev - x.ev || y.ctx - x.ctx);
   const best = hits[0];
   if (!best) return null;
@@ -254,17 +253,17 @@ function masked(m: TextModel, a: Anchor): Hit | null {
  * later). Taken only where the saved context of one side is all there, round its own row, and
  * nowhere else on the page.
  */
-function near(m: TextModel, M: Masked, a: Anchor, mq: string, mctx: Quote): Hit | null {
+function near(
+  m: TextModel,
+  M: Masked,
+  a: Anchor,
+  mq: string,
+  mctx: Quote,
+  nearPlaces: Parts['near'],
+): Hit | null {
   const q = a.quote;
   const T = M.t;
-  // One look per place: of the matches that start close together, the one with fewest changes.
-  const places: { start: number; end: number; errors: number; from: number }[] = [];
-  const found = approxSearch(T, mq, Math.floor(mq.length * NEAR_EDITS)).sort((x, y) => x.start - y.start);
-  for (const f of found) {
-    const p = places[places.length - 1];
-    if (!p || f.start - p.from >= mq.length / 2) places.push({ ...f, from: f.start });
-    else if (f.errors < p.errors) Object.assign(p, { start: f.start, end: f.end, errors: f.errors });
-  }
+  const places = nearPlaces(T, mq, Math.floor(mq.length * NEAR_EDITS));
   let best: Hit | null = null;
   let runnerUp = false;
   for (const f of places) {
@@ -444,7 +443,11 @@ export type OnLive = (anchor: Anchor, live: LiveAnchor) => void;
  * The live text step for a resolver. It runs the two rungs when the ladder found nothing, keeps
  * what it saw of each note, and tells `onLive` once the words under a note changed.
  */
-export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive?: OnLive): ResolveStep {
+export function liveStep(
+  ctx: AnchorContext,
+  { finish, blockFor, near: places }: Parts,
+  onLive?: OnLive,
+): ResolveStep {
   const seen = new WeakMap<Anchor, Seen>();
   const told = new WeakSet<Anchor>();
   return (a, frame, ladder, memo) => {
@@ -472,14 +475,14 @@ export function liveStep(ctx: AnchorContext, { finish, blockFor }: Parts, onLive
     };
     // Words known to be live are looked for with their numbers masked first: their row's label
     // tells look-alikes apart, which the ladder's exact match on a number may not.
-    let out = a.live ? (done(masked(getModel(ctx), a)) ?? ladder()) : ladder();
+    let out = a.live ? (done(masked(getModel(ctx), a, places)) ?? ladder()) : ladder();
     const m = getModel(ctx);
     if (!a.live) {
-      if (!out) out = done(masked(m, a));
+      if (!out) out = done(masked(m, a, places));
       else if (out.method !== 'path' && out.range) {
         // The ladder found the same number elsewhere, as when one counter now shows what the
         // other showed. With numbers masked, the surroundings of its own row may agree better.
-        const hit = masked(m, a);
+        const hit = masked(m, a, places);
         const r = out.range;
         const k = m.offsetOf(r.startContainer, r.startOffset);
         const j = m.offsetOf(r.endContainer, r.endOffset);

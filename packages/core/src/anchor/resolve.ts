@@ -30,7 +30,7 @@ import {
   viewOf,
 } from './geom';
 import { resolvePath } from './path';
-import { acceptExact, contextScore, findExact, findFuzzy, type Match } from './search';
+import { acceptExact, contextScore, findExact, type Match } from './search';
 import {
   buildModel,
   dropModel,
@@ -54,6 +54,17 @@ export interface Found {
 
 const STALE = Symbol('stale');
 
+/** Approximate search (anchor/fuzzy.ts), a chunk the view loads when a note is not found. */
+type Fuzzy = Pick<typeof import('./fuzzy'), 'findFuzzy' | 'nearPlaces'>;
+let fuzzy: Fuzzy | undefined;
+/** Gives every resolver the approximate search. Until then a changed quote is not found. */
+export const useFuzzy = (f: Fuzzy | undefined): void => {
+  fuzzy = f;
+};
+/** Near places of a pattern (fuzzy.ts nearPlaces), for the live text step. None without the search. */
+const near: Fuzzy['nearPlaces'] = (t, p, k) => fuzzy?.nearPlaces(t, p, k) ?? [];
+export const hasFuzzy = (): boolean => !!fuzzy;
+
 /**
  * What a step added with Resolver.use takes from the resolver. They come through `use`, so the
  * live text chunk imports nothing from this file and shares it with the viewer as it is.
@@ -62,6 +73,7 @@ export interface Parts {
   /** The Resolved for a found element and match. A symbol when the page changed under the match. */
   finish: typeof finish;
   blockFor: typeof blockFor;
+  near: typeof near;
 }
 
 export function finish(
@@ -234,7 +246,7 @@ function findQuoted(ctx: AnchorContext, m: TextModel, a: Anchor): Found | null {
   }
 
   // 3. Approximate quote, scored with its context, held to the similarity bar.
-  const fz = findFuzzy(text, q, hint);
+  const fz = fuzzy?.findFuzzy(text, q, hint);
   if (fz) return { el: blockFor(m, a, fz.start), method: 'fuzzy', score: fz.score, match: fz };
   return null;
 }
@@ -674,7 +686,7 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
     use(make: (parts: never) => ResolveStep) {
       // A later step goes round the earlier ones: its ladder runs them.
       const s = step;
-      const next = (make as (p: Parts) => ResolveStep)({ finish, blockFor });
+      const next = (make as (p: Parts) => ResolveStep)({ finish, blockFor, near });
       step = s ? (a, f, l, m) => next(a, f, () => s(a, f, l, m), m) : next;
     },
     quick(anchor: Anchor, frame: NoteFrame): Resolved | undefined {

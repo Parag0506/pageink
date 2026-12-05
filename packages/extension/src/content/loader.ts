@@ -153,7 +153,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   // notes): the chunks start now, with the viewer, so the first pass is not held up by them.
   const a = ({ anchor: x }: { anchor: Note['anchor'] }) => x.type !== 'text' || x.live || x.refs || x.frame;
   if (top && pre && Object.values(pre).some((v) => (v as PageRecord | undefined)?.notes?.some?.(a)))
-    for (const c of ['box', 'live', 'refs'])
+    for (const c of ['box', 'live', 'refs', 'fuzzy'])
       void world()
         .need?.(c)
         ?.catch(() => {});

@@ -593,6 +593,8 @@ export interface Layer {
   setHidden(strokeIds: string[]): void;
   /** Small badge for notes that are not attached. count 0 hides it. */
   setBadge(count: number, onOpen?: () => void): void;
+  /** Hide the ink until hold(false), so notes found later show in the same paint. Writes only. */
+  hold?(on: boolean): void;
   /** Stand-alone SVG of all ink inside a document rect. */
   toSVG(area: Rect): string;
   destroy(): void;

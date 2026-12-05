@@ -56,6 +56,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const live = read(b.dir, 'content/live.js');
   const box = read(b.dir, 'content/box.js');
   const refs = read(b.dir, 'content/refs.js');
+  const fuzzy = read(b.dir, 'content/fuzzy.js');
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
 
@@ -68,6 +69,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
           'box.js',
           'brief.js',
           'cover.js',
+          'fuzzy.js',
           'live.js',
           'loader.js',
           'off.js',
@@ -81,6 +83,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
           'box.js',
           'brief.js',
           'cover.js',
+          'fuzzy.js',
           'live.js',
           'loader.js',
           'off.js',
@@ -315,6 +318,18 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
     expect(Buffer.byteLength(refs)).toBeLessThan(3_920);
+  });
+
+  // The approximate search, which finds a note whose words changed, and the string matcher it
+  // uses: most pages find every quote as it was written, so it left the viewer for a chunk that
+  // comes with the live text chunk. Measured at 3,198 B, with a limit a little above. The viewer
+  // went from 119,882 B to 117,309 B and live.js from 6,688 B to 6,492 B. No other limit changed.
+  test('the viewer asks for the fuzzy chunk through the stub, and it fits its budget', () => {
+    expect(loader.match(/globalThis\.__ink\.need\(`fuzzy`\)/g)).toHaveLength(1);
+    expect(fuzzy.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).fuzzy)return;')).toBe(true);
+    expect(fuzzy).toMatch(/=globalThis\.__ink\.loader;/);
+    expect(loader).not.toContain('lastRowMask');
+    expect(Buffer.byteLength(fuzzy)).toBeLessThan(3_300);
   });
 });
 

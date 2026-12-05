@@ -6,6 +6,8 @@
 
 import { beforeAll, expect, TestRunner } from 'vitest';
 import { commands } from 'vitest/browser';
+import * as fuzzy from './anchor/fuzzy';
+import { useFuzzy } from './anchor/resolve';
 import { isBusy, judge, TRIES, type Try } from './budget-rule';
 
 /** Timers up to this long count as pending work. Longer ones are timeouts a test waits on itself. */
@@ -363,6 +365,9 @@ export async function withinBudget<K extends string>(
 
 if (typeof window !== 'undefined') {
   track();
+  // Tests of the resolver find changed quotes. The view loads the search itself when it needs it,
+  // which app/fuzzy.browser.test.ts checks with the search taken away.
+  useFuzzy(fuzzy);
   // VITE_INK_CPU_THROTTLE=4 runs the file with the CPU slowed four times, in Chromium.
   const rate = Number((import.meta as { env?: Record<string, string> }).env?.VITE_INK_CPU_THROTTLE ?? 0);
   if (rate > 1) {

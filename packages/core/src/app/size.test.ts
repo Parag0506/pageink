@@ -70,6 +70,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * the chunks a page's notes need, and the second's hold on a note not found went: view 113,829 B,
  * split view 118,666 B. To make room, the placer keeps the elements it watches in sets, swaps its
  * map of clip owners instead of copying it, and checks its own hosts once. The limits did not change.
+ * The approximate search went to a chunk of its own (anchor/fuzzy.ts, FUZZY_BUDGET), with the first
+ * paint hidden until it is in when a note is not found: view 111,210 B, split view 116,089 B.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -146,6 +148,14 @@ export const BOX_BUDGET = 7_000;
  * what the finished mechanism measures, plus a little.
  */
 export const REFS_BUDGET = 3_850;
+/**
+ * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
+ * with the live text chunk when a note is not found, since most pages find every quote as it was
+ * written. It holds the search for a changed quote and the near places live text looks at.
+ * Measured at 3,141 B. Taking it out of the view: view 113,837 B to 111,210 B, split view
+ * 118,670 B to 116,089 B; the live chunk 6,683 B to 6,514 B. Those limits did not change.
+ */
+export const FUZZY_BUDGET = 3_200;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
@@ -181,12 +191,13 @@ const isLive = (id: string) => id === '../anchor/live' || /[\\/]anchor[\\/]live(
 const isOff = (id: string) => id === './off' || /[\\/]app[\\/]off(\.ts)?$/.test(id);
 const isBox = (id: string) => id === '../anchor/box' || /[\\/]anchor[\\/]box(\.ts)?$/.test(id);
 const isRefs = (id: string) => id === '../anchor/refs' || /[\\/]anchor[\\/]refs(\.ts)?$/.test(id);
+const isFuzzy = (id: string) => id === '../anchor/fuzzy' || /[\\/]anchor[\\/]fuzzy(\.ts)?$/.test(id);
 
 describe('chunks', () => {
   test('the view chunk has no capture, ui or notes code and fits its budget', async () => {
     const [view, ...rest] = await bundle(
       './view.ts',
-      (id) => isTools(id) || isLive(id) || isBox(id) || isRefs(id) || isOff(id),
+      (id) => isTools(id) || isLive(id) || isBox(id) || isRefs(id) || isOff(id) || isFuzzy(id),
     );
     expect(rest).toEqual([]);
     const banned = view!.modules.filter((m) =>
@@ -199,6 +210,8 @@ describe('chunks', () => {
     expect(view!.code).toContain('../anchor/live');
     expect(view!.code).toContain('../anchor/box');
     expect(view!.code).toContain('../anchor/refs');
+    expect(view!.code).toContain('../anchor/fuzzy');
+    expect(view!.modules.filter((m) => /approx-string-match/.test(m))).toEqual([]);
     console.info(`view chunk: ${view!.size} bytes minified, ${view!.gz} gzipped`);
     expect(view!.size).toBeLessThan(VIEW_BUDGET);
   }, 60_000);
@@ -228,8 +241,15 @@ describe('chunks', () => {
     const off = chunks.filter((c) => !up.has(c.name) && c.modules.some((m) => /app[\\/]off\.ts$/.test(m)));
     expect(off).toHaveLength(1);
     expect(off[0]!.modules.filter((m) => !/app[\\/]off\.ts$/.test(m))).toEqual([]);
+    // The approximate search and the string matcher it uses: one chunk, which the live chunk imports.
+    const fuzzy = chunks.filter(
+      (c) => !up.has(c.name) && c.modules.some((m) => /anchor[\\/]fuzzy\.ts$/.test(m)),
+    );
+    expect(fuzzy).toHaveLength(1);
+    expect(fuzzy[0]!.modules.filter((m) => !/anchor[\\/]fuzzy\.ts$|approx-string-match/.test(m))).toEqual([]);
     const later = chunks.filter(
-      (c) => !up.has(c.name) && c !== live[0] && c !== box[0] && c !== refs[0] && c !== off[0],
+      (c) =>
+        !up.has(c.name) && c !== live[0] && c !== box[0] && c !== refs[0] && c !== off[0] && c !== fuzzy[0],
     );
     const main = later.find((c) => c.modules.some((m) => /app[\\/]tools\.ts$/.test(m)));
     expect(main).toBeTruthy();
@@ -247,7 +267,7 @@ describe('chunks', () => {
     const gz = tools.reduce((n, c) => n + c.gz, 0);
     const briefSize = brief.reduce((n, c) => n + c.size, 0);
     console.info(
-      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes`,
+      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes`,
     );
     expect(viewSize).toBeLessThan(VIEW_SPLIT_BUDGET);
     expect(size).toBeLessThan(TOOLS_BUDGET);
@@ -255,5 +275,6 @@ describe('chunks', () => {
     expect(live[0]!.size).toBeLessThan(LIVE_BUDGET);
     expect(box[0]!.size).toBeLessThan(BOX_BUDGET);
     expect(refs[0]!.size).toBeLessThan(REFS_BUDGET);
+    expect(fuzzy[0]!.size).toBeLessThan(FUZZY_BUDGET);
   }, 60_000);
 });

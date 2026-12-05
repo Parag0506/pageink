@@ -1,7 +1,6 @@
 /**
  * Quote search over the document text (DESIGN 7.4 steps 2 and 3). Pure string code.
  */
-import approxSearch from 'approx-string-match';
 import type { Quote } from '../types';
 
 export interface Match {
@@ -115,7 +114,7 @@ export function bestSide(text: string, start: number, end: number, q: Quote): nu
   return best < 0 ? 1 : best;
 }
 
-function posScore(start: number, hint: number | undefined, len: number): number {
+export function posScore(start: number, hint: number | undefined, len: number): number {
   if (hint === undefined || len <= 0) return 0.5;
   return 1 - Math.min(1, Math.abs(start - hint) / len);
 }
@@ -194,73 +193,4 @@ export function acceptExact(m: Match, q: Quote, count: number, next?: Match, hin
   if (m.context >= 0.5 || longOnly) return true;
   if (count === 1 && len >= BAR.shortLen && m.context >= 0.25) return true;
   return false;
-}
-
-/** True when a fuzzy match clears the bar. */
-export function acceptFuzzy(m: Match, q: Quote): boolean {
-  if (m.quote < BAR.quote) return false;
-  if (m.score < BAR.combined) return false;
-  // The words changed, so one side of their context must have stayed nearly as it was.
-  if (m.context < BAR.intact && (m.side ?? 1) < BAR.kept) return false;
-  const hasContext = !!(q.prefix || q.suffix);
-  if (q.exact.length < BAR.shortLen && (!hasContext || m.context < BAR.shortContext)) return false;
-  return true;
-}
-
-/** Allowed edits for a quote of this length. Short quotes get few, long ones are capped for speed. */
-export function maxErrors(len: number): number {
-  return Math.min(48, Math.floor(len * (1 - BAR.quote)));
-}
-
-/**
- * Approximate search. Tolerates edits inside and around the quote. Returns the
- * best match that clears the bar, or null. Searches near the hint first.
- */
-export function findFuzzy(text: string, q: Quote, hint?: number): Match | null {
-  const pattern = q.exact;
-  if (pattern.length < 4) return null;
-  const k = maxErrors(pattern.length);
-  if (k < 1) return null;
-  const score = (from: number, to: number): Match | null => {
-    const hay = text.slice(from, to);
-    const found = approxSearch(hay, pattern, k);
-    let best: Match | null = null;
-    const cands: Match[] = [];
-    const seen = new Set<number>();
-    for (const f of found) {
-      const start = from + f.start;
-      if (seen.has(start)) continue;
-      seen.add(start);
-      const end = from + f.end;
-      const qs = 1 - f.errors / pattern.length;
-      const context = contextScore(text, start, end, q);
-      const s = 0.6 * qs + 0.4 * context;
-      const m: Match = { start, end, quote: qs, context, score: s };
-      cands.push(m);
-      if (
-        !best ||
-        m.score > best.score + 1e-9 ||
-        (Math.abs(m.score - best.score) <= 1e-9 &&
-          posScore(m.start, hint, text.length) > posScore(best.start, hint, text.length))
-      ) {
-        best = m;
-      }
-    }
-    if (!best) return null;
-    // A near repeat at another place that scores about as well makes the match a guess.
-    const b = best;
-    const away = Math.max(4, pattern.length / 2);
-    for (const o of cands) {
-      if (Math.abs(o.start - b.start) >= away && o.score > b.score - BAR.fuzzyMargin) return null;
-    }
-    best.side = bestSide(text, best.start, best.end, q);
-    return best;
-  };
-  if (hint !== undefined && text.length > 8000) {
-    const w = 4000 + pattern.length;
-    const near = score(Math.max(0, hint - w), Math.min(text.length, hint + w));
-    if (near && acceptFuzzy(near, q) && near.score >= 0.9) return near;
-  }
-  const all = score(0, text.length);
-  return all && acceptFuzzy(all, q) ? all : null;
 }

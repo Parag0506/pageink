@@ -26,14 +26,14 @@ export const VIEW_FILES = ['content/boot.js', 'content/loader.js'];
  * Modules a content script may ask for. Each is content/<name>.js. The brief comes the first
  * time "Copy for agent" or the agent link needs it. The frames chunk comes to a subframe with a
  * viewer and to a top page with frame notes. The live text chunk comes when notes are missing, when
- * one sits on live text, or with the tools, and the box and refs chunks with it. The bar chunk comes to a
+ * one sits on live text, or with the tools, and the box, refs and fuzzy chunks with it. The bar chunk comes to a
  * subframe with a viewer and to a top page whose tools are in, and the reach chunk with it, for
  * selections and keys in frames. The off chunk comes where ink is off for the site. Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
  */
 export const modulesFor = (target: string): string[] =>
   target === 'safari'
-    ? ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'bar', 'reach', 'off']
-    : ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'bar', 'reach', 'off', 'pdf'];
+    ? ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'fuzzy', 'bar', 'reach', 'off']
+    : ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'fuzzy', 'bar', 'reach', 'off', 'pdf'];
 export const MODULES = modulesFor(__INK_TARGET__);
 
 /** Host names a match pattern can hold: DNS names and bracketed IPv6 addresses. */

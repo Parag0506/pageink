@@ -1,13 +1,6 @@
 import { expect, test } from 'vitest';
-import {
-  acceptExact,
-  contextScore,
-  editDistance,
-  findExact,
-  findFuzzy,
-  maxErrors,
-  similarity,
-} from './search';
+import { findFuzzy, maxErrors } from './fuzzy';
+import { acceptExact, contextScore, editDistance, findExact, similarity } from './search';
 import { fold, widenToWords } from './text';
 
 const filler = (n: number, seed = 1) => {

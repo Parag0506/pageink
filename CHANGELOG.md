@@ -5,6 +5,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- The search that finds a note whose words changed loads only on a page that needs it, which makes
+  the viewer about 2.5 KB smaller. On such a page, every note still shows in the same first paint.
 - Notes move in the same frame as the page when it changes size, so they no longer trail a banner,
   a picture or a slot by a frame.
 - A note over or across an ad or a player keeps where it sits in the flow of its column: the block

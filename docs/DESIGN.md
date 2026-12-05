@@ -142,6 +142,9 @@ For each note, in order, stopping at the first that passes a quote check:
    text position as the tie-breaker.
 3. Approximate quote search (tolerates edits inside and around the passage), scored with prefix and suffix.
    A match must clear a similarity bar; the bar is set on the test set so wrong-place results stay under 2%.
+   This search is a chunk of its own (`anchor/fuzzy.ts`), loaded with the live text chunk the first time
+   a note is not found. Until it is in, the ink drawn in the first pass stays hidden, so a note whose
+   words changed shows in the same first paint as the rest.
 4. For media: same `src`, then same file name, then caption or alt text, then position among siblings.
 5. Live text (a clock, a counter, a price, a score, "3 minutes ago"): the quote with its numbers masked,
    in the row whose label agrees, then the element that held the words, found by its row. While the page

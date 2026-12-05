@@ -293,6 +293,8 @@ export const createLayer: CreateLayer = (doc, opts) => {
   let zoom = 1;
   /** <html> is scaled, rotated or skewed. Ink would land in the wrong place, so it is not shown. */
   let warped = false;
+  /** hold(): the ink is drawn but not shown yet. */
+  let held = false;
   let viewCss = '';
 
   const docC: Container = { kind: 'doc', hi: main.hiDoc.g, pen: main.penDoc.g, plane: main };
@@ -445,7 +447,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       const css =
         (zoom !== 1 ? `:host{zoom:${1 / zoom} !important}` : '') +
         // Hidden, not removed: measure() reads the place of a surface.
-        (warped ? '.s{visibility:hidden !important}' : '');
+        (warped || held ? '.s{visibility:hidden !important}' : '');
       if (css !== viewCss) {
         viewCss = css;
         for (const pl of [main, ...tops()]) pl.view.set(css);
@@ -1175,6 +1177,12 @@ export const createLayer: CreateLayer = (doc, opts) => {
       sv.pen.setAttribute('transform', t);
     },
     drawn: () => [...views.keys()],
+    hold(on: boolean) {
+      if (on === held) return;
+      held = on;
+      viewDirty = true;
+      flush();
+    },
   };
   return layer;
 };

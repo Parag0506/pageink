@@ -257,12 +257,15 @@ tools.ts:  attachTools: AttachTools
 ```
 `view.ts` must not import `capture`, `ui`, `notes`, or the describe half of `anchor` statically.
 They arrive with `tools.ts` through a dynamic import. This split is the lazy loading of DESIGN 5.
-`anchor/live.ts`, `anchor/box.ts` and `anchor/refs.ts` arrive the same way, together, the first time notes
+`anchor/live.ts`, `anchor/box.ts`, `anchor/refs.ts` and `anchor/fuzzy.ts` (the approximate search, which
+the resolver takes through `useFuzzy`) arrive the same way, together, the first time notes
 are missing after a pass, when a note on the page is not on words or has `live`, `refs` or `frame`, or
 when the tools load (so the words under a note just written are watched, and new ink gets its
 references). When a shown note needs them, the first pass waits for them, so every note of the page
 is placed in one first pass; a page whose notes are all on words waits for nothing. The viewer adds
-their steps to the resolver and places every note again. `app/off.ts`, the viewer of a site where ink is off, arrives only there.
+their steps to the resolver and places every note again. When the first pass leaves a note not found
+before they are in, the layer keeps that pass's ink hidden (`Layer.hold`) until the pass after them,
+so the page's notes show in one paint. `app/off.ts`, the viewer of a site where ink is off, arrives only there.
 
 A viewer with `guest` (ViewerOptions) is the viewer of a subframe. It shows no note and no control: no
 bar, tip, tray, badge, marker or handle. It never turns Draw on from `drawOn`, saves no settings and
@@ -401,7 +404,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them. The refs chunk stays
   under 3,850 B in core and 3,920 B as `content/refs.js`: new and unreleased, its limit was set once
-  to what the finished mechanism measures, plus a little.
+  to what the finished mechanism measures, plus a little. The approximate search
+  (`content/fuzzy.js`, `anchor/fuzzy.ts`) comes with them. It left the viewer to make room, and stays
+  under 3,200 B in core and 3,300 B as `content/fuzzy.js`.
 - One bar per tab (`content/bar.js`). Only the top frame shows PageInk controls and notes. The bar
   chunk links the frames through the background, with `runtime.sendMessage` from a frame and
   `tabs.sendMessage` with a `frameId` from the background, which Safari has too:

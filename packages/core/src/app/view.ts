@@ -5,7 +5,7 @@
  * describe half of anchor.
  */
 import { pageIdentity } from '../anchor/identity';
-import { createResolver } from '../anchor/resolve';
+import { createResolver, useFuzzy } from '../anchor/resolve';
 import { LAYER_TAG } from '../brand';
 import { CFG_KEY, hashKey, pageKeyOf } from '../hash';
 import { createPlacer } from '../place/placer';
@@ -436,13 +436,22 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // Live text (anchor/live.ts) and boxes (anchor/box.ts): chunks loaded when notes are missing,
   // when one sits on live text or a box, or when the tools load. They find notes whose words
   // changed, and notes on embedded boxes, such as an ad or a video, whose content changed.
+  // Approximate search (anchor/fuzzy.ts) comes with them: it finds a note whose words changed.
   let live = false;
+  let chunksIn = false;
   const needLive = (): void => {
     if (live) return;
     live = true;
-    Promise.all([import('../anchor/live'), import('../anchor/box'), import('../anchor/refs')]).then(
-      ([m, b, r]) => {
+    Promise.all([
+      import('../anchor/live'),
+      import('../anchor/box'),
+      import('../anchor/refs'),
+      import('../anchor/fuzzy'),
+    ]).then(
+      ([m, b, r, z]) => {
+        chunksIn = true;
         if (destroyed) return;
+        useFuzzy(z);
         m.useLive(resolver, ctx, () => rec, commit);
         b.useBox(resolver, ctx, f);
         // In the top page: references round notes that are not on words (anchor/refs.ts).
@@ -450,19 +459,26 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
         void show();
       },
       // Without the chunks, the notes that waited for them are tried as they are.
-      () => void show(),
+      () => {
+        chunksIn = true;
+        void show();
+      },
     );
   };
 
   const onChange = (placed: Placed[], un: Note[]): void => {
     lost = un;
     if (un.length) needLive();
+    // A note the first pass did not find may be found by the chunks: words that changed, live
+    // text, a box. Until they are in, the ink drawn stays hidden, so the notes show together.
+    const hold = !!firstPass && un.length > 0 && !chunksIn;
+    layer?.hold?.(hold);
     // The page may have grown or shrunk, so the markers follow its new height.
     if (!relist(layer?.theme() !== st.theme) && unplaced.length && settled) updateMarkers();
     hooks.onPass?.(placed, placer?.hidden?.() ?? [], unplaced);
     ctx.placed?.(placed);
     // A pass is complete for its waiters once every note is decided.
-    if (placer?.waiting?.()) return;
+    if (placer?.waiting?.() || hold) return;
     firstPass?.();
     firstPass = null;
     const w = passWaiters;
