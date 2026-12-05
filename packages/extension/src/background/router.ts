@@ -182,6 +182,8 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
     case 'cover':
       // Draw turned on or off in the top frame: frames with no PageInk inside are covered or not.
       if (tabId === undefined || s.frameId) return Promise.resolve(0);
+      // The focus may be in a frame already, by Tab before Draw turned on, so no blur comes: one look.
+      if (m.on === true) void keysIn(api, tabId, true, 1);
       return coverTab(api, tabId, m.on);
     case 'keys':
       // The focus went into a frame, from the top page or from another frame: the bar's keys work there too.

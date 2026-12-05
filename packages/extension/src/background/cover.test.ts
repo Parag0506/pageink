@@ -126,3 +126,13 @@ test('offsetOf finds a frame by its window, and an embed by the address it shows
   expect(await offsetOf(api, 1, [0, 0])).toEqual({ x: 15, y: 26 });
   expect(await offsetOf(api, 1, [3])).toBeUndefined();
 });
+
+test('keysIn with one look asks once and gives keys to no frame when none has the focus', async () => {
+  const executeScript = vi.fn(async () => [
+    { frameId: 0, result: true },
+    { frameId: 7, result: false },
+  ]);
+  const api = { scripting: { executeScript } } as unknown as Api;
+  expect(await keysIn(api, 5, true, 1)).toBe(0);
+  expect(executeScript).toHaveBeenCalledTimes(1);
+});

@@ -720,8 +720,13 @@ test('the tool keys and Escape work in a frame the focus reached by Tab alone, w
     there = await cross.evaluate(() => document.activeElement?.id === 'go').catch(() => false);
   }
   expect(there).toBe(true);
-  await page.keyboard.press('e');
-  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Eraser');
+  // The keys load as the focus comes in: a letter pressed before they are there goes to the frame.
+  await expect
+    .poll(async () => {
+      await page.keyboard.press('e');
+      return (await layerInfo(page))?.bar?.tool;
+    })
+    .toBe('Eraser');
   await page.keyboard.press('p');
   await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
   // The frame loaded no viewer: only the keys.
@@ -732,6 +737,43 @@ test('the tool keys and Escape work in a frame the focus reached by Tab alone, w
   await page.keyboard.press('e');
   await page.waitForTimeout(300);
   expect((await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
+});
+
+test('the tool keys work in a frame the focus reached by Tab before Draw turned on', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = kindsUrl(origin);
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  const tab = await tabId(ext, `${origin.a}/kinds.html*`);
+  const cross = await frameById(page, 'cross');
+  await cross.evaluate(() => {
+    const b = document.createElement('button');
+    b.id = 'go';
+    b.textContent = 'Go';
+    document.body.append(b);
+  });
+  await page.locator('body').focus();
+  let there = false;
+  for (let i = 0; i < 40 && !there; i++) {
+    await page.keyboard.press('Tab');
+    there = await cross.evaluate(() => document.activeElement?.id === 'go').catch(() => false);
+  }
+  expect(there).toBe(true);
+  // Draw on with the focus still in the frame, as the keyboard shortcut turns it on.
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  expect(await cross.evaluate(() => document.activeElement?.id)).toBe('go');
+  await expect
+    .poll(async () => {
+      await page.keyboard.press('e');
+      return (await layerInfo(page))?.bar?.tool;
+    })
+    .toBe('Eraser');
+  expect(await cross.evaluate(() => performance.getEntriesByName('ink:view-start').length)).toBe(0);
 });
 
 test('notes an earlier version kept inside a frame: drawn by the top page over the frame or in its tray, never by the frame, and Clear page takes them', async ({

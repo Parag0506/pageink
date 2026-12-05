@@ -498,7 +498,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
     focus (`document.hasFocus()`, a few times over 0.4 s, as a frame in another process says so a
     moment after the top page's blur). Each that has it, has the stub and has no keys yet gets
     `content/reach.js` and its keys (`startKeys`), with the pen from the bar's `down` messages.
-    Nothing else loads, and Draw on wakes no frame.
+    A frame whose focus left before its keys were in asks again at once. When Draw turns on, the
+    background looks once, so a frame that had the focus before gets keys with no blur. Nothing
+    else loads, and Draw on wakes no frame.
   - `{ ink: 'barUp' }` from a frame where a pen wrote: the background sends `{ ink: 'wake', t: 1 }` to
     the top frame, whose stub loads the tools, so the bar shows. It never turns Draw on.
 - The viewer of a site where ink is off (`content/off.js`, `app/off.ts`) loads only there.

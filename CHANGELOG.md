@@ -141,6 +141,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   Before, the cover was there but Chrome sent the stroke past it into the frame.
 - Undo, Redo, Escape and the tool keys work with the focus in a frame, but never in its text fields.
   This holds when the focus got into the frame by Tab alone too, not only after a click there.
+  It holds also when the focus was in the frame before Draw turned on, and when Tab moves on
+  from frame to frame quickly.
 - Turning Draw on loads nothing in frames. A frame loads PageInk only when you write in it.
   Tracking pixels and hidden frames never load it.
 - Notes saved before this version on the words of a video or an ad cannot be found by their box.

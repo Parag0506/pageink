@@ -210,15 +210,16 @@ export async function healTab(api: Api, tabId: number): Promise<number> {
  * gets the reach chunk, which sends Escape, Undo, Redo and the tools' letters to the bar as a
  * guest's viewer would (content/reach.ts guestKeys). The pen it reads comes as every frame's does.
  * Nothing else loads. A frame with keys asks again when the focus leaves it, so Tab from frame to
- * frame keeps them. Resolves to how many frames got keys.
+ * frame keeps them. `tries`: looks for the focus that many times, 120 ms apart. Resolves to how many
+ * frames got keys.
  */
-export async function keysIn(api: Api, tabId: number, draw: boolean): Promise<number> {
+export async function keysIn(api: Api, tabId: number, draw: boolean, tries = 4): Promise<number> {
   const sc = api.scripting;
   if (!sc?.executeScript) return 0;
   try {
     let frameIds: number[] = [];
     // The top page hears its blur before a frame in another process says it has the focus.
-    for (let i = 0; i < 4 && !frameIds.length; i++) {
+    for (let i = 0; i < tries && !frameIds.length; i++) {
       if (i) await new Promise((r) => setTimeout(r, 120));
       const res = await sc.executeScript({
         target: { tabId, allFrames: true },
@@ -257,15 +258,15 @@ export function startKeys(draw: boolean): boolean {
   });
   w.reach.guestKeys(api, () => pen);
   // Tab on into another frame: that one gets keys too.
-  addEventListener(
-    'blur',
-    () =>
-      void (
-        api.runtime.sendMessage({
-          ink: 'keys',
-          draw: !!(pen as { draw?: boolean })?.draw,
-        }) as Promise<unknown>
-      ).catch?.(() => {}),
-  );
+  const next = (): void =>
+    void (
+      api.runtime.sendMessage({
+        ink: 'keys',
+        draw: !!(pen as { draw?: boolean })?.draw,
+      }) as Promise<unknown>
+    ).catch?.(() => {});
+  addEventListener('blur', next);
+  // Tab may have gone on before the keys were in, and then no blur comes here: ask at once.
+  if (!document.hasFocus()) next();
   return true;
 }
