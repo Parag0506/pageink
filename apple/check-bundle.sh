@@ -251,8 +251,9 @@ for (const f of ['LICENSE', 'NOTICE', 'pdf.html', 'pdf/worker.js', 'pdf/LICENSE-
   'pdf/wasm/jbig2_nowasm_fallback.js']) {
   if (!has(f)) fail(`${f} is missing`);
 }
-// The page scripts: a small stub on every page, and the viewer, the tools, the ink brief, the frame
-// notes, the live text, box and references chunks, the one bar, its reach into frames, the covers
+// The page scripts: a small stub on every page, and the viewer, the tools, the ink brief, the share
+// chunk, the frame notes, the live text, box, references, approximate search and frame words
+// chunks, the one bar, its reach into frames, the covers
 // over frames the extension is not in, and the viewer for a site where ink is off,
 // that the background registers or injects. A stub with the viewer
 // inside is an old build.
@@ -260,9 +261,12 @@ const PAGE_SCRIPTS = [
   'content/loader.js',
   'content/tools.js',
   'content/brief.js',
+  'content/share.js',
   'content/live.js',
   'content/box.js',
   'content/refs.js',
+  'content/fuzzy.js',
+  'content/inframe.js',
   'content/bar.js',
   'content/reach.js',
   'content/cover.js',
