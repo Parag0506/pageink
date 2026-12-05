@@ -68,6 +68,8 @@ export type World = { [K in keyof Modules]?: Modules[K] } & {
   frames?: unknown;
   /** The live text chunk, which the viewer asks for when notes are missing or sit on live text, and with the tools. */
   live?: unknown;
+  /** The refs chunk, which comes with the live text chunk. */
+  refs?: unknown;
   /** The box chunk, which comes with the live text chunk, and which the top page's bar asks for. */
   box?: unknown;
   /** The bar chunk: in a subframe with a viewer, and in a top page whose tools are in. */

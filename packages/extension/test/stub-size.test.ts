@@ -55,6 +55,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const cover = read(b.dir, 'content/cover.js');
   const live = read(b.dir, 'content/live.js');
   const box = read(b.dir, 'content/box.js');
+  const refs = read(b.dir, 'content/refs.js');
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
 
@@ -71,6 +72,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
           'loader.js',
           'off.js',
           'reach.js',
+          'refs.js',
           'tools.js',
         ]
       : [
@@ -84,6 +86,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
           'off.js',
           'pdf.js',
           'reach.js',
+          'refs.js',
           'tools.js',
         ];
 
@@ -295,6 +298,20 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   test('the reach and cover chunks fit their budgets', () => {
     expect(Buffer.byteLength(reach)).toBeLessThan(1_800);
     expect(Buffer.byteLength(cover)).toBeLessThan(1_600);
+  });
+
+  // Notes that are not on words keep references to the page's own elements round them. The viewer
+  // places a note by them at once when its anchor is not found, and the refs chunk, which comes
+  // with the live text chunk, writes them, tells the page's own content from content a script
+  // builds late or keeps changing, and renews them after a load. Measured at 3,307 B, with a
+  // limit a little above. To make room in the viewer, the plain scripts leave out the pure call
+  // marks the minifier keeps, 16 B each: the viewer is at 121,088 B, the tools at 90,773 B,
+  // box.js at 7,028 B and live.js at 6,688 B. No limit changed.
+  test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
+    expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
+    expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
+    expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
+    expect(Buffer.byteLength(refs)).toBeLessThan(3_400);
   });
 });
 

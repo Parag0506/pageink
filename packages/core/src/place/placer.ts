@@ -114,6 +114,8 @@ interface Entry {
   trial?: boolean;
   /** The quick rung could not decide. Waits for the document text since this time. */
   waitSince?: number;
+  /** When a drawn note was first not found, while it stays painted where it was. */
+  lostAt?: number;
   /** Waits for the document text because its anchor is far from the screen. Growth of the page does not change that. */
   far?: boolean;
   /** While the page loads: the element the anchor's path points at, once it is there. */
@@ -1262,6 +1264,7 @@ export const createPlacer: CreatePlacer = (host) => {
             !r.pinned &&
             // A note on an embedded box stays where it was written on the box.
             r.method !== 'box' &&
+            r.method !== 'refs' &&
             // In the layout it was written in, a note is where the reader put it: nothing to read.
             (!asWritten(e.note.frame, r.box, r.scale, winW) ||
               offDoc(placeBox(e.local, r.origin, r.scale), docW))
@@ -1305,6 +1308,20 @@ export const createPlacer: CreatePlacer = (host) => {
     /** Margin notes that do not fit where they were written. They dock once the rest is placed. */
     const later: { e: Entry; r: Resolved; room: Room; pose: NotePose }[] = [];
     for (const { e, r, rects, room, clip, visible, hiddenEl, shapes, top, at } of reads) {
+      // A drawn note stays painted until its new place is painted. A lookup that fails for a
+      // moment, while the page rebuilds the words or the box round it, never takes it off the
+      // screen: it stays where it is for up to a second, the time a note waits for its words while
+      // the page builds, and is looked for again at each change in that time and once it is up.
+      // It goes at once when its content hides, and when it is still not found after that second.
+      if (!r && !hiddenEl && e.state === 'placed') e.lostAt ??= t0;
+      if (!r && !hiddenEl && e.state === 'placed' && t0 - e.lostAt! < MAX_WAIT_MS) {
+        win.setTimeout(() => {
+          e.needResolve = true;
+          schedule('upsert');
+        }, MAX_WAIT_MS);
+        continue;
+      }
+      if (r) e.lostAt = undefined;
       e.shapes = r ? shapes : undefined;
       e.top = r ? top : undefined;
       if (!r) {

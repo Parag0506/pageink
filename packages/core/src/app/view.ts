@@ -437,14 +437,17 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // when one sits on live text or a box, or when the tools load. They find notes whose words
   // changed, and notes on embedded boxes, such as an ad or a video, whose content changed.
   let live = false;
+  let learn: ((p: readonly Placed[]) => void) | undefined;
   const needLive = (): void => {
     if (live) return;
     live = true;
-    Promise.all([import('../anchor/live'), import('../anchor/box')]).then(
-      ([m, b]) => {
+    Promise.all([import('../anchor/live'), import('../anchor/box'), import('../anchor/refs')]).then(
+      ([m, b, r]) => {
         if (destroyed) return;
         m.useLive(resolver, ctx, () => rec, commit);
         b.useBox(resolver, ctx, f);
+        // In the top page: references round notes that are not on words (anchor/refs.ts).
+        if (!f) learn = r.useRefs(resolver, ctx, () => rec, commit);
         void show();
       },
       // Without the chunks, the notes that waited for them are tried as they are.
@@ -458,6 +461,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     // The page may have grown or shrunk, so the markers follow its new height.
     if (!relist(layer?.theme() !== st.theme) && unplaced.length && settled) updateMarkers();
     hooks.onPass?.(placed, placer?.hidden?.() ?? [], unplaced);
+    learn?.(placed);
     // A pass is complete for its waiters once every note is decided.
     if (placer?.waiting?.()) return;
     firstPass?.();
@@ -785,11 +789,19 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // Notes on boxes and live text wait for their chunk, not in the tray: the rest are placed now, and
   // they come with the chunk's first pass (needLive). A note an earlier version wrote inside a frame
   // is drawn here once the box chunk is in.
-  const later = (n: Note): boolean => !!(n.anchor.live || n.anchor.box || (!f && n.anchor.frame?.box));
+  // A note with references (anchor/refs.ts) is placed now: by its anchor, or else by them. A note
+  // that is not on words loads the chunk too, which gives it references once the page is seen.
+  const later = (n: Note): boolean =>
+    !n.anchor.refs && !!(n.anchor.live || n.anchor.box || (!f && n.anchor.frame?.box));
   const shown = rec.notes.filter(visible);
   const first = shown.filter((n) => !later(n));
   st = { ...st, notes: shown.length };
-  if (rec.notes.some((n) => later(n) && (visible(n) || n.anchor.frame))) needLive();
+  if (
+    rec.notes.some(
+      (n) => (later(n) || n.anchor.type !== 'text' || n.anchor.refs) && (visible(n) || n.anchor.frame),
+    )
+  )
+    needLive();
   if (first.length) ensure().placer.setNotes(first);
   else if (shown.length) ensure();
   else {

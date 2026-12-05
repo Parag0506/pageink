@@ -1,0 +1,282 @@
+/**
+ * Notes over, across or beside content a script builds late or keeps changing: shown with the page,
+ * independent of that content, never blinking or jumping, and held by references to the page's own
+ * elements round them (anchor/refs.ts, FORMAT "References").
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { closeAll, openViewer, until, wait } from '../app/testkit';
+import type { memoryKV } from '../store/memory';
+import type { AnchorContext, Note, Placed } from '../types';
+import { useBox } from './box';
+import { LEARN_MS, useRefs } from './refs';
+import { createResolver, refKey } from './resolve';
+import { dropModel } from './text';
+import { $, article, box, ctx, noteAt, STYLE, seed } from './written.testkit';
+
+beforeAll(async () => {
+  await page.viewport(1000, 900);
+});
+afterAll(async () => {
+  await page.viewport(414, 896);
+});
+afterEach(() => {
+  closeAll();
+  document.body.innerHTML = '';
+  dropModel(document);
+  scrollTo(0, 0);
+});
+
+/** What the tools write once the chunks are in: the box part and the references. */
+const chunks = (c: AnchorContext) => {
+  const res = createResolver(c);
+  useBox(res, c);
+  useRefs(
+    res,
+    c,
+    () => ({ notes: [] }),
+    () => {},
+  );
+  return c.boxed!;
+};
+
+/** A clock page whose player a script puts in: ordinary markup round a video, with a timer and a title. */
+const PLAYER = (title: string) =>
+  `<div class="pbs"><div class="pl" style="position:relative;width:300px"><video style="width:300px;height:170px;display:block;background:#123"></video><div class="ui" style="position:absolute;left:0;top:0;width:300px;color:#fff"><span class="tm">0:02 / 1:42</span> <span>Keep watching</span><br><span class="tt">${title}</span></div><div class="bar" style="font-size:13px">Up next: markets in Asia and the weather for the weekend</div></div></div>`;
+const clockSite = (slotAfter = false) => {
+  document.body.innerHTML = `${STYLE}<style>#rec{display:flex;gap:40px;min-height:230px}#side{width:220px;margin:0}#slot,#slot2{width:300px}</style><main><h1>Time now</h1>
+    <p id="top">Your time is exact. The difference from the atomic clock is 0.1 seconds.</p>
+    <div id="rec"><p id="side">Weather in Boston: light rain, 9 degrees, wind from the west.</p><div id="slot"></div></div>
+    <p id="after">Sunrise 7:01, sunset 16:12, and the day is 9 hours and 11 minutes long.</p>${slotAfter ? '<div id="slot2"></div>' : ''}</main>`;
+};
+const put = (id: string, title: string) => {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = PLAYER(title);
+};
+
+const withPlayer = (id: string, title: string, slotAfter = false) => {
+  clockSite(slotAfter);
+  put(id, title);
+};
+
+/** Opens a viewer with no tools and records, per note, when it was first placed and where, pass by pass. */
+async function watch(kv: ReturnType<typeof memoryKV>) {
+  const t0 = performance.now();
+  const first = new Map<string, number>();
+  let last = new Map<string, Placed>();
+  const passes: Map<string, Placed>[] = [];
+  const rig = await openViewer(kv, {
+    hooks: {
+      onPass(placed) {
+        last = new Map(placed.map((p) => [p.id, p]));
+        passes.push(last);
+        for (const p of placed) if (!first.has(p.id)) first.set(p.id, performance.now() - t0);
+      },
+    },
+  });
+  return { rig, first, passes, now: () => last };
+}
+
+describe('notes beside or over content a script puts in', () => {
+  test('a note across the edge of a player a script builds is shown with the page and holds still, whatever the player does', async () => {
+    clockSite();
+    put('slot', 'China: Weihe river floods');
+    const v = $('#slot video').getBoundingClientRect();
+    const across = noteAt({ x: v.left + scrollX - 50, y: v.top + scrollY + 60, w: 100, h: 30 }, chunks);
+    const below = noteAt({ x: v.left + scrollX + 120, y: v.bottom + scrollY + 20, w: 60, h: 24 }, chunks);
+    const inside = noteAt({ x: v.left + scrollX + 100, y: v.top + scrollY + 70, w: 80, h: 40 }, chunks);
+    const words = noteAt(box($('#top'), 40, 2, 120, 18));
+    const onBar = noteAt(box($('#slot .bar'), 10, 0, 70, 16), chunks);
+    const nearBar = noteAt(box($('#slot .bar'), -66, 0, 70, 16), chunks);
+    // The notes on the player's own words below its video, and across their edge, are tied to
+    // them, as on time.is: on the words, and beside them.
+    expect([onBar.anchor.type, nearBar.anchor.type]).toEqual(['text', 'block']);
+    for (const n of [onBar, nearBar])
+      expect(document.querySelector(n.anchor.path.css)?.closest('.pbs')).not.toBeNull();
+    for (const n of [across, below, inside, onBar, nearBar])
+      expect(n.anchor.refs?.length, 'references written').toBeGreaterThan(1);
+    // No reference is the player's own chrome.
+    for (const n of [across, below, inside, onBar, nearBar])
+      for (const f of n.anchor.refs!)
+        expect(document.querySelector(f.css)!.closest('.pbs'), f.css).toBeNull();
+    const kv = await seed([across, below, inside, onBar, nearBar, words]);
+    const ids = [across.id, below.id, inside.id, onBar.id, nearBar.id];
+    // Where each note is drawn when the page is as written.
+    clockSite();
+    put('slot', 'China: Weihe river floods');
+    let w = await watch(kv);
+    await until(() => [...ids, words.id].every((id) => w.now().has(id)), 'placed as written');
+    const want = new Map(ids.map((id) => [id, w.now().get(id)!.origin]));
+    const variants: [string, () => void][] = [
+      ['present', () => withPlayer('slot', 'China: Weihe river floods')],
+      ['never', () => clockSite()],
+      [
+        'late',
+        () => {
+          clockSite();
+          setTimeout(() => put('slot', 'Late clip'), 700);
+        },
+      ],
+      ['another clip', () => withPlayer('slot', 'Markets rise in Asia on Friday')],
+      ['moved', () => withPlayer('slot2', 'China: Weihe river floods', true)],
+      [
+        'swapped every 300 ms',
+        () => {
+          clockSite();
+          let k = 0;
+          const t = setInterval(
+            () => (document.contains($('#slot')) ? put('slot', `Clip ${k++}`) : clearInterval(t)),
+            300,
+          );
+        },
+      ],
+    ];
+    const report: string[] = [];
+    for (const [name, make] of variants) {
+      closeAll();
+      make();
+      w = await watch(kv);
+      await until(() => w.first.has(words.id), `${name}: the page note`);
+      await wait(2500);
+      const t = w.first.get(words.id)!;
+      // In the same pass as the note on the page's words, or before it.
+      for (const id of ids)
+        expect(w.first.get(id), `${name}: shown with the page note`).toBeLessThanOrEqual(t);
+      let gaps = 0;
+      let moved = 0;
+      for (const p of w.passes.slice(w.passes.findIndex((m) => m.has(ids[0]!)))) {
+        for (const id of ids) {
+          const q = p.get(id);
+          if (!q) gaps++;
+          else if (Math.hypot(q.origin.x - want.get(id)!.x, q.origin.y - want.get(id)!.y) > 2) moved++;
+        }
+      }
+      report.push(`${name}: ${Math.round(t)} ms, ${w.passes.length} passes`);
+      expect({ name, gaps, moved, tray: w.rig.viewer.state().tray }).toEqual({
+        name,
+        gaps: 0,
+        moved: 0,
+        tray: 0,
+      });
+    }
+    console.log(`player variants: ${report.join('; ')}`);
+  }, 60_000);
+});
+
+describe('notes saved before references', () => {
+  test('a note an earlier version tied to the words of a player gets references on the next load, and then shows at once without the player', async () => {
+    clockSite();
+    put('slot', 'China: Weihe river floods');
+    // Written without the chunks: tied to the player's words below its video, with no references.
+    const old = noteAt(box($('#slot .bar'), -66, 0, 70, 16));
+    const words = noteAt(box($('#top'), 40, 2, 120, 18));
+    expect(old.anchor.refs).toBeUndefined();
+    expect(document.querySelector(old.anchor.path.css)?.closest('.pbs')).not.toBeNull();
+    const kv = await seed([old, words]);
+    // The next load, with the player: the note shows on it as before, and gets its references.
+    let w = await watch(kv);
+    await until(() => w.now().has(old.id), 'placed by its old anchor');
+    const want = w.now().get(old.id)!.origin;
+    await wait(LEARN_MS + 1500);
+    // Then a load without the player: shown with the page note, where it was.
+    closeAll();
+    clockSite();
+    w = await watch(kv);
+    await until(() => w.first.has(words.id), 'the page note');
+    await wait(300);
+    expect(w.first.get(old.id), 'shown with the page note').toBeLessThanOrEqual(w.first.get(words.id)!);
+    const p = w.now().get(old.id)!;
+    expect(Math.hypot(p.origin.x - want.x, p.origin.y - want.y)).toBeLessThan(2);
+    expect(w.rig.viewer.state().tray).toBe(0);
+  }, 30_000);
+});
+
+describe('references decide only where the anchor cannot', () => {
+  const margin = () => {
+    article();
+    return noteAt(box($('#b'), -100, 0, 60, 24), chunks);
+  };
+  const at = (n: Note) => {
+    dropModel(document);
+    return createResolver(ctx()).resolve(n.anchor, n.frame);
+  };
+
+  test('a margin note keeps references round it, the nearest first, none of them a pinned bar', () => {
+    article();
+    $('main').insertAdjacentHTML(
+      'afterbegin',
+      '<div style="position:sticky;top:0">Site menu and search</div>',
+    );
+    const n = noteAt(box($('#b'), -100, 0, 60, 24), chunks);
+    const refs = n.anchor.refs!;
+    expect(refs.length).toBeGreaterThan(1);
+    expect(refs.map((f) => f.d)[0]).toBe(Math.min(...refs.map((f) => f.d)));
+    for (const f of refs) expect(document.querySelector(f.css)!.textContent).not.toContain('Site menu');
+  });
+
+  test('its paragraph rebuilt with other words: the references place it where it was', () => {
+    const n = margin();
+    const was = at(n)!.origin;
+    $('#b').textContent = 'A different paragraph now, about the river and the old mill by the bridge.';
+    const r = at(n)!;
+    expect(r.method).toBe('refs');
+    expect(Math.hypot(r.origin.x - was.x, r.origin.y - was.y)).toBeLessThan(1);
+  });
+
+  test('a banner above the article: anchor and references move together, and the anchor places it', () => {
+    const n = margin();
+    const was = at(n)!.origin;
+    const y0 = $('#b').getBoundingClientRect().top;
+    $('main').insertAdjacentHTML('afterbegin', '<div style="height:90px">Cookie banner</div>');
+    const r = at(n)!;
+    expect(r.method).not.toBe('refs');
+    expect(r.origin.y - was.y).toBeCloseTo($('#b').getBoundingClientRect().top - y0, 0);
+  });
+
+  test('its paragraph moved elsewhere in the same layout: two references that agree keep the note with the page', () => {
+    const n = margin();
+    const was = at(n)!.origin;
+    $('main').append($('#b'));
+    const r = at(n)!;
+    expect(r.method).toBe('refs');
+    expect(Math.hypot(r.origin.x - was.x, r.origin.y - was.y)).toBeLessThan(1);
+  });
+
+  test('in another layout the anchor stands: the references measured in the written one do not move it', () => {
+    const n = margin();
+    const other = { ...n.frame, viewportW: n.frame.viewportW + 200 };
+    $('main').append($('#b'));
+    dropModel(document);
+    const r = createResolver(ctx()).resolve(n.anchor, other)!;
+    expect(r.method).not.toBe('refs');
+  });
+
+  test('its paragraph hidden: the note hides with it, references or not', () => {
+    const n = margin();
+    $('#b').style.display = 'none';
+    expect(at(n)).toBeNull();
+  });
+
+  test('with the paragraph and all but one reference gone, the note is not guessed', () => {
+    const n = margin();
+    for (const f of n.anchor.refs!.slice(1)) document.querySelector(f.css)?.remove();
+    $('#b').remove();
+    expect(at(n)).toBeNull();
+  });
+
+  test('numbers in a reference change, as a clock: it still counts', () => {
+    article();
+    $('main').insertAdjacentHTML('beforeend', '<p id="t">Local time 09:41:07 in Boston</p>');
+    const n = noteAt(box($('#t'), 300, 0, 60, 20), chunks);
+    const f = n.anchor.refs!.find((x) => document.querySelector(x.css)?.id === 't');
+    expect(f).toBeDefined();
+    $('#t').textContent = 'Local time 10:02:59 in Boston';
+    expect(refKey($('#t'))).toBe(f!.h);
+  });
+
+  test('a note in an inner scrolling area keeps no references', () => {
+    document.body.innerHTML = `${STYLE}<main><div id="pane" style="height:120px;overflow:auto"><p>${'Scroll me. '.repeat(80)}</p></div></main>`;
+    const n = noteAt(box($('#pane p'), 0, 40, 60, 20), chunks);
+    expect(n.anchor.refs).toBeUndefined();
+  });
+});

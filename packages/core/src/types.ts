@@ -111,9 +111,29 @@ export interface Anchor {
    * box again without its content (FORMAT "Boxes").
    */
   box?: BoxAnchor;
+  /**
+   * For a note that is not on words: up to four elements of the page's own round it, each with
+   * the distance the note was written at. When the anchor is not found, or is on content the page
+   * builds late or keeps changing, they place the note by what most of them agree on (FORMAT
+   * "References").
+   */
+  refs?: AnchorRef[];
 }
 
 /** An embedded box and the ink's place on it (FORMAT "Boxes"). */
+/** One reference round a note (Anchor.refs). */
+export interface AnchorRef {
+  /** CSS path of the element. */
+  css: string;
+  /** Hash of its words, with every digit as 0. */
+  h: string;
+  /** The note's origin less the element's top left corner, CSS px. */
+  x: number;
+  y: number;
+  /** Gap between the note's ink and the element when written, CSS px. */
+  d: number;
+}
+
 export interface BoxAnchor {
   /** The box, then the elements round it that are mostly the box, then a stable ancestor. At most 5. */
   up: BoxLevel[];
@@ -408,7 +428,7 @@ export interface Described {
  * `live`: found by the live text rungs, with the words changed (anchor/live.ts). `box`: found as
  * the embedded box it was written on, or a box round it (anchor/box.ts).
  */
-export type ResolveMethod = 'path' | 'exact' | 'fuzzy' | 'media' | 'viewport' | 'live' | 'box';
+export type ResolveMethod = 'path' | 'exact' | 'fuzzy' | 'media' | 'viewport' | 'live' | 'box' | 'refs';
 
 export interface Resolved {
   /** Note-local origin in document space. */

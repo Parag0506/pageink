@@ -1,0 +1,42 @@
+/**
+ * The references round a note (FORMAT "References") travel whole through storage, and a record
+ * without them reads as before. A reference that is not one leaves the note out, as any bad field.
+ */
+import { describe, expect, it } from 'vitest';
+import type { AnchorRef } from '../types';
+import { memoryKV } from './memory';
+import { emptyRecord } from './patch';
+import { createStore } from './store';
+import { anchor, identity, note } from './testkit';
+import { cleanRecord } from './validate';
+
+const id = identity();
+const refs: AnchorRef[] = [
+  { css: '#side', h: 'a1b2c3', x: 260.5, y: 12, d: 18 },
+  { css: 'main > p:nth-of-type(2)', h: 'ffee01', x: -40, y: -96.3, d: 70 },
+];
+
+describe('references', () => {
+  it('are kept through storage, and a note without them reads as before', async () => {
+    const rec = {
+      ...emptyRecord(id, 't'),
+      notes: [note({ id: 'r1', anchor: { ...anchor(), type: 'block', refs } }), note({ id: 'p1' })],
+    };
+    const kv = memoryKV();
+    const store = createStore(kv);
+    await store.save(rec, id);
+    const back = await store.load(id);
+    expect(back?.notes.find((n) => n.id === 'r1')?.anchor.refs).toEqual(refs);
+    expect(back?.notes.find((n) => n.id === 'p1')?.anchor.refs).toBeUndefined();
+  });
+
+  it('a reference with a field that is not one leaves out its note alone', () => {
+    const bad = { ...refs[0]!, x: 'far' };
+    const rec = {
+      ...emptyRecord(id, 't'),
+      notes: [note({ id: 'r2', anchor: { ...anchor(), refs: [bad] as never } }), note({ id: 'p2' })],
+    };
+    const c = cleanRecord(JSON.parse(JSON.stringify(rec)));
+    expect(c.rec?.notes.map((n) => n.id)).toEqual(['p2']);
+  });
+});
