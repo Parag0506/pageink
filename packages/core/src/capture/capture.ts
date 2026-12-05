@@ -304,9 +304,9 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   }
 
   function gesture(gs: G): Gesture {
-    // In a frame, each sample's point on the frame's screen: the frame's page may scroll under the
-    // pen, and its strokes are the top page's, where the pen went on the screen (ViewerOptions.guest).
-    const sub = win !== win.top;
+    // For a guest, each sample's point on the frame's screen: the frame's page may scroll under the
+    // pen, and its strokes are the top page's, where the pen went on the screen (CaptureHost.screen).
+    const sub = host.screen;
     const samples = gs.pts.map((s) => ({ x: sub ? s.cx : s.x, y: sub ? s.cy : s.y, p: s.p, t: s.t }));
     return {
       tool: gs.tool,

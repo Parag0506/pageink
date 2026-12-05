@@ -350,6 +350,11 @@ export interface Front {
 
 export interface CaptureHost {
   doc: Document;
+  /**
+   * Gestures give each sample at its point on the screen (clientX, clientY), not in document space:
+   * the viewer of a subframe (ViewerOptions.guest), whose strokes are the top page's.
+   */
+  screen?: boolean;
   /** Early window listeners, when the host has them. */
   front?: Front;
   /** The live canvas is mounted here. */

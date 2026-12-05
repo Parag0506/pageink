@@ -742,6 +742,7 @@ export const attachTools: AttachTools = (v) => {
 
   const capture = createCapture({
     doc,
+    screen: guest,
     mount: layer.root,
     enabled: () => !v.state().off,
     draw: () => v.state().draw,
