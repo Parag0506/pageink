@@ -129,7 +129,8 @@ a note by its references (`Anchor.refs`, FORMAT "References"): it adds a step ro
 wraps `quick()`, so both give the place the references agree on when nothing found the note, when the
 anchor is on content that is not the page's own, and, in the layout it was written in, when two or
 more agree on another place. It wraps `ctx.boxed` to write references with new ink, and sets
-`ctx.placed`, which the view calls after each pass, to renew references once per note and load. The
+`ctx.placed`, which the view calls after each pass, to renew references once per note and load,
+once the page has loaded. The
 view hands it the hash of words.
 `box.ts` (`pageink-core/anchor/box`: `boxed`, `boxStep`, `useBox`, `frameBoxOf`, `frameAt`; not
 exported from the folder's index, so it stays a chunk of its own) is the step for embedded boxes
@@ -398,7 +399,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   references (`content/refs.js`, `anchor/refs.ts`): the viewer asks for them through `need`, as it asks
   for the tools, the first time notes are missing after a pass, when a note is not on words or has
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
-  all on words and found by them, and where nobody writes, never loads them.
+  all on words and found by them, and where nobody writes, never loads them. The refs chunk stays
+  under 4,700 B in core and 4,800 B as `content/refs.js`: new and unreleased, its limit was set once
+  to what the finished mechanism measures, plus a little.
 - One bar per tab (`content/bar.js`). Only the top frame shows PageInk controls and notes. The bar
   chunk links the frames through the background, with `runtime.sendMessage` from a frame and
   `tabs.sendMessage` with a `frameId` from the background, which Safari has too:

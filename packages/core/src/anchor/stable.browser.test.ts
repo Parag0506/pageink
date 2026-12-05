@@ -8,9 +8,8 @@ import { page } from 'vitest/browser';
 import { closeAll, openViewer, until, wait } from '../app/testkit';
 import { hashKey } from '../hash';
 import type { memoryKV } from '../store/memory';
-import type { AnchorContext, Note, Placed } from '../types';
-import { useBox } from './box';
-import { LEARN_MS, useRefs } from './refs';
+import type { Note, Placed } from '../types';
+import { useRefs } from './refs';
 import { createResolver } from './resolve';
 import { dropModel, fold } from './text';
 import { $, article, box, chunks, ctx, noteAt, STYLE, seed } from './written.testkit';
@@ -82,7 +81,7 @@ describe('notes beside or over content a script puts in', () => {
     for (const n of [onBar, nearBar])
       expect(document.querySelector(n.anchor.path.css)?.closest('.pbs')).not.toBeNull();
     for (const n of [across, below, inside, onBar, nearBar])
-      expect(n.anchor.refs?.length, 'references written').toBeGreaterThan(1);
+      expect(n.anchor.refs?.length, 'references written').toBeGreaterThan(0);
     // No reference is the player's own chrome.
     for (const n of [across, below, inside, onBar, nearBar])
       for (const f of n.anchor.refs!)
@@ -165,7 +164,8 @@ describe('notes saved before references', () => {
     let w = await watch(kv);
     await until(() => w.now().has(old.id), 'placed by its old anchor');
     const want = w.now().get(old.id)!.origin;
-    await wait(LEARN_MS + 1500);
+    // The page has loaded: references are learned at the first pass.
+    await wait(1500);
     // Then a load without the player: shown with the page note, where it was.
     closeAll();
     clockSite();
@@ -263,7 +263,7 @@ describe('references decide only where the anchor cannot', () => {
   test('numbers in a reference change, as a clock: it still counts', () => {
     article();
     $('main').insertAdjacentHTML('beforeend', '<p id="t">Local time 09:41:07 in Boston</p>');
-    const n = noteAt(box($('#t'), 300, 0, 60, 20), chunks);
+    const n = noteAt(box($('#t'), 0, 40, 60, 20), chunks);
     const f = n.anchor.refs!.find((x) => document.querySelector(x.css)?.id === 't');
     expect(f).toBeDefined();
     $('#t').textContent = 'Local time 10:02:59 in Boston';

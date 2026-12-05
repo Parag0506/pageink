@@ -339,27 +339,50 @@ A page whose notes are all on words waits for nothing.
 
 **The page's own content.** No browser API says what a script added. The page's own content is what
 was there when the page was first seen (when the refs chunk came in). Not its own: an element added
-after that, an embedded box (a frame, a video, a canvas, an embed or an object), and an element round
-such a box that is mostly the box (a slot, a player's title and buttons). A reference whose words
-change no longer matches its hash, so it stops counting. Roles such as player or ad are never the rule.
+after that (an ad, a slot's content, a player a script builds or rebuilds, a block a script puts in), an
+embedded box (a frame, a video, a canvas, an embed or an object), and an element round such a box that
+is mostly the box (a slot, a player's title and buttons). A reference whose words change no longer
+matches its hash, so it stops counting. Roles such as player or ad are never the rule.
 
-**Which references.** A note that touches content not the page's own keeps the page's elements that
-end above that content and the ink, nearest first. In the flow of a page, a block is placed by what
-comes before it, so a change of the slot's size, words or place moves only what comes after the slot.
-A note inside a slot, across its edge or on its bottom edge stays where it was on the page when the
-slot grows, shrinks, folds or moves: it belongs to the page round the slot (the slots' own container),
-on the side the slot comes from. Any other note keeps the nearest elements of the page's own round it.
-So a note beside a column's words, over no slot, moves with those words when a slot next to them
-changes size; a note across a slot's right edge stays with the slot's container. When nothing is
-above, the nearest elements round the ink are kept.
+**Which references.** In the flow of a page, a block is placed by what comes before it and by its row.
+The content a note touches that is not the page's own (a slot, a player, a frame) is found from the
+note's anchor and from what is under the ink. For such a note:
 
-**Votes.** Each reference says where the note's origin is. The place most of them agree on wins, within
-3 px, the nearer on a tie. At least two must agree when the note has two or more. One that moved apart
-from the others loses the vote.
+- up to two of the page's own elements in the same container, side by side with the content and the
+  ink in their row (a side column's words), tell its height: a block put in above the row moves them
+  and the note alike, and the content's height, words and width do not;
+- up to three of the page's own elements right before the content in the document, nearest first,
+  tell its place across, and its height too when the row has none. The walk back stops at content
+  that is not the page's own: past it, what is before no longer places the content alone.
 
-**Renewal.** Three seconds after each load, a note on the screen, in the layout it was written in, whose
-references are not all found or do not all put it where it is drawn, gets new ones measured where it
-is drawn. Old notes get references the same way the first time the page is seen.
+So a note inside a slot, across any of its edges or on its bottom edge stays where it was on the page
+when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a block or a
+picture comes above. Any other note keeps the three nearest elements of the page's own that end above
+the ink, not in its row, on both axes. Elements below the ink are never taken: content put in between
+moves them. A note on a fixed or sticky bar or in a scrolling area keeps none.
+
+**Votes.** Each reference says where the note's origin is on the axes it tells.
+
+- Anchor found on the page's own content: it stands unless at least two references agree on another
+  place within 3 px (what it is on moved apart from the page round the note).
+- Anchor found on content that is not the page's own: on each axis the first reference found decides.
+  They are in flow order, and what lies between a farther one and the note may have changed. A
+  reference whose words changed is passed over; one gone from the page ends the list, since what was
+  between it and the note is gone too.
+- Anchor not found: on each axis at least two must agree when two or more tell it, so a note whose
+  content is gone is never guessed from one.
+
+Three is the least number of references with which two that agree outvote one that moved or changed.
+
+**Renewal.** Once the page has loaded (its load event), at the first pass that places a note on the
+screen in the layout it was written in, a note gets new references, measured where it is drawn, when it
+has none, or when some are not found and those found put it where it is drawn. When all are found, the
+page round the note may only have another shape for now (a slot with no room yet): the vote decides,
+and references measured then could be wrong later.
+
+**Same frame.** When the body or an anchor changes size, the browser reports it after its layout and
+before its paint. With the body among them, the pass runs right there, so the notes move in the same
+frame as the page. Other changes are placed in the next frame.
 
 **Blinks.** A note found again stays painted until its new place is painted. A note whose anchor and
 references are gone goes at once, and comes back when its content comes back. There is no hold: a note

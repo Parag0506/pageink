@@ -127,9 +127,12 @@ export interface AnchorRef {
   css: string;
   /** Hash of its words, with every digit as 0. */
   h: string;
-  /** The note's origin less the element's top left corner, CSS px. */
-  x: number;
-  y: number;
+  /**
+   * The note's origin less the element's top left corner, CSS px. An axis may be left out: the
+   * reference tells only the other.
+   */
+  x?: number;
+  y?: number;
 }
 
 export interface BoxAnchor {
