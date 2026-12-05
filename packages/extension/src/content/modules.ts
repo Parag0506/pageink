@@ -76,6 +76,8 @@ export type World = { [K in keyof Modules]?: Modules[K] } & {
   bar?: unknown;
   /** The viewer of a site where ink is off. */
   off?: unknown;
+  /** Pictures, files, the clipboard for chat and thumbnails: the tools ask for it on first use. */
+  share?: unknown;
   need?: (name: string) => Promise<unknown>;
   early?: Early;
   diag?: DiagEarly;
@@ -139,6 +141,7 @@ export const lazyLoad = (api: Api): Load => {
     // A module that did not arrive leaves undefined, and the caller's next step fails.
     if (!files.length) return g[name as keyof World];
     const t = __INK_BENCH__ || __INK_DIAG__ ? performance.now() : 0;
+    if (__INK_BENCH__) performance.mark(`ink:need-${name}`);
     await api.runtime.sendMessage({ ink: 'inject', files });
     if (__INK_BENCH__) performance.measure('ink:inject', { start: t, duration: performance.now() - t });
     if (__INK_DIAG__) diagOf().injectMs += performance.now() - t;

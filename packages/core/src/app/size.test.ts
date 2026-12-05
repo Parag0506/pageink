@@ -118,7 +118,9 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * change. A guest with no bar, its changes sent to the bar as undo steps, the bar taking a frame's
  * step, and new ink passed to the box chunk: 90,865 B. The limit did not change. A block in the
  * note's own column chosen over one in another column, with the part of a box left visible moved
- * to the anchor geometry in the view: 90,569 B. The limit did not change.
+ * to the anchor geometry in the view: 90,569 B. The limit did not change. Strokes whole across
+ * a frame's edge: 90,943 B. The picture of the page, files, the clipboard for chat and thumbnails
+ * went to the share chunk: 88,067 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**
@@ -175,6 +177,12 @@ export const FUZZY_BUDGET = 3_200;
  * unreleased: its limit was set once to what it measures (1,578 B), plus a little.
  */
 export const INFRAME_BUDGET = 1_650;
+/**
+ * What the tools do now and then (app/share.ts): the picture of the page, files, the clipboard for
+ * chat and the thumbnail of a note on the screen. A chunk of its own, which the tools load the first
+ * time one is used. Taking it out of the tools took them from 90,943 B to 88,067 B. Measured at 3,574 B.
+ */
+export const SHARE_BUDGET = 3_650;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
@@ -282,7 +290,12 @@ describe('chunks', () => {
     // The tools: their chunk and what it imports statically. The brief chunk loads only on its first use.
     const toolsNames = new Set([main!.name, ...main!.imports.filter((n) => !up.has(n))]);
     const tools = later.filter((c) => toolsNames.has(c.name));
-    const brief = later.filter((c) => !toolsNames.has(c.name));
+    const share = later.filter((c) => c.modules.some((m) => /app[\\/]share\.ts$/.test(m)));
+    expect(share).toHaveLength(1);
+    // The share chunk holds only its own module, and the tools import it only on first use.
+    expect(share[0]!.modules.filter((m) => !/app[\\/]share\.ts$/.test(m))).toEqual([]);
+    expect(toolsNames.has(share[0]!.name)).toBe(false);
+    const brief = later.filter((c) => !toolsNames.has(c.name) && c !== share[0]);
     expect(tools.flatMap((c) => c.modules).filter((m) => /[\\/]brief[\\/]/.test(m))).toEqual([]);
     expect(brief.flatMap((c) => c.modules).some((m) => /brief[\\/]build\.ts$/.test(m))).toBe(true);
     // Shared code stays with the view; the tools chunk holds only what drawing adds.
@@ -293,7 +306,7 @@ describe('chunks', () => {
     const gz = tools.reduce((n, c) => n + c.gz, 0);
     const briefSize = brief.reduce((n, c) => n + c.size, 0);
     console.info(
-      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes, inframe ${inframe[0]!.size} bytes`,
+      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, share ${share[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes, inframe ${inframe[0]!.size} bytes`,
     );
     expect(viewSize).toBeLessThan(VIEW_SPLIT_BUDGET);
     expect(size).toBeLessThan(TOOLS_BUDGET);
@@ -303,5 +316,6 @@ describe('chunks', () => {
     expect(refs[0]!.size).toBeLessThan(REFS_BUDGET);
     expect(fuzzy[0]!.size).toBeLessThan(FUZZY_BUDGET);
     expect(inframe[0]!.size).toBeLessThan(INFRAME_BUDGET);
+    expect(share[0]!.size).toBeLessThan(SHARE_BUDGET);
   }, 60_000);
 });

@@ -60,6 +60,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const inframe = read(b.dir, 'content/inframe.js');
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
+  const share = read(b.dir, 'content/share.js');
 
   // Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
   const want =
@@ -77,6 +78,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
           'off.js',
           'reach.js',
           'refs.js',
+          'share.js',
           'tools.js',
         ]
       : [
@@ -93,6 +95,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
           'pdf.js',
           'reach.js',
           'refs.js',
+          'share.js',
           'tools.js',
         ];
 
@@ -344,6 +347,17 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(loader.match(/globalThis\.__ink\.need\(`inframe`\)/g)).toHaveLength(1);
     expect(inframe.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).inframe)return;')).toBe(true);
     expect(Buffer.byteLength(inframe)).toBeLessThan(1_750);
+  });
+
+  // What the tools do now and then went to a chunk of its own, share.js: the page's picture, files,
+  // the clipboard for chat and a note's thumbnail. The tools ask for it the first time one of these
+  // is used, never for a stroke. Measured at 3,640 B in Chrome, with a limit a little above. It took
+  // the tools from 90,802 B to 87,916 B. No other limit changed.
+  test('the tools ask for the share chunk on first use, and it fits its budget', () => {
+    expect(tools.match(/globalThis\.__ink\.need\(`share`\)/g)).toHaveLength(1);
+    expect(loader).not.toContain('need(`share`)');
+    expect(share.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).share)return;')).toBe(true);
+    expect(Buffer.byteLength(share)).toBeLessThan(3_700);
   });
 });
 

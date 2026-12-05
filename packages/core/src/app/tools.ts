@@ -35,17 +35,14 @@ import type {
 } from '../types';
 import { createUi, OFFER } from '../ui/ui';
 import { fingersDraw } from './fingers';
+import type { Share } from './share';
 
 /** Eraser reach around the pointer, CSS px. Matches the ring drawn by capture. */
 const ERASER_R = 8;
-/** Thumbnails for viewport anchors stay under this many characters. FORMAT says 8 KB. */
-const THUMB_MAX = 8 * 1024;
 /** A tap may move this far and still be a tap. */
 const TAP_PX = 6;
 /** Notes stay grouping candidates this long after their last stroke. */
 const RECENT_MS = 3000;
-/** Longest text copied for chat. */
-const CHAT_TEXT_MAX = 6000;
 /** The one-line hint after the reader's first ink. Shown once, ever. */
 export const FIRST_HINT = 'Your ink stays on this page. Tap the tray to see moved notes.';
 /**
@@ -61,6 +58,8 @@ export const FINGER_TIP = 'Draw is on. One finger writes and two fingers scroll.
  * time "Copy for agent" needs it, so a pen down loads only the drawing tools.
  */
 const loadBrief = (): Promise<typeof import('../brief')> => import('../brief');
+/** Pictures, files, the clipboard for chat and thumbnails: a chunk loaded on first use. */
+const loadShare = (): Promise<typeof import('./share')> => import('./share');
 
 // Tool and colour choices last for the page session, across viewers.
 const session: { tool: Tool; pen: InkColor; hi: InkColor } = { tool: 'pen', pen: 'ink-1', hi: 'hi-1' };
@@ -122,27 +121,6 @@ function mergePatch(into: Patch, p: Patch): void {
   if (p.addStrokes?.length) into.addStrokes = [...(into.addStrokes ?? []), ...p.addStrokes];
   if (p.update?.length) into.update = [...(into.update ?? []), ...p.update];
   if (p.del?.length) into.del = [...(into.del ?? []), ...p.del];
-}
-
-/** Decode a data URL without any network API. */
-function dataUrlBlob(url: string): Blob | null {
-  const m = /^data:([^;,]+)(;base64)?,(.*)$/s.exec(url);
-  if (!m) return null;
-  const type = m[1] ?? 'application/octet-stream';
-  if (!m[2]) return new Blob([decodeURIComponent(m[3] ?? '')], { type });
-  const bin = atob(m[3] ?? '');
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type });
-}
-
-function loadImage(doc: Document, src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = doc.createElement('img');
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('The picture could not be read.'));
-    img.src = src;
-  });
 }
 
 export const attachTools: AttachTools = (v) => {
@@ -297,54 +275,12 @@ export const attachTools: AttachTools = (v) => {
       .catch(() => {});
   };
 
-  /** Small picture of what was under a viewport note. At most THUMB_MAX characters. */
-  const addThumb = async (noteId: string, box: Rect): Promise<void> => {
-    if (!hooks.captureVisible) return;
-    try {
-      // Wait for the live stroke to clear, so the picture shows the page. The browser can refuse a
-      // picture for a moment (Chrome gives two a second), so an empty answer is asked for again.
-      let url: string | undefined;
-      for (const wait of [120, 600, 1500]) {
-        await new Promise((r) => win.setTimeout(r, wait));
-        if (dead) return;
-        url = await hooks.captureVisible().catch(() => undefined);
-        if (url) break;
-      }
-      if (!url || dead) return;
-      const img = await loadImage(doc, url);
-      const k = img.naturalWidth / (win.innerWidth || img.naturalWidth || 1);
-      const pad = 24;
-      const sx = Math.max(0, (box.x - win.scrollX - pad) * k);
-      const sy = Math.max(0, (box.y - win.scrollY - pad) * k);
-      const sw = Math.min(img.naturalWidth - sx, (box.w + 2 * pad) * k);
-      const sh = Math.min(img.naturalHeight - sy, (box.h + 2 * pad) * k);
-      if (sw <= 0 || sh <= 0) return;
-      let thumb = '';
-      for (const max of [160, 120, 80, 56]) {
-        const f = Math.min(1, max / Math.max(sw, sh));
-        const c = doc.createElement('canvas');
-        c.width = Math.max(1, Math.round(sw * f));
-        c.height = Math.max(1, Math.round(sh * f));
-        const g2 = c.getContext('2d');
-        if (!g2) return;
-        g2.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-        for (const q of [0.7, 0.5, 0.35]) {
-          const t = c.toDataURL('image/jpeg', q);
-          if (t.length <= THUMB_MAX) {
-            thumb = t;
-            break;
-          }
-        }
-        if (thumb) break;
-      }
-      const note = notesById().get(noteId);
-      if (!thumb || !note || dead || config.thumbs === false) return;
-      // Not an undo step: the reader did not do this.
-      v.commit({ update: [{ ...note, thumb }] });
-    } catch {
-      // A note without a thumbnail is still a note.
-    }
-  };
+  /** The share chunk with what it needs, on first use. */
+  const sh: Share = { v, png: svgToPng, dead: () => dead, base: () => baseName(), stamp: () => stamp() };
+  const share = <T>(f: (m: typeof import('./share')) => T): Promise<Awaited<T>> =>
+    loadShare().then(f) as Promise<Awaited<T>>;
+  const addThumb = (id: string, box: Rect): void =>
+    void share((m) => m.addThumb(sh, id, box)).catch(() => {});
 
   // ---- eraser ----------------------------------------------------------------------
 
@@ -768,38 +704,7 @@ export const attachTools: AttachTools = (v) => {
 
   // ---- commands ------------------------------------------------------------------------------
 
-  const saveFile = async (name: string, data: Blob): Promise<void> => {
-    if (hooks.saveFile) return hooks.saveFile(name, data);
-    const a = doc.createElement('a');
-    const url = URL.createObjectURL(data);
-    a.href = url;
-    a.download = name;
-    a.rel = 'noopener';
-    a.click();
-    win.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-  };
-
-  const toPng = async (b: Blob): Promise<Blob> => {
-    if (b.type === 'image/png') return b;
-    const bmp = await createImageBitmap(b);
-    const c = doc.createElement('canvas');
-    c.width = bmp.width;
-    c.height = bmp.height;
-    c.getContext('2d')?.drawImage(bmp, 0, 0);
-    return new Promise((res, rej) =>
-      c.toBlob((x) => (x ? res(x) : rej(new Error('PNG failed'))), 'image/png'),
-    );
-  };
-
-  /** Picture of the visible page with its ink. Without a host hook, the ink alone. */
-  const viewImage = async (): Promise<Blob> => {
-    const url = await hooks.captureVisible?.().catch(() => undefined);
-    const shot = url ? dataUrlBlob(url) : null;
-    if (shot) return shot;
-    const area = { x: win.scrollX, y: win.scrollY, w: win.innerWidth, h: win.innerHeight };
-    return svgToPng(layer.toSVG(area), area.w, area.h, win.devicePixelRatio || 1);
-  };
-
+  const viewImage = (): Promise<Blob> => share((m) => m.viewImage(sh));
   const stamp = (): string => new Date().toISOString().slice(0, 10);
   const baseName = (): string =>
     (
@@ -808,48 +713,6 @@ export const attachTools: AttachTools = (v) => {
         .replace(/^-+|-+$/g, '')
         .slice(0, 60) || 'page'
     ).toLowerCase();
-
-  /** Plain text of the blocks in view, in reading order. */
-  const sectionText = (): string => {
-    const vh = win.innerHeight;
-    const blocks = doc.body?.querySelectorAll<HTMLElement>(
-      'h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figcaption,td,th,dt,dd',
-    );
-    const picked = new Set<Element>();
-    const parts: string[] = [];
-    let len = 0;
-    for (const el of blocks ?? []) {
-      if (len > CHAT_TEXT_MAX) break;
-      const r = el.getBoundingClientRect();
-      if (r.bottom <= 0 || r.top >= vh || r.width === 0) continue;
-      let p = el.parentElement;
-      let nested = false;
-      for (; p; p = p.parentElement) {
-        if (picked.has(p)) {
-          nested = true;
-          break;
-        }
-      }
-      if (nested) continue;
-      picked.add(el);
-      const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-      if (!t) continue;
-      parts.push(t);
-      len += t.length;
-    }
-    let text = parts.join('\n\n');
-    if (text.length > CHAT_TEXT_MAX) text = `${text.slice(0, CHAT_TEXT_MAX)}…`;
-    const marks = v
-      .record()
-      .notes.filter((n) => n.kind === 'textmark' && placer.get(n.id))
-      .filter((n) => {
-        const b = placer.get(n.id)!.bbox;
-        return b.y + b.h > win.scrollY && b.y < win.scrollY + vh;
-      })
-      .map((n) => `> ${n.anchor.quote.exact}`);
-    const head = `${doc.title}\n${win.location.href}`;
-    return [head, text, marks.length ? `Marked:\n${marks.join('\n')}` : ''].filter(Boolean).join('\n\n');
-  };
 
   /** Notes in this frame that show ink and are on the page now. Read at once, with no wait. */
   const inkHere = (ids: string[] | null): number => {
@@ -871,9 +734,9 @@ export const attachTools: AttachTools = (v) => {
     const h = {
       v,
       ids,
-      toPng,
+      toPng: (b: Blob) => share((m) => m.toPng(sh, b)),
       viewImage,
-      saveFile,
+      saveFile: (n: string, d: Blob) => share((m) => m.saveFile(sh, n, d)),
       base: baseName(),
       stamp: stamp(),
       say: (tip: string): void => {
@@ -1012,35 +875,16 @@ export const attachTools: AttachTools = (v) => {
       history.clear();
       syncHistory();
     },
-    async exportImage() {
-      const img = await viewImage();
-      const ext = img.type === 'image/jpeg' ? 'jpg' : 'png';
-      await saveFile(`${baseName()}-${stamp()}.${ext}`, img);
-    },
-    async exportMarkdown() {
-      const md = toMarkdown([v.record()]);
-      await saveFile(`${baseName()}-notes.md`, new Blob([md], { type: 'text/markdown' }));
-    },
-    async copyForChat() {
-      const text = sectionText();
-      const clip = win.navigator.clipboard;
-      if (!clip) return;
-      const png = await viewImage()
-        .then(toPng)
-        .catch(() => null);
-      const Item = (win as { ClipboardItem?: typeof ClipboardItem }).ClipboardItem;
-      if (png && Item && clip.write) {
-        try {
-          await clip.write([
-            new Item({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'image/png': png }),
-          ]);
-          return;
-        } catch {
-          // Some browsers take only one type at a time. Text is the part that matters.
-        }
-      }
-      await clip.writeText(text);
-    },
+    exportImage: () => share((m) => m.exportImage(sh)),
+    exportMarkdown: () =>
+      share((m) =>
+        m.saveFile(
+          sh,
+          `${baseName()}-notes.md`,
+          new Blob([toMarkdown([v.record()])], { type: 'text/markdown' }),
+        ),
+      ),
+    copyForChat: () => share((m) => m.copyForChat(sh)),
     copyForAgent,
     print() {
       win.print();

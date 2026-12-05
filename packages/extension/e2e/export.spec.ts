@@ -84,3 +84,41 @@ test('a note on a blank page keeps a thumbnail of at most 8 KB', async ({ contex
   expect(n.anchor.type).toBe('viewport');
   expect(n.thumb!.length).toBeLessThanOrEqual(8 * 1024);
 });
+
+test.describe('the share chunk', () => {
+  test.use({ build: 'bench' });
+  test('comes only the first time the tools save or copy, and the first save is as quick as the next', async ({
+    context,
+    origin,
+    ext,
+  }) => {
+    const page = await context.newPage();
+    await page.goto(`${origin.a}/article.html`);
+    const w = (await textBox(page, 'pomegranate'))!;
+    await stroke(page, ring(centre(w), w.w / 2 + 8, w.h / 2 + 6));
+    await stroke(page, ring(centre(w), w.w / 2 + 30, w.h / 2 + 20));
+    await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
+    const needs = () => page.evaluate(() => performance.getEntriesByName('ink:need-share').length);
+    await page.waitForTimeout(500);
+    expect(await needs()).toBe(0);
+    const save = async (): Promise<number> => {
+      await barClick(page, 'More');
+      const t = Date.now();
+      const [img] = await Promise.all([page.waitForEvent('download'), barClick(page, 'Save as image')]);
+      const ms = Date.now() - t;
+      expect(img.suggestedFilename()).toMatch(/\.png$/);
+      return ms;
+    };
+    const first = await save();
+    expect(await needs()).toBe(1);
+    const next = await save();
+    expect(await needs()).toBe(1);
+    const inject = await page.evaluate(() => performance.getEntriesByName('ink:inject').at(-1)!.duration);
+    console.log(
+      `share chunk: first save ${first} ms, next save ${next} ms, chunk in ${Math.round(inject)} ms`,
+    );
+    // The chunk is in long before a reader would notice: a tenth of a second at most on a loaded machine.
+    expect(inject).toBeLessThan(100);
+    expect(first).toBeLessThan(next + 250);
+  });
+});

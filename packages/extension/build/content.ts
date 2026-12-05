@@ -33,12 +33,14 @@ export const GLOBAL = 'globalThis.__ink';
  * fuzzy chunk: the approximate search that finds a note whose words changed, and the inframe chunk:
  * notes that follow the words of a frame the top page can read. The bar chunk links the
  * top page's one bar to the frames. The off chunk is the viewer of a site where ink is off.
+ * The share chunk holds what the tools do now and then: the page's picture, files, the clipboard
+ * for chat and a note's thumbnail. The tools load it the first time one is used.
  * Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
  */
 export const modulesFor = (t: Target): string[] =>
   t === 'safari'
-    ? ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'fuzzy', 'inframe', 'bar', 'reach', 'off']
-    : ['loader', 'tools', 'brief', 'live', 'box', 'refs', 'fuzzy', 'inframe', 'bar', 'reach', 'off', 'pdf'];
+    ? ['loader', 'tools', 'brief', 'share', 'live', 'box', 'refs', 'fuzzy', 'inframe', 'bar', 'reach', 'off']
+    : ['loader', 'tools', 'brief', 'share', 'live', 'box', 'refs', 'fuzzy', 'inframe', 'bar', 'reach', 'off', 'pdf'];
 
 function base(t: Target, mode: string): InlineConfig {
   return {
@@ -218,7 +220,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))
     .sort();
-  if (chunks.join() !== 'bar.js,box.js,brief.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,tools.js')
+  if (chunks.join() !== 'bar.js,box.js,brief.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,share.js,tools.js')
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
   const out = resolve(outDir, 'content');
@@ -267,8 +269,13 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     live: toScript(read('chunks/live.js'), 'live', { from: { spec: '../loader.js', name: 'loader' } }),
     tools: toScript(read('chunks/tools.js'), 'tools', {
       from: { spec: '../loader.js', name: 'loader' },
-      lazy: { spec: /^\.\/brief\.js$/, name: 'brief' },
+      lazy: [
+        { spec: /^\.\/brief\.js$/, name: 'brief' },
+        { spec: /^\.\/share\.js$/, name: 'share' },
+      ],
     }),
+    // Pictures, files, the clipboard for chat and thumbnails. Only the tools ask for it.
+    share: toScript(read('chunks/share.js'), 'share', { from: { spec: '../loader.js', name: 'loader' } }),
     // The tools are always in before the brief: only they ask for it, and the agent link waits for them.
     brief: toScript(read('chunks/brief.js'), 'brief', {
       from: [
