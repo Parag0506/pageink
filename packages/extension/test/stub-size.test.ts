@@ -307,9 +307,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // Strokes whole across an edge the first time, light covers that step aside after the pen and a
   // frame's transform: the stub at 3,054 B (3,058 B in Safari), the tools at 91,314 B, cover.js at
   // 1,594 B and bar.js at 2,994 B, with smaller code making room. No limit changed.
+  // A stroke held until its lift and text selection stopped under a waiting pen: the stub at
+  // 3,061 B (3,065 B in Safari) and bar.js at 2,998 B. An embed found through the background:
+  // bar.js at 2,984 B. A cover that hears a pen go into its frame and stays up for it: cover.js at
+  // 1,870 B, with its limit set once a little above.
   test('the reach and cover chunks fit their budgets', () => {
     expect(Buffer.byteLength(reach)).toBeLessThan(1_800);
-    expect(Buffer.byteLength(cover)).toBeLessThan(1_600);
+    expect(Buffer.byteLength(cover)).toBeLessThan(1_880);
   });
 
   // Notes that are not on words keep references to the page's own elements round them. The viewer

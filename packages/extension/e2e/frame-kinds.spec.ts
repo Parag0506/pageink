@@ -337,6 +337,104 @@ test('a frame no extension gets into: a pen writes there with Draw off and Draw 
     .toBe(5);
 });
 
+test('a frame no extension gets into, Draw off: a pen long unseen loses at most its first stroke there, and a finger its first tap never', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = kindsUrl(origin, await silentUrl(ext));
+  const page = await context.newPage();
+  await page.goto(top);
+  await ready(page);
+  const sb = await boxOfFrame(page, 'silent');
+  const c = { x: sb.x + sb.w / 2, y: sb.y + sb.h / 2 };
+  const silent = await frameById(page, 'silent');
+  await silent.evaluate(() => {
+    const w = window as unknown as { downs: Record<string, number> };
+    w.downs = {};
+    addEventListener('pointerdown', (e) => {
+      w.downs[e.pointerType] = (w.downs[e.pointerType] ?? 0) + 1;
+    });
+  });
+  const downs = () =>
+    silent.evaluate(() => ({ ...(window as unknown as { downs: Record<string, number> }).downs }));
+  const up = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('ink-layer')].some((e) => e.style.pointerEvents === 'auto'),
+    );
+  const count = async () => (await notesOf(ext, top)).length;
+  const cdp = await context.newCDPSession(page);
+  const pen = (type: string, p: Pt, buttons: number) =>
+    cdp.send('Input.dispatchMouseEvent', {
+      type,
+      ...p,
+      pointerType: 'pen',
+      button: buttons || type !== 'mouseMoved' ? 'left' : 'none',
+      buttons,
+      clickCount: 1,
+      force: buttons ? 0.5 : 0,
+    } as never);
+  // Down, moves and up, with no hover before.
+  const cold = async (at: Pt) => {
+    const pts = scribble(at);
+    await pen('mousePressed', pts[0]!, 1);
+    for (const p of pts.slice(1)) await pen('mouseMoved', p, 1);
+    await pen('mouseReleased', pts.at(-1)!, 0);
+  };
+  // The pen goes away over the page's corner and is not heard for more than a second.
+  const away = async () => {
+    await pen('mouseMoved', { x: 5, y: 5 }, 0);
+    await page.waitForTimeout(1500);
+    expect(await up()).toBe(false);
+  };
+  const onWords = async (dx: number) => {
+    const intro = (await page.locator('#intro').boundingBox())!;
+    const n = await count();
+    await stroke(page, scribble({ x: intro.x + dx, y: intro.y + intro.height / 2 }));
+    await expect.poll(count).toBe(n + 1);
+  };
+
+  // Draw off. A pen on the page's words: the frame gets a light cover, up for that pen.
+  await onWords(200);
+  await away();
+
+  // A pen that lands on the frame with no hover, long after it was last heard: Chrome gives that
+  // stroke to the frame and tells the page only that the frame took the focus. The cover comes up and
+  // stays up, so every stroke after it is the page's, however long the pen waits.
+  await cold({ x: c.x, y: c.y + 20 });
+  await expect.poll(async () => (await downs()).pen ?? 0).toBe(1);
+  await expect.poll(up, { message: 'up after the first cold stroke' }).toBe(true);
+  await page.waitForTimeout(1500);
+  expect(await up()).toBe(true);
+  let n = await count();
+  await cold({ x: c.x, y: c.y - 20 });
+  await expect.poll(count, { message: 'the stroke after' }).toBe(n + 1);
+  await page.waitForTimeout(3200);
+  await cold({ x: c.x, y: c.y });
+  await expect.poll(count, { message: 'a stroke long after' }).toBe(n + 2);
+  expect((await downs()).pen ?? 0).toBe(1);
+
+  // A finger: the cover takes its first tap and steps aside, and the next tap reaches the frame.
+  await touch(page, [[c]]);
+  await expect.poll(up).toBe(false);
+  await touch(page, [[c]]);
+  await expect.poll(async () => (await downs()).touch ?? 0).toBe(1);
+
+  // A finger a second after the pen: its first tap reaches the frame. The frame took the focus while
+  // the pen was the last pointer heard, so the cover comes up as for a pen and takes the next tap.
+  await onWords(300);
+  await away();
+  await touch(page, [[c]]);
+  await expect.poll(async () => (await downs()).touch ?? 0).toBe(2);
+  await expect.poll(up).toBe(true);
+  n = await count();
+  await touch(page, [[c]]);
+  await expect.poll(up).toBe(false);
+  expect((await downs()).touch).toBe(2);
+  expect(await count()).toBe(n);
+  await cdp.detach();
+});
+
 test('Draw on loads nothing in frames; the first stroke in a frame loads that frame only', async ({
   context,
   origin,

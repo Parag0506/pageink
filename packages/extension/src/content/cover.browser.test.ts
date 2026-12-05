@@ -90,3 +90,57 @@ test('a light cover steps aside a second after the pen’s last event, so a fing
   expect(pe()).toBe('auto');
   c.stop();
 });
+
+test('a pen over a covered frame’s own element brings the light cover up until a mouse, a finger or a wheel', async () => {
+  const f = frame();
+  const c = makeCover(window);
+  c.start([0], true);
+  const el = document.querySelector<HTMLElement>(COVER_TAG)!;
+  const pe = () => getComputedStyle(el).pointerEvents;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  await wait(1100);
+  expect(pe()).toBe('none');
+  // Chrome's pointerover for a mouse when what is under it changes moves nothing.
+  f.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'mouse', bubbles: true }));
+  pointer('pointerover', 'mouse');
+  expect(pe()).toBe('none');
+  f.dispatchEvent(new PointerEvent('pointerover', { pointerType: 'pen', bubbles: true }));
+  expect(pe()).toBe('auto');
+  await wait(1100);
+  expect(pe()).toBe('auto');
+  touchOf('direct');
+  expect(pe()).toBe('none');
+  c.stop();
+});
+
+test('the frame taking the focus while the pen was the last pointer heard brings the light cover up until another pointer', async () => {
+  const f = frame();
+  const other = document.createElement('iframe');
+  document.body.append(other);
+  const c = makeCover(window);
+  c.start([0], true);
+  const el = document.querySelector<HTMLElement>(COVER_TAG)!;
+  const pe = () => getComputedStyle(el).pointerEvents;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  await wait(1100);
+  expect(pe()).toBe('none');
+  // A frame with PageInk taking the focus moves nothing.
+  other.focus();
+  window.dispatchEvent(new Event('blur'));
+  expect(pe()).toBe('none');
+  f.focus();
+  window.dispatchEvent(new Event('blur'));
+  expect(pe()).toBe('auto');
+  await wait(1100);
+  expect(pe()).toBe('auto');
+  // A pen that writes on the page takes the focus back from the frame.
+  window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'pen', buttons: 1 }));
+  expect(document.activeElement).toBe(document.body);
+  pointer('pointermove', 'mouse');
+  expect(pe()).toBe('none');
+  // After a mouse, the frame taking the focus is the mouse's click.
+  f.focus();
+  window.dispatchEvent(new Event('blur'));
+  expect(pe()).toBe('none');
+  c.stop();
+});

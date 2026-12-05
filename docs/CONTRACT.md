@@ -394,25 +394,27 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   is held still. A pen or a mouse that moves with a button held into a document that did not see it
   go down starts a part there; in a document whose tools are not in, the stub takes that first held
   move of a pen as its pen-down. At its second held move (Chrome sends one held move just before a
-  pointerdown), or at a lift it did not see go down, that document tells the others: `{ ink: 'here', k, t }` goes through the background to every frame of the tab, `k` the pointer's kind
-  (pen or mouse: pointer ids differ from one process to another) and `t` on the wall clock
+  pointerdown), or at a lift it did not see go down, that document tells the others:
+  `{ ink: 'here', k, t }` goes through the background to every frame of the tab, `k` the pointer's
+  kind (pen or mouse: pointer ids differ from one process to another) and `t` on the wall clock
   (`performance.timeOrigin` plus the event's time). A frame with a pen or mouse stroke of that kind
-  still open, last heard before `t`, ends it at its last move and keeps it (`Capture.away`); a frame whose tools
-  come later asks the background for the last word. A stroke also ends at its last move when its
-  pointer moves over a frame element of its own document, when its pen or mouse moves with nothing
-  held, when another pen or mouse goes down (that one starts its own stroke), and when the window
-  loses the focus. A pointer going out of the window ends nothing. A `pointercancel` drops the
-  stroke. Each part goes to the top page, where they join into one note: a frame sends its
-  `performance.timeOrigin` with each gesture (`o`), so the top page dates each part when it was made,
-  not when it came, and parts that come a second or more apart still join. A part that began held or
-  ended where the pointer went on (`Gesture.part`) and that follows its other part within 50 ms joins
-  that part's undo step, so one Undo takes the whole stroke. A lasso is never cut: it starts no part
-  in another document, and it closes at its lift where it began. When the same pointer next goes down
-  there, an open stroke that moved ends at its last move; one that never moved is the held move
-  Chrome may send just before a pointerdown, and is dropped. A subframe hands each sample on as its
-  point on the frame's screen (`clientX`, `clientY`), so a frame whose page scrolls under the pen
-  still gives the points the pen went through. While the stub holds a pen stroke for the tools, it
-  stops a drag and a text selection there, which would otherwise scroll the boxes round the frame.
+  still open, last heard before `t`, ends it at its last move and keeps it (`Capture.away`); a frame
+  whose tools come later asks the background for the last word. A stroke also ends at its last move
+  when its pointer moves over a frame element of its own document, when its pen or mouse moves with
+  nothing held, when another pen or mouse goes down (that one starts its own stroke), and when the
+  window loses the focus. A pointer going out of the window ends nothing. A `pointercancel` drops
+  the stroke. Each part goes to the top page, where they join into one note: a frame sends its
+  `performance.timeOrigin` with each gesture (`o`), so the top page dates each part when it was
+  made, not when it came, and parts that come a second or more apart still join. A part that began
+  held or ended where the pointer went on (`Gesture.part`) and that follows its other part within
+  50 ms joins that part's undo step, so one Undo takes the whole stroke. A lasso is never cut: it
+  starts no part in another document, and it closes at its lift where it began. When the same
+  pointer next goes down there, an open stroke that moved ends at its last move; one that never
+  moved is the held move Chrome may send just before a pointerdown, and is dropped. A subframe hands
+  each sample on as its point on the frame's screen (`clientX`, `clientY`), so a frame whose page
+  scrolls under the pen still gives the points the pen went through. While the stub holds a pen
+  stroke for the tools, it stops a drag and a text selection there, which would otherwise scroll the
+  boxes round the frame.
 - A frame no extension gets into (an error page, another extension's page, a frame on a site the
   reader did not allow in Safari, a blank frame in a Safari before 18.4) never takes a pen stroke
   once the top page has its tools, nor any stroke while Draw is on. When the tools load, when Draw
@@ -421,7 +423,7 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   where it is (`scripting.executeScript` into all frames). A frame where the stub runs answers with
   its place and how many frames it holds; one the browser keeps extensions out of gives no answer.
   The page that holds silent frames gets a clear cover over each, at least 24 px each way
-  (`content/cover.js`, a plain script of 1.5 KB). A stroke on a cover is a stroke on that page, over
+  (`content/cover.js`, a plain script of 1.9 KB). A stroke on a cover is a stroke on that page, over
   the frame's box. A cover paints a clear gradient: Chrome sends a pointer to a frame of another
   process by what is painted over it, and a cover that painted nothing was passed by once the frame
   went to a new page. With Draw on a cover takes every pointer. With Draw off it is light: it takes the
@@ -431,8 +433,26 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   puts it back. While that page's PageInk writes it keeps the pen's pointer events to itself, so the
   cover hears the pen by `pointerrawupdate` (Chrome, Edge, Firefox) and by touches whose `touchType`
   is `stylus` (Safari). A pen that goes down on such a frame more than a second after it was last
-  seen on the page reaches only the frame, unless it hovers over the page on its way. Nothing loads
-  in a frame for a cover, and no frame's PageInk wakes.
+  heard reaches the frame. Measured with synthetic pen, mouse and touch input: in Chrome (the full
+  browser) the page round a frame of another process hears nothing while a pointer hovers or moves
+  over the frame, a pen too, and when the pointer goes down there its window loses the focus to the
+  frame element, for a pen, a mouse and a finger alike. The headless shell build of Chromium tells it
+  a `pointerover` on the frame element with the pointer's kind, a pen's at its hover. Firefox tells
+  it that for a mouse and a finger, and WebKit for a mouse; a finger's tap in WebKit tells it nothing,
+  not even the focus. No engine lets a page send a finger through a cover and keep a pen. So a cover
+  comes up when a pen's `pointerover` lands on a covered frame element, or when a covered frame
+  takes the focus while a pen was the last pointer heard, and then stays up until a mouse, a finger
+  or a wheel is heard. A pen that writes on that page takes the focus back from a covered frame, as
+  a click would without PageInk, so the frame takes it again at the next pen. In Chrome and Edge a
+  pen long unheard then loses its first stroke on such a frame, and none after it however long it
+  waits. The cost: a finger that taps the frame after the pen, with no finger or mouse on the page
+  between, reaches the frame at its first tap, and its next tap there is taken by the cover, which
+  steps aside. Firefox and Safari were not measured with a pen. If Safari on an iPad tells the
+  page of a Pencil's touch on a frame as little as WebKit told it of a finger's, a Pencil that does
+  not hover and starts a stroke on such a frame more than a second after it was last heard reaches
+  only the frame, each time, until it is heard on the page: the stroke draws nothing, and the frame
+  takes it as touches. Nothing loads in a frame for a cover,
+  and no frame's PageInk wakes.
 - Frames too small to write in (under 24 px either way, as a tracking pixel) or hidden load nothing,
   and no frame loads anything when Draw turns on.
 - Live text (`content/live.js`, `anchor/live.ts`), boxes (`content/box.js`, `anchor/box.ts`) and
@@ -580,10 +600,10 @@ code is not public, so this is read from WebKit and from what the simulator show
 | Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 88,944 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
-| Covers (`content/cover.js`), minified        | under 1,600 B (`test/stub-size.test.ts`)                                                                                          | 1,594 B in Chrome                                                       |
+| Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,870 B in Chrome                                                       |
 | Live text (`content/live.js`), minified      | under 6,800 B (`test/stub-size.test.ts`)                                                                                          | 6,688 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,100 B (`test/stub-size.test.ts`)                                                                                          | 7,028 B in Chrome                                                       |
-| One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,998 B in Chrome                                                       |
+| One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,700 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Site off viewer (`content/off.js`), minified | under 900 B (`test/stub-size.test.ts`)                                                                                            | 780 B (482 B gzip) in Chrome                                            |
 | Ink visible after its anchor content exists  | within 50 ms, when the page's first layout allows                                                                                 | `docs/RESULTS.md`, with the page's own time to first paint it           |

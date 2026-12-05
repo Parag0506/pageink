@@ -121,7 +121,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   awake in the tab and a pen was seen in the last second: a mouse, a wheel and a finger still click,
   scroll and play what is in the frame. A finger tap a second after the pen reaches the frame the
   first time. A pen that starts a stroke on such a frame more than a second after the pen was last
-  seen on the page reaches only the frame, unless it hovers over the page on its way.
+  seen reaches only the frame. In Chrome and Edge only that first stroke is lost: the cover then stays
+  up for the pen until you use a mouse, a wheel or a finger.
 - A frame that goes to a page PageInk cannot get into, while Draw is on, is covered and takes ink.
   Before, the cover was there but Chrome sent the stroke past it into the frame.
 - Undo, Redo, Escape and the tool keys work with the focus in a frame, but never in its text fields.

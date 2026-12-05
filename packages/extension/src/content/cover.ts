@@ -32,7 +32,8 @@ export interface Cover {
    * Covers the frames at these places among this page's frames. The list replaces the last one.
    * `light`: Draw is off. A light cover takes only the pen. It steps aside for the first mouse,
    * finger or wheel event on this page or on it, and a second after the pen's last event, so they
-   * reach the frame. It comes back when a pen is seen on this page again. The tools, which ask for
+   * reach the frame. It comes back when a pen is seen on this page again, and when a pen goes into a
+   * covered frame, and then stays up until a mouse, a finger or a wheel. The tools, which ask for
    * covers, are in mostly because a pen wrote.
    */
   start(places: number[], light?: boolean): number;
@@ -69,24 +70,49 @@ export function makeCover(win: Window = window): Cover {
   // that taps the frame next, as on a video's play button, reaches it the first time. While the
   // page's PageInk writes, it keeps the pen's pointer events to itself, so the pen is heard by its
   // raw moves (Chrome, Edge and Firefox) and by its touches (touchType "stylus", Safari).
+  // A pen that goes into a frame while its cover is aside is heard by a pen over that frame's element
+  // (where the browser tells the page round a frame, as Firefox and Safari do with a mouse), or by
+  // the frame taking the focus while the pen was the last pointer heard (Chrome). The covers then
+  // stay up until a mouse, a finger or a wheel is heard, so only that first stroke is the frame's.
   let drop = 0;
-  const set = (up: boolean): void => {
+  let pen = false;
+  let stay = false;
+  const show = (up: boolean): void => {
     for (const { c } of shown) c.style.pointerEvents = up ? 'auto' : 'none';
+  };
+  const set = (up: boolean, keep?: boolean): void => {
+    show(up);
     win.clearTimeout(drop);
-    if (up) drop = win.setTimeout(set, PEN_MS, false);
+    pen = up;
+    stay = up && (stay || !!keep);
+    if (up && !stay) drop = win.setTimeout(show, PEN_MS, false);
   };
   // A pen's pointerType is "pen", and its touches' touchType "stylus". No other value holds "pen" or "st".
-  const pass = (e: Event): void =>
-    set(
-      /pen|st/.test(
-        `${(e as PointerEvent).pointerType ?? (e as { changedTouches?: { touchType?: string }[] }).changedTouches?.[0]?.touchType}`,
-      ),
+  const pass = (e: Event): void => {
+    const p = /pen|st/.test(
+      `${(e as PointerEvent).pointerType ?? (e as { changedTouches?: { touchType?: string }[] }).changedTouches?.[0]?.touchType}`,
     );
+    // Chrome sends a mouse's pointerover when what is under a still pointer changes, as when a cover
+    // steps aside: only a pen's counts.
+    if (p || e.type !== 'pointerover') set(p, p && on(e.target));
+    // A pen that writes on this page takes the focus from a covered frame, as a click there would if
+    // PageInk did not keep the pen's press to itself. So the frame takes it again at the next pen.
+    if (p && ((e as PointerEvent).buttons || e.type[0] === 't') && on(doc.activeElement))
+      (doc.activeElement as HTMLElement).blur();
+  };
+  /** This is a covered frame. */
+  const on = (t: unknown): boolean => shown.some(({ el }) => el === t);
+  const cold = (): void => {
+    if (pen && on(doc.activeElement)) set(true, true);
+  };
   const listen = (m: 'addEventListener' | 'removeEventListener', light?: boolean): void => {
     win[m]('scroll', soon, opts);
     win[m]('resize', soon, opts);
-    if (light)
-      for (const t of ['pointermove', 'pointerrawupdate', 'touchstart', 'wheel']) win[m](t, pass, opts);
+    if (light) {
+      for (const t of ['pointerover', 'pointermove', 'pointerrawupdate', 'touchstart', 'wheel'])
+        win[m](t, pass, opts);
+      win[m]('blur', cold, opts);
+    }
   };
   const stop = (): void => {
     for (const { c } of shown) c.remove();
@@ -96,6 +122,7 @@ export function makeCover(win: Window = window): Cover {
     win.clearTimeout(drop);
     win.cancelAnimationFrame(raf);
     timer = raf = 0;
+    stay = false;
   };
   return {
     start(places, light) {
