@@ -331,24 +331,45 @@ over an anchor that moved apart from them, in the layout written in. That is (e)
 good and (b) where it is not: no case lost, the anchor's semantics kept under resize, zoom and text
 size, about 2.4 KB of code in a chunk of its own and 450 B in the viewer, and about 300 B per note.
 
-**The page's own content.** No browser API says what a script added. So it is learned, as the page is
-watched: an element whose children or words were rebuilt twice or more, or an element inside one that
-is mostly a frame, a video, a canvas, an embed or an object, is not the page's own. Elements added
-after the page was first seen count three times as far when references are chosen. Roles such as
-player or ad are never the rule. Three seconds after each load, references that are missing, moved
-or not the page's own are renewed where the note is drawn, in the layout written in. Old notes get
-references the same way the first time the page is seen.
+**One mechanism.** References are the one way a note holds to the page round late content. They
+live in the refs chunk, with their placing, their choice and their renewal. The viewer knows from the
+record which chunks the notes need: a note not on words, or with `live`, `refs` or `frame`. When a shown
+note needs them, the first pass waits for them, so every note of the page is placed in that one pass.
+A page whose notes are all on words waits for nothing.
 
-**Blinks.** A note that is drawn stays painted until its new place is painted. When a pass does not
-find it, it stays where it is for up to a second, the time a note waits for its words while the page
-builds, and is looked for again at each change and once that second is up. It goes at once when its
-content hides, and after the second when it is still not found.
+**The page's own content.** No browser API says what a script added. The page's own content is what
+was there when the page was first seen (when the refs chunk came in). Not its own: an element added
+after that, an embedded box (a frame, a video, a canvas, an embed or an object), and an element round
+such a box that is mostly the box (a slot, a player's title and buttons). A reference whose words
+change no longer matches its hash, so it stops counting. Roles such as player or ad are never the rule.
 
-**Frames.** Ink over any frame, a same-site document with stable words included, belongs to the
-top page and follows the page's own content round the frame (section 3, step 5). It never follows
-the frame's own words: a frame's document can be swapped, reloaded or served to another page, and
-the top page cannot read a frame of another site. Tested on both sides by the box tests ("a frame
-note in the top page") and the frame end-to-end tests.
+**Which references.** A note that touches content not the page's own keeps the page's elements that
+end above that content and the ink, nearest first. In the flow of a page, a block is placed by what
+comes before it, so a change of the slot's size, words or place moves only what comes after the slot.
+A note inside a slot, across its edge or on its bottom edge stays where it was on the page when the
+slot grows, shrinks, folds or moves: it belongs to the page round the slot (the slots' own container),
+on the side the slot comes from. Any other note keeps the nearest elements of the page's own round it.
+So a note beside a column's words, over no slot, moves with those words when a slot next to them
+changes size; a note across a slot's right edge stays with the slot's container. When nothing is
+above, the nearest elements round the ink are kept.
+
+**Votes.** Each reference says where the note's origin is. The place most of them agree on wins, within
+3 px, the nearer on a tie. At least two must agree when the note has two or more. One that moved apart
+from the others loses the vote.
+
+**Renewal.** Three seconds after each load, a note on the screen, in the layout it was written in, whose
+references are not all found or do not all put it where it is drawn, gets new ones measured where it
+is drawn. Old notes get references the same way the first time the page is seen.
+
+**Blinks.** A note found again stays painted until its new place is painted. A note whose anchor and
+references are gone goes at once, and comes back when its content comes back. There is no hold: a note
+over content that is gone would be painted over what took its place.
+
+**Frames.** A note follows the frame's own words only when the frame's document can be read: same
+site, not an ad, with stable words the frame's own PageInk can anchor to. Ink over any other frame
+(another site, blank, filled by script, an ad) belongs to the top page and follows the page round the
+frame (section 3, step 5). When the frame's words cannot be found again, the page's rule takes over: the
+note stays over the frame's place in the page. It does not go to the tray for that reason alone.
 
 **Edge cases.** Where each is tested: core (`anchor/stable.browser.test.ts`,
 `place/hold.browser.test.ts`, `anchor/box.browser.test.ts`), the comparison page (cmp), the end-to-end
@@ -376,7 +397,8 @@ pages (e2e, written apart), or not yet.
 | dot, very large, highlighter, joined strokes over different things   | e2e         |
 | lasso move, partial erase, undo and redo, Clear page, then reload    | e2e         |
 
-**Limits.** A page rebuilt wholly by script on every load (most single page apps) has few elements
+**Limits.** Notes in a same-site frame with stable words are still drawn by the top page over the
+frame's box, so they do not yet follow those words when they move inside the frame. A page rebuilt wholly by script on every load (most single page apps) has few elements
 that hold still, so most notes there keep no references and rely on their anchor, as before. A
 narrower column reflows the paragraphs round a note: there the anchor decides, which put two notes
 24 px from the cmp truth. A slot that folds shifts what is below it: a note in the gap below a

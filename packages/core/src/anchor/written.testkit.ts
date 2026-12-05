@@ -1,13 +1,16 @@
 /** Helpers for tests of notes written on a page and loaded again. */
 import { drawn, type Rig } from '../app/testkit';
-import { newId } from '../hash';
+import { hashKey, newId } from '../hash';
 import { memoryKV } from '../store/memory';
 import { emptyRecord } from '../store/patch';
 import { createStore } from '../store/store';
 import { makeStroke } from '../strokes/stroke';
 import type { AnchorContext, Note, PageRecord, Rect } from '../types';
+import { useBox } from './box';
 import { describe as describeInk } from './describe';
 import { pageIdentity } from './identity';
+import { useRefs } from './refs';
+import { createResolver } from './resolve';
 import { dropModel } from './text';
 
 export const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
@@ -17,6 +20,20 @@ export const ctx = (): AnchorContext => ({
 });
 export const STYLE =
   '<style>body{margin:0;font:16px/1.5 Arial,sans-serif}main{width:600px;margin:20px 120px}</style>';
+
+/** What the tools write once the chunks are in: the box part and the references. */
+export const chunks = (c: AnchorContext) => {
+  const res = createResolver(c);
+  useBox(res, c);
+  useRefs(
+    res,
+    c,
+    () => ({ notes: [] }),
+    () => {},
+    hashKey,
+  );
+  return c.boxed!;
+};
 
 /** A note written over r, as the tools write it. `wrap` adds what the chunks add. */
 export function noteAt(

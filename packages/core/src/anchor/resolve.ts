@@ -62,8 +62,6 @@ export interface Parts {
   /** The Resolved for a found element and match. A symbol when the page changed under the match. */
   finish: typeof finish;
   blockFor: typeof blockFor;
-  byRefs: typeof byRefs;
-  refKey: typeof refKey;
 }
 
 export function finish(
@@ -647,71 +645,6 @@ function hiddenAnchor(ctx: AnchorContext, a: Anchor): Element | null {
   return null;
 }
 
-/** The words of a reference (Anchor.refs) as a hash. Digits count as 0, so a clock or a price keeps it. */
-export const refKey = (el: Element): string => hashKey(fold(el.textContent ?? '').replace(/\d/g, '0'));
-
-/**
- * The place the note's references agree on, or null. Each one found by its path, with its words,
- * says where the note's origin is. The place with the most weight wins, a nearer reference
- * weighing more, and at least `need` must agree. `ok` leaves out elements not the page's own.
- */
-export function byRefs(
-  ctx: AnchorContext,
-  a: Anchor,
-  ok?: (el: Element) => boolean,
-  need = Math.min(2, a.refs!.length),
-): Resolved | null {
-  const v = viewOf(ctx.doc);
-  const gs: [number, number, number, Element][] = [];
-  for (const f of a.refs!)
-    try {
-      const el = ctx.doc.querySelector(f.css)!;
-      const r = el.getBoundingClientRect();
-      if ((!ok || ok(el)) && refKey(el) === f.h && r.width + r.height)
-        gs.push([r.left + v.sx + f.x, r.top + v.sy + f.y, 50 / (50 + f.d), el]);
-    } catch {}
-  let best: Resolved | null = null;
-  let most = 0;
-  for (const [x, y, , el] of gs) {
-    const near = gs.filter((g) => Math.abs(g[0] - x) <= 3 && Math.abs(g[1] - y) <= 3);
-    const w = near.reduce((s, g) => s + g[2], 0);
-    if (w > most && near.length >= need) {
-      most = w;
-      best = {
-        origin: { x, y },
-        scale: 1,
-        box: toDoc(el.getBoundingClientRect(), v),
-        el,
-        method: 'refs',
-        score: 0.5,
-      };
-    }
-  }
-  return best;
-}
-
-/**
- * With the note's references: when the anchor is not found, the place they agree on. When it is
- * found, in the layout the note was written in, two or more that agree on another place win: what
- * the anchor is on moved apart from the page's own content round the note, as a player a script put
- * elsewhere. Not when the anchor's own content is there but hidden: the note hides with it.
- */
-const withRefs = (ctx: AnchorContext, a: Anchor, f: NoteFrame, r: Resolved | null): Resolved | null => {
-  // A note on a pinned bar or in a scrolling area moves with it, apart from the page round it.
-  if (
-    !a.refs ||
-    (r &&
-      (r.pinned ||
-        r.scroller ||
-        r.scale !== 1 ||
-        Math.abs((ctx.doc.defaultView?.innerWidth ?? 0) - f.viewportW) > 1))
-  )
-    return r;
-  if (!r && hiddenAnchor(ctx, a)) return null;
-  const q = byRefs(ctx, a, undefined, r ? 2 : undefined);
-  return q && (!r || Math.hypot(q.origin.x - r.origin.x, q.origin.y - r.origin.y) > 3) ? q : r;
-};
-
 export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => {
   let memo = new StyleMemo(ctx.doc);
   // Local models of blocks, kept until the page changes.
@@ -736,12 +669,12 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
         }
         return r === STALE ? null : r;
       };
-      return withRefs(ctx, anchor, frame, step ? step(anchor, frame, ladder, memo) : ladder());
+      return step ? step(anchor, frame, ladder, memo) : ladder();
     },
     use(make: (parts: never) => ResolveStep) {
       // A later step goes round the earlier ones: its ladder runs them.
       const s = step;
-      const next = (make as (p: Parts) => ResolveStep)({ finish, blockFor, byRefs, refKey });
+      const next = (make as (p: Parts) => ResolveStep)({ finish, blockFor });
       step = s ? (a, f, l, m) => next(a, f, () => s(a, f, l, m), m) : next;
     },
     quick(anchor: Anchor, frame: NoteFrame): Resolved | undefined {
@@ -753,10 +686,9 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
         // box shows other content. The quick rung would stretch it with the box.
       } else if (anchor.type === 'media') got = anchor.box ? undefined : quickMedia(ctx, anchor, local);
       else got = quickQuoted(ctx, anchor, local);
-      // Not decided by its own block: the note's references place it now, if they agree.
-      if (!got) return withRefs(ctx, anchor, frame, null) ?? undefined;
+      if (!got) return undefined;
       const r = finish(got.m, memo, anchor, frame, got.f, viewOf(ctx.doc));
-      return r && r !== STALE ? (withRefs(ctx, anchor, frame, r) ?? undefined) : undefined;
+      return r && r !== STALE ? r : undefined;
     },
     hidden: (anchor: Anchor) => hiddenAnchor(ctx, anchor),
     locate(anchor: Anchor): Element | null {

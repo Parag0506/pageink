@@ -1,12 +1,12 @@
 /**
- * A drawn note stays painted while the page rebuilds what it is on. A lookup that fails for a
- * moment never takes it off the screen; it goes when its content hides, or is still not found
- * after a second.
+ * A drawn note stays painted while the page rebuilds what it is on with the same words. A note
+ * whose words are truly gone, even for a moment, is not drawn over what took their place: it goes,
+ * and comes back with its words. A note beside the words stays, held by the page round it.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { dropModel } from '../anchor/text';
-import { $, article, box, gaps, noteAt, STYLE, seed } from '../anchor/written.testkit';
+import { $, article, box, chunks, gaps, noteAt, STYLE, seed } from '../anchor/written.testkit';
 import { closeAll, drawn, openViewer, settle, until, wait } from '../app/testkit';
 
 beforeAll(async () => {
@@ -44,10 +44,10 @@ describe('a drawn note stays painted', () => {
     expect(g).toEqual({ [onWords.id]: 0, [beside.id]: 0 });
   });
 
-  test('the element is replaced by a new one that shows a loading line, then by another with the same words: the notes never leave the screen', async () => {
+  test('the element is replaced by a new one that shows a loading line, then by another with the same words: the note beside never leaves, the note on the words comes back with them', async () => {
     article();
     const onWords = noteAt(box($('#b'), 40, 2, 120, 18));
-    const beside = noteAt(box($('#b'), -100, 0, 60, 24));
+    const beside = noteAt(box($('#b'), -100, 0, 60, 24), chunks);
     const kv = await seed([onWords, beside]);
     const rig = await openViewer(kv);
     await rig.viewer.ready;
@@ -65,7 +65,8 @@ describe('a drawn note stays painted', () => {
     setTimeout(() => swap('Loading…'), 100);
     setTimeout(() => swap(text), 300);
     const g = await gaps(rig, ids, 900);
-    expect(g).toEqual({ [onWords.id]: 0, [beside.id]: 0 });
+    expect(g[beside.id]).toBe(0);
+    expect(drawn(rig, onWords.id)).toBeTruthy();
   });
 
   test('a clock whose digits are rebuilt every second, from the load on: the circles round it never leave the screen', async () => {

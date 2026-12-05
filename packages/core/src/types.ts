@@ -130,8 +130,6 @@ export interface AnchorRef {
   /** The note's origin less the element's top left corner, CSS px. */
   x: number;
   y: number;
-  /** Gap between the note's ink and the element when written, CSS px. */
-  d: number;
 }
 
 export interface BoxAnchor {
@@ -415,6 +413,11 @@ export interface AnchorContext {
    * embedded box when it is mostly over one. Absent until that chunk is in.
    */
   boxed?(d: Described, box: Rect): Described;
+  /**
+   * Set by the refs chunk (anchor/refs.ts): told what each placing pass placed, to renew the
+   * references of notes. Absent until that chunk is in.
+   */
+  placed?(p: readonly Placed[]): void;
 }
 
 export interface Described {

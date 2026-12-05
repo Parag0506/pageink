@@ -66,7 +66,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * the top page, the box chunk loaded with the live text chunk, resolver steps that wrap each other,
  * the check of a box part, and notes on boxes that never dock: view 113,696 B, split view 118,537 B.
  * To make room, the viewer of a site where ink is off went to a chunk of its own (app/off.ts, 703 B).
- * The limits did not change.
+ * The limits did not change. Placing by references moved to the refs chunk, the first pass waits for
+ * the chunks a page's notes need, and the second's hold on a note not found went: view 113,829 B,
+ * split view 118,666 B. To make room, the placer keeps the elements it watches in sets, swaps its
+ * map of clip owners instead of copying it, and checks its own hosts once. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -135,7 +138,8 @@ export const LIVE_BUDGET = 6_700;
 export const BOX_BUDGET = 7_000;
 /**
  * References round notes that are not on words (anchor/refs.ts). A chunk of its own, loaded
- * together with the live text chunk. Measured at 3,241 B.
+ * together with the live text chunk. Measured at 3,241 B. With the placing by references in it, a
+ * choice that keeps the page above content not its own, and votes by count: 3,279 B.
  */
 export const REFS_BUDGET = 3_300;
 

@@ -12,8 +12,8 @@ import { cleanRecord } from './validate';
 
 const id = identity();
 const refs: AnchorRef[] = [
-  { css: '#side', h: 'a1b2c3', x: 260.5, y: 12, d: 18 },
-  { css: 'main > p:nth-of-type(2)', h: 'ffee01', x: -40, y: -96.3, d: 70 },
+  { css: '#side', h: 'a1b2c3', x: 260.5, y: 12 },
+  { css: 'main > p:nth-of-type(2)', h: 'ffee01', x: -40, y: -96.3 },
 ];
 
 describe('references', () => {
@@ -28,6 +28,13 @@ describe('references', () => {
     const back = await store.load(id);
     expect(back?.notes.find((n) => n.id === 'r1')?.anchor.refs).toEqual(refs);
     expect(back?.notes.find((n) => n.id === 'p1')?.anchor.refs).toBeUndefined();
+  });
+
+  it('a reference saved with the gap it was written at reads without it', () => {
+    const old = refs.map((f, i) => ({ ...f, d: 18 + i }));
+    const rec = { ...emptyRecord(id, 't'), notes: [note({ id: 'r3', anchor: { ...anchor(), refs: old } })] };
+    const c = cleanRecord(JSON.parse(JSON.stringify(rec)));
+    expect(c.rec?.notes[0]?.anchor.refs).toEqual(refs);
   });
 
   it('a reference with a field that is not one leaves out its note alone', () => {

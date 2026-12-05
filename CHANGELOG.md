@@ -12,8 +12,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   the player's edge could vanish a few seconds after the page loaded and stay gone.
 - Notes saved before this get those parts the next time the page is seen, by themselves. The ink
   does not move.
-- A note that is drawn stays on the screen while the page rebuilds what it is on. It goes only when
-  its content hides, or is still gone after a second.
+- On a page with such notes, every note shows in the same first paint. A page whose notes are all
+  on words does not wait for anything.
+- A note that touches an ad slot or a player keeps the parts of the page above it. When the slot
+  grows, shrinks, folds or moves, the note stays where you wrote it on the page.
 - A note written over words that change by themselves, such as a clock, a counter, a price, a score
   or "3 minutes ago", stays on them. While the page is open, the note stays where you wrote it as the
   words change. After a reload it comes back on the same place by itself. Before, it showed as a moved

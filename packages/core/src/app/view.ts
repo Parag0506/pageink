@@ -7,7 +7,7 @@
 import { pageIdentity } from '../anchor/identity';
 import { createResolver } from '../anchor/resolve';
 import { LAYER_TAG } from '../brand';
-import { CFG_KEY, pageKeyOf } from '../hash';
+import { CFG_KEY, hashKey, pageKeyOf } from '../hash';
 import { createPlacer } from '../place/placer';
 import { createLayer, type InkLayer } from '../render/layer';
 import { merge } from '../store/merge';
@@ -437,7 +437,6 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // when one sits on live text or a box, or when the tools load. They find notes whose words
   // changed, and notes on embedded boxes, such as an ad or a video, whose content changed.
   let live = false;
-  let learn: ((p: readonly Placed[]) => void) | undefined;
   const needLive = (): void => {
     if (live) return;
     live = true;
@@ -447,7 +446,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
         m.useLive(resolver, ctx, () => rec, commit);
         b.useBox(resolver, ctx, f);
         // In the top page: references round notes that are not on words (anchor/refs.ts).
-        if (!f) learn = r.useRefs(resolver, ctx, () => rec, commit);
+        if (!f) r.useRefs(resolver, ctx, () => rec, commit, hashKey);
         void show();
       },
       // Without the chunks, the notes that waited for them are tried as they are.
@@ -461,7 +460,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     // The page may have grown or shrunk, so the markers follow its new height.
     if (!relist(layer?.theme() !== st.theme) && unplaced.length && settled) updateMarkers();
     hooks.onPass?.(placed, placer?.hidden?.() ?? [], unplaced);
-    learn?.(placed);
+    ctx.placed?.(placed);
     // A pass is complete for its waiters once every note is decided.
     if (placer?.waiting?.()) return;
     firstPass?.();
@@ -786,25 +785,19 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
 
   // ---- first paint -------------------------------------------------------------------
 
-  // Notes on boxes and live text wait for their chunk, not in the tray: the rest are placed now, and
-  // they come with the chunk's first pass (needLive). A note an earlier version wrote inside a frame
-  // is drawn here once the box chunk is in.
-  // A note with references (anchor/refs.ts) is placed now: by its anchor, or else by them. A note
-  // that is not on words loads the chunk too, which gives it references once the page is seen.
-  const later = (n: Note): boolean =>
-    !n.anchor.refs && !!(n.anchor.live || n.anchor.box || (!f && n.anchor.frame?.box));
+  // The record says which chunks its notes need: live text, boxes (a note an earlier version wrote
+  // inside a frame is drawn here by the box chunk) and references (anchor/refs.ts), which a note
+  // that is not on words gets once the page is seen. When a shown note needs one, the first pass
+  // waits for them, so every note of the page is placed in that one pass and none is painted first
+  // by a rule its chunk would change. A page whose notes are all on words waits for nothing.
   const shown = rec.notes.filter(visible);
-  const first = shown.filter((n) => !later(n));
   st = { ...st, notes: shown.length };
-  if (
-    rec.notes.some(
-      (n) => (later(n) || n.anchor.type !== 'text' || n.anchor.refs) && (visible(n) || n.anchor.frame),
-    )
-  )
-    needLive();
-  if (first.length) ensure().placer.setNotes(first);
-  else if (shown.length) ensure();
-  else {
+  const need = ({ anchor: a }: Note): unknown => a.type !== 'text' || a.live || a.refs || a.frame;
+  if (rec.notes.some((n) => need(n) && (visible(n) || n.anchor.frame))) needLive();
+  if (shown.length) {
+    // The chunks' first pass places them all.
+    if (!shown.some(need)) ensure().placer.setNotes(shown);
+  } else {
     firstPass?.();
     firstPass = null;
   }

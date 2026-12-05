@@ -6,13 +6,14 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { closeAll, openViewer, until, wait } from '../app/testkit';
+import { hashKey } from '../hash';
 import type { memoryKV } from '../store/memory';
 import type { AnchorContext, Note, Placed } from '../types';
 import { useBox } from './box';
 import { LEARN_MS, useRefs } from './refs';
-import { createResolver, refKey } from './resolve';
-import { dropModel } from './text';
-import { $, article, box, ctx, noteAt, STYLE, seed } from './written.testkit';
+import { createResolver } from './resolve';
+import { dropModel, fold } from './text';
+import { $, article, box, chunks, ctx, noteAt, STYLE, seed } from './written.testkit';
 
 beforeAll(async () => {
   await page.viewport(1000, 900);
@@ -26,19 +27,6 @@ afterEach(() => {
   dropModel(document);
   scrollTo(0, 0);
 });
-
-/** What the tools write once the chunks are in: the box part and the references. */
-const chunks = (c: AnchorContext) => {
-  const res = createResolver(c);
-  useBox(res, c);
-  useRefs(
-    res,
-    c,
-    () => ({ notes: [] }),
-    () => {},
-  );
-  return c.boxed!;
-};
 
 /** A clock page whose player a script puts in: ordinary markup round a video, with a timer and a title. */
 const PLAYER = (title: string) =>
@@ -196,12 +184,22 @@ describe('references decide only where the anchor cannot', () => {
     article();
     return noteAt(box($('#b'), -100, 0, 60, 24), chunks);
   };
-  const at = (n: Note) => {
+  /** Where a viewer with the refs chunk in places the note now. */
+  const at = (n: Note, f = n.frame) => {
     dropModel(document);
-    return createResolver(ctx()).resolve(n.anchor, n.frame);
+    const c = ctx();
+    const res = createResolver(c);
+    useRefs(
+      res,
+      c,
+      () => ({ notes: [] }),
+      () => {},
+      hashKey,
+    );
+    return res.resolve(n.anchor, f);
   };
 
-  test('a margin note keeps references round it, the nearest first, none of them a pinned bar', () => {
+  test('a margin note keeps references round it, none of them a pinned bar', () => {
     article();
     $('main').insertAdjacentHTML(
       'afterbegin',
@@ -210,7 +208,6 @@ describe('references decide only where the anchor cannot', () => {
     const n = noteAt(box($('#b'), -100, 0, 60, 24), chunks);
     const refs = n.anchor.refs!;
     expect(refs.length).toBeGreaterThan(1);
-    expect(refs.map((f) => f.d)[0]).toBe(Math.min(...refs.map((f) => f.d)));
     for (const f of refs) expect(document.querySelector(f.css)!.textContent).not.toContain('Site menu');
   });
 
@@ -246,8 +243,7 @@ describe('references decide only where the anchor cannot', () => {
     const n = margin();
     const other = { ...n.frame, viewportW: n.frame.viewportW + 200 };
     $('main').append($('#b'));
-    dropModel(document);
-    const r = createResolver(ctx()).resolve(n.anchor, other)!;
+    const r = at(n, other)!;
     expect(r.method).not.toBe('refs');
   });
 
@@ -271,7 +267,7 @@ describe('references decide only where the anchor cannot', () => {
     const f = n.anchor.refs!.find((x) => document.querySelector(x.css)?.id === 't');
     expect(f).toBeDefined();
     $('#t').textContent = 'Local time 10:02:59 in Boston';
-    expect(refKey($('#t'))).toBe(f!.h);
+    expect(hashKey(fold($('#t').textContent ?? '').replace(/\d/g, '0'))).toBe(f!.h);
   });
 
   test('a note in an inner scrolling area keeps no references', () => {

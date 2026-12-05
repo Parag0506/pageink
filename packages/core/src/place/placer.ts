@@ -114,8 +114,6 @@ interface Entry {
   trial?: boolean;
   /** The quick rung could not decide. Waits for the document text since this time. */
   waitSince?: number;
-  /** When a drawn note was first not found, while it stays painted where it was. */
-  lostAt?: number;
   /** Waits for the document text because its anchor is far from the screen. Growth of the page does not change that. */
   far?: boolean;
   /** While the page loads: the element the anchor's path points at, once it is there. */
@@ -399,7 +397,7 @@ export const createPlacer: CreatePlacer = (host) => {
   // when it is placed: a resize between that read and the first report still counts.
   const sizes = new WeakMap<Element, string>();
   const seeds = new WeakMap<Element, string>();
-  const observed = new Map<Element, number>();
+  const observed = new Set<Element>();
   const sizeKey = (w: number, h: number): string => `${Math.round(w)}x${Math.round(h)}`;
   const BOX: ResizeObserverOptions = { box: 'border-box' };
 
@@ -439,7 +437,7 @@ export const createPlacer: CreatePlacer = (host) => {
 
   // Clipping ancestors and the notes they cut. Their size is followed in the observer
   // callback itself, after layout, so ink is cut in the same frame as the content.
-  const clipOwners = new Map<Element, Set<Entry>>();
+  let clipOwners = new Map<Element, Set<Entry>>();
   const reclip = (targets: Element[]): boolean => {
     const touched = new Set<Entry>();
     for (const t of targets) for (const e of clipOwners.get(t) ?? []) touched.add(e);
@@ -534,10 +532,9 @@ export const createPlacer: CreatePlacer = (host) => {
       }
     }
     for (const rec of records) {
+      // Our own hosts, in this or another layer on the page, and what is in ours.
       if (isOurs(rec.target)) continue;
       if (rec.type === 'attributes') {
-        // Our own hosts, in this or another layer on the page.
-        if (rec.target.nodeName === 'INK-LAYER') continue;
         // Around an anchor: what shows may have changed. Elsewhere: anchors may have moved.
         if (!holdsAnchor(rec.target)) {
           moved = true;
@@ -690,25 +687,24 @@ export const createPlacer: CreatePlacer = (host) => {
       }
     }
     // Anchor elements in use, for resize triggers.
-    const els = new Map<Element, number>();
-    for (const e of entries.values()) if (e.el) els.set(e.el, (els.get(e.el) ?? 0) + 1);
+    const els = new Set<Element>();
+    for (const e of entries.values()) if (e.el) els.add(e.el);
     for (const el of clipOwners.keys()) {
       if (!owners.has(el) && !els.has(el) && el !== attrBody) ro.unobserve(el);
     }
     for (const el of owners.keys()) {
       if (!clipOwners.has(el) && !observed.has(el) && el !== attrBody) ro.observe(el, BOX);
     }
-    clipOwners.clear();
-    for (const [k, v] of owners) clipOwners.set(k, v);
-    for (const el of observed.keys()) {
+    clipOwners = owners;
+    for (const el of observed) {
       if (els.has(el)) continue;
       observed.delete(el);
       if (owners.has(el) || el === attrBody) continue;
       ro.unobserve(el);
     }
-    for (const [el, n] of els) {
+    for (const el of els) {
       if (!observed.has(el) && el !== doc.documentElement) ro.observe(el, BOX);
-      observed.set(el, n);
+      observed.add(el);
     }
   };
 
@@ -1308,20 +1304,6 @@ export const createPlacer: CreatePlacer = (host) => {
     /** Margin notes that do not fit where they were written. They dock once the rest is placed. */
     const later: { e: Entry; r: Resolved; room: Room; pose: NotePose }[] = [];
     for (const { e, r, rects, room, clip, visible, hiddenEl, shapes, top, at } of reads) {
-      // A drawn note stays painted until its new place is painted. A lookup that fails for a
-      // moment, while the page rebuilds the words or the box round it, never takes it off the
-      // screen: it stays where it is for up to a second, the time a note waits for its words while
-      // the page builds, and is looked for again at each change in that time and once it is up.
-      // It goes at once when its content hides, and when it is still not found after that second.
-      if (!r && !hiddenEl && e.state === 'placed') e.lostAt ??= t0;
-      if (!r && !hiddenEl && e.state === 'placed' && t0 - e.lostAt! < MAX_WAIT_MS) {
-        win.setTimeout(() => {
-          e.needResolve = true;
-          schedule('upsert');
-        }, MAX_WAIT_MS);
-        continue;
-      }
-      if (r) e.lostAt = undefined;
       e.shapes = r ? shapes : undefined;
       e.top = r ? top : undefined;
       if (!r) {

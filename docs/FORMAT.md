@@ -42,7 +42,7 @@ Anchor {
   link?:  string                         // address of the link the anchor block contains or sits in
   live?:  { tag, x, y, pre, post }       // the words are live text (see "Live text")
   box?:   { up, n, pre, post, path }     // the ink is on an embedded box (see "Boxes")
-  refs?:  { css, h, x, y, d }[]          // the page's own elements round the note (see "References")
+  refs?:  { css, h, x, y }[]             // the page's own elements round the note (see "References")
 }
 
 Stroke {
@@ -172,18 +172,19 @@ page's own, or has moved apart from them.
 | `css`  | the CSS path of the element, which must find that element when written                    |
 | `h`    | the hash of its normalised words, as `hash` is, with every digit as 0                     |
 | `x, y` | the note's origin less the element's top left corner, in CSS px, in the layout written in |
-| `d`    | the gap between the note's ink and the element when written, in CSS px                    |
 
-The nearest element on the note and the nearest on each side (above, below, left, right) come first,
-then the nearest others, within 400 px. An element is left out when it sits on a fixed or sticky bar,
-when its children or words were rebuilt twice or more while the page was watched, or when it is inside
-an element that is mostly a frame, a video, a canvas, an embed or an object (a player's chrome).
-Elements added after the page was first seen count three times as far.
+They are kept nearest first. Only elements with words, within 400 px, of the page's own: not added
+after the page was first seen, not a frame, a video, a canvas, an embed or an object, and not inside an
+element that is mostly one of those (a slot, a player's chrome). An element on a fixed or sticky bar is
+left out. When the ink touches content that is not the page's own, the references are the elements
+that end above that content and the ink: where it comes from in the page. Otherwise they are the
+nearest elements round the ink. Records written with a `d` field (the gap when written) read without
+it.
 
 **Finding.** Each reference is found by `css`, and its words must give `h`. Each found one says where
 the note's origin is: its corner plus `x, y`. References agree when they say the same place within 3 px.
-The place with the most weight wins, where a reference weighs 50 / (50 + `d`). At least two must agree
-when the note has two or more. They are used:
+The place most of them agree on wins, the nearer on a tie. At least two must agree when the note has
+two or more. They are used:
 
 - when the anchor is not found (the note is placed by them at once, with no wait for late content);
 - when two or more agree on another place than the anchor, in the layout the note was written in (the
@@ -192,9 +193,9 @@ when the note has two or more. They are used:
 
 Not when the anchor's own content is there but hidden: the note hides with it.
 
-**Renewal.** Three seconds after a load, a note in the layout it was written in, whose references
-are missing, moved or on content that is not the page's own, gets new ones measured where it is
-drawn. Notes saved without `refs` get them the same way. That is a note update; the ink does not move.
+**Renewal.** Three seconds after a load, a note on the screen, in the layout it was written in, whose
+references are not all found or do not all put it where it is drawn, gets new ones measured where it
+is drawn. Notes saved without `refs` get them the same way. That is a note update; the ink does not move.
 
 Readers that do not know `refs` leave it out and find the note by its anchor alone, as before.
 
