@@ -4,25 +4,20 @@
  *
  * A note beside the words, over a box or between blocks is tied to one element by its anchor. When
  * that element is content the page builds late or keeps changing, such as a player a script puts
- * in, it may be gone, elsewhere or rebuilt on the next load. So the note also keeps up to four
- * elements of the page's own round it, each with the distance it was written at. While its anchor
- * is found on content that holds still, the anchor places it, as before. When the anchor is not
- * found, or is found on content that is not the page's own, the place most references agree on
- * places it. The viewer loads this chunk before its first pass when a note of the page has
- * references, so such a note is placed once, with the others.
+ * in, it may be gone, elsewhere or rebuilt on the next load. So the note also keeps where it sits in
+ * the flow of the page's own content: the block right before what it is on, and the column round
+ * both. While its anchor is found on its own element of the page's own, the anchor places it, as
+ * before. Otherwise the first reference found places it. The viewer loads this chunk before its
+ * first pass when a note of the page has references, so such a note is placed once, with the others.
  *
  * The page's own content is what was there when the page was first seen. Not its own: an element
  * added after that, an embedded box (a frame, a video, a canvas, an embed or an object), and an
- * element round such a box that is mostly the box (a slot, a player's title and buttons).
+ * element that is mostly one that is not its own or holds only such (a slot, a player round its
+ * video).
  *
- * Which references: a note that touches content not the page's own (a slot, a player) keeps the
- * page's elements above that content, where it comes from in the page, so a change of the content's
- * size, words or place does not move the note. Any other note keeps the nearest page content round
- * it.
- *
- * Learning: once the page has loaded, a note whose references are missing or do not all put it
- * where it is drawn gets new ones, measured where it is drawn, in the layout it was written in.
- * The ink does not move. Notes saved without references get them the same way.
+ * Learning: once the page has loaded, a note whose references are missing gets new ones, measured
+ * where it is drawn, in the layout it was written in. The ink does not move. Notes saved without
+ * references get them the same way.
  */
 import type {
   Anchor,

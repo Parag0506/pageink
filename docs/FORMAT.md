@@ -42,7 +42,7 @@ Anchor {
   link?:  string                         // address of the link the anchor block contains or sits in
   live?:  { tag, x, y, pre, post }       // the words are live text (see "Live text")
   box?:   { up, n, pre, post, path }     // the ink is on an embedded box (see "Boxes")
-  refs?:  { css, h, x?, y? }[]           // the page's own elements round the note (see "References")
+  refs?:  { css, h, x?, y?, k? }[]       // where the note sits in the page's flow (see "References")
 }
 
 Stroke {
@@ -161,42 +161,38 @@ know.
 ## References
 
 A note that is not on words (beside them, over a box, between blocks), and a note on words that a
-script builds late or keeps changing (a player's title), keeps up to four elements of the page's own
-round it. They place the note when its anchor is not found, or is found on content that is not the
-page's own, or has moved apart from them.
+script builds late or keeps changing (a player's title), keeps where it sits in the flow of the page's
+own content: the block right before what it is on, and the column that holds both. They place the
+note when its anchor is not found, or is found on content that is not the page's own.
 
-**`refs`.** A list of at most 4 (8 are read):
+**`refs`.** A list of at most 2 (8 are read), in flow order:
 
-| field  | meaning                                                                                   |
-| ------ | ----------------------------------------------------------------------------------------- |
-| `css`  | the CSS path of the element, which must find that element when written                    |
-| `h`    | the hash of its normalised words, as `hash` is, with every digit as 0                     |
-| `x, y` | the note's origin less the element's top left corner, in CSS px, in the layout written in; one may be left out |
+| field  | meaning                                                                                                                                                                                                                                                          |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `css`  | the CSS path of the element, which must find that element when written                                                                                                                                                                                           |
+| `h`    | the hash of its normalised drawn words, as `hash` is, with every digit as 0 (the words of what is in it that is not the page's own are left out)                                                                                                                 |
+| `x, y` | the note's origin less the element's left edge and top edge (or bottom edge, see `k`), in CSS px, in the layout written in                                                                                                                                       |
+| `k`    | 1: the block right before the note's content in its column, `y` from its bottom edge. 2: that column, `y` from its top edge, and `h` hashes only its first words. Left out in records written before: `y` from the top edge, and one of `x`, `y` may be left out |
 
-Only elements of the page's own: there when the page was first seen, not a frame, a video, a canvas,
-an embed or an object, not inside an element that is mostly one of those or mostly added later, and not
-on a fixed or sticky bar or in a scrolling area. When the ink touches content that is not the page's
-own, up to two elements in its row tell only `y`, then up to three right before the content in the
-document tell `x` (and `y` when the row has none). Otherwise up to three nearest elements that end
-above the ink tell both. They are kept in that order. Records written with a `d` field (the gap when
-written) read without it.
+What the note is on: the outermost element under the ink that is not the page's own, else the
+anchor's element. Its column is the element right round it. The block before it is the nearest
+element before it in that column, of the page's own, drawn, that ends above its top. Elements of the
+page's own: there when the page was first seen (a node moved within the page stays its own), not a
+frame, a video, a canvas, an embed or an object, not mostly (two thirds of its area) one element that is
+not its own, and, when it has drawn elements, with words of its own or one of them its own. An
+element on a fixed or sticky bar, or in a scrolling area, is not taken; such a note keeps none.
 
 **Finding.** Each reference is found by `css`, and its words must give `h`. Each found one says where
-the note's origin is on the axes it tells: its corner plus `x`, `y`. On an anchor of the page's own,
-two or more that agree within 3 px on another place win. On content that is not the page's own, the
-first found on each axis decides, and one whose path finds nothing ends the list. When the anchor is
-not found, at least two must agree on an axis that two or more tell. They are used:
-
-- when the anchor is not found (the note is placed by them at once, with no wait for late content);
-- when two or more agree on another place than the anchor, in the layout the note was written in (the
-  same window width and text size): what the anchor is on moved apart from the page round the note;
-- when the anchor is found on content that is not the page's own, by the rules above.
-
-Not when the anchor's own content is there but hidden: the note hides with it.
+the note's origin is: its left edge plus `x`, its top (or bottom) edge plus `y`. On each axis the
+first found decides; one that is gone or whose words changed is passed over. They are used when the
+anchor's own element is gone or is not the page's own, or the anchor is found only by what is round
+its element, in the layout the note was written in (the same window width and text size). The
+anchor found on its own element of the page's own stands. Not when that content is there but hidden:
+the note hides with it. Content that is not the page's own never hides a note.
 
 **Renewal.** Once the page has loaded, at the first pass that places it on the screen in the layout it
 was written in, a note gets new references measured where it is drawn when it has none, or when some
-are not found and those found put it where it is drawn. That is a note update; the ink does not move.
+are not found. That is a note update; the ink does not move.
 
 Readers that do not know `refs` leave it out and find the note by its anchor alone, as before.
 

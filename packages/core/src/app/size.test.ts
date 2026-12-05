@@ -141,10 +141,11 @@ export const BOX_BUDGET = 7_000;
  * together with the live text chunk. Measured at 3,241 B. With the placing by references in it, a
  * choice that keeps the page above content not its own, and votes by count: 3,279 B. References
  * per axis from the flow of the page (the row and what comes before the content), content rebuilt
- * while watched, and renewal at the load event: 4,625 B. The chunk is new and unreleased, so its
- * limit was set once to what the finished mechanism measures, plus a little.
+ * while watched, and renewal at the load event: 4,625 B. Where the note sits in the flow of its
+ * column instead of votes: 3,822 B. The chunk is new and unreleased, so its limit was set once to
+ * what the finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 4_700;
+export const REFS_BUDGET = 3_850;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

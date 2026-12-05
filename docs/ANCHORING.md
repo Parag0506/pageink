@@ -339,46 +339,61 @@ A page whose notes are all on words waits for nothing.
 
 **The page's own content.** No browser API says what a script added. The page's own content is what
 was there when the page was first seen (when the refs chunk came in). Not its own: an element added
-after that (an ad, a slot's content, a player a script builds or rebuilds, a block a script puts in), an
-embedded box (a frame, a video, a canvas, an embed or an object), and an element round such a box that
-is mostly the box (a slot, a player's title and buttons). A reference whose words change no longer
-matches its hash, so it stops counting. Roles such as player or ad are never the rule.
+after that (an ad, a slot's content, a player a script builds or rebuilds, a block a script puts in),
+an embedded box (a frame, a video, a canvas, an embed or an object), an element that is mostly (two
+thirds of its area) one element that is not its own (a player round its video), and an element whose
+drawn elements are all not its own and which has no words of its own (a slot that holds only an ad).
+A node taken out and put back in the same turn is moved, not added: a clock moved to the front of
+its row stays the page's own. An element whose elements are taken out and others put in is rebuilt
+while watched and is not. Roles such as player or ad are never the rule.
 
-**Which references.** In the flow of a page, a block is placed by what comes before it and by its row.
-The content a note touches that is not the page's own (a slot, a player, a frame) is found from the
-note's anchor and from what is under the ink. For such a note:
+**Where it sits in the flow.** Votes between references in different layout contexts were the root
+of the last misses: for a note over an in-text slot, words in the side column (whose place across
+depends on the slots' widths) outvoted the paragraph right before the slot, and two clocks of a
+reordered row outvoted it too. In the flow of a page a block is placed by its column and by what
+comes before it in that column. So a note keeps exactly that, at block level:
 
-- up to two of the page's own elements in the same container, side by side with the content and the
-  ink in their row (a side column's words), tell its height: a block put in above the row moves them
-  and the note alike, and the content's height, words and width do not;
-- up to three of the page's own elements right before the content in the document, nearest first,
-  tell its place across, and its height too when the row has none. The walk back stops at content
-  that is not the page's own: past it, what is before no longer places the content alone.
+- what it is on: the outermost element under the ink that is not the page's own (a slot, a player, a
+  frame), else its anchor's element;
+- its column: the element right round that, which is the page's own;
+- the block before: the nearest element before it in that column that is the page's own, drawn, and
+  ends above its top. Elements beside it in a row (a side column, the other clocks) never count, and
+  neither does anything in another column.
 
-So a note inside a slot, across any of its edges or on its bottom edge stays where it was on the page
-when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a block or a
-picture comes above. Any other note keeps the three nearest elements of the page's own that end above
-the ink, not in its row, on both axes. Elements below the ink are never taken: content put in between
-moves them. A note on a fixed or sticky bar or in a scrolling area keeps none.
+The block before tells the place from its bottom edge, the column from its top edge; both from
+their left edge across. Kept in that order, the first found decides on each axis: when the block
+before is gone or its words changed, the column takes over. The column is known by its path and its
+first words, so a change in any of its blocks does not lose it, and another page with the same path
+does not find it. Content that is not the page's own is never a reference. A note on a fixed or
+sticky bar or in a scrolling area keeps none and moves with its anchor there.
 
-**Votes.** Each reference says where the note's origin is on the axes it tells.
+So a note inside a slot, across any of its edges or on its bottom edge stays where it was in its
+column when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a
+block or a picture comes above. Elements below the ink are never taken: content put in between
+moves them.
 
-- Anchor found on the page's own content: it stands unless at least two references agree on another
-  place within 3 px (what it is on moved apart from the page round the note).
-- Anchor found on content that is not the page's own: on each axis the first reference found decides.
-  They are in flow order, and what lies between a farther one and the note may have changed. A
-  reference whose words changed is passed over; one gone from the page ends the list, since what was
-  between it and the note is gone too.
-- Anchor not found: on each axis at least two must agree when two or more tell it, so a note whose
-  content is gone is never guessed from one.
-
-Three is the least number of references with which two that agree outvote one that moved or changed.
+**When they decide.** The anchor found on its own element, which is the page's own, stands: a note
+on or right under the page's words belongs to them and follows them when they reflow. References
+decide, in the layout the note was written in, when the anchor's own element is gone, is not the
+page's own, or the anchor is found only by what is round its element (a box found by its slot's
+place). When the quick rung does not decide and the anchor's element is there and the page's own,
+the full ladder runs; otherwise the references place the note at once. No vote and no agreement
+margin are needed: there is one place per axis, and which one is fixed by the flow.
 
 **Renewal.** Once the page has loaded (its load event), at the first pass that places a note on the
 screen in the layout it was written in, a note gets new references, measured where it is drawn, when it
-has none, or when some are not found and those found put it where it is drawn. When all are found, the
-page round the note may only have another shape for now (a slot with no room yet): the vote decides,
-and references measured then could be wrong later.
+has none or some are not found. When all are found, the page round the note may only have another
+shape for now (a slot with no room yet), and references measured then could be wrong later.
+
+**Constants.** One is left. "Mostly" is two thirds of an element's area. Measured with the core tests
+of stable and box (29 tests): at two thirds all pass; at one third a row with a slot and a side column
+(the slot is 53% of the row) counts as not the page's own, and the two player tests fail; at four thirds
+(never) a player's chrome round its video counts as the page's own (the video is 90% of it), and the
+same two tests fail. On the lab page the slot pair is 35% of its row and the player 90% of its frame,
+so the value sits between what a layout holds and what a player is. The 3 px agreement margin, the
+count of references and the eight levels of the earlier "mostly" test are gone: the flow rule fixes
+which reference speaks and how far up "mostly" is asked (an element is its own as soon as it holds
+words or an element of its own).
 
 **Same frame.** When the body or an anchor changes size, the browser reports it after its layout and
 before its paint. With the body among them, the pass runs right there, so the notes move in the same
@@ -398,27 +413,32 @@ note stays over the frame's place in the page. It does not go to the tray for th
 `place/hold.browser.test.ts`, `anchor/box.browser.test.ts`), the comparison page (cmp), the end-to-end
 pages (e2e, written apart), or not yet.
 
-| case                                                                 | where       |
-| -------------------------------------------------------------------- | ----------- |
-| content present, late (0.7 s, 2 s, 5 s), never                       | core, cmp   |
-| other content, other size, collapsed, removed                        | core, cmp   |
-| moved to another slot (core), two slots swapped (cmp)               | core, cmp   |
-| replaced on a timer while watched                                    | core, cmp   |
-| inserted between other paragraphs                                    | cmp         |
-| content above grows (banner, picture)                                | core, cmp   |
-| nearby text changes (clock, price)                                   | core        |
-| words replaced by a loading line, element rebuilt with the same words | core        |
-| another window width or text size: the anchor stands                 | core        |
-| note inside, across an edge, beside, below a player                  | core        |
-| note on a player's own words                                         | core        |
-| scroll container, sticky bar: no references                          | core        |
-| content hidden: the note hides with it                               | core        |
-| truly gone: the tray, never a guess                                  | core        |
-| a note saved before references                                       | core        |
-| lazy on scroll, route change and return, back and forward            | e2e         |
-| rotation, zoom, right to left, font swap                             | e2e         |
-| dot, very large, highlighter, joined strokes over different things   | e2e         |
-| lasso move, partial erase, undo and redo, Clear page, then reload    | e2e         |
+| case                                                                         | where     |
+| ---------------------------------------------------------------------------- | --------- |
+| content present, late (0.7 s, 2 s, 5 s), never                               | core, cmp |
+| other content, other size, collapsed, removed                                | core, cmp |
+| moved to another slot (core), two slots swapped (cmp)                        | core, cmp |
+| a row reordered: its boxes stay the page's own (e2e P13)                     | e2e       |
+| the block before gone: the column places it                                  | core      |
+| the column gone: the tray                                                    | core      |
+| a side column narrows or widens next to a slot (e2e S06, S07)                | e2e       |
+| replaced on a timer while watched                                            | core, cmp |
+| inserted between other paragraphs                                            | cmp       |
+| content above grows (banner, picture)                                        | core, cmp |
+| nearby text changes (clock, price)                                           | core      |
+| words replaced by a loading line, element rebuilt with the same words        | core      |
+| another window width or text size: the anchor stands                         | core      |
+| note inside, across an edge, beside, below a player                          | core      |
+| note on a player's own words                                                 | core      |
+| scroll container, sticky bar: no references                                  | core      |
+| a note joined from strokes over words and a slot: refs from the first stroke | not yet   |
+| content hidden: the note hides with it                                       | core      |
+| truly gone: the tray, never a guess                                          | core      |
+| a note saved before references                                               | core      |
+| lazy on scroll, route change and return, back and forward                    | e2e       |
+| rotation, zoom, right to left, font swap                                     | e2e       |
+| dot, very large, highlighter, joined strokes over different things           | e2e       |
+| lasso move, partial erase, undo and redo, Clear page, then reload            | e2e       |
 
 **Limits.** Notes in a same-site frame with stable words are still drawn by the top page over the
 frame's box, so they do not yet follow those words when they move inside the frame. A page rebuilt wholly by script on every load (most single page apps) has few elements

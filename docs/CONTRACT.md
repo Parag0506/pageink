@@ -126,9 +126,9 @@ tells `onLive` once, with the anchor's live part. `useLive` stores that part as 
 Each `use` wraps the steps before it: the later step's ladder runs them.
 `refs.ts` (`useRefs`; a chunk of its own that comes with the live text chunk, in the top page) places
 a note by its references (`Anchor.refs`, FORMAT "References"): it adds a step round `resolve()` and
-wraps `quick()`, so both give the place the references agree on when nothing found the note, when the
-anchor is on content that is not the page's own, and, in the layout it was written in, when two or
-more agree on another place. It wraps `ctx.boxed` to write references with new ink, and sets
+wraps `quick()`, so both give the place the first reference found gives, in the layout the note
+was written in, when the anchor's own element is gone or is not the page's own. When `quick()` does
+not decide and the anchor's element is there and the page's own, the full ladder runs. It wraps `ctx.boxed` to write references with new ink, and sets
 `ctx.placed`, which the view calls after each pass, to renew references once per note and load,
 once the page has loaded. The
 view hands it the hash of words.
@@ -400,7 +400,7 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   for the tools, the first time notes are missing after a pass, when a note is not on words or has
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them. The refs chunk stays
-  under 4,700 B in core and 4,800 B as `content/refs.js`: new and unreleased, its limit was set once
+  under 3,850 B in core and 3,920 B as `content/refs.js`: new and unreleased, its limit was set once
   to what the finished mechanism measures, plus a little.
 - One bar per tab (`content/bar.js`). Only the top frame shows PageInk controls and notes. The bar
   chunk links the frames through the background, with `runtime.sendMessage` from a frame and

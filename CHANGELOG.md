@@ -7,10 +7,13 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 - Notes move in the same frame as the page when it changes size, so they no longer trail a banner,
   a picture or a slot by a frame.
-- A note over or across an ad or a player takes its height from the page's own words in its row and
-  its place across from what comes right before the ad, so it stays put when the ad changes size,
-  folds, moves or goes, and moves when a block or a picture comes above. When the whole section is
-  removed, it goes to the moved notes tray.
+- A note over or across an ad or a player keeps where it sits in the flow of its column: the block
+  right before the ad, and the column round it. So it stays put when the ad changes size, folds,
+  moves or goes, or when a side column or a row of clocks next to it changes, and moves when a block
+  or a picture comes above. When the block before it goes, the column places it. When the whole
+  column is gone, it goes to the moved notes tray.
+- A part of the page that a script moves, such as a clock moved to the front of its row, stays the
+  page's own, and a note on it goes with it.
 - A note beside, over or across content a script puts in late or keeps changing, such as a video
   player, an ad or a clock, no longer depends on it. Each such note keeps a few parts of the page's
   own round it. On reload it shows at once with the page's other notes, whether the player comes,
