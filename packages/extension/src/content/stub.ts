@@ -131,8 +131,9 @@ export function startStub(env: StubEnv): void {
   const tools = (e?: PointerEvent) => {
     if (off) return;
     // Only while the tools load: a later call, as Draw turned off from the popup, keeps nothing,
-    // or a drag or a text selection would be stopped from then on.
-    if (!ready) buf ??= [];
+    // or a drag or a text selection would be stopped from then on. With no load under way there is
+    // no buffer: the two are set and cleared together.
+    if (!ready) buf = [];
     if (e) buf?.push(e);
     if (__INK_DIAG__ && e && !diagOf().downAt) diagOf().downAt = e.timeStamp;
     ready ??= view(undefined, true).then(async (v) => {
@@ -173,9 +174,8 @@ export function startStub(env: StubEnv): void {
 
   // A Pencil touch would scroll before the tools load. Block it for stylus only, and for a finger
   // that writes (fingers).
-  function stylus(ev: Event) {
-    if (!real(ev)) return;
-    const e = ev as TouchEvent;
+  function stylus(e: TouchEvent) {
+    if (!real(e)) return;
     if (
       fingers() ||
       [...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === 'stylus')
@@ -273,7 +273,7 @@ export function startStub(env: StubEnv): void {
       bar = m.m.s;
       // Draw on with one finger writing: in a frame whose tools are not in, a finger would scroll
       // the page and the browser would take the stroke from it. Its touches are held back too.
-      if (!top && fingers()) listen(true, TOUCH, stylus, block);
+      if (fingers()) listen(true, TOUCH, stylus, block);
     } else if (m.ink === 'wake') {
       // With t, in the top frame: a pen wrote in a frame, so the one bar shows here. A frame too
       // small to write in, or hidden, loads nothing.
