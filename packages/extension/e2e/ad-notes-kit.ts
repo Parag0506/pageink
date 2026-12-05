@@ -100,7 +100,13 @@ export async function labBrowser(): Promise<{ ctx: BrowserContext; close: () => 
   };
 }
 
-export type Written = { origin: Origin; items: Record<string, unknown>; refs: NoteRef[] };
+export type Written = {
+  origin: Origin;
+  items: Record<string, unknown>;
+  refs: NoteRef[];
+  /** Word landmarks: the words a note sits on or under, by the block that holds them. */
+  ranges?: Record<string, { sel: string; text: string }>;
+};
 
 export const test = base.extend<{ written: Written }>({
   context: [
@@ -597,9 +603,49 @@ export type ProbeSpec = {
    * the rule says it follows something else (F08 to F10). Tests leave these out unless they ask.
    */
   also?: { name: string; lm: string; corner?: 'tl' | 'bl' }[];
+  /**
+   * A note beside words is measured from the words it sits on or under: the line of this block
+   * level with the note, or the nearest line above it, and the first words of that line. The
+   * landmark is the start of those words, wherever they wrap to. Its name is `<name>-words`.
+   */
+  words?: string;
   /** The strokes, in client px, read from the page as it is now. Several strokes make one note. */
   strokes: (page: Page) => Promise<Pt[][]>;
 };
+
+/**
+ * The first words of the line of a block that a note's middle is level with, or of the nearest line
+ * above it, so a note under the block is measured from its last line.
+ */
+async function wordsBeside(page: Page, sel: string, y: number): Promise<string | null> {
+  return page.evaluate(
+    ([s, cy]) => {
+      const el = document.querySelector(s as string);
+      const node = el && [...el.childNodes].find((n) => n.nodeType === 3 && (n.textContent ?? '').trim());
+      if (!node) return null;
+      const all = document.createRange();
+      all.selectNodeContents(node);
+      const lines = [...all.getClientRects()].filter((q) => q.width > 0);
+      const level = lines.filter((q) => q.top <= (cy as number)).at(-1) ?? lines[0];
+      if (!level) return null;
+      const at = document.caretRangeFromPoint(level.left + 1, level.top + level.height / 2);
+      if (!at || at.startContainer !== node) return null;
+      const text = node.textContent ?? '';
+      let i = at.startOffset;
+      while (i > 0 && /\S/.test(text[i - 1]!)) i--;
+      return text.slice(i).trim().split(/\s+/).slice(0, 3).join(' ');
+    },
+    [sel, y] as const,
+  );
+}
+
+/** Set the word landmarks on a page, for its next samples and loads. */
+export const setRanges = (page: Page, ranges: Written['ranges']): Promise<void> =>
+  page.evaluate((r) => sessionStorage.setItem('adprobe-lmrange', JSON.stringify(r ?? {})), ranges ?? {});
+
+/** The word landmarks a page has now. */
+export const rangesOf = (page: Page): Promise<Written['ranges']> =>
+  page.evaluate(() => JSON.parse(sessionStorage.getItem('adprobe-lmrange') || '{}'));
 
 /**
  * Write each probe with real input and return the notes' ids by name. Each probe waits until its
@@ -674,6 +720,20 @@ export async function placesNow(
   ids: Record<string, string>,
 ): Promise<NoteRef[]> {
   await page.evaluate(() => scrollTo(0, 0));
+  // Word landmarks for notes beside words, from where each note is drawn now.
+  const withWords = probes.filter((p) => p.words);
+  if (withWords.length) {
+    const now = await dump(page);
+    const last = now.samples.at(-1)!;
+    const ranges = (await rangesOf(page)) ?? {};
+    for (const p of withWords) {
+      const v = last.n[ids[p.name]!];
+      if (!v?.[4]) continue;
+      const text = await wordsBeside(page, p.words!, v[1] + v[3] / 2);
+      if (text) ranges[`${p.name}-words`] = { sel: p.words!, text };
+    }
+    await setRanges(page, ranges);
+  }
   await page.waitForTimeout(800);
   const d = await dump(page);
   return placesFrom(
@@ -783,8 +843,10 @@ export const STANDARD: ProbeSpec[] = [
   },
   {
     name: 'beside',
-    // It belongs to the side column's words, and moves with them when a slot changes size.
-    lm: 'side',
+    // It belongs to the side column's words, and moves with them when a slot changes size or the
+    // column's width makes them wrap: it is measured from the start of the words it sits under.
+    lm: 'beside-words',
+    words: '#side3',
     strokes: async (p) => {
       const b = await B(p);
       return [scribble({ x: b.x + b.w + 32, y: b.y + 200 }, 30, 30)];
@@ -975,7 +1037,7 @@ async function standardSet(origin: Origin): Promise<Written> {
     const refs = await placesNow(page, STANDARD, ids);
     const key = pageKeyOf(url);
     const rec = (await readStorage(ext, [key]))[key];
-    const w: Written = { origin, items: seed(rec as never), refs };
+    const w: Written = { origin, items: seed(rec as never), refs, ranges: await rangesOf(page) };
     if (file) {
       writeFileSync(`${file}.${process.pid}`, JSON.stringify(w));
       renameSync(`${file}.${process.pid}`, file);
@@ -1018,6 +1080,7 @@ export async function seededLab(
   await seedWritten(ext, w, origin);
   const page = await openLab(ctx, origin, cfg);
   // The ids are the same in every copy of the record.
+  await setRanges(page, w.ranges);
   return { page, ext, refs: mainRefs(w.refs) };
 }
 

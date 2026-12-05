@@ -88,7 +88,7 @@ runner never changes the user agent or hides that it is headless.
 | `inOut`      | starts inside `sb`, ends outside it                              | `pair`                                    |
 | `outIn`      | starts below `sb`, ends inside it                                | `pair`                                    |
 | `across`     | one stroke from `sa` into `sb`                                   | `pair`                                    |
-| `beside`     | just right of `sb`, over no slot                                 | the side column's words (`side`)          |
+| `beside`     | just right of `sb`, over no slot, under the side column's words | the start of the words it sits under (`beside-words`) |
 | `dot`        | a dot inside `sb`                                                | `pair`                                    |
 | `large`      | a large ring round both slots and the words round them           | `pair`                                    |
 | `hi`         | a highlighter stroke inside `sa`                                 | `pair`                                    |
@@ -170,11 +170,12 @@ One test per row. The id starts the test's title.
 ### Landmarks the rules name
 
 - A note on words is measured from those words: `plain` from "plain words", `clock` from the Tokyo
-  time, `beside` from the side column's words. It follows them exactly, also after a font swap
+  time, `beside` from the start of the side column's words it sits under, wherever they wrap to.
+  It follows them exactly, also after a font swap
   (P04), where its ink may grow with the font, so only its size is not compared there.
 - `edgeRight` belongs to the page's own container round the slot, on the ink's side (`pair`), not to
   the side column: it stays put when a slot collapses or grows (S07, S08). `beside` belongs to the
-  side column's words and moves with them.
+  side column's words and moves with them, also when the column's width makes them wrap.
 - A note follows a frame's own words only when the frame's document can be read: same site, not an
   ad, with stable words (F08). In a document frame of another origin it follows the page round the
   frame (F10). When the same-site frame's words are gone, it stays over the frame's place and does

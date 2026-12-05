@@ -3,7 +3,8 @@
 // changes again, it reads each note:
 // its box, whether it shows, and how many of its strokes show. It also reads the box of every
 // landmark (elements with data-lm, also inside frames the page can read, the selectors in
-// sessionStorage "adprobe-lm" and the blocks whose words start as in "adprobe-lmtext") and the
+// sessionStorage "adprobe-lm", the blocks whose words start as in "adprobe-lmtext", and the start
+// of words inside a block as in "adprobe-lmrange") and the
 // moved notes count and markers. It keeps a sample only when something changed. For the first
 // 15 s it also checks every frame, so the time a note first shows is exact to a frame.
 // The page asks with postMessage({ adProbe: 'dump' }) or ({ adProbe: 'clear' }).
@@ -160,6 +161,23 @@
       for (const [name, sel] of Object.entries(more)) add(name, document.querySelector(sel));
       const text = JSON.parse(sessionStorage.getItem('adprobe-lmtext') || '{}');
       for (const [name, snippet] of Object.entries(text)) add(name, byText(snippet));
+      // Word landmarks: the start of some words inside a block, wherever they wrap to.
+      const ranges = JSON.parse(sessionStorage.getItem('adprobe-lmrange') || '{}');
+      for (const [name, { sel, text: words }] of Object.entries(ranges)) {
+        const el = document.querySelector(sel);
+        if (!el || name in out) continue;
+        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          const i = n.textContent.indexOf(words);
+          if (i < 0) continue;
+          const r = document.createRange();
+          r.setStart(n, i);
+          r.setEnd(n, i + words.length);
+          const q = r.getClientRects()[0];
+          if (q) out[name] = [r1(q.left), r1(q.top), r1(q.width), r1(q.height)];
+          break;
+        }
+      }
     } catch {}
     return out;
   };

@@ -27,6 +27,7 @@ import {
   Outcomes,
   openLab,
   seededLab,
+  setRanges,
   test,
   trayNumber,
   type Written,
@@ -132,6 +133,7 @@ test('D02 records saved by f4e6da7: a note kept inside a frame with the frame’
     seed({ ...rec, notes: [...rec.notes.filter((n) => n.id !== inside.id), old] } as never),
   );
   const page = await openLab(context, origin);
+  await setRanges(page, written.ranges);
   const refs = mainRefs(written.refs).map((r) =>
     r.name === 'inside' ? { ...r, name: 'inside (f4e6da7)', id: 'old-f4e' } : r,
   );
