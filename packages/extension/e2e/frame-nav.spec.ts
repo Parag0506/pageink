@@ -92,9 +92,7 @@ test('a frame that goes to a new page takes the next stroke, and one open while 
     .toBe(n + 1);
 });
 
-// Known fault: after the frame goes to such a page, a cover is laid over it (measured: its box is the
-// frame's, pointer-events auto), but neither a mouse nor a pen stroke on it makes a note.
-test.fixme('a frame that goes to a page no extension gets into is covered with Draw on', async ({
+test('a frame that goes to a page no extension gets into is covered with Draw on', async ({
   context,
   origin,
   ext,
@@ -115,8 +113,51 @@ test.fixme('a frame that goes to a page no extension gets into is covered with D
   }, silent);
   await page.waitForTimeout(2000);
   const b = await boxOf(page, 'cross');
+  const covered = () =>
+    page.evaluate(
+      ([x, y]) => document.elementFromPoint(x as number, y as number)?.localName === 'ink-layer',
+      [b.x + 40, b.y + 40],
+    );
+  expect(await covered()).toBe(true);
   await stroke(page, wave(b), { kind: 'mouse' });
   await expect
-    .poll(async () => (await notesOf(ext, top)).length, { message: 'written over the covered frame' })
+    .poll(async () => (await notesOf(ext, top)).length, { message: 'a mouse over the covered frame' })
     .toBe(1);
+  await page.waitForTimeout(3200);
+  await stroke(page, wave(b, 30));
+  await expect
+    .poll(async () => (await notesOf(ext, top)).length, { message: 'a pen over the covered frame' })
+    .toBe(2);
+  await page.waitForTimeout(3200);
+
+  // Back to a page the extension gets into: the cover goes and the frame's own stub takes the pen.
+  await page.evaluate((u) => {
+    (document.getElementById('cross') as HTMLIFrameElement).src = u;
+  }, `${origin.b}/child.html?back=1`);
+  await expect.poll(async () => (await frameById(page, 'cross')).url()).toContain('back=');
+  await stubDone(await frameById(page, 'cross'));
+  await expect.poll(covered, { message: 'the cover went' }).toBe(false);
+  await stroke(page, wave(b, 15));
+  await expect
+    .poll(async () => (await notesOf(ext, top)).length, { message: 'a pen in the frame again' })
+    .toBe(3);
+  expect((await notesOf(ext, top)).at(-1)!.anchor.frame).toBeUndefined();
+  await page.waitForTimeout(3200);
+
+  // The frame, entered, is replaced by a new one no extension gets into: that one is covered.
+  await page.evaluate((u) => {
+    const old = document.getElementById('cross') as HTMLIFrameElement;
+    const f = document.createElement('iframe');
+    f.id = 'cross';
+    f.style.cssText = old.style.cssText;
+    f.width = old.width;
+    f.height = old.height;
+    f.src = u;
+    old.replaceWith(f);
+  }, silent);
+  await expect.poll(covered, { message: 'the new frame is covered' }).toBe(true);
+  await stroke(page, wave(b, 45));
+  await expect
+    .poll(async () => (await notesOf(ext, top)).length, { message: 'a pen over the new frame' })
+    .toBe(4);
 });

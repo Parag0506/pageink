@@ -108,10 +108,12 @@ export function makeCover(win: Window = window): Cover {
         // The layer's own tag: PageInk looks through it to the frame when it finds what ink is on.
         const c = doc.createElement(COVER_TAG);
         c.setAttribute('aria-hidden', 'true');
-        // A light cover lets a finger scroll the page and shows the page's own pointer.
+        // A light cover lets a finger scroll the page and shows the page's own pointer. Chrome sends a
+        // pointer to a frame of another process by what was painted over it, and a cover that paints
+        // nothing is not counted once that frame has gone to a new page. A clear gradient is painted.
         c.style.cssText =
-          `all:initial;position:fixed;display:none;z-index:${Z};margin:0;padding:0;border:0;` +
-          `background:transparent;${light ? '' : 'touch-action:none;cursor:crosshair'}`;
+          `all:initial;position:fixed;display:none;z-index:${Z};` +
+          `background:linear-gradient(#0000,#0000);${light ? '' : 'touch-action:none;cursor:crosshair'}`;
         doc.documentElement.append(c);
         shown.push({ el, c });
       }

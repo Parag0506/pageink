@@ -420,7 +420,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   its place and how many frames it holds; one the browser keeps extensions out of gives no answer.
   The page that holds silent frames gets a clear cover over each, at least 24 px each way
   (`content/cover.js`, a plain script of 1.5 KB). A stroke on a cover is a stroke on that page, over
-  the frame's box. With Draw on a cover takes every pointer. With Draw off it is light: it takes the
+  the frame's box. A cover paints a clear gradient: Chrome sends a pointer to a frame of another
+  process by what is painted over it, and a cover that painted nothing was passed by once the frame
+  went to a new page. With Draw on a cover takes every pointer. With Draw off it is light: it takes the
   pen, and steps aside (`pointer-events: none`) at the first mouse, finger or wheel event on that
   page or on it, and one second after the pen's last event, so a mouse moves, clicks and scrolls in
   the frame and a finger taps and scrolls as without PageInk, the first time. A pen on that page
