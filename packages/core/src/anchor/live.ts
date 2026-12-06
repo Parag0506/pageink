@@ -36,7 +36,7 @@ import type { StyleMemo, View } from './geom';
 import { resolvePath } from './path';
 import type { Parts } from './resolve';
 import { contextScore } from './search';
-import { flatParent, fold, getModel, isWordChar, type Span, type TextModel } from './text';
+import { flatParent, fold, getModel, hasModel, isWordChar, type Span, TextModel } from './text';
 
 /** Characters of context kept on each side, as quoteAt keeps them. */
 export const SIDE = 32;
@@ -546,6 +546,82 @@ export function liveStep(
   };
 }
 
+/** Most blocks one change brings up to date in the document text. Past that, it is built again. */
+const MAX_BLOCKS = 8;
+
+/**
+ * Brings the document text up to date after changes to the page made in these nodes, instead of
+ * building it again (AnchorContext.patch). Live text changes all the time, and a page may be long.
+ * Each block the text holds round a changed node is walked again as the whole text walks it, and
+ * its part of the text, its text nodes, its blocks and its media take the place of the old ones;
+ * all after it move by as much. False when that cannot be promised: no text is built, the change
+ * is outside every block but <body>, a block is no longer shown, or there are too many of them.
+ */
+export function patch(ctx: AnchorContext, nodes: readonly Node[]): boolean {
+  if (!hasModel(ctx)) return false;
+  const m = getModel(ctx);
+  const doc = ctx.doc;
+  const seen = new Set<Node>();
+  for (const n of nodes) {
+    // What is not in the page or is in <head> is not in the text.
+    if (!n.isConnected || doc.head?.contains(n)) continue;
+    let b: Node | null = n;
+    while (b && !m.blocks.has(b as Element)) b = b.parentNode;
+    if (!b || b === doc.body) return false;
+    if (seen.has(b)) continue;
+    seen.add(b);
+    if (seen.size > MAX_BLOCKS || !splice(ctx, m, b as Element)) return false;
+  }
+  masks.delete(m);
+  return true;
+}
+
+type Shown = Element & { checkVisibility(o?: { visibilityProperty?: boolean }): boolean };
+
+/** Walks block b again and puts what it holds now in place of what it held in the text. */
+function splice(ctx: AnchorContext, m: TextModel, b: Element): boolean {
+  const el = b as Shown;
+  if (typeof el.checkVisibility !== 'function' || !el.checkVisibility()) return false;
+  const { start: s, end: e } = m.blocks.get(b)!;
+  const t = m.text;
+  const sub = new TextModel(ctx, {
+    root: { el: b, shown: el.checkVisibility({ visibilityProperty: true }) },
+  });
+  const n = sub.text;
+  // A block's text is followed by a space unless it ends in one.
+  const end = e + (t.charCodeAt(e - 1) === 32 ? 0 : 1);
+  const sep = n && n.charCodeAt(n.length - 1) !== 32 ? ' ' : '';
+  const d = n.length + sep.length - (end - s);
+  m.text = t.slice(0, s) + n + sep + t.slice(end);
+  for (const g of sub.segs) g.start += s;
+  const tail = m.segs.slice(m.segAt(e - 1) + 1);
+  for (const g of tail) g.start += d;
+  m.segs = [...m.segs.slice(0, m.segAt(s - 1) + 1), ...sub.segs, ...tail];
+  m.starts = Int32Array.from(m.segs, (g) => g.start);
+  m.nodeIndex = new Map(m.segs.map((g, i) => [g.node, i]));
+  m.blockList = [...new Set(m.segs.map((g) => g.block))];
+  const blocks = new Map<Element, Span>();
+  for (const [k, q] of m.blocks) {
+    // What b held, and what was taken out of the page.
+    if (b.contains(k) || !k.isConnected) continue;
+    const a = q.start >= end ? q.start + d : q.start;
+    const z = q.end >= e ? q.end + d : q.end;
+    if (z > a) blocks.set(k, { start: a, end: z });
+  }
+  for (const [k, q] of sub.blocks) if (q.end > q.start) blocks.set(k, { start: q.start + s, end: q.end + s });
+  m.blocks = blocks;
+  const out = (x: { el: Element }) => x.el === b || (x.el.isConnected && !b.contains(x.el));
+  m.media = [
+    ...m.media.filter((x) => out(x) && x.at <= s),
+    ...sub.media.map((x) => ({ el: x.el, at: x.at + s })),
+    ...m.media.filter((x) => out(x) && x.at > s).map((x) => ({ el: x.el, at: x.at + d })),
+  ];
+  m.shadowRoots.push(...sub.shadowRoots);
+  // The text nodes each block holds itself, worked out again when asked.
+  (m as unknown as { own: null }).own = null;
+  return true;
+}
+
 /** Adds the live text step to a viewer's resolver. Live parts are stored in the viewer's record. */
 export function useLive(
   resolver: Resolver,
@@ -554,6 +630,8 @@ export function useLive(
   commit: (p: Patch) => void,
 ): void {
   resolver.use?.((p: Parts) => liveStep(ctx, p, storeLive(record, commit)));
+  // The document text kept up to date as live text changes, not built again each time.
+  ctx.patch = (nodes) => patch(ctx, nodes);
 }
 
 /**

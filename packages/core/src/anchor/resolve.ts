@@ -146,7 +146,7 @@ export function finish(
 }
 
 /** Leaf blocks by the hash of their text. Built once per text model, on first need. */
-const hashIndexes = new WeakMap<TextModel, Map<string, Element[]>>();
+let hashIndexes = new WeakMap<TextModel, Map<string, Element[]>>();
 
 function blocksByHash(m: TextModel): Map<string, Element[]> {
   let idx = hashIndexes.get(m);
@@ -665,10 +665,15 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
   const local: Local = (base, need) => localModel(ctx, base, need, locals, until);
   // The live text step round resolve() (Resolver.use).
   let step: ResolveStep | undefined;
-  const invalidate = () => {
-    dropModel(ctx.doc);
+  // What was worked out from the page and its text goes when the page changes.
+  const reset = () => {
     memo = new StyleMemo(ctx.doc);
     locals = new Map();
+    hashIndexes = new WeakMap();
+  };
+  const invalidate = () => {
+    dropModel(ctx.doc);
+    reset();
   };
   return {
     resolve(anchor: Anchor, frame: NoteFrame): Resolved | null {
@@ -713,5 +718,10 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
     ready: () => hasModel(ctx),
     prepare: (ms: number) => buildModel(ctx, ms),
     invalidate,
+    // A text brought up to date keeps its object, so what was worked out from it goes too.
+    refresh(nodes) {
+      reset();
+      return !!ctx.patch?.(nodes);
+    },
   };
 };

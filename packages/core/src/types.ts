@@ -464,6 +464,11 @@ export interface AnchorContext {
    * references of notes. Absent until that chunk is in.
    */
   placed?(p: readonly Placed[]): void;
+  /**
+   * Set by the live text chunk (anchor/live.ts): brings the document text up to date with changes
+   * made in these nodes, block by block. False when it cannot, and the text is then built again.
+   */
+  patch?(nodes: readonly Node[]): boolean;
 }
 
 export interface Described {
@@ -515,6 +520,11 @@ export interface Resolver {
   resolve(anchor: Anchor, frame: NoteFrame): Resolved | null;
   /** Drop cached document text. Call after the page content changes. */
   invalidate(): void;
+  /**
+   * After changes made in these nodes alone: the document text brought up to date in place of
+   * invalidate(). False when that cannot be done; the caller then calls invalidate().
+   */
+  refresh?(nodes: readonly Node[]): boolean;
   /**
    * The structural path rung alone, with the quote checked on the anchor's own block.
    * Builds no document text. Undefined when only the full ladder can decide. The full

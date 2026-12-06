@@ -109,6 +109,8 @@ liveStep    useLive    mask
 `resolve(describe(box).anchor).origin` equals `describe(box).origin`. Origins are in FORMAT "Units".
 An element with the attribute `data-ink-media` is always anchored as `media`. This is how the PDF viewer
 and host apps mark fixed surfaces. The resolver caches the document text until `invalidate()`.
+`refresh(nodes)` brings it up to date after changes made in those nodes alone, block by block, once
+the live text chunk has set `ctx.patch`; false means the caller calls `invalidate()`.
 Resolving 200 notes on a 50,000 word page must fit in one frame budget after the first call.
 `quick()` is step 1 of the ladder on a model of the anchor's own block. It builds no document text and
 returns undefined when only the full ladder can decide. `prepare(ms)` builds the document text in slices,
@@ -638,7 +640,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
 | Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,869 B in Chrome                                                       |
-| Live text (`content/live.js`), minified      | under 6,661 B (`test/stub-size.test.ts`)                                                                                          | 6,651 B in Chrome                                                       |
+| Live text (`content/live.js`), minified      | under 8,150 B (`test/stub-size.test.ts`)                                                                                          | 8,140 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 6,900 B (`test/stub-size.test.ts`)                                                                                          | 6,886 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
