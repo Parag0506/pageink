@@ -42,7 +42,22 @@ export type StrokeTool = 'pen' | 'hi';
 export type Tool = StrokeTool | 'eraser' | 'lasso';
 
 /** Semantic colour name. Mapped to a real colour per page theme by render/. */
-export type InkColor = 'ink-1' | 'ink-2' | 'hi-1' | 'hi-2' | (string & {});
+export type InkColor =
+  | 'ink-1'
+  | 'ink-2'
+  | 'ink-3'
+  | 'ink-4'
+  | 'ink-5'
+  | 'ink-6'
+  | 'ink-7'
+  | 'ink-8'
+  | 'hi-1'
+  | 'hi-2'
+  | 'hi-3'
+  | 'hi-4'
+  | 'hi-5'
+  | 'hi-6'
+  | (string & {});
 
 export interface Stroke {
   id: string;

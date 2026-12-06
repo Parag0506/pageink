@@ -45,12 +45,17 @@ Anchor {
 Stroke {
   id, t
   tool:  "pen" | "hi"
-  color: string             // semantic name: "ink-1", "ink-2", "hi-1", "hi-2"
+  color: string             // semantic name "ink-1" to "ink-8" or "hi-1" to "hi-6", or hex
   w:     number             // base width, note-local units
   pts:   number[]           // delta-encoded integer triples
   d:     string             // finished outline path, note-local units
 }
 ```
+
+The `ink-` names are pen colours and the `hi-` names are highlighter colours. Each has a light and a
+dark value (`render/theme.ts`). A build from before `ink-3` to `ink-8` and `hi-3` to `hi-6` had values
+draws those names in `ink-1`, or in `hi-1` for a highlighter stroke. Any other name is drawn the same
+way.
 
 ## Units
 

@@ -131,4 +131,14 @@ final class InkThumbTests: XCTestCase {
         XCTAssertEqual(InkPalette.rgb("url(x)", hi: true, dark: false), 0xFFE14D)
         XCTAssertEqual(InkPalette.rgb("", hi: false, dark: true), 0xE8ECF4)
     }
+
+    func testEveryColourNameHasALightAndADarkValue() {
+        let names = (1...8).map { "ink-\($0)" } + (1...6).map { "hi-\($0)" }
+        XCTAssertEqual(Set(InkPalette.light.keys), Set(names))
+        XCTAssertEqual(Set(InkPalette.dark.keys), Set(names))
+        XCTAssertEqual(InkPalette.rgb("ink-5", hi: false, dark: false), 0x6B3FB5)
+        XCTAssertEqual(InkPalette.rgb("hi-6", hi: true, dark: true), 0x5A3A8A)
+        // A name past the palette is still the first colour of its tool.
+        XCTAssertEqual(InkPalette.rgb("ink-9", hi: false, dark: false), 0x1F2A44)
+    }
 }
