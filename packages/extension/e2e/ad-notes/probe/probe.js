@@ -240,6 +240,16 @@
   addEventListener('resize', () => {
     dirty = true;
   });
+  // The browser can apply a new window size or zoom after a frame is painted and before the read.
+  // The read then lays out the page at the new size, but the resize event and PageInk's pass only
+  // come in the next frame. So the size the frame saw is kept and compared at the read.
+  const size = () => {
+    const v = visualViewport;
+    return `${innerWidth},${innerHeight},${v?.width},${v?.height},${v?.scale}`;
+  };
+  let seen = '';
+  let skips = 0;
+  let sized = 0;
 
   // A sample right after the next painted frame, or now when no frame comes in time.
   let pending = false;
@@ -251,8 +261,11 @@
       if (done) return;
       done = true;
       pending = false;
-      if (dirty && skipped < 3) {
+      const resized = size() !== seen;
+      if ((dirty || resized) && skipped < 3) {
         skipped++;
+        skips++;
+        if (resized) sized++;
         return;
       }
       skipped = 0;
@@ -260,6 +273,7 @@
     };
     requestAnimationFrame(() => {
       dirty = false;
+      seen = size();
       setTimeout(go, 0);
     });
     setTimeout(go, SAMPLE_MS * 2);
@@ -287,7 +301,10 @@
     }
     if (e.data.adProbe === 'dump') {
       take();
-      window.postMessage({ adProbeData: { first, samples, taken, now: performance.now() } }, '*');
+      window.postMessage(
+        { adProbeData: { first, samples, taken, skips, sized, now: performance.now() } },
+        '*',
+      );
     }
   });
 })();

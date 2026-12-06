@@ -203,7 +203,15 @@ export type Sample = {
   /** Badge shown, badge text, ids of moved note markers, tray count. */
   tr: [number, string, string[], string];
 };
-export type Dump = { first: Record<string, number>; samples: Sample[]; taken: number; now: number };
+export type Dump = {
+  first: Record<string, number>;
+  samples: Sample[];
+  taken: number;
+  /** Samples skipped as never painted, and of those, how many because the window's size changed. */
+  skips: number;
+  sized: number;
+  now: number;
+};
 
 export async function dump(page: Page): Promise<Dump> {
   const d = await page.evaluate(
@@ -473,7 +481,7 @@ export class Outcomes {
     const f = findings(d, refs, o);
     for (const l of f) this.lines.push(`${label}: ${l}`);
     console.log(
-      `ADNOTES ${JSON.stringify({ row: this.row, load: label, notes: numbers(d, refs, o), findings: f })}`,
+      `ADNOTES ${JSON.stringify({ row: this.row, load: label, notes: numbers(d, refs, o), skips: d.skips, sized: d.sized, findings: f })}`,
     );
   }
   add(label: string, line: string): void {

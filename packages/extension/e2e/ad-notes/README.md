@@ -185,3 +185,9 @@ One test per row. The id starts the test's title.
 
 The probe skips a sample when the page changed after the last painted frame: PageInk places notes in
 the next frame, so such a read shows a state no one saw. At most three samples in a row are skipped.
+The same goes for a new window size or zoom the browser applies between a painted frame and the read:
+the read lays out the page's words at the new size, while the resize event and PageInk's pass only come
+in the next frame. So the probe keeps the window's inner size and the visual viewport's size and scale
+as the frame saw them, and skips the read when they differ. A frame painted at the new size with notes
+in old places is not skipped. Each load's `ADNOTES` line gives `skips`, and `sized` for those skipped
+for size.
