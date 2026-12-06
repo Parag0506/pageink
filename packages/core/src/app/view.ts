@@ -475,7 +475,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
         b.useBox(resolver, ctx, f);
         // In the top page: references round notes that are not on words (anchor/refs.ts).
         if (!f) {
-          r.useRefs(resolver, ctx, () => rec, commit, hashKey);
+          r.useRefs(resolver, ctx, () => rec, commit, hashKey, on);
           // A frame whose document the top page can read: its notes follow its words.
           w.useInFrame(resolver, ctx, () => placer?.refresh());
           // A note written over a frame, a video or a canvas before the box chunk came in has no box

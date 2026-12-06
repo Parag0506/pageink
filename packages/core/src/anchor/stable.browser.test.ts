@@ -260,6 +260,33 @@ describe('references decide only where the anchor cannot', () => {
     expect(Math.hypot(r!.origin.x - was.x, r!.origin.y - was.y)).toBeLessThan(1);
   });
 
+  test('a viewer destroyed with the references in leaves nothing watching the page', async () => {
+    const n = margin();
+    // Every watcher of the whole document, and whether it still watches.
+    const watching = new Map<MutationObserver, boolean>();
+    const observe = MutationObserver.prototype.observe;
+    const disconnect = MutationObserver.prototype.disconnect;
+    MutationObserver.prototype.observe = function (t, o) {
+      if (t === document && o?.subtree) watching.set(this, true);
+      return observe.call(this, t, o);
+    };
+    MutationObserver.prototype.disconnect = function () {
+      if (watching.has(this)) watching.set(this, false);
+      return disconnect.call(this);
+    };
+    try {
+      const { rig, first } = await watch(await seed([n]));
+      await until(() => first.has(n.id), 'the note placed');
+      // The note is not on words, so the chunks with the references came for it.
+      await until(() => watching.size > 0, 'the references watching the page');
+      rig.viewer.destroy();
+      expect([...watching.values()].filter(Boolean)).toEqual([]);
+    } finally {
+      MutationObserver.prototype.observe = observe;
+      MutationObserver.prototype.disconnect = disconnect;
+    }
+  });
+
   test('a banner above the article: anchor and references move together, and the anchor places it', () => {
     const n = margin();
     const was = at(n)!.origin;

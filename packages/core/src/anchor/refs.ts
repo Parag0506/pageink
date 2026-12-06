@@ -53,6 +53,8 @@ export function useRefs(
   record: () => { notes: Note[] },
   commit: (p: Patch) => void,
   hash: (s: string) => string,
+  /** The viewer's: when it is destroyed, the chunk stops watching the page. */
+  on?: { signal: AbortSignal },
 ): void {
   const doc = ctx.doc;
   /**
@@ -106,8 +108,9 @@ export function useRefs(
     }
   });
   const watch = () => mo.observe(doc, { childList: true, subtree: true });
-  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', watch);
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', watch, on);
   else watch();
+  on?.signal.addEventListener('abort', () => mo.disconnect());
 
   /** The element at a CSS path, or null, also for a path that is not a selector. */
   const q = (css: string): Element | null => {

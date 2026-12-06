@@ -191,10 +191,11 @@ export const BOX_BUDGET = 6_870;
  * column, kept for content first in its column and asked when it and the column disagree: 5,212 B.
  * A surface the host marked for ink taken as the page's own with all in it: 6,387 B. What the
  * parser puts in counted as the page's own, now that the chunk can come while the page parses:
- * 6,467 B. The chunk is new and unreleased, so its limit was set once more to what the finished
- * mechanism measures, plus a little.
+ * 6,467 B. Its watch on the page stopped when the viewer is destroyed: 6,526 B. The chunk is new
+ * and unreleased, so its limit was set once more to what the finished mechanism measures, plus a
+ * little.
  */
-export const REFS_BUDGET = 6_477;
+export const REFS_BUDGET = 6_536;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
