@@ -178,6 +178,9 @@ DESIGN 5 promise 2 and 7.4. Text marks are drawn from `resolved.range.getClientR
 Re-placement triggers are listed in DESIGN 7.4. Notes with no anchor are reported through
 `unplaced()` and retried when the page changes.
 A pass runs from a resize observation right after the browser's layout, never from a forced layout.
+After changes to content alone, the full pass resolves only the notes they can concern and brings the
+document text up to date with `refresh()`; a change that may move or hide content anywhere resolves
+every note (ANCHORING 5, "What a change costs").
 Until the document text is built, notes near the screen use the resolver's `quick()`; the others, and
 any note `quick()` cannot decide, wait for the text, built in idle slices. `waiting()` counts them.
 Once the text is ready, every quick placement is checked with `resolve()`.
@@ -635,8 +638,8 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,047 B in Chrome, 3,051 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 120,108 B in Chrome                                                     |
-| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 89,273 B in Chrome                                                      |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 119,280 B in Chrome                                                     |
+| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,747 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
 | Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,869 B in Chrome                                                       |

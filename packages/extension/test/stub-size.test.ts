@@ -290,7 +290,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // A note held on its element is scaled by the text size where its words start: live.js 6,659 B,
   // with its limit a little above (new and unreleased). The document text brought up to date block
   // by block after changes to content: live.js 8,140 B, with its limit set once more a little
-  // above (new and unreleased).
+  // above (new and unreleased). The line of a block at a height, which only writing reads, left the
+  // code the viewer shares for the tools: the viewer 119,280 B, the tools 90,747 B. Those limits did
+  // not change.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);

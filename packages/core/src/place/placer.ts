@@ -48,6 +48,8 @@ const MODEL_SLICE_MS = 6;
 const MAX_WAIT_MS = 1000;
 /** Attributes that open and close sections, menus and tabs. */
 const TOGGLE_ATTRS = ['class', 'style', 'hidden', 'open', 'aria-expanded', 'aria-hidden'];
+/** Style sheets. A change to one may move or hide anything. */
+const SHEETS = 'style,link';
 /** Events that end an opening or closing. Listened for in the capture phase. */
 const TOGGLE_EVENTS = ['toggle', 'close', 'transitionend', 'animationend'];
 /** Far enough to stand for "no edge" on an axis that does not clip. */
@@ -140,6 +142,8 @@ interface Entry {
   elBox?: Rect;
   /** That element moved and kept its size: res is moved by as much, and the next pass places the note from it. */
   shift?: boolean;
+  /** A margin note that read what is around it to tell whether it fits: a change nearby may change that. */
+  roomy?: boolean;
 }
 
 interface Shape {
@@ -388,6 +392,16 @@ export const createPlacer: CreatePlacer = (host) => {
   let fullPass = false;
   let clearKnown = false;
   let contentChanged = false;
+  /**
+   * Since the last full pass: the nodes changes to the page were made in, and the nodes they put
+   * in. A full pass after such changes alone resolves only the notes they can concern.
+   */
+  let touched: Node[] = [];
+  let added: Node[] = [];
+  /** A change that may reach any note: the next full pass resolves every one. */
+  let wide = false;
+  /** The size of each block round a changed node, as the last full pass read it. */
+  let blockSizes = new WeakMap<Element, string>();
   // The layer may defer reading the page theme until the first pass.
   let themeDirty = true;
   let firstAt: number | null = null;
@@ -414,6 +428,7 @@ export const createPlacer: CreatePlacer = (host) => {
       clearKnown = true;
     }
     if (reason === 'notes' || reason === 'refresh') fullPass = true;
+    if (reason !== 'upsert' && reason !== 'mutation') wide = true;
     if (reason === 'mutation' || reason === 'grow') contentChanged = true;
     if (reason === 'attr') themeDirty = true;
     if (raf) return;
@@ -555,24 +570,28 @@ export const createPlacer: CreatePlacer = (host) => {
       }
     }
     for (const rec of records) {
+      const t = rec.target;
       // Our own hosts, in this or another layer on the page, and what is in ours.
-      if (isOurs(rec.target)) continue;
+      if (isOurs(t)) continue;
+      const nodes = [...rec.addedNodes, ...rec.removedNodes] as Element[];
       if (rec.type === 'attributes') {
-        // Around an anchor: what shows may have changed. Elsewhere: anchors may have moved.
-        if (!holdsAnchor(rec.target)) {
-          moved = true;
-          continue;
-        }
-        relevant = true;
-        break;
-      }
-      if (rec.type === 'childList') {
-        const nodes = [...rec.addedNodes, ...rec.removedNodes];
+        // Style may change anywhere, so every note is resolved again. Around an anchor, what shows
+        // may have changed too.
+        wide = true;
+        if (holdsAnchor(t)) relevant = true;
+        else moved = true;
         // Our own hosts, in this or another layer on the page.
-        if (nodes.length > 0 && nodes.every((n) => n.nodeName === 'INK-LAYER')) continue;
+      } else if (!nodes.length || nodes.some((n) => n.nodeName !== 'INK-LAYER')) {
+        relevant = true;
+        touched.push(t);
+        added.push(...rec.addedNodes);
+        // A style sheet put in, taken out or changed may move or hide anything.
+        if (
+          (t.nodeType === 1 ? (t as Element) : t.parentElement)?.matches(SHEETS) ||
+          nodes.some((n) => n.matches?.(SHEETS) || n.querySelector?.(SHEETS))
+        )
+          wide = true;
       }
-      relevant = true;
-      break;
     }
     if (!relevant && !moved) return;
     if (relevant) moContent = true;
@@ -600,6 +619,7 @@ export const createPlacer: CreatePlacer = (host) => {
     const holds = holdsAnchor(t);
     // Something with notes opened in the top layer: our own top host must come above it again.
     if (holds) raiseTop = true;
+    wide = true;
     schedule(holds ? 'mutation' : 'resize');
   };
   // Every window and document listener goes with this signal when the placer is destroyed.
@@ -1041,18 +1061,67 @@ export const createPlacer: CreatePlacer = (host) => {
       if (moContent) contentChanged = true;
       moContent = false;
     }
+    // After changes to content alone, the document text is brought up to date where they were made.
+    // A change of style may show or hide text anywhere, so then it is built again.
     if (contentChanged) {
-      resolver.invalidate();
+      if (wide || !resolver.refresh?.(touched)) resolver.invalidate();
       contentChanged = false;
     }
+    const sx = win.scrollX;
+    const sy = win.scrollY;
+    const vh = win.innerHeight || 800;
+    /** A full pass after changes to the page alone: only the notes they can concern are resolved. */
+    let scoped = false;
     if (full) {
       fullPass = false;
+      // The blocks round the changed nodes, and their sizes. A block that changed its size may have
+      // moved anything after it or beside it, and so may one whose size is not known yet.
+      const sizes = new WeakMap<Element, string>();
+      for (let n of touched) {
+        // The nearest box laid out as a block: an inline box that changes moves only its own line.
+        while (
+          n &&
+          (n.nodeType !== 1 || /^(inline|contents)/.test(win.getComputedStyle(n as Element).display))
+        )
+          n = n.parentNode!;
+        if (!n?.isConnected) continue;
+        const b = (n as Element).getBoundingClientRect();
+        const k = sizeKey(b.width, b.height);
+        if (blockSizes.get(n as Element) !== k) wide = true;
+        sizes.set(n as Element, k);
+      }
+      blockSizes = sizes;
+      // A long burst is not worth sorting out note by note.
+      scoped = !wide && mode === 'frame' && touched.length < 256;
       for (const e of entries.values()) {
+        const el = e.el!;
+        const q = e.res?.range;
+        // Left alone: a placed note whose element is there, that holds no changed node and did not
+        // come in with one, placed from its own element (not from boxes or references round it, nor
+        // from the page's size), neither fixed nor docked, nor a margin note that read what is
+        // around it. Notes not placed are tried: new content may be what they wait for. A note
+        // whose element moved or changed its size is seen to below.
+        if (
+          scoped &&
+          e.state === 'placed' &&
+          el?.isConnected &&
+          !e.pinned &&
+          !e.dock &&
+          // box, refs, viewport
+          !/^[brv]/.test(e.placed!.method) &&
+          // A change round its words, not in an element round them all, which holds every note.
+          !touched.some((n) => el.contains(n) || (q?.intersectsNode(n) && !n.contains(q.startContainer))) &&
+          !added.some((n) => n.contains(el)) &&
+          !e.roomy
+        )
+          continue;
         e.needResolve = true;
         e.shift = undefined;
         if (clearKnown) e.known = undefined;
       }
-      clearKnown = false;
+      clearKnown = wide = false;
+      touched = [];
+      added = [];
     }
     ext.measure?.();
     ancCache = new Map();
@@ -1061,9 +1130,6 @@ export const createPlacer: CreatePlacer = (host) => {
     litCache = new Map();
     readEnd = Number.POSITIVE_INFINITY;
     late = false;
-    const sx = win.scrollX;
-    const sy = win.scrollY;
-    const vh = win.innerHeight || 800;
     // In a frame, a placed note whose element moved and kept its size, as after a change to the
     // page, is placed again from its last resolve, moved by as much, so it moves in the frame that
     // paints its content there. The full search follows once the changes settle. Layout is clean
@@ -1076,7 +1142,9 @@ export const createPlacer: CreatePlacer = (host) => {
         const b = boxOf(p.el, sx, sy);
         const dx = b.x - a.x;
         const dy = b.y - a.y;
-        if (Math.abs(b.w - a.w) + Math.abs(b.h - a.h) < 0.5 && Math.abs(dx) + Math.abs(dy) > 0.05) {
+        // In a scoped pass, a note whose element changed its size is resolved again.
+        if (Math.abs(b.w - a.w) + Math.abs(b.h - a.h) >= 0.5) e.needResolve = scoped;
+        else if (Math.abs(dx) + Math.abs(dy) > 0.05) {
           e.res = {
             ...p,
             origin: { x: p.origin.x + dx, y: p.origin.y + dy },
@@ -1234,6 +1302,7 @@ export const createPlacer: CreatePlacer = (host) => {
         e.later = undefined;
         tried++;
         e.needResolve = false;
+        e.roomy = undefined;
         let r: Resolved | null;
         const moved = e.shift;
         e.shift = undefined;
@@ -1327,6 +1396,7 @@ export const createPlacer: CreatePlacer = (host) => {
               return;
             }
             res.room = room;
+            e.roomy = true;
           }
         }
         reads.push(res);

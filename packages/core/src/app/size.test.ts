@@ -90,8 +90,11 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * that paint, with one check of the paint shared by the layer and the placer: view 113,130 B,
  * split view 118,643 B. That only once the parser is done: view 113,156 B, split view 118,669 B.
  * The limits did not change. The line of a block at a height, which only writing reads, moved to a
- * module of its own (anchor/lines.ts) that the tools load: split view 117,171 B. The limits did not
- * change.
+ * module of its own (anchor/lines.ts) that the tools load: split view 117,171 B. The placer's hold on
+ * notes far away while the parser runs, which the full pass after each growth undid, went: view
+ * 112,999 B, split view 117,016 B. A full pass after changes to content alone that resolves only the
+ * notes they can concern, with the document text brought up to date block by block: view 113,873 B,
+ * split view 117,883 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */

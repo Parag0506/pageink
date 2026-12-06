@@ -221,6 +221,31 @@ of size, reads the new text at once and takes the place of that search. A pass b
 reads the old text, such as one for a fixed note on scroll, never takes a drawn note off: not found
 there is not an answer, so the note keeps its drawing until the full search decides.
 
+**What a change costs.** One change, or one burst of them, costs that frame pass and one full search.
+After changes to content alone (text changed, elements put in or taken out), the full search
+resolves only the notes they can concern:
+
+- a note not placed yet, in the tray or waiting, since new content may be what it waits for;
+- a note whose element is gone, holds a changed node or came in with new nodes;
+- a note whose element changed its size;
+- a note placed by the boxes or references round it or by the page's size, a note in fixed or
+  sticky content, a docked note, and a margin note that read what is around it to tell whether it fits.
+
+A note whose element moved and kept its size moves with it from its last result. Any other note is
+checked by the box of its element alone. Every note is resolved, as before, when a change may move or
+hide content anywhere: a block round a changed node that changed its size (the nearest box laid out
+as a block), or whose size is not known yet because nothing in it changed before; an attribute that
+opens, closes or styles something (`class`, `style`, `hidden`, `open`, `aria-expanded`,
+`aria-hidden`); a style sheet put in, changed or taken out; a `toggle`, `close`, `transitionend` or
+`animationend` event; a change of the window, the visual viewport or the orientation; web fonts or
+images that finish loading; a change of size the `ResizeObserver` sees; and a burst of more than 255
+changes. The document text is brought up to date block by block (`Resolver.refresh`, done by the live
+text chunk): each block the text holds round a changed node is walked again, and what follows it
+moves by as much. It is built again after a change of style, a change right in `<body>`, more than
+eight blocks at once, or before the live text chunk is in. `place/scope.browser.test.ts` holds the
+counts and a test for each case where every note is resolved; `anchor/patch.browser.test.ts` checks
+the text brought up to date against a full walk.
+
 **Docking.** A margin note stays where it was written while that spot is inside the page and on no
 content. Two rules say when it is on content. The first: in the layout the note was written in, it
 never is. The reader put it there, on whatever was there. The layout is the one it was written in
