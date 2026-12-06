@@ -100,7 +100,7 @@ async function migrateOldInk(ink, oldData) {
 
 - Each stroke becomes part of a note. Strokes that touch or sit within 40 column units of each other
   share a note, so they move together with the lasso.
-- Pen colour 0 becomes `ink-1`, colour 1 becomes `ink-2`, the highlighter becomes `hi-1`. Colours
+- Pen colour 0 becomes `ink-1`, colour 1 becomes `ink-2`, the highlighter becomes the marker, in `hi-1`. Colours
   follow the light or dark theme as before.
 - Note ids come from the old data. Running the migration again adds nothing, and a note the reader has
   since erased stays erased. You can run it on every page load until you are sure, then remove it.

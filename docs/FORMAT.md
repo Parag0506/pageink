@@ -106,6 +106,8 @@ Coordinates carry at most one decimal.
   bring the ink back. It is not listed in the library.
 - Moving, splitting or joining notes, and undoing a removal, write copies under new ids and add the old
   ids to `deleted`.
+- The eraser cuts a stroke by deleting it and writing what is left as new strokes, with new ids and
+  the stroke's own time and fields. Nothing else about a cut is stored.
 
 ## Merge
 

@@ -44,7 +44,7 @@ Your notes are kept in the browser's storage for the extension, on your device. 
 
 ## What else can I do on the page?
 
-- Write in two pen colours, highlight, erase, undo and redo. With Draw on, the keys P, H and E pick the pen, the highlighter and the eraser.
+- Write with a pen or a marker, erase, undo and redo. With Draw on, the keys P, H and E pick the pen, the marker and the eraser. Press the button of the tool you are using on the bar again to choose its colour and size, or for the eraser whether it takes part of a stroke or the whole stroke, and how big it is.
 - Highlight or underline words. A straight line over text becomes a mark on those words. The [highlighting guide](/highlight-web-pages/) shows how.
 - Draw circles, arrows and sketches by hand. The [drawing guide](/draw-on-web-pages/) lists the tools.
 - Use the lasso to move, split or join notes.

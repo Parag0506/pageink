@@ -125,7 +125,7 @@ Both numbers are tuned on the test set.
 
 ### 7.3 Recognising text marks
 
-A highlighter or pen stroke is turned into a text mark when it is close to straight, its height is under
+A marker or pen stroke is turned into a text mark when it is close to straight, its height is under
 1.5 line heights, and it covers at least 60% of one or more line boxes. It is saved as the covered text
 range plus a style. It is redrawn from `Range.getClientRects()` with a slight hand-drawn wobble, so it wraps
 with the text at any width or zoom. A circle or bracket around words stays as ink, anchored `text`.
@@ -225,8 +225,25 @@ the re-anchoring.
   say in who writes.
 - **Windows and Android pens:** draw without the toggle, like the Pencil.
 - **Mouse and trackpad:** draw while the toggle is on, or while a modifier key is held.
-- **Tools:** pen (two colours to start), highlighter, eraser by stroke, lasso to move, split or join notes,
-  undo and redo.
+- **Tools:** pen and marker (the highlighter), each with its own colour and size, set in a small dialog
+  that opens when the button of the tool in use is pressed again; an eraser with a dialog of its own
+  (mode and size), lasso to move, split or join notes, undo and redo. The pen, the marker and the
+  eraser are drawn lying the same way, tip at the lower left, like tools in a pencil case; the pen
+  shares the pencil of the Draw toggle and is told from it by the colour bar under it.
+- **The eraser cuts ink where it passes.** Its dialog (the Eraser button pressed again) has a Mode,
+  Partial by default or Whole stroke, and a Size, a radius of 4, 8, 14, 22 or 32 CSS px, both kept in
+  the settings. Whole stroke is the eraser of 0.2: every stroke within reach goes entire, and the code
+  below does not run. In Partial mode the part of a stroke within the eraser's reach (its radius, 8 CSS
+  px unless chosen, and the ink's half width) goes, and what is left becomes new strokes with the same tool,
+  colour, width and time, so they draw in the same turn. Their points are the stroke's own, with the
+  cut ends taken between two of them, pressure too, so a cut ends at the eraser's edge. Their outlines
+  are drawn again from those points by the same code that drew the stroke. A piece shorter than the
+  eraser's radius is dropped rather than kept as a speck, and a stroke the eraser
+  covers goes whole. A text mark also goes whole. The whole pass is one change: the cut strokes are
+  deleted and their pieces added to the same notes, so one undo brings back the strokes as they were
+  (under new ids, as every undo does) and one redo cuts them again. Nothing new is stored. While the
+  eraser moves, only strokes whose box it reaches are cut again, from the stroke as written, and the
+  layer hides each one and draws its pieces in its place until the note is drawn with them.
 - **The floating bar** is small, hides itself after a few seconds without ink input, and comes back on
   pen hover or pen-down. It lives in the same shadow root as the overlay.
 - **The bar never hides the page for good.** It sits on one edge of the screen: the bottom on touch

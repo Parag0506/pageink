@@ -153,8 +153,14 @@ never by `unplaced()`, and returns when the content shows. It counts as hidden o
 createUi: CreateUi
 ```
 Plain DOM inside `host.mount`. No framework. Works with pen, touch, mouse and keyboard.
-Touch targets are at least 44 px on coarse pointers. The bar hides after `barHideMs` and returns on
-`wake()`.
+Touch targets are at least 44 px on coarse pointers.
+The bar has a button for the pen and the marker. Pressed again while its tool is in use (the P and H
+keys only pick a tool), a button opens a small dialog of that tool's colour and size. The dialog sets
+them through `cmd.setColor` and `cmd.setWidth`, and shows what `state().color` and `state().width` say.
+It closes on Escape, on a press outside it, when the tool changes and when the bar hides.
+`Ui.dismiss()` closes it too: the tools call it as a stroke begins, because capture stops that press
+and the bar never sees it. It does nothing when no dialog is open. The bar hides after `barHideMs` and
+returns on `wake()`.
 The bar is fixed to one edge by style rules alone, so it stays on screen through rotation and
 resize. The grip moves it to another edge, and a drag is held inside the screen. The one node
 outside `host.mount` is `.iu-room` (`room.ts`), an empty box beside the mount in the same shadow
@@ -218,6 +224,34 @@ tools.ts:  attachTools: AttachTools
 ```
 `view.ts` must not import `capture`, `ui`, `notes`, or the describe half of `anchor` statically.
 They arrive with `tools.ts` through a dynamic import. This split is the lazy loading of DESIGN 5.
+
+The writing tools are the pen and the marker, which is the highlighter: `Tool` is `pen`, `hi`,
+`eraser` or `lasso`. Commands and state, in `types.ts`:
+
+- `InkCommands.setTool(tool)` picks a tool, with the colour that tool last had in this page session.
+  The pen and the marker each remember their own.
+- `InkCommands.setColor(color)` sets the colour of the tool in use. A colour of the other family changes
+  the tool: a `hi-*` colour picks the marker, and any other colour picks the pen.
+- `InkCommands.setWidth(tool, w)` sets the width of the pen or the marker. It saves `penW` or `hiW` to
+  the settings for every site and updates the state. A width out of range (0.1 to 100 for the pen and
+  0.1 to 200 for the marker, as the settings check) or a tool with no width is ignored. It never
+  throws.
+- `InkState.width` is the width of the tool in use. The pen's is shown for the eraser and the lasso.
+  It is absent until the tools are loaded.
+- `InkCommands.setEraser({ mode?, size? })` sets what the eraser takes and its radius. `mode` is `partial`
+  (the default) or `whole`; `size` is the radius in CSS px, 2 to 64 (default 8; the bar offers 4, 8, 14,
+  22 and 32). It saves `eraserMode` and `eraserR` to the settings for every site and updates
+  `InkState.eraserMode` and `InkState.eraserSize`. A mode that is not one of the two is ignored, and so
+  is a size out of range or not a number. It never throws. The embed handle's `eraser({ mode, size })`
+  calls it.
+
+In `partial` mode the eraser cuts: the part of a stroke within its reach goes and the rest is kept as new strokes in the
+same note, with the stroke's look and time (`splitStroke` in `strokes/erase.ts`). A text mark goes
+whole. One pass is one change, `{ addStrokes, del }`, so one undo and one redo take it back and forth.
+While it moves, `Layer.setPieces(strokeId, d)` shows a stroke's pieces in its place. In `whole` mode
+every stroke within its reach goes entire, as one change `{ del }`, and the cutting code does not run.
+The radius is the one in the settings at the pen-down. A pen's eraser end (button 5) uses the same
+mode and size, and the ring drawn while erasing has the same radius (`LiveStyle.r`).
 
 ## 4. Storage and loading
 
@@ -310,26 +344,28 @@ They arrive with `tools.ts` through a dynamic import. This split is the lazy loa
 
 `cfg` holds `InkConfig` (`types.ts`). Only fields that differ from the defaults are stored.
 
-| Field            | Default | Meaning                                                                   |
-| ---------------- | ------- | ------------------------------------------------------------------------- |
-| `device`         | random  | Id of this install, made on the first read                                |
-| `off`            | `[]`    | Hosts where ink is switched off                                           |
-| `modifier`       | `Alt`   | Key that makes a mouse draw: `Alt`, `Control`, `Meta` or `none`           |
-| `penReady`       | build   | Hold stylus touches back before the tools load. On for iPad Safari        |
-| `penNeedsToggle` | false   | The pen writes only while draw mode is on                                 |
-| `rememberDraw`   | true    | Keep draw mode on for a site once the reader switched it on there         |
-| `drawOn`         | `[]`    | Hosts where draw mode was left on                                         |
-| `touchDraw`      | `auto`  | Fingers with Draw on: `finger`, one finger writes. Any other: they scroll |
-| `stylusSeen`     | unset   | iPad Safari sent a stylus touch on this device. For the pan guard only    |
-| `barHideMs`      | 4000    | The bar hides after this long without ink input                           |
-| `penW`, `hiW`    | 2, 14   | Pen and highlighter widths                                                |
-| `theme`          | `auto`  | `auto`, `light` or `dark`                                                 |
-| `thumbs`         | true    | Save a small picture with notes written on blank areas                    |
-| `privateKeep`    | false   | Keep ink written in private windows                                       |
-| `hinted`         | unset   | The one-time hint after the first ink was shown                           |
-| `pdf`            | true    | Open PDFs in the bundled viewer (extension only)                          |
-| `folder`         | unset   | Name of the connected backup folder (the place itself is `dest`)          |
-| `lastSync`       | unset   | Time of the last folder sync                                              |
+| Field            | Default   | Meaning                                                                      |
+| ---------------- | --------- | ---------------------------------------------------------------------------- |
+| `device`         | random    | Id of this install, made on the first read                                   |
+| `off`            | `[]`      | Hosts where ink is switched off                                              |
+| `modifier`       | `Alt`     | Key that makes a mouse draw: `Alt`, `Control`, `Meta` or `none`              |
+| `penReady`       | build     | Hold stylus touches back before the tools load. On for iPad Safari           |
+| `penNeedsToggle` | false     | The pen writes only while draw mode is on                                    |
+| `rememberDraw`   | true      | Keep draw mode on for a site once the reader switched it on there            |
+| `drawOn`         | `[]`      | Hosts where draw mode was left on                                            |
+| `touchDraw`      | `auto`    | Fingers with Draw on: `finger`, one finger writes. Any other: they scroll    |
+| `stylusSeen`     | unset     | iPad Safari sent a stylus touch on this device. For the pan guard only       |
+| `barHideMs`      | 4000      | The bar hides after this long without ink input                              |
+| `penW`, `hiW`    | 2, 14     | Pen and highlighter (marker) widths                                          |
+| `eraserMode`     | `partial` | `partial`: the eraser takes the part it passes over. `whole`: whole strokes  |
+| `eraserR`        | 8         | Eraser radius in CSS px. A value out of 2 to 64 is pulled to the nearest end |
+| `theme`          | `auto`    | `auto`, `light` or `dark`                                                    |
+| `thumbs`         | true      | Save a small picture with notes written on blank areas                       |
+| `privateKeep`    | false     | Keep ink written in private windows                                          |
+| `hinted`         | unset     | The one-time hint after the first ink was shown                              |
+| `pdf`            | true      | Open PDFs in the bundled viewer (extension only)                             |
+| `folder`         | unset     | Name of the connected backup folder (the place itself is `dest`)             |
+| `lastSync`       | unset     | Time of the last folder sync                                                 |
 
 Every field is checked on read (`cleanConfig`). A field that fails is left out and its default applies.
 
