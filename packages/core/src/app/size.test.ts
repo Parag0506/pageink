@@ -95,7 +95,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * 112,999 B, split view 117,016 B. A full pass after changes to content alone that resolves only the
  * notes they can concern, with the document text brought up to date block by block: view 113,873 B,
  * split view 117,883 B. The limits did not change. The refs chunk's watch stopped with the viewer:
- * view 113,876 B, split view 117,885 B. The limits did not change.
+ * view 113,876 B, split view 117,885 B. The limits did not change. A drawn note read whatever the
+ * pass's clock says, or moved with its element when that kept its size, with the placer's idle
+ * scheduling and its lists of notes by state shared: view 113,865 B, split view 117,882 B. The
+ * limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */

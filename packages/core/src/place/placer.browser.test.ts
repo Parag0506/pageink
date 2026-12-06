@@ -356,11 +356,9 @@ describe('batching', () => {
       }
       const passes = log.join(' ').split('|');
       expect(passes.length).toBeGreaterThan(2);
-      if (step) {
-        // The budget did split the work: the 37 notes took many passes, both before and after the resize.
-        expect(before).toBeGreaterThan(4);
-        expect(passes.length - 1 - before).toBeGreaterThan(4);
-      }
+      // The budget did split the work: the 37 notes took many passes before they were drawn. After
+      // the resize every note is drawn, so a pass reads them all whatever the clock says.
+      if (step) expect(before).toBeGreaterThan(4);
       let writes = 0;
       for (const pass of passes) {
         const ev = pass.trim().split(' ').filter(Boolean);
@@ -719,6 +717,141 @@ describe('re-placement triggers', () => {
       ).toBeLessThan(1);
     });
   });
+});
+
+describe('the first frame of a new layout', () => {
+  // A pass ends its reads when its clock says the budget is spent. A note already drawn that a pass
+  // after a new layout did not reach would be painted where its content no longer is. Here the clock
+  // runs out after every few notes, so every pass is cut short, whatever the machine.
+  const notesOn = (doc: Document, parent: Element, n: number): Note[] => {
+    const notes: Note[] = [];
+    // The words at the top wrap at another place when the width changes, so all below moves.
+    const top = doc.createElement('p');
+    top.style.cssText = 'margin:0;width:50%';
+    top.textContent = 'Words that wrap at another place when the width changes. '.repeat(6);
+    parent.append(top);
+    for (let i = 0; i < n; i++) {
+      const p = doc.createElement('p');
+      p.id = `fl${i}`;
+      p.textContent = 'A few words';
+      // Every other one keeps its size and only moves; the rest change their width too.
+      p.style.cssText = `margin:0 0 30px;height:20px;${i % 2 ? 'width:40%' : 'width:150px'}`;
+      parent.append(p);
+      notes.push(inkNote(p.id, { strokes: [squiggle(60, 20)] }));
+    }
+    return notes;
+  };
+  /** Each note's ink against the corner of its element, in the document's own client space. */
+  const offs = (doc: Document, layer: InkLayer, notes: Note[]): { x: number; y: number; at: number }[] =>
+    notes.map((n) => {
+      const ink = layer.root.querySelector(`[data-stroke="${n.strokes[0]!.id}"]`)!.getBoundingClientRect();
+      const b = doc.getElementById(n.anchor.path.id!)!.getBoundingClientRect();
+      return { x: ink.left - b.left, y: ink.top - b.top, at: b.left + b.top };
+    });
+  /**
+   * Looks at every frame of the window right after its layout and before its paint, after the
+   * placer's own observation, made earlier. Returns what the first frame whose layout differs
+   * from `was` shows: that is what a reader sees first. Frames are counted, not ms.
+   */
+  const firstNewFrame = (
+    win: Window,
+    was: () => boolean,
+    read: () => { x: number; y: number; at: number }[],
+  ): Promise<{ frames: number; offs: { x: number; y: number; at: number }[] }> => {
+    let frames = 0;
+    let stop = false;
+    cleanups.push(() => {
+      stop = true;
+    });
+    return new Promise((done) => {
+      const each = (): void => {
+        if (stop) return;
+        frames++;
+        const ro = new (win as Window & typeof globalThis).ResizeObserver(() => {
+          ro.disconnect();
+          if (was()) return;
+          stop = true;
+          done({ frames, offs: read() });
+        });
+        ro.observe(win.document.documentElement);
+        win.requestAnimationFrame(each);
+      };
+      win.requestAnimationFrame(each);
+    });
+  };
+  const expectInPlace = (
+    notes: Note[],
+    before: { x: number; y: number; at: number }[],
+    got: { frames: number; offs: { x: number; y: number; at: number }[] },
+  ): void => {
+    notes.forEach((n, i) => {
+      const id = n.anchor.path.id!;
+      // The change moved every element, so a note left at its old place would show here.
+      expect(Math.abs(got.offs[i]!.at - before[i]!.at), id).toBeGreaterThan(5);
+      const at = `${id}, frame ${got.frames} of the watch`;
+      expect(Math.abs(got.offs[i]!.x - before[i]!.x), `${at} x`).toBeLessThan(1);
+      expect(Math.abs(got.offs[i]!.y - before[i]!.y), `${at} y`).toBeLessThan(1);
+    });
+  };
+
+  test('a window resize with every pass cut short by its budget: every drawn note is in place in the first frame painted with the new layout', async () => {
+    const w0 = window.innerWidth;
+    const h0 = window.innerHeight;
+    await page.viewport(800, 600);
+    cleanups.push(() => void page.viewport(w0, h0));
+    const notes = notesOn(document, stage, 16);
+    let clock = 1000;
+    const r = rig({ now: () => (clock += 1) });
+    r.placer.setNotes(notes);
+    await settle(r, () => notes.every((n) => r.layer.drawn().includes(n.id)));
+    await quiet();
+    const before = offs(document, r.layer, notes);
+    const seen = firstNewFrame(
+      window,
+      () => window.innerWidth === 800,
+      () => offs(document, r.layer, notes),
+    );
+    await page.viewport(600, 800);
+    expectInPlace(notes, before, await seen);
+  });
+
+  for (const [name, step] of [
+    ['a clock that never runs out', 0],
+    ['every pass cut short by its budget', 1],
+  ] as const) {
+    test(`a viewer inside a frame, with ${name}: every note is in place in the first frame after the frame element changes size`, async () => {
+      const f = document.createElement('iframe');
+      f.style.cssText = 'border:0;display:block;width:500px;height:900px';
+      stage.append(f);
+      const doc = f.contentDocument!;
+      doc.open();
+      doc.write('<!doctype html><html><body style="margin:0;font:16px/1.5 sans-serif"></body></html>');
+      doc.close();
+      const notes = notesOn(doc, doc.body, 12);
+      const layer = createLayer(doc, { theme: 'light' }) as InkLayer;
+      const resolver = fakeResolver(doc);
+      let clock = 1000;
+      const placer = createPlacer({ doc, resolver, layer, now: () => (clock += step) });
+      cleanups.push(() => {
+        placer.destroy();
+        layer.destroy();
+      });
+      placer.setNotes(notes);
+      await until(() => notes.every((n) => layer.drawn().includes(n.id)), 'every note drawn in the frame');
+      // Nothing left to place: the next frames hold no pass.
+      await until(() => placer.unplaced().length === 0 && placer.all().length === notes.length);
+      for (let i = 0; i < 10; i++) await frame();
+      const win = f.contentWindow!;
+      const before = offs(doc, layer, notes);
+      const seen = firstNewFrame(
+        win,
+        () => win.innerWidth === 500,
+        () => offs(doc, layer, notes),
+      );
+      f.style.width = '380px';
+      expectInPlace(notes, before, await seen);
+    });
+  }
 });
 
 describe('more triggers', () => {
@@ -1156,7 +1289,8 @@ describe('cost', () => {
             expect(now.timings.some((t) => t.name === 'place.first')).toBe(true);
             expect(now.layer.drawn().length).toBe(200);
 
-            // A resize that moves every note stays chunked too.
+            // A resize that moves every note: a drawn note is read whatever the clock says, so the
+            // first frame with the new layout has every note in place, within the same limit.
             long.length = 0;
             now.timings.length = 0;
             stage.style.width = '80%';

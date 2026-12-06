@@ -803,7 +803,7 @@ export const createPlacer: CreatePlacer = (host) => {
       return;
     }
     if (modelJob && urgent && !modelIsTimeout) {
-      win.cancelIdleCallback?.(modelJob);
+      stopIdle(modelJob, false);
       modelJob = 0;
     }
     if (modelJob) return;
@@ -812,36 +812,23 @@ export const createPlacer: CreatePlacer = (host) => {
       modelJob = win.setTimeout(sliceModel, 0);
       return;
     }
-    const ric = (win as Window & { requestIdleCallback?: typeof requestIdleCallback }).requestIdleCallback;
-    if (ric) {
-      modelIsTimeout = false;
-      modelJob = ric.call(win, sliceModel, { timeout: 100 });
-    } else {
-      modelIsTimeout = true;
-      modelJob = win.setTimeout(sliceModel, 16);
-    }
+    [modelJob, modelIsTimeout] = whenIdle(sliceModel, 100);
   };
+
+  /** An idle callback, or a timer where the browser has none: its id, and whether it is a timer. */
+  const whenIdle = (cb: () => void, timeout: number): [number, boolean] => {
+    const ric = (win as Window & { requestIdleCallback?: typeof requestIdleCallback }).requestIdleCallback;
+    return ric ? [ric.call(win, cb, { timeout }), false] : [win.setTimeout(cb, 16), true];
+  };
+  const stopIdle = (id: number, timer: boolean): void =>
+    timer ? win.clearTimeout(id) : win.cancelIdleCallback?.(id);
 
   const scheduleIdle = (): void => {
     if (idle || destroyed) return;
-    const ric = (win as Window & { requestIdleCallback?: typeof requestIdleCallback }).requestIdleCallback;
-    if (ric) {
-      idleIsTimeout = false;
-      idle = ric.call(
-        win,
-        () => {
-          idle = 0;
-          pass('idle');
-        },
-        { timeout: 200 },
-      );
-    } else {
-      idleIsTimeout = true;
-      idle = win.setTimeout(() => {
-        idle = 0;
-        pass('idle');
-      }, 16);
-    }
+    [idle, idleIsTimeout] = whenIdle(() => {
+      idle = 0;
+      pass('idle');
+    }, 200);
   };
 
   const toDoc = (r: DOMRect | Rect, sx: number, sy: number): Rect => {
@@ -1130,29 +1117,37 @@ export const createPlacer: CreatePlacer = (host) => {
     litCache = new Map();
     readEnd = Number.POSITIVE_INFINITY;
     late = false;
-    // In a frame, a placed note whose element moved and kept its size, as after a change to the
-    // page, is placed again from its last resolve, moved by as much, so it moves in the frame that
-    // paints its content there. The full search follows once the changes settle. Layout is clean
-    // here, so the reads are cheap.
+    /**
+     * A placed note whose element moved and kept its size is placed again from its last resolve,
+     * moved by as much: false when the element changed its size, true when the note moved.
+     * Layout is clean here, so the reads are cheap.
+     */
+    const follow = (e: Entry): boolean | undefined => {
+      const p = e.res!;
+      const a = e.elBox!;
+      const b = boxOf(p.el, sx, sy);
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      if (Math.abs(b.w - a.w) + Math.abs(b.h - a.h) >= 0.5) return false;
+      if (Math.abs(dx) + Math.abs(dy) > 0.05) {
+        e.res = {
+          ...p,
+          origin: { x: p.origin.x + dx, y: p.origin.y + dy },
+          box: { ...p.box, x: p.box.x + dx, y: p.box.y + dy },
+        };
+        e.elBox = b;
+        return true;
+      }
+    };
+    // In a frame, as after a change to the page, so it moves in the frame that paints its content
+    // there. The full search follows once the changes settle.
     if (mode === 'frame' && !only)
       for (const e of entries.values()) {
-        const p = e.res;
-        const a = e.elBox!;
-        if (e.needResolve || e.state !== 'placed' || !p?.el.isConnected) continue;
-        const b = boxOf(p.el, sx, sy);
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
+        if (e.needResolve || e.state !== 'placed' || !e.res?.el.isConnected) continue;
+        const m = follow(e);
         // In a scoped pass, a note whose element changed its size is resolved again.
-        if (Math.abs(b.w - a.w) + Math.abs(b.h - a.h) >= 0.5) e.needResolve = scoped;
-        else if (Math.abs(dx) + Math.abs(dy) > 0.05) {
-          e.res = {
-            ...p,
-            origin: { x: p.origin.x + dx, y: p.origin.y + dy },
-            box: { ...p.box, x: p.box.x + dx, y: p.box.y + dy },
-          };
-          e.elBox = b;
-          e.shift = e.needResolve = true;
-        }
+        if (m === false) e.needResolve = scoped;
+        else if (m) e.shift = e.needResolve = true;
       }
     // While the parser runs, an anchor not in the page yet is further down, not near.
     const loading = doc.readyState === 'loading';
@@ -1287,13 +1282,22 @@ export const createPlacer: CreatePlacer = (host) => {
     let tried = 0;
     /** Notes near the screen the budget left for the next frame, which comes before any idle time. */
     let nearLeft = false;
+    /** Past the budget: only notes already drawn are read now. */
+    let over = false;
     const readAll = (list: Entry[]): void => {
       for (const e of list) {
         // The budget covers telling which notes are off the screen too: past it, the rest wait.
-        // The first note on the screen is tried whatever the clock says.
-        if (now() - t0 > budget && (tried > 0 || offScreen(e))) {
+        // The first note on the screen is tried whatever the clock says. A note already drawn is
+        // read whatever the clock says: left, it would be painted where its content no longer is.
+        if (!over && now() - t0 > budget && (tried > 0 || offScreen(e))) {
           nearLeft = mode === 'frame' && estimate(e) === 0 && !offScreen(e);
-          return;
+          over = true;
+        }
+        if (over) {
+          if (e.drawnKey === undefined) continue;
+          // A drawn note whose element kept its size moves with it, which is exact after a change
+          // of layout alone, and is read in full in a later pass. Any other is read in full now.
+          if (e.state === 'placed' && e.res?.el.isConnected && follow(e) !== false) e.shift = true;
         }
         if (offScreen(e)) {
           e.later = true;
@@ -1306,6 +1310,7 @@ export const createPlacer: CreatePlacer = (host) => {
         let r: Resolved | null;
         const moved = e.shift;
         e.shift = undefined;
+        if (over) e.needResolve = !!moved;
         if (moved) r = e.res!;
         else if (quick && !(e.waitSince !== undefined && t0 - e.waitSince > MAX_WAIT_MS)) {
           // Notes away from the screen wait for the document text: one check instead of two.
@@ -1388,12 +1393,14 @@ export const createPlacer: CreatePlacer = (host) => {
               offDoc(placeBox(e.local, r.origin, r.scale), docW))
           ) {
             // The first note of a slice reads all it needs; later ones stop when the slice ends.
-            readEnd = tried > 1 ? t0 + budget : Number.POSITIVE_INFINITY;
+            readEnd = tried > 1 && e.drawnKey === undefined ? t0 + budget : Number.POSITIVE_INFINITY;
+            late = false;
             const room = roomOf(e, r, sx, sy, vh, docW);
             if (!room) {
               e.needResolve = true;
-              nearLeft = mode === 'frame' && estimate(e) === 0;
-              return;
+              nearLeft ||= mode === 'frame' && estimate(e) === 0;
+              over = true;
+              continue;
             }
             res.room = room;
             e.roomy = true;
@@ -1416,6 +1423,7 @@ export const createPlacer: CreatePlacer = (host) => {
         for (const e of again) e.needResolve = true;
         // The first of them is decided whatever the clock says, as the first note of a pass is.
         tried = 0;
+        over = false;
         readAll(again);
       }
     }
@@ -1526,14 +1534,17 @@ export const createPlacer: CreatePlacer = (host) => {
       // docking and writing, so the slice as a whole yields.
       const tDock = mode === 'frame' ? now() : t0;
       for (let i = 0; i < later.length; i++) {
-        if (i > 0 && now() - tDock > (mode === 'frame' ? DOCK_BUDGET_MS : WRITE_BUDGET_MS)) {
-          for (const x of later.slice(i)) {
-            x.e.needResolve = true;
-            if (mode === 'frame' && estimate(x.e) === 0) nearLeft = true;
-          }
-          break;
-        }
         const { e, r, room, pose } = later[i]!;
+        // Past the budget, only notes already drawn are docked now, as they are read.
+        if (
+          i > 0 &&
+          e.drawnKey === undefined &&
+          now() - tDock > (mode === 'frame' ? DOCK_BUDGET_MS : WRITE_BUDGET_MS)
+        ) {
+          e.needResolve = true;
+          if (mode === 'frame' && estimate(e) === 0) nearLeft = true;
+          continue;
+        }
         const own = room.own ?? [];
         const d = dock({
           local: e.local!,
@@ -1601,7 +1612,7 @@ export const createPlacer: CreatePlacer = (host) => {
       // A note on the screen, or already drawn, is written in this frame: leaving a drawn note for
       // later would paint it where its content no longer is.
       if (near || mode === 'idle' || e.drawnKey !== undefined) {
-        if (mode === 'idle' && !near && now() - t0 > WRITE_BUDGET_MS) {
+        if (mode === 'idle' && !near && e.drawnKey === undefined && now() - t0 > WRITE_BUDGET_MS) {
           e.pending = w;
           continue;
         }
@@ -1668,6 +1679,15 @@ export const createPlacer: CreatePlacer = (host) => {
     state: 'new',
   });
 
+  /** A note changed: its box is taken again and it is drawn again. */
+  const renew = (e: Entry, n: Note): void => {
+    e.note = n;
+    e.local = n.kind === 'ink' ? inkBox(n.strokes) : null;
+    e.drawnKey = undefined;
+  };
+  const notesIn = (state: Entry['state']): Note[] =>
+    [...entries.values()].filter((e) => e.state === state).map((e) => e.note);
+
   const placer: Placer = {
     setNotes(notes) {
       const ids = new Set(notes.map((n) => n.id));
@@ -1681,11 +1701,7 @@ export const createPlacer: CreatePlacer = (host) => {
       for (const n of notes) {
         const e = entries.get(n.id);
         if (!e) entries.set(n.id, makeEntry(n));
-        else if (e.note !== n) {
-          e.note = n;
-          e.local = n.kind === 'ink' ? inkBox(n.strokes) : null;
-          e.drawnKey = undefined;
-        }
+        else if (e.note !== n) renew(e, n);
       }
       firstAt = now();
       allAt = firstAt;
@@ -1696,11 +1712,7 @@ export const createPlacer: CreatePlacer = (host) => {
       if (!e) {
         e = makeEntry(note);
         entries.set(note.id, e);
-      } else {
-        e.note = note;
-        e.local = note.kind === 'ink' ? inkBox(note.strokes) : null;
-        e.drawnKey = undefined;
-      }
+      } else renew(e, note);
       e.needResolve = true;
       if (known && note.kind === 'ink') {
         // The anchor's element and its corner, read before the drawing below, while layout is
@@ -1747,16 +1759,8 @@ export const createPlacer: CreatePlacer = (host) => {
       for (const e of entries.values()) if (e.state === 'placed' && e.placed) out.push(e.placed);
       return out;
     },
-    unplaced() {
-      const out: Note[] = [];
-      for (const e of entries.values()) if (e.state === 'unplaced') out.push(e.note);
-      return out;
-    },
-    hidden() {
-      const out: Note[] = [];
-      for (const e of entries.values()) if (e.state === 'hidden') out.push(e.note);
-      return out;
-    },
+    unplaced: () => notesIn('unplaced'),
+    hidden: () => notesIn('hidden'),
     near() {
       let n = 0;
       for (const e of entries.values())
@@ -1781,15 +1785,9 @@ export const createPlacer: CreatePlacer = (host) => {
       destroyed = true;
       if (raf) win.cancelAnimationFrame(raf);
       post.disconnect();
-      if (modelJob) {
-        if (modelIsTimeout) win.clearTimeout(modelJob);
-        else win.cancelIdleCallback?.(modelJob);
-      }
+      if (modelJob) stopIdle(modelJob, modelIsTimeout);
       if (pinnedRaf) win.cancelAnimationFrame(pinnedRaf);
-      if (idle) {
-        if (idleIsTimeout) win.clearTimeout(idle);
-        else win.cancelIdleCallback?.(idle);
-      }
+      if (idle) stopIdle(idle, idleIsTimeout);
       if (moTimer) win.clearTimeout(moTimer);
       ro.disconnect();
       mo.disconnect();

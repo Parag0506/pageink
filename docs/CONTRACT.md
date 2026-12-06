@@ -178,6 +178,9 @@ DESIGN 5 promise 2 and 7.4. Text marks are drawn from `resolved.range.getClientR
 Re-placement triggers are listed in DESIGN 7.4. Notes with no anchor are reported through
 `unplaced()` and retried when the page changes.
 A pass runs from a resize observation right after the browser's layout, never from a forced layout.
+Its read budget holds back only notes not drawn yet. A drawn note is read whatever the clock says, or,
+when its element only moved, moved with it and read in full in a later pass, so the first frame
+painted with a new layout has every drawn note in place.
 After changes to content alone, the full pass resolves only the notes they can concern and brings the
 document text up to date with `refresh()`; a change that may move or hide content anywhere resolves
 every note (ANCHORING 5, "What a change costs").
