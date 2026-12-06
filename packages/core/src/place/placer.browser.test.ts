@@ -626,6 +626,99 @@ describe('re-placement triggers', () => {
     await quiet();
     expect(r.timings.filter((t) => t.name === 'place.pass').length).toBe(passes);
   });
+
+  test('a window resize: notes placed by words, boxes, references and the page’s size are in place in the first frame painted with the new layout', async () => {
+    const w0 = window.innerWidth;
+    const h0 = window.innerHeight;
+    await page.viewport(800, 600);
+    cleanups.push(() => void page.viewport(w0, h0));
+    // Every anchor moves with the window's width: the words above them wrap at another place, so
+    // what follows moves down.
+    para(
+      'top',
+      'width:50%',
+      'Words that wrap at another place when the window changes its width. '.repeat(6),
+    );
+    para('w', 'width:50%', 'A few words');
+    para('b', 'width:40%;height:40px;margin-left:20%');
+    para('f', 'width:40%;height:40px;margin-left:30%');
+    para('v', 'height:40px');
+    const methods: Record<string, 'path' | 'box' | 'refs' | 'viewport'> = {
+      w: 'path',
+      b: 'box',
+      f: 'refs',
+      v: 'viewport',
+    };
+    const r = rig();
+    // Where each note belongs now: the corner of its element, and for the note placed by the page's
+    // size, a fixed distance from the window's right edge.
+    const spot = (id: string): { x: number; y: number } => {
+      const b = document.getElementById(id)!.getBoundingClientRect();
+      return id === 'v' ? { x: window.innerWidth - 200, y: b.top } : { x: b.left, y: b.top };
+    };
+    const base = r.resolver.resolve.bind(r.resolver);
+    r.resolver.resolve = (anchor, frame) => {
+      const res = base(anchor, frame);
+      if (!res) return res;
+      const id = (res.el as HTMLElement).id;
+      const s = spot(id);
+      return { ...res, method: methods[id]!, origin: { x: s.x + scrollX, y: s.y + scrollY } };
+    };
+    const notes = Object.keys(methods).map((id) => inkNote(id, { strokes: [squiggle(60, 20)] }));
+    r.placer.setNotes(notes);
+    await settle(r, () => notes.every((n) => r.layer.drawn().includes(n.id)));
+    await quiet();
+    // Each note's ink against where it belongs, before the resize.
+    const off = (n: Note): { x: number; y: number } => {
+      const ink = pathTop(r.layer, n.strokes[0]!.id);
+      const s = spot(n.anchor.path.id!);
+      return { x: ink.left - s.x, y: ink.top - s.y };
+    };
+    const before = notes.map(off);
+    const at0 = notes.map((n) => spot(n.anchor.path.id!));
+    // Every frame from here is looked at right after its layout and before its paint, after the
+    // placer's own observation, made earlier. The first frame whose layout has the new width is
+    // read there: what it paints is what a reader sees first. Frames are counted, not ms.
+    let frames = 0;
+    let stop = false;
+    cleanups.push(() => {
+      stop = true;
+    });
+    const seen = new Promise<{
+      frames: number;
+      offs: { x: number; y: number }[];
+      at: { x: number; y: number }[];
+    }>((done) => {
+      const each = (): void => {
+        if (stop) return;
+        frames++;
+        const ro = new ResizeObserver(() => {
+          ro.disconnect();
+          if (window.innerWidth === 800) return;
+          stop = true;
+          done({ frames, offs: notes.map(off), at: notes.map((n) => spot(n.anchor.path.id!)) });
+        });
+        ro.observe(document.documentElement);
+        requestAnimationFrame(each);
+      };
+      requestAnimationFrame(each);
+    });
+    await page.viewport(600, 800);
+    const got = await seen;
+    notes.forEach((n, i) => {
+      const id = n.anchor.path.id!;
+      // The resize moved every anchor, so a note left at its old place would show here.
+      expect(Math.abs(got.at[i]!.x - at0[i]!.x) + Math.abs(got.at[i]!.y - at0[i]!.y), id).toBeGreaterThan(5);
+      expect(
+        Math.abs(got.offs[i]!.x - before[i]!.x),
+        `${id} x, frame ${got.frames} of the watch`,
+      ).toBeLessThan(1);
+      expect(
+        Math.abs(got.offs[i]!.y - before[i]!.y),
+        `${id} y, frame ${got.frames} of the watch`,
+      ).toBeLessThan(1);
+    });
+  });
 });
 
 describe('more triggers', () => {
