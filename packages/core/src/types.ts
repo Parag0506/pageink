@@ -40,6 +40,11 @@ export interface Sample {
 
 export type StrokeTool = 'pen' | 'hi';
 export type Tool = StrokeTool | 'eraser' | 'lasso';
+/**
+ * What the eraser takes. partial, the default: only the part of a stroke it passes over. whole: every
+ * stroke it touches, all of it.
+ */
+export type EraserMode = 'partial' | 'whole';
 
 /** Semantic colour name. Mapped to a real colour per page theme by render/. */
 export type InkColor =
@@ -493,6 +498,11 @@ export interface Layer {
   setSelected(noteIds: string[]): void;
   /** Hide or show single strokes while a gesture is in progress (eraser preview). */
   setHidden(strokeIds: string[]): void;
+  /**
+   * Eraser preview: hide a stroke and draw these outlines in its place, in its turn and with its
+   * colour. null shows the stroke again. They go with the stroke when its note is drawn without it.
+   */
+  setPieces(strokeId: string, d: string[] | null): void;
   /** Small badge for notes that are not attached. count 0 hides it. */
   setBadge(count: number, onOpen?: () => void): void;
   /** Stand-alone SVG of all ink inside a document rect. */
@@ -562,8 +572,8 @@ export type CreatePlacer = (host: PlacerHost) => Placer;
 
 /**
  * A change to a page record. Ids are never reused. Anything that changes
- * geometry (move, split, join, undo of a delete) deletes the old ids and adds
- * copies under new ids.
+ * geometry (move, split, join, a cut by the eraser, undo of a delete) deletes
+ * the old ids and adds copies under new ids.
  */
 export interface Patch {
   add?: Note[];
@@ -663,6 +673,10 @@ export interface InkConfig {
   barHideMs: number;
   penW: number;
   hiW: number;
+  /** What the eraser takes. Default partial. */
+  eraserMode?: EraserMode;
+  /** Radius of the eraser, CSS px, 2 to 64. Default 8. */
+  eraserR?: number;
   theme: Theme | 'auto';
   /** Name of the backup folder, when one is connected. */
   folder?: string;
@@ -804,6 +818,10 @@ export interface InkState {
   touchDraw?: TouchDraw;
   /** With Draw on, one finger writes now. False: the pen writes and fingers scroll. */
   fingers?: boolean;
+  /** What the eraser takes. Absent until the tools are loaded: partial. */
+  eraserMode?: EraserMode;
+  /** Radius of the eraser, CSS px. Absent until the tools are loaded: 8. */
+  eraserSize?: number;
 }
 
 /**
@@ -833,6 +851,11 @@ export interface InkCommands {
   setTouchDraw?(mode: TouchDraw): void;
   setTool(tool: Tool): void;
   setColor(color: InkColor): void;
+  /**
+   * What the eraser takes and how far it reaches, saved for every site. A mode that is not one of
+   * the two is ignored, and so is a size outside 2 to 64 px. Only the stored setting is pulled into that range.
+   */
+  setEraser(opts: { mode?: EraserMode; size?: number }): void;
   undo(): void;
   redo(): void;
   /** Start "place me" for a tray note. The next tap on the page re-anchors it. */

@@ -3,6 +3,7 @@ import { pageIdentity } from 'pageink-core/anchor';
 import { NAME } from 'pageink-core/brand';
 import { svgToPng } from 'pageink-core/render';
 import type {
+  EraserMode,
   FolderIO,
   InkConfig,
   InkState,
@@ -77,6 +78,11 @@ export interface InkHandle {
   /** Turn the draw toggle on or off. */
   draw(on?: boolean): Promise<void>;
   tool(name: Tool): Promise<void>;
+  /**
+   * What the eraser takes (mode: 'partial', the default, or 'whole') and its radius in CSS px
+   * (2 to 64, default 8). Saved. A mode that is not one of the two and a size out of range are ignored.
+   */
+  eraser(opts: { mode?: EraserMode; size?: number }): Promise<void>;
   undo(): Promise<void>;
   redo(): Promise<void>;
   state(): InkState;
@@ -301,6 +307,9 @@ export function mountWith(o: MountOptions = {}, spy: MountSpy = {}): InkHandle {
     },
     async tool(name) {
       (await cmd()).setTool(name);
+    },
+    async eraser(opts) {
+      (await cmd()).setEraser(opts);
     },
     async undo() {
       (await cmd()).undo();

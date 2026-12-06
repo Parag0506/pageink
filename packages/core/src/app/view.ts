@@ -791,6 +791,7 @@ function offViewer(store: Store, id: PageIdentity, opts: ViewerOptions): InkView
     setDraw: noop,
     setTool: noop,
     setColor: noop,
+    setEraser: noop,
     undo: noop,
     redo: noop,
     place: noop,

@@ -5,6 +5,8 @@ export interface LiveStyle {
   tool: StrokeTool;
   color: string;
   w: number;
+  /** Radius of the eraser's ring, CSS px, for the eraser. */
+  r?: number;
 }
 
 interface Done {
@@ -19,7 +21,7 @@ interface Shown {
   predicted: Sample[];
 }
 
-/** Radius of the eraser ring, CSS px. */
+/** Radius of the eraser ring, CSS px, when the style gives none. */
 const ERASER_RING = 8;
 
 /**
@@ -189,7 +191,7 @@ export class LiveCanvas {
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = 'rgba(128,128,128,0.9)';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, ERASER_RING, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, style.r ?? ERASER_RING, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
       return;

@@ -5,6 +5,7 @@
 import { describe, describeRange } from '../anchor/describe';
 import { recognizeTextMark } from '../anchor/mark';
 import { createCapture } from '../capture/capture';
+import { clampEraser, ERASER_DEFAULT, ERASER_MAX, ERASER_MIN } from '../eraser';
 import { newId } from '../hash';
 import { createHistory } from '../notes/history';
 import { joinNotes, lassoSelect, moveNote, pickNote, splitNote } from '../notes/index';
@@ -12,11 +13,13 @@ import { svgToPng } from '../render/png';
 import { toMarkdown } from '../store/markdown';
 import { erasePatch, showsInk } from '../store/patch';
 import { decodePts } from '../strokes/codec';
-import { hitStroke, makeStroke, strokeBBox } from '../strokes/stroke';
+import { splitStroke } from '../strokes/erase';
+import { hitStroke, makeStroke, reach, strokeBBox } from '../strokes/stroke';
 import type {
   Anchor,
   AttachTools,
   Described,
+  EraserMode,
   Gesture,
   GroupCandidate,
   InkColor,
@@ -36,8 +39,8 @@ import type {
 import { createUi, OFFER } from '../ui/ui';
 import { fingersDraw } from './fingers';
 
-/** Eraser reach around the pointer, CSS px. Matches the ring drawn by capture. */
-const ERASER_R = 8;
+/** Eraser reach around the pointer until the reader picks another, CSS px. */
+export const ERASER_R = ERASER_DEFAULT;
 /** Thumbnails for viewport anchors stay under this many characters. FORMAT says 8 KB. */
 const THUMB_MAX = 8 * 1024;
 /** A tap may move this far and still be a tap. */
@@ -159,7 +162,15 @@ export const attachTools: AttachTools = (v) => {
 
   const colorFor = (t: Tool): InkColor => (t === 'hi' ? session.hi : session.pen);
   const strokeTool = (t: Tool): StrokeTool => (t === 'hi' ? 'hi' : 'pen');
-  v.setState({ tool: session.tool, color: colorFor(session.tool) });
+  /** What the eraser takes and how far it reaches, from the settings. */
+  const eraserMode = (): EraserMode => (config.eraserMode === 'whole' ? 'whole' : 'partial');
+  const eraserR = (): number => clampEraser(config.eraserR);
+  v.setState({
+    tool: session.tool,
+    color: colorFor(session.tool),
+    eraserMode: eraserMode(),
+    eraserSize: eraserR(),
+  });
 
   const notesById = (): Map<string, Note> => new Map(v.record().notes.map((n) => [n.id, n]));
   const withFrame = (a: Anchor): Anchor => (v.opts.frame ? { ...a, frame: v.opts.frame } : a);
@@ -343,8 +354,44 @@ export const attachTools: AttachTools = (v) => {
 
   // ---- eraser ----------------------------------------------------------------------
 
-  let erase: { hit: Set<string>; done: number; marks: Map<string, Rect[]>; byId: Map<string, Note> } | null =
-    null;
+  /**
+   * A stroke the eraser came near in this gesture: the eraser's centres and radius in the units of
+   * its note, and what is left of it, worked out again when a centre is added.
+   */
+  interface Cut {
+    note: string;
+    s: Stroke;
+    r: number;
+    at: Point[];
+    left: Stroke[];
+  }
+  interface Erase {
+    /** The radius, CSS px, and whether the whole stroke goes: both as they were when the gesture began. */
+    r: number;
+    whole: boolean;
+    done: number;
+    byId: Map<string, Note>;
+    /** Text marks the eraser touched. They go whole. */
+    hit: Set<string>;
+    marks: Map<string, Rect[]>;
+    cuts: Map<string, Cut>;
+    /** Cuts with centres not worked out yet. */
+    dirty: Set<Cut>;
+    /** Stroke boxes in note units, read once per gesture. */
+    boxes: Map<string, Rect>;
+  }
+  let erase: Erase | null = null;
+  const startErase = (): Erase => ({
+    r: eraserR(),
+    whole: eraserMode() === 'whole',
+    done: 0,
+    byId: notesById(),
+    hit: new Set(),
+    marks: new Map(),
+    cuts: new Map(),
+    dirty: new Set(),
+    boxes: new Map(),
+  });
 
   const markRects = (n: Note): Rect[] => {
     const r = v.resolver.resolve(n.anchor, n.frame);
@@ -359,8 +406,9 @@ export const attachTools: AttachTools = (v) => {
 
   const eraseAt = (p: Point): void => {
     if (!erase) return;
+    const reachPx = erase.r;
     for (const pl of placer.all()) {
-      if (!inside(pl.bbox, p, ERASER_R)) continue;
+      if (!inside(pl.bbox, p, reachPx)) continue;
       const n = erase.byId.get(pl.id);
       if (!n) continue;
       if (n.kind === 'textmark') {
@@ -370,24 +418,49 @@ export const attachTools: AttachTools = (v) => {
           rs = markRects(n);
           erase.marks.set(n.id, rs);
         }
-        if (rs.some((r) => inside(r, p, ERASER_R / 2))) erase.hit.add(n.id);
+        if (rs.some((r) => inside(r, p, reachPx / 2))) erase.hit.add(n.id);
         continue;
       }
       const local = placer.toLocal(pl.id, p);
       if (!local) continue;
-      const r = ERASER_R / pl.scale;
-      for (const s of n.strokes) if (!erase.hit.has(s.id) && hitStroke(s, local, r)) erase.hit.add(s.id);
+      const r = erase.r / pl.scale;
+      for (const s of n.strokes) {
+        // Whole stroke: a stroke the eraser reaches goes all of it, and nothing is cut.
+        if (erase.whole) {
+          if (!erase.hit.has(s.id) && hitStroke(s, local, r)) erase.hit.add(s.id);
+          continue;
+        }
+        // Only strokes whose box the eraser reaches are worked out again.
+        let box = erase.boxes.get(s.id);
+        if (!box) {
+          box = strokeBBox(s);
+          erase.boxes.set(s.id, box);
+        }
+        if (!inside(box, local, r + reach(s))) continue;
+        let c = erase.cuts.get(s.id);
+        if (!c) {
+          c = { note: n.id, s, r, at: [], left: [s] };
+          erase.cuts.set(s.id, c);
+        }
+        c.at.push(local);
+        erase.dirty.add(c);
+      }
     }
   };
 
+  /**
+   * Erase along the samples not seen yet. Strokes the new centres reach are cut again from the
+   * stroke as written, and the layer shows their pieces in their place. Others are left alone.
+   */
   const eraseAlong = (samples: Sample[]): void => {
     if (!erase) return;
+    const t0 = performance.now();
     const before = erase.hit.size;
     for (let i = erase.done; i < samples.length; i++) {
       const b = samples[i]!;
       const a = samples[i - 1] ?? b;
       // Fill gaps of fast moves so a thin stroke is not skipped.
-      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (ERASER_R / 2)));
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (erase.r / 2)));
       for (let k = 1; k <= steps; k++) {
         const f = k / steps;
         eraseAt({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
@@ -395,6 +468,31 @@ export const attachTools: AttachTools = (v) => {
     }
     erase.done = samples.length;
     if (erase.hit.size !== before) layer.setHidden([...erase.hit]);
+    for (const c of erase.dirty) {
+      c.left = splitStroke(c.s, c.at, c.r);
+      if (c.left[0] !== c.s)
+        layer.setPieces(
+          c.s.id,
+          c.left.map((x) => x.d),
+        );
+    }
+    erase.dirty.clear();
+    hooks.onTiming?.('erase.move', performance.now() - t0);
+  };
+
+  /** One change for the whole gesture: the strokes it cut go, their pieces come in their notes. */
+  const eraseEnd = (e: Erase): void => {
+    const del = [...e.hit];
+    const add = new Map<string, Stroke[]>();
+    for (const c of e.cuts.values()) {
+      if (c.left[0] === c.s) continue;
+      del.push(c.s.id);
+      if (c.left.length) add.set(c.note, [...(add.get(c.note) ?? []), ...c.left]);
+    }
+    const addStrokes = [...add].map(([note, strokes]) => ({ note, strokes }));
+    if (del.length) commit(addStrokes.length ? { addStrokes, del } : { del });
+    // The pieces shown stay until the note is drawn with the strokes that take their place.
+    layer.setHidden([]);
   };
 
   // ---- lasso -------------------------------------------------------------------------
@@ -674,7 +772,12 @@ export const attachTools: AttachTools = (v) => {
     liveStyle: () => {
       const t = v.state().tool;
       const tool = strokeTool(t);
-      return { tool, color: layer.cssColor(colorFor(t), tool), w: tool === 'hi' ? config.hiW : config.penW };
+      return {
+        tool,
+        color: layer.cssColor(colorFor(t), tool),
+        w: tool === 'hi' ? config.hiW : config.penW,
+        ...(t === 'eraser' ? { r: eraserR() } : {}),
+      };
     },
     modifier: config.modifier,
     isUi,
@@ -691,7 +794,7 @@ export const attachTools: AttachTools = (v) => {
       ui.wake();
       dismissTip();
       if (v.state().placing) return;
-      if (g.tool === 'eraser') erase = { hit: new Set(), done: 0, marks: new Map(), byId: notesById() };
+      if (g.tool === 'eraser') erase = startErase();
       else if (g.tool === 'lasso') startDrag(g.at);
       else if (selNotes.length) clearSelection();
     },
@@ -712,12 +815,10 @@ export const attachTools: AttachTools = (v) => {
         return;
       }
       if (g.tool === 'eraser') {
-        if (!erase) erase = { hit: new Set(), done: 0, marks: new Map(), byId: notesById() };
+        if (!erase) erase = startErase();
         eraseAlong(g.samples);
-        const del = [...erase.hit];
+        eraseEnd(erase);
         erase = null;
-        if (del.length) commit({ del });
-        layer.setHidden([]);
         capture.clearLive();
         return;
       }
@@ -733,7 +834,10 @@ export const attachTools: AttachTools = (v) => {
       write(g);
     },
     onCancel() {
-      if (erase) layer.setHidden([]);
+      if (erase) {
+        layer.setHidden([]);
+        for (const id of erase.cuts.keys()) layer.setPieces(id, null);
+      }
       erase = null;
       if (drag) for (const it of drag.notes) undrag(it);
       drag = null;
@@ -955,6 +1059,15 @@ export const attachTools: AttachTools = (v) => {
       if (hi && t !== 'hi') cmd.setTool('hi');
       else if (!hi && t !== 'pen') cmd.setTool('pen');
       else v.setState({ color });
+    },
+    setEraser(o) {
+      const p: Partial<InkConfig> = {};
+      if (o.mode === 'partial' || o.mode === 'whole') p.eraserMode = o.mode;
+      if (typeof o.size === 'number' && o.size >= ERASER_MIN && o.size <= ERASER_MAX) p.eraserR = o.size;
+      if (!Object.keys(p).length) return;
+      Object.assign(config, p);
+      void saveConfig(p).catch(() => {});
+      v.setState({ eraserMode: eraserMode(), eraserSize: eraserR() });
     },
     undo() {
       const p = history.undo(v.record());

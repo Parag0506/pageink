@@ -1,6 +1,15 @@
 // Test helper: a UiHost that records commands and lets a test drive state.
 import { vi } from 'vitest';
-import type { InkColor, InkCommands, InkState, Note, StrokeTool, TrayItem, UiHost } from '../types';
+import type {
+  EraserMode,
+  InkColor,
+  InkCommands,
+  InkState,
+  Note,
+  StrokeTool,
+  TrayItem,
+  UiHost,
+} from '../types';
 
 export interface FakeHost extends UiHost {
   set(patch: Partial<InkState>): void;
@@ -47,6 +56,12 @@ export function fakeHost(
     setDraw: vi.fn((on: boolean) => set({ draw: on })),
     setTool: vi.fn((tool: InkState['tool']) => set({ tool })),
     setColor: vi.fn((color: InkColor) => set({ color })),
+    setEraser: vi.fn((o: { mode?: EraserMode; size?: number }) =>
+      set({
+        ...(o.mode ? { eraserMode: o.mode } : {}),
+        ...(o.size === undefined ? {} : { eraserSize: o.size }),
+      }),
+    ),
     undo: vi.fn(),
     redo: vi.fn(),
     place: vi.fn((id: string | null) => set({ placing: id ?? undefined })),

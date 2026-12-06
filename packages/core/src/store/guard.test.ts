@@ -204,6 +204,20 @@ describe('deep checks', () => {
     expect(cleanConfig(null)).toEqual({});
   });
 
+  it('keeps the eraser mode and size, pulls a size out of range to the nearest end, and drops the rest', () => {
+    expect(cleanConfig({ eraserMode: 'whole', eraserR: 14 })).toEqual({ eraserMode: 'whole', eraserR: 14 });
+    expect(cleanConfig({ eraserMode: 'partial', eraserR: 1e6 })).toEqual({
+      eraserMode: 'partial',
+      eraserR: 64,
+    });
+    expect(cleanConfig({ eraserR: -3 })).toEqual({ eraserR: 2 });
+    // A mode that is not one of the two, and a size that is not a number, are left out: the defaults apply.
+    for (const bad of ['', 'Partial', 'all', 3, null, {}])
+      expect(cleanConfig({ eraserMode: bad })).toEqual({});
+    for (const bad of ['8', Number.NaN, null, undefined, [], true])
+      expect(cleanConfig({ eraserR: bad })).toEqual({});
+  });
+
   it('keeps every settings field the code writes', () => {
     const full: Required<Omit<InkConfig, 'v'>> = {
       device: 'd1',
@@ -214,6 +228,8 @@ describe('deep checks', () => {
       barHideMs: 0,
       penW: 3,
       hiW: 12,
+      eraserR: 22,
+      eraserMode: 'whole',
       theme: 'light',
       folder: 'Ink',
       lastSync: 1,
