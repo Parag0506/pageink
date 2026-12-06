@@ -292,7 +292,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // by block after changes to content: live.js 8,140 B, with its limit set once more a little
   // above (new and unreleased). The line of a block at a height, which only writing reads, left the
   // code the viewer shares for the tools: the viewer 119,280 B, the tools 90,747 B. Those limits did
-  // not change.
+  // not change. The refs chunk's watch stopped with the viewer: the viewer 119,283 B.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
