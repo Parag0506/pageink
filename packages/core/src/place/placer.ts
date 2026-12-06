@@ -428,10 +428,12 @@ export const createPlacer: CreatePlacer = (host) => {
     // delivered, the browser would skip it and report a resize loop to the page. A second
     // frame callback is the fallback.
     raf = win.requestAnimationFrame(() => {
-      // The first pass on a page that has not painted yet runs right after that frame's paint:
-      // in the frame, its time would hold back the page's first paint. The layout is clean then,
-      // so its reads force none, and its ink is in the next frame.
-      if (!passed && !hasPainted(win)) {
+      // The first pass on a parsed page that has not painted yet runs right after that frame's
+      // paint: in the frame, its time would hold back the page's first paint. Nothing changes the
+      // page between the two, so the layout is clean, its reads force none, and its ink is in the
+      // next frame. While the parser still puts content in, the layout after the paint is not
+      // clean, so the pass runs in the frame as any other.
+      if (!passed && doc.readyState !== 'loading' && !hasPainted(win)) {
         // A pass after the placer is gone does nothing.
         win.setTimeout(framePass);
         return;

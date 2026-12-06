@@ -88,7 +88,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * first measure when it is made before the page's first paint: view 113,093 B, split view
  * 118,600 B. The limits did not change. The first pass on a page not painted yet run right after
  * that paint, with one check of the paint shared by the layer and the placer: view 113,130 B,
- * split view 118,643 B. The limits did not change.
+ * split view 118,643 B. That only once the parser is done: view 113,156 B, split view 118,669 B.
+ * The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */

@@ -127,50 +127,73 @@ describe('placement', () => {
     expect(r.changes.at(-1)!.placed.length).toBe(1);
   });
 
-  test('before the page has painted, the first pass runs right after that frame’s paint, not in it; later passes run in their frame', async () => {
-    para('a', 'position:absolute;left:100px;top:200px;width:300px');
+  /** Whether the note is drawn after the next frame's layout, before its paint: where a pass in that frame draws. */
+  const drawnInFrame = (drawn: () => boolean): Promise<boolean> =>
+    new Promise((res) =>
+      requestAnimationFrame(() => {
+        const ro = new ResizeObserver(() => {
+          ro.disconnect();
+          res(drawn());
+        });
+        ro.observe(document.documentElement);
+      }),
+    );
+  /** A page that has not painted yet, until `paint()`. Only browsers that report paints can tell. */
+  const unpainted = () => {
     const entries = performance.getEntriesByType;
-    // A page that has not painted yet. Only browsers that report paints can tell.
-    const reports = PerformanceObserver.supportedEntryTypes?.includes('paint') ?? false;
     let painted = false;
     performance.getEntriesByType = ((type: string) =>
       type === 'paint' && !painted
         ? []
         : entries.call(performance, type)) as typeof performance.getEntriesByType;
-    try {
-      const r = rig();
-      const n = inkNote('a');
-      const drawn = () => !!r.layer.root.querySelector(`[data-stroke="${n.strokes[0]!.id}"]`);
-      r.placer.setNotes([n]);
-      // After the frame's layout, before its paint: where a pass in that frame would have drawn.
-      const inFrame = await new Promise<boolean>((res) =>
-        requestAnimationFrame(() => {
-          const ro = new ResizeObserver(() => {
-            ro.disconnect();
-            res(drawn());
-          });
-          ro.observe(document.documentElement);
-        }),
-      );
-      if (reports) expect(inFrame).toBe(false);
-      await settle(r, drawn);
-      painted = true;
-      // A later pass, after a change, is in its frame again.
-      r.resolver.nudge = { x: 10, y: 0 };
-      r.placer.refresh();
-      const moved = await new Promise<number>((res) =>
-        requestAnimationFrame(() => {
-          const ro = new ResizeObserver(() => {
-            ro.disconnect();
-            res(r.placer.get(n.id)!.origin.x);
-          });
-          ro.observe(document.documentElement);
-        }),
-      );
-      expect(moved).toBe(110);
-    } finally {
+    cleanups.push(() => {
       performance.getEntriesByType = entries;
-    }
+    });
+    return {
+      reports: PerformanceObserver.supportedEntryTypes?.includes('paint') ?? false,
+      paint: () => {
+        painted = true;
+      },
+    };
+  };
+
+  test('on a parsed page that has not painted, the first pass runs right after that frame’s paint, not in it; later passes run in their frame', async () => {
+    para('a', 'position:absolute;left:100px;top:200px;width:300px');
+    const page = unpainted();
+    const r = rig();
+    const n = inkNote('a');
+    const drawn = () => !!r.layer.root.querySelector(`[data-stroke="${n.strokes[0]!.id}"]`);
+    r.placer.setNotes([n]);
+    const inFrame = await drawnInFrame(drawn);
+    if (page.reports) expect(inFrame).toBe(false);
+    await settle(r, drawn);
+    page.paint();
+    // A later pass, after a change, is in its frame again.
+    r.resolver.nudge = { x: 10, y: 0 };
+    r.placer.refresh();
+    const moved = await new Promise<number>((res) =>
+      requestAnimationFrame(() => {
+        const ro = new ResizeObserver(() => {
+          ro.disconnect();
+          res(r.placer.get(n.id)!.origin.x);
+        });
+        ro.observe(document.documentElement);
+      }),
+    );
+    expect(moved).toBe(110);
+  });
+
+  test('while the parser still puts content in, the first pass runs in its frame, after the layout, which a later task would find changed', async () => {
+    para('a', 'position:absolute;left:100px;top:200px;width:300px');
+    unpainted();
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'loading' });
+    cleanups.push(() => delete (document as { readyState?: unknown }).readyState);
+    const r = rig();
+    const n = inkNote('a');
+    r.placer.setNotes([n]);
+    expect(
+      await drawnInFrame(() => !!r.layer.root.querySelector(`[data-stroke="${n.strokes[0]!.id}"]`)),
+    ).toBe(true);
   });
 
   test('upsert with a known pose draws at once and does not jump', async () => {
