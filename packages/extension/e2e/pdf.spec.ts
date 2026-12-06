@@ -6,8 +6,11 @@ import {
   barClick,
   centre,
   expect,
+  inkCentroid,
+  inLayer,
   layerInfo,
   line,
+  type Pt,
   readStorage,
   records,
   ring,
@@ -310,7 +313,7 @@ test('a local file keeps its notes under another name; Markdown names the page; 
   await expect(page.locator('html')).not.toHaveClass(/printing/);
 });
 
-test('a highlighter line over PDF text becomes a text mark that stays on its words at any zoom and after reload', async ({
+test('a marker line over PDF text becomes a text mark that stays on its words at any zoom and after reload', async ({
   context,
   ext,
 }) => {
@@ -319,7 +322,7 @@ test('a highlighter line over PDF text becomes a text mark that stays on its wor
   const v = await viewerOf(page);
   await ready(v);
   await showPage(v, 2);
-  await frameBarClick(page, v, 'Highlighter');
+  await frameBarClick(page, v, 'Marker');
   const a = await wordBox(v, 2, 'quick');
   const b = await wordBox(v, 2, 'jumps');
   const y = a.y + a.h / 2;
@@ -358,6 +361,109 @@ test('a highlighter line over PDF text becomes a text mark that stays on its wor
   await showPage(v2, 2);
   await expect.poll(() => covers(v2)).toBeLessThan(0.8);
   expect((await layerInfo(v2))?.bar?.tray ?? '').not.toMatch(/[1-9]/);
+});
+
+test('in the PDF viewer, Escape closes the tool options after a click and after the keyboard, and returns focus to the tool', async ({
+  context,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`${srv.url}/doc.pdf`);
+  const v = await viewerOf(page);
+  await ready(v);
+  await showPage(v, 2);
+  await frameBarClick(page, v, 'Draw');
+  await expect.poll(async () => (await layerInfo(v))?.bar?.draw).toBe(true);
+  const open = () => inLayer(v, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
+  const focused = () =>
+    inLayer(v, (root) => (root.activeElement as HTMLElement | null)?.getAttribute('aria-label') ?? '');
+  await frameBarClick(page, v, 'Marker');
+  await expect.poll(async () => (await layerInfo(v))?.bar?.tool).toBe('Marker');
+
+  // A click on the tool in use opens the dialog, and an option is chosen with a click.
+  await frameBarClick(page, v, 'Marker');
+  await expect.poll(open).toBe(true);
+  await frameBarClick(page, v, 'Pink');
+  await page.keyboard.press('Escape');
+  await expect.poll(open).toBe(false);
+  expect((await layerInfo(v))?.bar?.draw).toBe(true);
+
+  // From the keyboard, focus goes into the dialog, and Escape puts it back on the tool's button.
+  await inLayer(v, (root) => root.querySelector<HTMLElement>('.iu button[aria-label="Marker"]')?.focus());
+  await page.keyboard.press('Enter');
+  await expect.poll(open).toBe(true);
+  await expect.poll(async () => (await focused()) !== 'Marker' && (await focused()) !== '').toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(open).toBe(false);
+  await expect.poll(focused).toBe('Marker');
+  expect((await layerInfo(v))?.bar?.draw).toBe(true);
+});
+
+/** What the test reads of a stored stroke. */
+type Stored = { tool: string; color: string; w: number; d: string };
+
+test('a red pen ring and a wide marker ring on a PDF stay through a reload and come out in the image', async ({
+  context,
+  ext,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`${srv.url}/doc.pdf`);
+  const v = await viewerOf(page);
+  await ready(v);
+  await showPage(v, 2);
+  await frameBarClick(page, v, 'Draw');
+  await expect.poll(async () => (await layerInfo(v))?.bar?.draw).toBe(true);
+  const open = () => inLayer(v, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
+  const pick = async (tool: string, option: string) => {
+    // A tool that is not in use is chosen by a press; pressed again, or when it is in use, it opens its options.
+    if ((await layerInfo(v))?.bar?.tool !== tool) {
+      await frameBarClick(page, v, tool);
+      await expect.poll(async () => (await layerInfo(v))?.bar?.tool).toBe(tool);
+    }
+    await frameBarClick(page, v, tool);
+    await expect.poll(open).toBe(true);
+    await frameBarClick(page, v, option);
+    await page.keyboard.press('Escape');
+    await expect.poll(open).toBe(false);
+    expect((await layerInfo(v))?.bar?.draw).toBe(true);
+  };
+  const p = await pageBox(v, 2);
+  // Near the top of the page, so both rings are inside the window. A ring stays ink.
+  const at = (f: number): Pt => ({ x: p.x + p.w * 0.5, y: p.y + p.w * f });
+
+  await pick('Pen', 'Red');
+  await stroke(page, ring(at(0.15), p.w * 0.15, 12));
+  await pick('Marker', 'Size 5 of 5');
+  await stroke(page, ring(at(0.3), p.w * 0.15, 12));
+  await expect.poll(async () => (await allNotes(ext)).length).toBe(2);
+
+  const drawn = async () =>
+    Object.fromEntries(
+      ((await allNotes(ext)).flatMap((n) => n.strokes) as unknown as Stored[]).map((s) => [
+        s.tool,
+        { color: s.color, w: s.w, d: s.d },
+      ]),
+    );
+  const before = await drawn();
+  expect(before.pen).toMatchObject({ color: 'ink-2', w: 2 });
+  expect(before.hi).toMatchObject({ color: 'hi-1', w: 28 });
+
+  await page.reload();
+  const v2 = await viewerOf(page);
+  await ready(v2);
+  await showPage(v2, 2);
+  await expect.poll(async () => (await inkCount(v2)).notes).toBe(2);
+  expect(await drawn()).toEqual(before);
+
+  // The image of the view has both rings: red and yellow, over the page.
+  await frameBarClick(page, v2, 'More');
+  const [img] = await Promise.all([page.waitForEvent('download'), frameBarClick(page, v2, 'Save as image')]);
+  const png = readFileSync((await img.path())!);
+  const p2 = await pageBox(v2, 2);
+  const band = (f: number) => ({ x: p2.x + p2.w * 0.33, y: p2.y + p2.w * f - 20, w: p2.w * 0.34, h: 40 });
+  const red = await inkCentroid(ext, png, band(0.15), { r: 0xd0, g: 0x3a, b: 0x2f, tol: 90 });
+  const yellow = await inkCentroid(ext, png, band(0.3), { r: 0xff, g: 0xe1, b: 0x4d, tol: 90 });
+  expect(red?.n ?? 0).toBeGreaterThan(30);
+  expect(yellow?.n ?? 0).toBeGreaterThan(30);
 });
 
 test('on a browser that cannot run PDF.js, the built-in viewer stays with no offer to retry', async ({

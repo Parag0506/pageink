@@ -62,10 +62,14 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * markers on a page that never goes quiet: view 113,575 B, split view 118,357 B. The limits did not
  * change. Frame notes that no frame shows waiting in the top page's tray, and a frame showing the
  * notes the top page gives it: view 113,809 B, split view 118,571 B. The limits did not change.
+ * Eight pen and six highlighter colours, the layer drawing the eraser's pieces in a stroke's place,
+ * and the eraser's mode and radius read from the settings took the view to 114,776 B, and its limit
+ * rose by the growth, 967 B. The same took the split view to 119,578 B, and its limit rose by the
+ * growth, 1,007 B.
  */
-export const VIEW_BUDGET = 113_891;
+export const VIEW_BUDGET = 114_858;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
-export const VIEW_SPLIT_BUDGET = 118_683;
+export const VIEW_SPLIT_BUDGET = 119_690;
 /**
  * Measured at 79,969 B once capture gained its optional stroke probe calls. Room at the end of
  * the page for a bar at the bottom edge, a grip drag held inside the screen, and a bar that
@@ -98,9 +102,12 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * tip that says fingers scroll kept up: 90,518 B. The limit did not change. The finger as an icon
  * after the pen tools, with a title that says what a tap does: 90,768 B. The limit did not change.
  * The frame rule taken from the viewer instead of written out again: 90,658 B. The limit did not
- * change.
+ * change. The pen and the marker on the bar with an options dialog of colour and size, a width and a
+ * colour kept for each tool, and an eraser that cuts a stroke where it passes, with its options
+ * dialog (mode and size), the mode and radius in the settings and the ring sized to the radius, took
+ * the tools to 98,689 B, and the limit rose by the growth, 8,031 B.
  */
-export const TOOLS_BUDGET = 90_924;
+export const TOOLS_BUDGET = 98_955;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured

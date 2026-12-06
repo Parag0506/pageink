@@ -208,7 +208,7 @@ describe('rotation and resize', () => {
       expect(q('.iu').getAttribute('data-edge')).toBe(edge);
       const bar = q('.bar').getBoundingClientRect();
       const btns = [...mount.querySelectorAll('.bar > button')].filter((b) => !(b as HTMLElement).hidden);
-      expect(btns.length).toBeGreaterThanOrEqual(11);
+      expect(btns.length).toBeGreaterThanOrEqual(10);
       for (const b of btns) {
         const r = b.getBoundingClientRect();
         const label = `${b.getAttribute('aria-label')}, ${at}`;
@@ -243,6 +243,127 @@ describe('rotation and resize', () => {
       await check(edge, true);
     });
   }
+});
+
+describe('the options dialog', () => {
+  const TOOLS = [
+    ['Pen', { tool: 'pen', color: 'ink-1', width: 2 }],
+    ['Marker', { tool: 'hi', color: 'hi-1', width: 14 }],
+    ['Eraser', { tool: 'eraser', color: 'ink-1', width: 2 }],
+  ] as const;
+  const THEMES = ['light', 'dark'] as const;
+
+  /** The dialog open on one edge, with the most the bar can have on it: the finger and the tray. */
+  const openOn = (edge: string, name: string, state: Partial<InkState>) => {
+    const r = mountInLayer({ draw: true, tray: 1, touch: true, ...state });
+    const grip = r.q<HTMLButtonElement>('.grip');
+    for (let i = 0; i < 4 && r.q('.iu').getAttribute('data-edge') !== edge; i++) grip.click();
+    r.q<HTMLButtonElement>(`button[aria-label=${name}]`).click();
+    const d = r.q('.opt');
+    return { ...r, d, bar: r.q('.bar') };
+  };
+
+  /** The dialog is whole on the screen, clear of the bar, and holds all its options without a scroll. */
+  const fits = (d: HTMLElement, bar: HTMLElement, at: string, coarse: boolean) => {
+    expect(d.hidden, at).toBe(false);
+    const r = d.getBoundingClientRect();
+    expect(r.width, at).toBeGreaterThan(100);
+    expect(r.left, at).toBeGreaterThanOrEqual(0);
+    expect(r.top, at).toBeGreaterThanOrEqual(0);
+    expect(r.right, at).toBeLessThanOrEqual(innerWidth);
+    expect(r.bottom, at).toBeLessThanOrEqual(innerHeight);
+    const b = bar.getBoundingClientRect();
+    const apart = r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom;
+    expect(apart, `${at}: dialog ${JSON.stringify(r)} bar ${JSON.stringify(b)}`).toBe(true);
+    expect(d.scrollWidth, at).toBeLessThanOrEqual(d.clientWidth);
+    expect(d.scrollHeight, at).toBeLessThanOrEqual(d.clientHeight);
+    expect(document.documentElement.scrollWidth, at).toBeLessThanOrEqual(innerWidth);
+    const opts = [...d.querySelectorAll<HTMLElement>('[role=radio]')];
+    // Colours and sizes of the pen and the marker, or the two modes and five sizes of the eraser.
+    expect(opts.length, at).toBeGreaterThanOrEqual(at.startsWith('Eraser') ? 7 : 11);
+    for (const o of opts) {
+      const q = o.getBoundingClientRect();
+      const label = `${at}, ${o.getAttribute('aria-label')}`;
+      expect(q.left, label).toBeGreaterThanOrEqual(r.left);
+      expect(q.right, label).toBeLessThanOrEqual(r.right + 0.5);
+      expect(q.top, label).toBeGreaterThanOrEqual(r.top);
+      expect(q.bottom, label).toBeLessThanOrEqual(r.bottom + 0.5);
+      if (coarse) {
+        expect(q.width, label).toBeGreaterThanOrEqual(44);
+        expect(q.height, label).toBeGreaterThanOrEqual(44);
+      }
+    }
+  };
+
+  const SIZES: [number, number][] = [
+    [320, 480],
+    [414, 896],
+    [1440, 900],
+  ];
+  for (const edge of ['bottom', 'left', 'top', 'right'] as const) {
+    test(`stays on the screen with the bar on the ${edge} edge, for every tool and every size`, async () => {
+      cleanup.push(() => page.viewport(414, 896));
+      for (const [w, h] of SIZES) {
+        await page.viewport(w, h);
+        for (const [name, state] of TOOLS) {
+          const { d, bar, ui } = openOn(edge, name, state);
+          fits(d, bar, `${name}, ${edge} edge, ${w}x${h}`, false);
+          ui.destroy();
+        }
+      }
+    });
+    test.runIf(isChromium)(
+      `the same on the ${edge} edge with touch sizes and a 44 px target each`,
+      async () => {
+        const c = session();
+        await c.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'pointer', value: 'coarse' }] });
+        cleanup.push(async () => {
+          await c.send('Emulation.setEmulatedMedia', { features: [] });
+          await c.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+          await page.viewport(414, 896);
+        });
+        for (const [w, h] of SIZES) {
+          await page.viewport(w, h);
+          for (const [name, state] of TOOLS) {
+            const { d, bar, ui } = openOn(edge, name, state);
+            fits(d, bar, `${name}, ${edge} edge, ${w}x${h}, touch`, true);
+            ui.destroy();
+          }
+        }
+      },
+    );
+  }
+
+  test('both themes keep the checked size clear of the rest', async () => {
+    for (const theme of THEMES) {
+      document.body.style.background = theme === 'dark' ? '#111' : '#fff';
+      cleanup.push(() => {
+        document.body.style.background = '';
+      });
+      const { d, q, ui } = openOn('right', 'Pen', { theme, ...TOOLS[0][1] });
+      const on = d.querySelector('[role=radio][aria-checked=true]:not(:has(.sw))') as HTMLElement;
+      const off = [...d.querySelectorAll<HTMLElement>('[role=radio]:not(:has(.sw))')].find(
+        (x) => x.getAttribute('aria-checked') === 'false',
+      ) as HTMLElement;
+      expect(getComputedStyle(on).backgroundColor).not.toBe(getComputedStyle(off).backgroundColor);
+      expect(getComputedStyle(q('.opt')).backgroundColor).toBe(
+        theme === 'dark' ? 'rgb(38, 38, 43)' : 'rgb(255, 255, 255)',
+      );
+      const shot = await page.screenshot({ save: false });
+      expect(shot.length).toBeGreaterThan(1000);
+      ui.destroy();
+    }
+  });
+
+  test('reduced motion turns off the grow of a swatch', async () => {
+    const { d } = openOn('right', 'Pen', TOOLS[0][1]);
+    const sw = d.querySelector('.sw') as HTMLElement;
+    expect(getComputedStyle(sw).transitionDuration).not.toMatch(/^0s(, 0s)*$/);
+    await commands.reducedMotion(true);
+    cleanup.push(() => commands.reducedMotion(false));
+    expect(getComputedStyle(sw).transitionDuration).toMatch(/^0s(, 0s)*$/);
+  });
 });
 
 describe('narrow screens', () => {

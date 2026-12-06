@@ -97,6 +97,57 @@ describe('options', () => {
   });
 });
 
+describe('the width of a tool', () => {
+  test('width() sets the width of the marker, which a stroke carries, and the state shows it', async () => {
+    const { h, tools } = mounted({ store: recordingKV() });
+    await h.ready;
+    await h.tool('hi');
+    await h.width('hi', 20);
+    expect(h.state()).toMatchObject({ tool: 'hi', width: 20 });
+    await h.draw(true);
+    await writeBeside('p1');
+    await until(() => h.state().notes === 1, 'marker note');
+    expect(tools()!.record().notes[0]!.strokes[0]).toMatchObject({ tool: 'hi', w: 20 });
+  });
+
+  test('a width out of range is ignored', async () => {
+    const { h } = mounted({ store: recordingKV() });
+    await h.ready;
+    // The tool picked lasts for the page session, so the pen is picked here.
+    await h.tool('pen');
+    await h.width('pen', -2);
+    await h.width('pen', 500);
+    expect(h.state().width).toBe(2);
+  });
+});
+
+describe('the eraser of the handle', () => {
+  test('eraser() sets what the eraser takes and its radius, and the state shows both', async () => {
+    const { h } = mounted({ store: recordingKV() });
+    await h.ready;
+    expect(h.state().eraserMode ?? 'partial').toBe('partial');
+    await h.eraser({ mode: 'whole', size: 22 });
+    expect(h.state()).toMatchObject({ eraserMode: 'whole', eraserSize: 22 });
+    // One field at a time: the other is kept.
+    await h.eraser({ size: 4 });
+    expect(h.state()).toMatchObject({ eraserMode: 'whole', eraserSize: 4 });
+    await h.eraser({ mode: 'partial' });
+    expect(h.state()).toMatchObject({ eraserMode: 'partial', eraserSize: 4 });
+  });
+
+  test('a mode that is not one of the two and a size out of range are ignored', async () => {
+    const { h } = mounted({ store: recordingKV() });
+    await h.ready;
+    await h.eraser({ mode: 'whole', size: 14 });
+    // @ts-expect-error not a mode
+    await h.eraser({ mode: 'everything' });
+    await h.eraser({ size: -2 });
+    await h.eraser({ size: 500 });
+    await h.eraser({ size: Number.NaN });
+    expect(h.state()).toMatchObject({ eraserMode: 'whole', eraserSize: 14 });
+  });
+});
+
 describe('lazy tools and the draw handle', () => {
   test('the handle shows once the page is idle; the tools load only when it is used', async () => {
     const { h, tools } = mounted({ store: recordingKV(), tools: 'lazy' });

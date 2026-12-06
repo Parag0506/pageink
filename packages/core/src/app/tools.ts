@@ -799,6 +799,7 @@ export const attachTools: AttachTools = (v) => {
     onStart(g) {
       lastKind = g.pointerType;
       ui.wake();
+      ui.dismiss();
       dismissTip();
       if (v.state().placing) return;
       if (g.tool === 'eraser') erase = startErase();

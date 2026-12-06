@@ -921,6 +921,11 @@ export interface Ui {
   wake(): void;
   /** Open the tray. With a note id, that note's row is brought into view and marked. */
   openTray(noteId?: string, byKey?: boolean): void;
+  /**
+   * Close the options a tool has open. Called as a stroke begins: capture stops that press, so the
+   * bar never sees it.
+   */
+  dismiss(): void;
   destroy(): void;
 }
 

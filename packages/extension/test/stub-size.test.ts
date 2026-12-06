@@ -220,9 +220,15 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // waking the frames, went to a chunk of their own, frames.js, which only a subframe with a viewer
   // and a top page with frame notes load: 2,485 B, with a limit a little above that. The other
   // limits did not change.
+  // Eight pen and six highlighter colours, the layer drawing the eraser's pieces in a stroke's place,
+  // and the eraser's mode and radius read from the settings took the viewer to 122,810 B, and its
+  // limit rose by the growth, 995 B. The pen and the marker with an options dialog of colour and
+  // size, a width and a colour kept for each tool, and an eraser that cuts a stroke where it passes,
+  // with its options dialog (mode and size), took the tools to 99,151 B, and their limit rose by the
+  // growth, 8,075 B.
   test('the viewer, the tools and the brief fit their budgets', () => {
-    expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
-    expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
+    expect(Buffer.byteLength(loader)).toBeLessThan(122_964);
+    expect(Buffer.byteLength(tools)).toBeLessThan(99_402);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
     expect(Buffer.byteLength(frames)).toBeLessThan(2_700);
   });
