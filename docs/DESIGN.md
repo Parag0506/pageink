@@ -55,8 +55,9 @@ The record format (section 6) is in `FORMAT.md`.
   a small boot script, run before the renderer, starts reading this address's record beside the stub's
   index read, so the reply is on its way while the renderer is compiled. The chunks its first pass may
   need come with it. The viewer starts as soon as storage answers, with nothing left to load. On a page
-  that has not painted yet, its first pass runs right after the page's first paint, when the layout is
-  clean, so that paint does not wait for it and the first notes are in the next frame.
+  that is parsed and has not painted yet, its first pass runs right after the page's first paint, when
+  the layout is clean, so that paint does not wait for it and the first notes are in the next frame.
+  While the parser still puts content in, the first pass runs in its frame, after the layout.
 - **No style pass of our own before the page's.** Until the page has painted, the renderer reads the
   page's colours in its first placement, after the page's own style pass, not before it.
 - **While the page loads,** notes whose content has just arrived are tried in the next frame, right
