@@ -115,8 +115,6 @@ interface Entry {
   trial?: boolean;
   /** The quick rung could not decide. Waits for the document text since this time. */
   waitSince?: number;
-  /** Waits for the document text because its anchor is far from the screen. Growth of the page does not change that. */
-  far?: boolean;
   /** While the page loads: the element the anchor's path points at, once it is there. */
   loc?: Element;
   /** Never drawn and off the screen in the last frame pass: left for idle time, so it held back no paint. */
@@ -390,8 +388,6 @@ export const createPlacer: CreatePlacer = (host) => {
   let fullPass = false;
   let clearKnown = false;
   let contentChanged = false;
-  /** The parser added content since the last pass. Only notes not placed yet are tried again. */
-  let grew = false;
   // The layer may defer reading the page theme until the first pass.
   let themeDirty = true;
   let firstAt: number | null = null;
@@ -418,8 +414,7 @@ export const createPlacer: CreatePlacer = (host) => {
       clearKnown = true;
     }
     if (reason === 'notes' || reason === 'refresh') fullPass = true;
-    if (reason === 'mutation') contentChanged = true;
-    if (reason === 'grow') grew = true;
+    if (reason === 'mutation' || reason === 'grow') contentChanged = true;
     if (reason === 'attr') themeDirty = true;
     if (raf) return;
     // The pass runs right after the browser's own layout, from a resize observation, so its
@@ -541,9 +536,9 @@ export const createPlacer: CreatePlacer = (host) => {
   const mo = new MutationObserver((records) => {
     let relevant = false;
     let moved = false;
-    // While the page loads, the parser only adds content after what is there. Notes still
-    // waiting for their anchors are tried in the next frame, right after its layout, so their
-    // ink comes with the content's first paint. Nothing placed is touched.
+    // While the page loads, the parser only adds content after what is there. Notes are tried
+    // again in the next frame, right after its layout, so the ink of notes still waiting for their
+    // anchors comes with the content's first paint.
     if (doc.readyState === 'loading' && !moTimer) {
       let grow = false;
       let other = false;
@@ -1049,20 +1044,12 @@ export const createPlacer: CreatePlacer = (host) => {
     if (contentChanged) {
       resolver.invalidate();
       contentChanged = false;
-      grew = false;
-    }
-    if (grew) {
-      grew = false;
-      resolver.invalidate();
-      for (const e of entries.values()) {
-        if ((e.state === 'new' || e.state === 'unplaced') && !e.far) e.needResolve = true;
-      }
     }
     if (full) {
       fullPass = false;
       for (const e of entries.values()) {
         e.needResolve = true;
-        e.shift = e.far = undefined;
+        e.shift = undefined;
         if (clearKnown) e.known = undefined;
       }
       clearKnown = false;
@@ -1258,8 +1245,6 @@ export const createPlacer: CreatePlacer = (host) => {
           if (q === undefined) {
             e.waitSince ??= t0;
             e.trial = false;
-            // Far with its element in the page: more content cannot bring it nearer while the page loads.
-            e.far = far && !!locate(e);
             waiting = true;
             if (!far) nearWait = true;
             continue;
@@ -1271,7 +1256,6 @@ export const createPlacer: CreatePlacer = (host) => {
           r = resolver.resolve(e.note.anchor, e.note.frame);
           e.trial = false;
           e.waitSince = undefined;
-          e.far = undefined;
         }
         const res: ReadResult = { e, r };
         if (r) {
