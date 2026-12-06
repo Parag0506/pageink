@@ -77,6 +77,10 @@ export const resetToolSession = (): void => {
 
 const isHiColor = (c: InkColor): boolean => c.startsWith('hi');
 
+/** The narrowest and the widest each tool may be set to, as the settings check them. */
+const MIN_W = 0.1;
+const MAX_W: Record<StrokeTool, number> = { pen: 100, hi: 200 };
+
 function boxOf(samples: Sample[], pad: number): Rect {
   let x0 = Number.POSITIVE_INFINITY;
   let y0 = Number.POSITIVE_INFINITY;
@@ -162,12 +166,15 @@ export const attachTools: AttachTools = (v) => {
 
   const colorFor = (t: Tool): InkColor => (t === 'hi' ? session.hi : session.pen);
   const strokeTool = (t: Tool): StrokeTool => (t === 'hi' ? 'hi' : 'pen');
+  /** Width of a tool, from the settings. The eraser and the lasso show the pen's. */
+  const widthOf = (t: Tool): number => (t === 'hi' ? config.hiW : config.penW);
   /** What the eraser takes and how far it reaches, from the settings. */
   const eraserMode = (): EraserMode => (config.eraserMode === 'whole' ? 'whole' : 'partial');
   const eraserR = (): number => clampEraser(config.eraserR);
   v.setState({
     tool: session.tool,
     color: colorFor(session.tool),
+    width: widthOf(session.tool),
     eraserMode: eraserMode(),
     eraserSize: eraserR(),
   });
@@ -231,7 +238,7 @@ export const attachTools: AttachTools = (v) => {
   const write = (g: Gesture): void => {
     const tool = strokeTool(g.tool);
     const color = colorFor(g.tool);
-    const w = tool === 'hi' ? config.hiW : config.penW;
+    const w = widthOf(g.tool);
     const samples = g.samples;
     if (!samples.length) return;
 
@@ -775,7 +782,7 @@ export const attachTools: AttachTools = (v) => {
       return {
         tool,
         color: layer.cssColor(colorFor(t), tool),
-        w: tool === 'hi' ? config.hiW : config.penW,
+        w: widthOf(t),
         ...(t === 'eraser' ? { r: eraserR() } : {}),
       };
     },
@@ -1048,7 +1055,7 @@ export const attachTools: AttachTools = (v) => {
     setTool(tool) {
       session.tool = tool;
       clearSelectionIfLeaving(tool);
-      v.setState({ tool, color: colorFor(tool) });
+      v.setState({ tool, color: colorFor(tool), width: widthOf(tool) });
     },
     setColor(color) {
       const hi = isHiColor(color);
@@ -1059,6 +1066,14 @@ export const attachTools: AttachTools = (v) => {
       if (hi && t !== 'hi') cmd.setTool('hi');
       else if (!hi && t !== 'pen') cmd.setTool('pen');
       else v.setState({ color });
+    },
+    setWidth(tool, w) {
+      if (tool !== 'pen' && tool !== 'hi') return;
+      if (typeof w !== 'number' || !(w >= MIN_W && w <= MAX_W[tool])) return;
+      const p: Partial<InkConfig> = tool === 'hi' ? { hiW: w } : { penW: w };
+      Object.assign(config, p);
+      void saveConfig(p).catch(() => {});
+      v.setState({ width: widthOf(v.state().tool) });
     },
     setEraser(o) {
       const p: Partial<InkConfig> = {};

@@ -818,6 +818,11 @@ export interface InkState {
   touchDraw?: TouchDraw;
   /** With Draw on, one finger writes now. False: the pen writes and fingers scroll. */
   fingers?: boolean;
+  /**
+   * Width of the tool in use: the highlighter's, or the pen's for every other tool. Absent until
+   * the tools are loaded.
+   */
+  width?: number;
   /** What the eraser takes. Absent until the tools are loaded: partial. */
   eraserMode?: EraserMode;
   /** Radius of the eraser, CSS px. Absent until the tools are loaded: 8. */
@@ -850,7 +855,13 @@ export interface InkCommands {
   /** Who draws with Draw on, on a touch screen. Saved for every site. */
   setTouchDraw?(mode: TouchDraw): void;
   setTool(tool: Tool): void;
+  /**
+   * Colour of the tool in use. A colour of another family changes the tool: a highlighter colour
+   * picks the highlighter, an ink colour the pen.
+   */
   setColor(color: InkColor): void;
+  /** Width of the pen or the highlighter, saved for every site. A width out of range is ignored. */
+  setWidth(tool: StrokeTool, w: number): void;
   /**
    * What the eraser takes and how far it reaches, saved for every site. A mode that is not one of
    * the two is ignored, and so is a size outside 2 to 64 px. Only the stored setting is pulled into that range.

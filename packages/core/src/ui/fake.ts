@@ -56,6 +56,7 @@ export function fakeHost(
     setDraw: vi.fn((on: boolean) => set({ draw: on })),
     setTool: vi.fn((tool: InkState['tool']) => set({ tool })),
     setColor: vi.fn((color: InkColor) => set({ color })),
+    setWidth: vi.fn((_tool: StrokeTool, width: number) => set({ width })),
     setEraser: vi.fn((o: { mode?: EraserMode; size?: number }) =>
       set({
         ...(o.mode ? { eraserMode: o.mode } : {}),
