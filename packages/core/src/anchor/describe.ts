@@ -7,7 +7,6 @@ import {
   blockHash,
   docSize,
   firstRect,
-  lineAt,
   mediaInfo,
   mediaSpan,
   quoteAt,
@@ -16,6 +15,7 @@ import {
   type View,
   viewOf,
 } from './geom';
+import { lineAt } from './lines';
 import { isStableId, pathOf } from './path';
 import {
   dropModel,

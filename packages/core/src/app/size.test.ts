@@ -89,7 +89,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * 118,600 B. The limits did not change. The first pass on a page not painted yet run right after
  * that paint, with one check of the paint shared by the layer and the placer: view 113,130 B,
  * split view 118,643 B. That only once the parser is done: view 113,156 B, split view 118,669 B.
- * The limits did not change.
+ * The limits did not change. The line of a block at a height, which only writing reads, moved to a
+ * module of its own (anchor/lines.ts) that the tools load: split view 117,171 B. The limits did not
+ * change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -131,7 +133,9 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * note's own column chosen over one in another column, with the part of a box left visible moved
  * to the anchor geometry in the view: 90,569 B. The limit did not change. Strokes whole across
  * a frame's edge: 90,943 B. The picture of the page, files, the clipboard for chat and thumbnails
- * went to the share chunk: 88,067 B. The limit did not change.
+ * went to the share chunk: 88,067 B. The limit did not change. The line of a block at a height
+ * (anchor/lines.ts), which only writing reads, moved here from the code the view shares: 90,890 B.
+ * The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**

@@ -4,7 +4,7 @@ import { page } from 'vitest/browser';
 import type { AnchorContext, Rect } from '../types';
 import { describe } from './describe';
 import { docRect, paragraph, reveal, rng, STYLE } from './fixtures';
-import { lineAt } from './geom';
+import { lineAt } from './lines';
 import { createResolver } from './resolve';
 import { dropModel, getModel } from './text';
 
