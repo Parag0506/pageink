@@ -212,11 +212,11 @@ export interface PenRun {
 
 /**
  * A Pencil stroke the way WebKit on iPad sends it, synthetic in every engine. Each move carries
- * `per` coalesced samples, 1000 / rate ms apart. Its boundary events are WebKit's: when the
- * element under the tip changes, a pointerout goes to the one it left and a pointerover to the
- * one it reached, with no related target, and the pointerout says buttons 0 although the tip
- * still touches (WebKit's PointerEvent for a touch gives pointerout, pointerleave, pointerup and
- * pointercancel no buttons). `each` runs before every move, for a test that changes the page
+ * `per` coalesced samples, 1000 / rate ms apart. Its boundary events are those Mobile Safari sends
+ * once the touch lost its capture, as when the page took out the element it began on (seen in the
+ * simulator, apple/sim/pages/pointerlog.html): when the element under the tip changes, a pointerout
+ * goes to the one it left and a pointerover to the one it reached, with no related target, and the
+ * pointerout says buttons 0 although the tip still touches. `each` runs before every move, for a test that changes the page
  * under the pen. Returns what was sent.
  */
 export function ipadPen(
