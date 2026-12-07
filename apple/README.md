@@ -262,17 +262,18 @@ What the command does, in `sim/run.sh`:
 4. Runs the UI tests in phases: `A_SetupTests`, `B_SafariTests`, `G_ConnectTests` (the Sync
    screen shows the three choices, and "Not set up in this build." without client ids), then it
    shuts the simulator down, boots it again and runs `C_AfterRebootTests`, then `H_TimingTests`,
-   `K_FrameInkTests`, `L_PdfTests` (a PDF address in the extension's viewer), `I_ToolbarTests`
+   `K_FrameInkTests`, `L_BarScrollTests` (notes on bars that stay on the screen), `M_PdfTests`
+   (a PDF address in the extension's viewer), `I_ToolbarTests`
    and `E_SiteAccessTests`. Then it deletes the simulator.
 
 It builds the bench variant of the extension (`wxt build --mode bench`): the release code plus
 the performance marks the test pages read to see that the stub ran. `INK_SIM_KEEP=1` keeps the
-simulator, `INK_SIM_ID=<udid>` uses one you made, and `INK_SIM_ONLY=B`, `C`, `E`, `G`, `H`, `I`, `K`
-or `L` runs setup and one phase (`A` runs the setup alone). `INK_SIM_PDF_REAL=1` lets phase L open the
+simulator, `INK_SIM_ID=<udid>` uses one you made, and `INK_SIM_ONLY=B`, `C`, `E`, `G`, `H`, `I`, `K`,
+`L` or `M` runs setup and one phase (`A` runs the setup alone). `INK_SIM_PDF_REAL=1` lets phase M open the
 real https://arxiv.org/pdf/1706.03762 after the served PDF. `INK_SIM_DIAG=1` instead builds the
 diagnostics variant that the device check uses, with the test server as its one origin, and runs
 `F_DiagnosticsTests`: the check page channel and the website check in Mobile Safari. Pencil
-strokes in the PDF viewer still need an iPad; phase L writes there with a finger. Runs are silent: `simctl` boots the simulator with no window, and when the Simulator app is open,
+strokes in the PDF viewer still need an iPad; phase M writes there with a finger. Runs are silent: `simctl` boots the simulator with no window, and when the Simulator app is open,
 which would show it in a window, `sim/run.sh` and the iPad part of `build.sh test` stop unless
 `INK_SIM_VISIBLE=1`. A plain run never visits time.is. `INK_SIM_DIAG=1 INK_SIM_ONLY=K` runs the
 time.is part of phase K with the diagnostics build instead, `INK_SIM_K_RUNS` times in a row, and
@@ -353,7 +354,7 @@ pages set their text in grey, so dark blue pixels on the words are the first pen
   same words each time.
 - An open accordion section and an inner scroller: the tests write there, close and open the
   section, scroll the box, and report what the ink did.
-- A PDF address from the test server opens in the extension's PDF viewer by itself (phase L). A
+- A PDF address from the test server opens in the extension's PDF viewer by itself (phase M). A
   tap on the handle at the bottom shows the ink bar, Draw and the finger turn on, one finger
   writes on a line of the PDF, the viewer's plus button zooms in, Reload loads it again, and the
   ink is on the same line of text each time. `INK_SIM_PDF_REAL=1` does the same on

@@ -7,7 +7,7 @@ import XCTest
 /// Safari's accessibility tree, so the test reads the screen: the viewer's own colours, the lines
 /// of text on the page and the ink on them. The real arXiv PDF is visited only when asked for
 /// (INK_SIM_PDF_REAL=1 in sim/run.sh).
-final class L_PdfTests: XCTestCase {
+final class M_PdfTests: XCTestCase {
   override class func setUp() {
     super.setUp()
     Sim.safari.terminate()
