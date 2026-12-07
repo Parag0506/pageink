@@ -203,8 +203,10 @@ export const BOX_BUDGET = 6_870;
  * layer that keep notes on fixed bars, screen edges and sticky elements, the screen edges read from
  * them, and the tray step and box parts moved here from the view: 10,146 B. A screen edge that
  * places its note in every pass and is never gone, a stroke the bar's only when most of its ink is
- * on it, and the part anchored as a bar is: 10,508 B. The chunk is new and unreleased, so its limit
- * was set once more to what the finished mechanism measures, plus a little.
+ * on it, and the part anchored as a bar is: 10,508 B. A note on a player that floats in a corner
+ * shown only while it floats, and a fixed element left out of what its parent is mostly. The chunk
+ * is new and unreleased, so its limit was set once more to what the finished mechanism measures,
+ * plus a little.
  */
 export const REFS_BUDGET = 10_518;
 /**

@@ -178,7 +178,8 @@ export function useRefs(
     // what the page shows.
     if (e.closest('[data-ink-media]')) return true;
     if (late.has(e) || e.matches(BOXES)) return false;
-    const ks = [...e.children].filter((k) => k.getClientRects().length);
+    // A fixed element in it is not laid out in it, as a player that floats out of its slot.
+    const ks = [...e.children].filter((k) => k.getClientRects().length && !fixed(k));
     const a = MOST * area(e);
     return (
       !ks.some((k) => area(k) >= a && !own(k)) &&
@@ -187,6 +188,7 @@ export function useRefs(
         ks.some(own))
     );
   };
+  const fixed = (e: Element): boolean => win.getComputedStyle(e).position === 'fixed';
   /** The outermost element from el up that is not the page's own, or null. */
   const foreign = (el: Element): Element | null => {
     let out: Element | null = null;
@@ -533,6 +535,13 @@ export function useRefs(
     else if (h) out.scroller = h;
     return out;
   };
+  /** Shown and held in a fixed flow: content that floats now. */
+  const floats = (e?: Element | null): boolean => {
+    const h = e?.getClientRects().length && win.getComputedStyle(e).visibility !== 'hidden' && flow(e);
+    return !!h && fixed(h);
+  };
+  /** Written on content that floats (`f`). */
+  const afloat = (a: Anchor): boolean => !!a.refs?.some((g) => g.f);
   /** Not the layout the note was written in: another scale or window width. */
   const moved = (f: NoteFrame, scale: number): boolean =>
     scale !== 1 || Math.abs(win.innerWidth - f.viewportW) > 1;
@@ -576,6 +585,8 @@ export function useRefs(
     // of content that is not its own, as an ad of another size, is not the layout.
     if (!a.refs) return r;
     const e = resolvePath(ctx, a.path).next().value;
+    // Written on content that floats: shown only while it floats, found by its own path.
+    if (afloat(a) && !floats(e)) return null;
     const pin = a.refs.some((g) => g.k === 4);
     // A note by a screen edge is on a bar that stays on the screen, as the ink mostly was when it
     // was written: that edge places it in every layout, whatever its anchor finds on the page.
@@ -596,6 +607,10 @@ export function useRefs(
     return byRefs(a, f, pin && lay) ?? r;
   };
   resolver.use?.(() => (a, f, ladder) => pin(a, place(a, f, ladder())));
+  // A note on content that floats is hidden while that content does not float, never in the tray.
+  const hid = resolver.hidden;
+  resolver.hidden = (a) =>
+    hid?.(a) ?? (afloat(a) ? (resolvePath(ctx, a.path).next().value ?? doc.documentElement) : null);
   // The quick rung too. When it does not decide, a note on content that is not the page's own, or
   // whose element is gone, is placed by its references now; any other goes on to the full ladder.
   const quick = resolver.quick;
@@ -703,6 +718,11 @@ export function useRefs(
       const e = edgeOf(home, k || col);
       const p = edgeAt(e);
       edge = { css: ':root', h: '', x: r1(o.x - p.x), y: r1(o.y - p.y), k: 4, e };
+      // Content not the page's own held off the screen's top and bottom edges is not a bar: it
+      // floats, as a player does in a corner while its slot is out of view. The note is shown
+      // only while it floats.
+      const v = screen();
+      if (s && h.y - v.y > NEAR && v.y + v.h - h.y - h.h > NEAR) edge.f = 1;
     }
     for (const e of [row && k, ahead && n, b, col, p, !ahead && n])
       if (e && ok(e)) {

@@ -512,6 +512,24 @@ came, 0.3 to 0.5 s in (its first reference, the footer, was not there yet, which
 the page was gone), then sat by the footer's empty close column, away from its place, until the ad
 came 2.5 to 3 s in.
 
+**Players that float.** Many sites pop a video player out of its slot when the slot scrolls out of
+view: it floats in a corner of the screen, often smaller, and goes back when the slot comes back.
+Sites do it four ways: the same element made fixed, with or without a placeholder left in the slot;
+the player moved into a fixed box; a second player in a fixed box while the first is hidden or
+paused; and a frame element made fixed. time.is makes the same element fixed (seen in the iPad
+simulator: the same element of the tree, at the same size, in the bottom right corner above the
+sticky ad). A note written on the player in its slot belongs to the slot. Its references are the
+page's own blocks round the slot, so it stays there and scrolls with the page while the player
+floats, at its size, and is over the player again when it comes back. A stroke across the player's
+edge is one note and goes the same way. A fixed element is not laid out in its parent, so it never
+makes its parent "mostly" content that is not the page's own. A note written on the player while it
+floats is on a fixed flow of its own, with no element of the page's own in it, so it keeps the
+screen edge (`k` 4). The content it is on is held off the screen's top and bottom edges, which a bar
+is not, so that reference is marked as floating (`f`). Such a note is shown only while the content
+its anchor's path finds is shown and fixed. Otherwise it is hidden, never in the tray: at the top of
+the page, with the player back in its slot, or on a load before the player floats. A floating box
+that touches the top or bottom edge counts as a bar and is shown with the page.
+
 So a note inside a slot, across any of its edges or on its bottom edge stays where it was in its
 column when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a
 block or a picture comes above. Elements below the ink are never taken: content put in between
@@ -615,6 +633,8 @@ comparison page (cmp), the end-to-end pages (e2e, written apart), the iPad simul
 | pulled past the top, Safari's tab bar and toolbar coming back              | sim       |
 | a pinch zoom and a scroll while zoomed: shots kept, not yet measured       | sim       |
 | a bar closed: the tray only when the page's own bar with an id is gone     | core      |
+| a player floats in a corner, four ways, and comes back: the slot's notes   | core, e2e |
+| a note on the floating player: its corner, shown only while it floats      | core, e2e |
 | the screen changes size or turns: the note keeps its screen edge           | core      |
 | a ticking clock: one step places the note in every pass                    | core      |
 | an ad of another size: the quick rung and the full ladder agree            | core      |

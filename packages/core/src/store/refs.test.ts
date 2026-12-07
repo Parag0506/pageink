@@ -66,6 +66,21 @@ describe('references', () => {
     expect(d.fixed).toEqual(['bad note 0.anchor.refs.0.e']);
   });
 
+  it('the mark of content that floats (f) is kept on a screen edge; any other value is dropped', () => {
+    const edge: AnchorRef = { css: ':root', h: '', x: -300, y: -150, k: 4, e: 'br', f: 1 };
+    const rec = (f: unknown) => ({
+      ...emptyRecord(id, 't'),
+      notes: [note({ id: 'f1', anchor: { ...anchor(), refs: [{ ...edge, f }] as never } })],
+    });
+    const c = cleanRecord(JSON.parse(JSON.stringify(rec(1))));
+    expect(c.fixed).toEqual([]);
+    expect(c.rec?.notes[0]?.anchor.refs).toEqual([edge]);
+    const d = cleanRecord(JSON.parse(JSON.stringify(rec(2))));
+    expect(d.fixed).toEqual(['bad note 0.anchor.refs.0.f']);
+    const { f: _, ...rest } = edge;
+    expect(d.rec?.notes[0]?.anchor.refs).toEqual([rest]);
+  });
+
   it('a reference saved with the gap it was written at reads without it', () => {
     const old = refs.map((f, i) => ({ ...f, d: 18 + i }));
     const rec = { ...emptyRecord(id, 't'), notes: [note({ id: 'r3', anchor: { ...anchor(), refs: old } })] };

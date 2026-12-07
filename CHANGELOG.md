@@ -22,6 +22,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - However lightly a pen touches, its line is at least 1 CSS px wide, 2 pixels on an iPad screen. A
   sample that says no pressure while the pen touches, as a worn tip may give, keeps the width of
   the line before it instead of a thicker spot.
+- A note written on a video player while it floats in a corner of the screen, as players do when
+  their slot scrolls out of view, stays at that corner and shows only while the player floats. It
+  was shown all the time, also with the player back in its slot, and when the player kept no room
+  in its slot the note scrolled away with the page. A note written on the player in its slot stays
+  at the slot while the player floats, as before; tests now cover four ways sites float a player.
 - A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
   pass runs between the rebuild and the search that reads it, as could happen while the window was
   resized or turned.

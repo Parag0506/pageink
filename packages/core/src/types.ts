@@ -147,6 +147,11 @@ export interface AnchorRef {
    * edge, then "l", "c" or "r", its left edge, its middle or its right edge.
    */
   e?: string;
+  /**
+   * With `k` 4, 1 when what the note is on floats: held off the screen's top and bottom edges, as
+   * a player in a corner while its slot is out of view. The note is shown only while it floats.
+   */
+  f?: 1;
 }
 
 export interface BoxAnchor {
