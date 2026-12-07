@@ -167,6 +167,33 @@ One test per row. The id starts the test's title.
 | L01 | a note on a video inside an inline link is stored and shown, and the page keeps saving (from an encyclopedia)  | live   |
 | L02 | a note on an item of a list a script builds after load, in another order each load (from a news site)          | live   |
 | L03 | after a pen stroke whose end the page never sees, the next stroke is a note of its own (from the runner)       | live   |
+| V01 | a player floats: the same element made fixed, a placeholder left in its slot                                   | float  |
+| V02 | the same element made fixed, no placeholder: the page below moves up                                           | float  |
+| V03 | the player moved into a fixed box, a placeholder left in its slot                                              | float  |
+| V04 | the player moved into a fixed box, no placeholder                                                              | float  |
+| V05 | a second player in a fixed box while the first is hidden                                                       | float  |
+| V06 | a second player in a fixed box while the first stays                                                           | float  |
+| V07 | the video frame made fixed, a placeholder left in its slot                                                     | float  |
+| V08 | the video frame made fixed, no placeholder                                                                     | float  |
+| V09 | a note written with a pen on the floating player (the same element made fixed): its corner, only while floating | float  |
+| V10 | the same, with no placeholder in the slot                                                                      | float  |
+| V11 | the same, on a player moved into a fixed box                                                                   | float  |
+| V12 | the same, on a second player in a fixed box                                                                    | float  |
+| V13 | the same, on the video frame made fixed                                                                        | float  |
+
+### Players that float
+
+The lab's `float` option makes a player pop out of its slot when the slot scrolls out of view, into
+the bottom right corner above the sticky bar, and go back when the slot shows again, the four ways
+sites do it (`lab.js`). time.is makes the same element fixed. V01 to V08 load the standard set,
+scroll past the slot by steps, on by 300 px, and back to the top, then reload scrolled past the slot,
+where the player floats from the start: the notes on the players (`player`, `playerEdge`, `video`,
+`videoEdge`) stay at their slots, measured from the page's heading above each, with the six outcomes
+for every note. V09 to V13 write a note with a pen on the floating player and measure it from a mark
+of the page's own at the screen's bottom right corner (`corner`): in every state while the player
+floats it is shown within 2 px of its place, in every state while the player is in its slot it is
+not shown, on a load at the top too, and the tray stays empty. The probe keeps a sample when what it
+reads changed, so a state holds until the next sample; the 300 ms after each switch are left out.
 
 ### Landmarks the rules name
 

@@ -23,7 +23,8 @@
 // video { at }, doc { change, gone } (ms: a line is added at the top of the document frame; gone:
 // it holds other words), doc2 { change } (the same for the document frame of another origin), rail
 // { at, drop } (the "most viewed" list a script builds, in another order on each load),
-// silent (address for the "silent" frame kind).
+// silent (address for the "silent" frame kind), float { kind } (a player that floats in a corner
+// while its slot is out of view, below).
 // window.adlab: route(name) and home() for a page app route, log of what happened and when.
 (() => {
   const q = new URLSearchParams(location.search);
@@ -416,6 +417,81 @@
       $('pairsec').remove();
       note('gone', '');
     });
+
+  // A player that floats, as on time.is and many news sites: when its slot scrolls out of view the
+  // player pops out into the bottom right corner, smaller, above the sticky bar, and stays there
+  // while the page scrolls; when the slot shows again it goes back. float { kind }:
+  //   "a": the same element made fixed, with a placeholder of its height left in the slot
+  //   "a-bare": the same, with no placeholder: the slot keeps no room and the page below moves up
+  //   "b", "b-bare": the player moved into a fixed box, with or without a placeholder
+  //   "c": a second player in a fixed box while the first is hidden; "c-paused": the first stays
+  //   "d", "d-bare": the video frame element made fixed, with or without a placeholder
+  // a, b and c float the player the page's script builds (sp), d the video frame. A mark of the
+  // page's own at the screen's bottom right corner (corner) measures a note on the floating player.
+  if (cfg.float) {
+    const kind = cfg.float.kind || 'a';
+    const frame = kind[0] === 'd';
+    const bare = kind.endsWith('bare');
+    const css = document.createElement('style');
+    css.textContent =
+      '.afloat{position:fixed!important;right:16px;bottom:120px;width:240px!important;height:135px!important;z-index:9;margin:0}' +
+      '#dock{position:fixed;right:16px;bottom:120px;width:240px;height:135px;z-index:9}' +
+      '#dock>*{width:240px!important;height:135px!important}' +
+      '#corner{position:fixed;right:0;bottom:0;width:2px;height:2px}';
+    document.head.append(css);
+    const corner = document.createElement('div');
+    corner.id = 'corner';
+    corner.dataset.lm = 'corner';
+    document.body.append(corner);
+    const slot = $(frame ? 'vidfig' : 'sp');
+    let on = false;
+    let ph = null;
+    let first = null;
+    const float = () => {
+      const pl = frame ? $('video') : slot.firstElementChild;
+      if (!pl) return;
+      on = true;
+      first = pl;
+      if (!bare && kind[0] !== 'c') {
+        ph = document.createElement('div');
+        ph.style.height = `${pl.offsetHeight}px`;
+        pl.before(ph);
+      }
+      if (bare) slot.style.minHeight = '0';
+      if (kind[0] === 'a' || frame) pl.classList.add('afloat');
+      else {
+        const dock = document.createElement('div');
+        dock.id = 'dock';
+        document.body.append(dock);
+        if (kind[0] === 'b') dock.append(pl);
+        else {
+          dock.append(injected(500, 240, 135));
+          if (kind === 'c') pl.style.visibility = 'hidden';
+        }
+      }
+      note('float', kind);
+    };
+    const back = () => {
+      on = false;
+      if (kind[0] === 'b' && first) slot.prepend(first);
+      first?.classList.remove('afloat');
+      if (first) first.style.visibility = '';
+      ph?.remove();
+      ph = null;
+      slot.style.minHeight = '';
+      $('dock')?.remove();
+      note('back', kind);
+    };
+    const check = () => {
+      const r = slot.getBoundingClientRect();
+      if (!on && r.bottom < 0) float();
+      else if (on && r.bottom >= 0) back();
+    };
+    addEventListener('scroll', check, { passive: true });
+    // A load scrolled past the slot, as a reload keeps the place: the player floats from the start.
+    addEventListener('load', check);
+    check();
+  }
 
   // A page app route: another view in place of the article, and back.
   const route = (name) => {
