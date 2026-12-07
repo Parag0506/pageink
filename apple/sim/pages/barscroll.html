@@ -28,6 +28,10 @@
   #strip2 { position: fixed; left: 20px; bottom: 0; width: 20px; height: 40px; background: #00ffff; z-index: 5; }
   #strip3 { position: fixed; left: 0; right: 0; bottom: 0; height: 0; z-index: 5; }
   #strip3 i { position: absolute; left: 40px; bottom: 0; width: 20px; height: 40px; background: #ffff00; }
+  /* A control beside the note on the bottom ad, lime, fixed to the bottom and taller than the ad, so
+     its top is 40 px above the ad's: when the page is pinch zoomed it stays on the screen with the
+     note, and the distance from its top to the ad's grows with the zoom as the note's does. */
+  #strip4 { position: fixed; left: calc(50% + 215px); bottom: 0; width: 12px; height: 130px; background: #00ff00; z-index: 6; }
 </style>
 </head>
 <body>
@@ -37,6 +41,7 @@
 <div id="more"></div>
 <div id="strip"></div>
 <div id="strip3"><i></i></div>
+<div id="strip4"></div>
 <script>
   // Test only: the root's own strip, and one in a shadow root as PageInk's part is built.
   const s2 = document.createElement('div');

@@ -686,7 +686,7 @@ comparison page (cmp), the end-to-end pages (e2e, written apart), the iPad simul
 | a banner sticky at the bottom, and a note on it saved by 034891d           | core, e2e |
 | a scroll, a fling, Safari's toolbar shrinking: on its bar in every frame   | sim, e2e  |
 | pulled past the top, Safari's tab bar and toolbar coming back              | sim       |
-| a pinch zoom and a scroll while zoomed: shots kept, not yet measured       | sim       |
+| a pinch zoom and a scroll while zoomed: against a strip the page fixes     | sim       |
 | a bar closed: the tray only when the page's own bar with an id is gone     | core      |
 | a player floats in a corner, four ways, and comes back: the slot's notes   | core, e2e |
 | a note on the floating player: its corner, shown only while it floats      | core, e2e |

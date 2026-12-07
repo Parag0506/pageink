@@ -59,7 +59,7 @@
   // Test only. Ads and the player come from another origin of this Mac (127.0.0.1 and localhost
   // are two origins), late, and each load serves the next row of PLAN: what the left slot
   // serves (its picture and size), when the player comes, and whether the sticky bottom ad
-  // comes 3 s after the page. #reset starts the round again. The first load serves all.
+  // comes 3 s after the page. #reset or ?reset starts the round again. The first load serves all.
   // On some loads, 5 s in, the bottom ad changes as the real site's does: `swap` empties its wrapper
   // to the close column for a moment and puts in an ad 970 px wide, `other` hides the wrapper and
   // shows another network's bar fixed to the bottom.
@@ -72,7 +72,7 @@
   ];
   const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
   const ads = `${location.protocol}//${other}:${location.port}`;
-  if (location.hash === '#reset') {
+  if (location.hash === '#reset' || location.search === '?reset') {
     localStorage.removeItem('clockads');
     history.replaceState(null, '', location.pathname);
   }

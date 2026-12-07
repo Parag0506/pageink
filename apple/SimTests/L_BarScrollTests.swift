@@ -154,6 +154,10 @@ final class L_BarScrollTests: XCTestCase {
       ("hung strip", 50, { $0.0 > 200 && $0.1 > 200 && $0.2 < 60 }),
       ("shadow strip", 70, { $0.0 > 90 && $0.0 < 170 && $0.1 < 60 && $0.2 > 200 }),
     ]
+    // Zoomed, everything on the screen moves away from the point the pinch is about, so columns
+    // read at rest no longer hold the bar, the strip or the note. Each is found where it is: the
+    // note against its ad, scaled by the zoom that the width of the lime strip beside it gives.
+    let zoomRest = zoomParts(ref)
     let strips = { (s: Shot) -> [CGFloat?] in
       guard let b = self.runTop(s, x: st.maxX - 4, L_BarScrollTests.warm) else { return controls.map { _ in nil } }
       return controls.map { c in self.runTop(s, x: c.1, c.2).map { $0 - b } }
@@ -177,6 +181,10 @@ final class L_BarScrollTests: XCTestCase {
     var settled: [CGFloat?] = pairs.map { _ in nil }
     var control: [String] = []
     var shots = 0
+    // Zoomed: per motion and note, the worst distance from where the zoom puts the note, and in how
+    // many shots of how many it was measured. The zoom of a shot is read from the near strip: the
+    // distance from its top to the ad's top, over that distance at rest.
+    var zoomed: [String: [(worst: CGFloat, n: Int, of: Int)]] = [:]
     let motion = { (name: String, run: () -> Void, after: TimeInterval) in
       let lock = NSLock()
       var images: [(Date, UIImage)] = []
@@ -205,6 +213,36 @@ final class L_BarScrollTests: XCTestCase {
       done.wait()
       let shotsNow = images.map { Shot($0.1) }
       var seen = shotsNow.map { self.offsets($0, pairs, rest) }
+      if name.hasPrefix("pinch") || name.hasSuffix("zoomed"), let r0 = zoomRest {
+        // The zoom of a shot is the lime strip's width over its width at rest. The note's ink top to
+        // its ad's top must be that at rest times the zoom. The strip's top against the ad's is the
+        // control: when they disagree, Safari drew the page's own fixed boxes apart in that frame.
+        var z = (worst: CGFloat(0), n: 0, of: shotsNow.count)
+        var vals: [String] = []
+        var apart = 0
+        for (k, shot) in shotsNow.enumerated() {
+          guard let q = self.zoomParts(shot) else {
+            vals.append("-")
+            continue
+          }
+          let zoom = q.width / r0.width
+          let off = abs((q.bar - q.ink) - (r0.bar - r0.ink) * zoom)
+          let ctl = abs((q.bar - q.strip) - (r0.bar - r0.strip) * zoom)
+          if ctl > 2 { apart += 1 }
+          z.worst = max(z.worst, off)
+          z.n += 1
+          if off > 2 {
+            let a = XCTAttachment(image: images[k].1)
+            a.name = "\(name) zoomed shot \(k + 1)"
+            a.lifetime = .keepAlways
+            self.add(a)
+            note("barscrollzoomedshot", "\(name) shot \(k + 1): strip top \(q.strip), width \(q.width), ink top \(q.ink), ad top \(q.bar); at rest \(r0.strip), \(r0.width), \(r0.ink), \(r0.bar)")
+          }
+          vals.append(String(format: "%.2fx/%.1f", zoom, off))
+        }
+        zoomed[name] = [z]
+        note("barscrollzoomed", "\(name): the note on the bottom ad worst \(String(format: "%.1f", z.worst)) pt from where the zoom puts it on its ad, in \(z.n) of \(z.of) shots; the strip apart from the ad in \(apart): " + vals.joined(separator: " "))
+      }
       // Zoomed in, the distance from the ink to the bar grows with the zoom: a scroll while zoomed is
       // measured against where the note sat once the pinch had settled, the middle of its last shots.
       if name == "pinch in" {
@@ -272,10 +310,16 @@ final class L_BarScrollTests: XCTestCase {
           XCTAssertLessThanOrEqual(w[i], 2, "\(motion): the note on the \(p.name) was \(String(format: "%.1f", w[i])) pt off its bar in a shot")
         }
       }
-      // Zoomed in, Safari draws fixed boxes and the page at sizes this colour scan does not follow
-      // well (its own scroll indicator and the bar of tools cross the columns): pinch shots are kept
-      // and noted, not checked, and the owner checks a pinch on the iPad.
+      // Zoomed, the distance from a note to its bar grows with the zoom, as the near strip's does:
+      // each shot is checked against the zoom the strip gives in that same shot.
       if !motion.hasPrefix("pinch") && !motion.hasSuffix("zoomed") { check() }
+    }
+    XCTAssertNotNil(zoomRest, "The near strip or the note was not found at rest")
+    for name in ["pinch in", "scroll zoomed", "pinch out"] {
+      guard let z = zoomed[name]?.first else { continue }
+      // The note sits beside the strip, so it is measured in most shots.
+      XCTAssertGreaterThanOrEqual(z.n * 2, z.of, "\(name): the note on the bottom ad was measured in only \(z.n) of \(z.of) shots")
+      XCTAssertLessThanOrEqual(z.worst, 2, "\(name): the note on the bottom ad was \(String(format: "%.1f", z.worst)) pt from where the zoom puts it")
     }
 
     Toolbar.show()
@@ -299,12 +343,29 @@ final class L_BarScrollTests: XCTestCase {
   /// where it was written on the screen, as the bar does.
   func test02_ARealSiteWithABottomBar() throws {
     let env = ProcessInfo.processInfo.environment
-    guard let site = env["INK_L_SITE"], !site.isEmpty, let url = URL(string: site) else {
+    // PORT stands for this run's server, so a served copy such as clockads.html can be given.
+    guard let raw = env["INK_L_SITE"], !raw.isEmpty,
+      let url = URL(string: raw.replacingOccurrences(of: "PORT", with: "\(Sim.port)"))
+    else {
       throw XCTSkip("Runs only when asked for with INK_SIM_L_SITE")
     }
+    let site = url.absoluteString
+    // After the shots of the test before, Safari may not answer accessibility queries, which the
+    // page's report line needs: it starts afresh.
+    Sim.safari.terminate()
+    Sim.safari.launch()
     Sim.safari.open(url)
     Thread.sleep(forTimeInterval: 10)
     attach(self, "site at load")
+    // A served copy reports its bottom ad (st) on its line at the top: its top is the bar's, and it
+    // must be there. Read before the page scrolls the line away.
+    var served: CGFloat?
+    if Page.report() != nil {
+      guard let r = Page.report(within: 10, where: { $0.rect("st") != nil }), let stv = r.rect("st") else {
+        return XCTFail("\(site) reported no bottom ad")
+      }
+      served = r.screen(stv.origin).y
+    }
     let screen = Sim.safari.frame
     let x = screen.midX
     // Draw is off: a finger scrolls. Rows at the bottom that a short scroll leaves alike are fixed.
@@ -329,6 +390,7 @@ final class L_BarScrollTests: XCTestCase {
       top = y
       y -= 1
     }
+    if let t = served { top = t }
     guard let barTop = top, barTop < screen.height - 30 else {
       note("barscrollsite", "\(site): no bar fixed to the bottom of the screen was found")
       throw XCTSkip("No bar fixed to the bottom of the screen on \(site)")
@@ -343,13 +405,19 @@ final class L_BarScrollTests: XCTestCase {
     XCTAssertTrue(Fingers.set(false), "Fingers scroll could not be chosen")
     Thread.sleep(forTimeInterval: 1)
     let box = CGRect(x: c.x - 60, y: c.y - 50, width: 120, height: 100)
-    let ref = Shot().inkPoints(in: box)
+    let written = Shot()
+    let ref = written.inkPoints(in: box)
     attach(self, "site written")
     XCTAssertGreaterThan(ref.count, 20, "The loop over the bar was not drawn")
-    // Per shot: how much of the ink is still where it was written, and how far its middle moved.
+    // Per shot: how far the bar moved on the screen (Safari moves fixed boxes as its toolbar comes
+    // and goes, most of all on a fling back to the top), then how much of the ink is where it was
+    // written on the bar, and how far its middle moved from there.
+    let barRef = written
+    let shift = { (s: Shot) -> CGFloat? in self.barShift(barRef, s, top: barTop, skip: box.minX...box.maxX, width: screen.width) }
     var rows: [String] = []
     var worst = 0.0
     var least = 1.0
+    var unmeasured = 0
     let motion = { (name: String, run: () -> Void, after: TimeInterval) in
       let lock = NSLock()
       var images: [UIImage] = []
@@ -377,15 +445,21 @@ final class L_BarScrollTests: XCTestCase {
       var parts: [String] = []
       let c0 = self.centre(ref)
       for img in images {
-        let pts = Shot(img).inkPoints(in: box)
+        let s = Shot(img)
+        guard let dy = shift(s) else {
+          unmeasured += 1
+          parts.append("bar?")
+          continue
+        }
+        let pts = s.inkPoints(in: box.offsetBy(dx: 0, dy: dy)).map { CGPoint(x: $0.x, y: $0.y - dy) }
         let kept = Double(pts.count) / Double(max(ref.count, 1))
         least = min(least, kept)
         if let p0 = c0, let p1 = self.centre(pts), kept > 0.3 {
           let d = Double(hypot(p1.x - p0.x, p1.y - p0.y))
           worst = max(worst, d)
-          parts.append(String(format: "%.0f%%/%.0f", kept * 100, d))
+          parts.append(String(format: "%+.0f:%.0f%%/%.0f", dy, kept * 100, d))
         } else {
-          parts.append(String(format: "%.0f%%/-", kept * 100))
+          parts.append(String(format: "%+.0f:%.0f%%/-", dy, kept * 100))
         }
       }
       rows.append("\(name): " + parts.joined(separator: " "))
@@ -394,7 +468,8 @@ final class L_BarScrollTests: XCTestCase {
     motion("fling", { try? self.path(self.points(CGPoint(x: x - 200, y: 800), CGPoint(x: x - 200, y: 500), 6), 0.12) }, 2.5)
     attach(self, "site scrolled")
     motion("fling back", { try? self.path(self.points(CGPoint(x: x - 200, y: 300), CGPoint(x: x - 200, y: 900), 6), 0.12) }, 2.5)
-    note("barscrollsiteshots", "ink kept where written / its middle moved, pt, per shot: " + rows.joined(separator: "; "))
+    note("barscrollsiteshots", "bar moved: ink kept where written on the bar / its middle moved, pt, per shot: " + rows.joined(separator: "; "))
+    XCTAssertEqual(unmeasured, 0, "The bar was not found in \(unmeasured) shots")
     XCTAssertGreaterThan(least, 0.7, "The ink on the bar left its place in a shot")
     XCTAssertLessThanOrEqual(worst, 2, "The ink on the bar moved \(worst) pt in a shot")
     // Two loads more: when the ink shows from the moment the address is opened, and how often it is
@@ -441,6 +516,76 @@ final class L_BarScrollTests: XCTestCase {
     }
     XCTAssertTrue(tap("More") && tap("Clear page") && tap("Remove"), "Clear page was not found on the bar")
     XCTAssertTrue(Popup.setDraw(false))
+  }
+
+  /// In the lower part of a shot, read every half point: the top of the lime strip, its width just
+  /// below its top, and the top of the ink right of it. Nil when one is missing.
+  func zoomParts(_ s: Shot) -> (strip: CGFloat, width: CGFloat, ink: CGFloat, bar: CGFloat)? {
+    let at = { (x: CGFloat, y: CGFloat) -> (Int, Int, Int)? in s.pixel(CGPoint(x: x, y: y)).flatMap { s.rgb($0.0, $0.1) } }
+    let lime = { (c: (Int, Int, Int)) -> Bool in c.1 > 200 && c.0 < 80 && c.2 < 80 }
+    let row = { (y: CGFloat) -> [CGFloat] in
+      stride(from: CGFloat(1), to: s.pw - 1, by: 0.5).filter { x in at(x, y).map(lime) ?? false }
+    }
+    var y = s.ph * 0.45
+    while y < s.ph - 8 {
+      if row(y).count >= 4 { break }
+      y += 0.5
+    }
+    guard y < s.ph - 8 else { return nil }
+    // Its width a few points below its top, where it is whole.
+    let w = row(y + 4)
+    guard let l = w.min(), let r = w.max() else { return nil }
+    // The ink's top, read every half point too: the first row right of the strip with two pixels of ink.
+    var iy = s.ph * 0.45
+    while iy < s.ph - 2 {
+      let n = stride(from: r + 4, to: s.pw - 2, by: 0.5).filter { x in at(x, iy).map(Shot.isInk) ?? false }.count
+      if n >= 2 { break }
+      iy += 0.5
+    }
+    guard iy < s.ph - 2 else { return nil }
+    // The bottom ad's top: the first row with many warm pixels.
+    var by = s.ph * 0.45
+    while by < s.ph - 2 {
+      if stride(from: CGFloat(2), to: s.pw - 2, by: 2).filter({ x in at(x, by).map(L_BarScrollTests.warm) ?? false }).count >= 40 { break }
+      by += 0.5
+    }
+    guard by < s.ph - 2 else { return nil }
+    return (y, r - l + 0.5, iy, by)
+  }
+
+  /// How far the bar fixed to the bottom moved between two shots, in points: the vertical shift that
+  /// best matches the rows just inside its top in the first shot, columns of the ink and of PageInk's
+  /// bar of tools left out. Nil
+  /// when no shift within 150 pt matches.
+  func barShift(_ a: Shot, _ b: Shot, top: CGFloat, skip: ClosedRange<CGFloat>, width: CGFloat) -> CGFloat? {
+    // PageInk's bar of tools and its tip sit over the middle of the bottom of the screen: left out.
+    let xs = stride(from: CGFloat(20), to: width - 20, by: 12).filter { !skip.contains($0) && abs($0 - width / 2) > 260 }
+    let ys = stride(from: top + 3, to: top + 31, by: 2).map { $0 }
+    let at = { (s: Shot, x: CGFloat, y: CGFloat) -> (Int, Int, Int)? in s.pixel(CGPoint(x: x, y: y)).flatMap { s.rgb($0.0, $0.1) } }
+    let base = ys.flatMap { y in xs.map { x in at(a, x, y) } }
+    var best: (dy: CGFloat, d: Double)?
+    // The median difference, not the mean: a bar may leave the page showing through at its sides,
+    // as a footer wider than its ad does, and those columns move with the page.
+    for dy in stride(from: CGFloat(-150), through: 150, by: 1) {
+      var ds: [Int] = []
+      var k = 0
+      for y in ys {
+        for x in xs {
+          defer { k += 1 }
+          guard let p = base[k], let q = at(b, x, y + dy) else { continue }
+          ds.append(abs(p.0 - q.0) + abs(p.1 - q.1) + abs(p.2 - q.2))
+        }
+      }
+      guard ds.count > xs.count * 4 else { continue }
+      ds.sort()
+      let d = Double(ds[ds.count / 2])
+      if best == nil || d < best!.d { best = (dy, d) }
+    }
+    guard let b = best, b.d < 12 else {
+      if let b = best { note("barscrollsitematch", String(format: "no match: best shift %+.0f with a median difference of %.1f", b.dy, b.d)) }
+      return nil
+    }
+    return b.dy
   }
 
   func centre(_ pts: [CGPoint]) -> CGPoint? {

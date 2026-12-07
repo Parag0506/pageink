@@ -41,13 +41,16 @@ extension XCUIElement {
   func settled(_ timeout: TimeInterval = 4) -> Bool {
     var last = CGRect.null
     return waitFor(timeout, poll: 0.3) {
-      guard exists, isHittable else {
+      // Asked of a row still sliding in with its page, isHittable can fail the test instead of
+      // saying no ("Activation point invalid"). So it is asked only once the row has kept the
+      // same frame for a moment, which also tells that it has come to rest.
+      guard exists else {
         last = .null
         return false
       }
       let f = frame
       defer { last = f }
-      return !f.isEmpty && f == last
+      return !f.isEmpty && f == last && isHittable
     }
   }
 

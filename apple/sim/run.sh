@@ -21,7 +21,9 @@
 #                     tests. INK_SIM_ONLY=A runs the setup alone.
 #   INK_SIM_ID=<udid> use this simulator instead of making one, and keep it
 #   INK_SIM_L_SITE=<address> phase L also writes on the bar fixed to the bottom of that real site
-#                     and measures its ink during a scroll. A plain run never visits a site.
+#                     and measures its ink against the bar during a scroll. A plain run never visits
+#                     a site. PORT in the address stands for this run's server, so
+#                     http://127.0.0.1:PORT/clockads.html measures the served copy of the clock site.
 #                     With INK_SIM_DIAG=1 INK_SIM_ONLY=L it runs phase L with the diagnostics build
 #                     and keeps its placing log.
 #   INK_SIM_DIAG=1    instead of B to E, build the diagnostics variant for the device check and
