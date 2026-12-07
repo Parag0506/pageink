@@ -108,78 +108,78 @@ runner never changes the user agent or hides that it is headless.
 
 One test per row. The id starts the test's title.
 
-| id  | case                                                                                                           | spec   |
-| --- | -------------------------------------------------------------------------------------------------------------- | ------ |
-| S01 | slots present at load, three loads                                                                             | slots  |
-| S02 | slots arrive after 2 s                                                                                         | slots  |
-| S03 | slots arrive after 5 s                                                                                         | slots  |
-| S04 | slots never arrive                                                                                             | slots  |
-| S05 | another creative on each load, three loads                                                                     | slots  |
-| S06 | another size on each load, three loads                                                                         | slots  |
-| S07 | slots collapse to zero after 1 s                                                                               | slots  |
-| S08 | slots expand after 1 s                                                                                         | slots  |
-| S09 | slots replaced every 250 ms while watched                                                                      | slots  |
-| S10 | slots replaced every 3 s while watched                                                                         | slots  |
-| S11 | slots move to another place in the page                                                                        | slots  |
-| S12 | slots removed                                                                                                  | slots  |
-| S13 | the two side by side slots swap places                                                                         | slots  |
-| S14 | the in-text slot sits between another pair of paragraphs on each load                                          | slots  |
-| S15 | slots appear only on scroll                                                                                    | slots  |
-| S16 | slots keep no room and arrive after 2 s: the content below moves, and its notes with it                        | slots  |
-| S17 | a frame starts 15 px high and grows to its size after 1.2 s, in a slot that keeps its room (from react.dev)    | slots  |
-| F01 | same-origin ad frames: written and reloaded                                                                    | frames |
-| F02 | blank frames a script writes                                                                                   | frames |
-| F03 | sandboxed frames                                                                                               | frames |
-| F04 | frames nested two deep                                                                                         | frames |
-| F05 | frames nested three deep                                                                                       | frames |
-| F06 | a frame the extension cannot enter, written with Draw on                                                       | frames |
-| F07 | the video-like frame arrives late                                                                              | frames |
-| F09 | the side by side slots are elements a script puts into the page, not frames                                    | frames |
-| F08 | the same-origin document frame: the note follows its words when a line is added above them                     | frames |
-| F10 | a document frame of another origin: the note follows the page round the frame                                  | frames |
-| F11 | the same-origin document frame's words are gone: the note stays over the frame, out of the tray                | frames |
-| P01 | a cookie banner comes above everything, then goes                                                              | page   |
-| P02 | a notice bar there at load goes                                                                                | page   |
-| P03 | a picture with no set size loads late above the slots                                                          | page   |
-| P04 | a font swap                                                                                                    | page   |
-| P05 | clocks, a counter and a price next to the notes change every second                                            | page   |
-| P06 | the window gets narrower, then wide again                                                                      | page   |
-| P07 | width and height swap, as when a tablet turns                                                                  | page   |
-| P08 | zoom to 125% and 150%                                                                                          | page   |
-| P09 | a right-to-left page                                                                                           | page   |
-| P10 | the slots' section is built again by script with the same content                                              | page   |
-| P11 | a page app route change and return                                                                             | page   |
-| P12 | back and forward                                                                                               | page   |
-| P13 | city clocks: two boxes show the same time, and the row is reordered                                            | page   |
-| P14 | a block comes inside the slots' section, right above them, after the notes first show (from a page with a map) | page   |
-| P15 | the page scrolls down and back while a note sits on the bar fixed to the bottom of the screen                  | page   |
-| G01 | the section that held the notes is removed: only then they go to the tray with markers                         | page   |
-| W01 | writing: a cold pen stroke over an ad, a finger and a mouse with Draw on, a warm pen                           | edit   |
-| W02 | pen and mouse strokes across the edge of an ad frame, into it and out of it, Draw off and on                   | edit   |
-| W03 | a cold pen stroke that starts in a cross-origin ad and leaves it                                               | edit   |
-| E01 | lasso move of a note over an ad, then reload                                                                   | edit   |
-| E02 | erase part of a joined note, then reload                                                                       | edit   |
-| E03 | undo and redo, then reload                                                                                     | edit   |
-| E04 | Clear page, then reload: nothing comes back, also when the same creative returns                               | edit   |
-| D01 | records saved by 0.2.2: a note kept inside a frame without its box, and under an ad's address                  | stored |
-| D02 | records saved by f4e6da7: a note kept inside a frame with the frame's box                                      | stored |
-| D03 | records saved by 226fe77: notes of the page on a box, with slots that never come                               | stored |
-| L01 | a note on a video inside an inline link is stored and shown, and the page keeps saving (from an encyclopedia)  | live   |
-| L02 | a note on an item of a list a script builds after load, in another order each load (from a news site)          | live   |
-| L03 | after a pen stroke whose end the page never sees, the next stroke is a note of its own (from the runner)       | live   |
-| V01 | a player floats: the same element made fixed, a placeholder left in its slot                                   | float  |
-| V02 | the same element made fixed, no placeholder: the page below moves up                                           | float  |
-| V03 | the player moved into a fixed box, a placeholder left in its slot                                              | float  |
-| V04 | the player moved into a fixed box, no placeholder                                                              | float  |
-| V05 | a second player in a fixed box while the first is hidden                                                       | float  |
-| V06 | a second player in a fixed box while the first stays                                                           | float  |
-| V07 | the video frame made fixed, a placeholder left in its slot                                                     | float  |
-| V08 | the video frame made fixed, no placeholder                                                                     | float  |
+| id  | case                                                                                                            | spec   |
+| --- | --------------------------------------------------------------------------------------------------------------- | ------ |
+| S01 | slots present at load, three loads                                                                              | slots  |
+| S02 | slots arrive after 2 s                                                                                          | slots  |
+| S03 | slots arrive after 5 s                                                                                          | slots  |
+| S04 | slots never arrive                                                                                              | slots  |
+| S05 | another creative on each load, three loads                                                                      | slots  |
+| S06 | another size on each load, three loads                                                                          | slots  |
+| S07 | slots collapse to zero after 1 s                                                                                | slots  |
+| S08 | slots expand after 1 s                                                                                          | slots  |
+| S09 | slots replaced every 250 ms while watched                                                                       | slots  |
+| S10 | slots replaced every 3 s while watched                                                                          | slots  |
+| S11 | slots move to another place in the page                                                                         | slots  |
+| S12 | slots removed                                                                                                   | slots  |
+| S13 | the two side by side slots swap places                                                                          | slots  |
+| S14 | the in-text slot sits between another pair of paragraphs on each load                                           | slots  |
+| S15 | slots appear only on scroll                                                                                     | slots  |
+| S16 | slots keep no room and arrive after 2 s: the content below moves, and its notes with it                         | slots  |
+| S17 | a frame starts 15 px high and grows to its size after 1.2 s, in a slot that keeps its room (from react.dev)     | slots  |
+| F01 | same-origin ad frames: written and reloaded                                                                     | frames |
+| F02 | blank frames a script writes                                                                                    | frames |
+| F03 | sandboxed frames                                                                                                | frames |
+| F04 | frames nested two deep                                                                                          | frames |
+| F05 | frames nested three deep                                                                                        | frames |
+| F06 | a frame the extension cannot enter, written with Draw on                                                        | frames |
+| F07 | the video-like frame arrives late                                                                               | frames |
+| F09 | the side by side slots are elements a script puts into the page, not frames                                     | frames |
+| F08 | the same-origin document frame: the note follows its words when a line is added above them                      | frames |
+| F10 | a document frame of another origin: the note follows the page round the frame                                   | frames |
+| F11 | the same-origin document frame's words are gone: the note stays over the frame, out of the tray                 | frames |
+| P01 | a cookie banner comes above everything, then goes                                                               | page   |
+| P02 | a notice bar there at load goes                                                                                 | page   |
+| P03 | a picture with no set size loads late above the slots                                                           | page   |
+| P04 | a font swap                                                                                                     | page   |
+| P05 | clocks, a counter and a price next to the notes change every second                                             | page   |
+| P06 | the window gets narrower, then wide again                                                                       | page   |
+| P07 | width and height swap, as when a tablet turns                                                                   | page   |
+| P08 | zoom to 125% and 150%                                                                                           | page   |
+| P09 | a right-to-left page                                                                                            | page   |
+| P10 | the slots' section is built again by script with the same content                                               | page   |
+| P11 | a page app route change and return                                                                              | page   |
+| P12 | back and forward                                                                                                | page   |
+| P13 | city clocks: two boxes show the same time, and the row is reordered                                             | page   |
+| P14 | a block comes inside the slots' section, right above them, after the notes first show (from a page with a map)  | page   |
+| P15 | the page scrolls down and back while a note sits on the bar fixed to the bottom of the screen                   | page   |
+| G01 | the section that held the notes is removed: only then they go to the tray with markers                          | page   |
+| W01 | writing: a cold pen stroke over an ad, a finger and a mouse with Draw on, a warm pen                            | edit   |
+| W02 | pen and mouse strokes across the edge of an ad frame, into it and out of it, Draw off and on                    | edit   |
+| W03 | a cold pen stroke that starts in a cross-origin ad and leaves it                                                | edit   |
+| E01 | lasso move of a note over an ad, then reload                                                                    | edit   |
+| E02 | erase part of a joined note, then reload                                                                        | edit   |
+| E03 | undo and redo, then reload                                                                                      | edit   |
+| E04 | Clear page, then reload: nothing comes back, also when the same creative returns                                | edit   |
+| D01 | records saved by 0.2.2: a note kept inside a frame without its box, and under an ad's address                   | stored |
+| D02 | records saved by f4e6da7: a note kept inside a frame with the frame's box                                       | stored |
+| D03 | records saved by 226fe77: notes of the page on a box, with slots that never come                                | stored |
+| L01 | a note on a video inside an inline link is stored and shown, and the page keeps saving (from an encyclopedia)   | live   |
+| L02 | a note on an item of a list a script builds after load, in another order each load (from a news site)           | live   |
+| L03 | after a pen stroke whose end the page never sees, the next stroke is a note of its own (from the runner)        | live   |
+| V01 | a player floats: the same element made fixed, a placeholder left in its slot                                    | float  |
+| V02 | the same element made fixed, no placeholder: the page below moves up                                            | float  |
+| V03 | the player moved into a fixed box, a placeholder left in its slot                                               | float  |
+| V04 | the player moved into a fixed box, no placeholder                                                               | float  |
+| V05 | a second player in a fixed box while the first is hidden                                                        | float  |
+| V06 | a second player in a fixed box while the first stays                                                            | float  |
+| V07 | the video frame made fixed, a placeholder left in its slot                                                      | float  |
+| V08 | the video frame made fixed, no placeholder                                                                      | float  |
 | V09 | a note written with a pen on the floating player (the same element made fixed): its corner, only while floating | float  |
-| V10 | the same, with no placeholder in the slot                                                                      | float  |
-| V11 | the same, on a player moved into a fixed box                                                                   | float  |
-| V12 | the same, on a second player in a fixed box                                                                    | float  |
-| V13 | the same, on the video frame made fixed                                                                        | float  |
+| V10 | the same, with no placeholder in the slot                                                                       | float  |
+| V11 | the same, on a player moved into a fixed box                                                                    | float  |
+| V12 | the same, on a second player in a fixed box                                                                     | float  |
+| V13 | the same, on the video frame made fixed                                                                         | float  |
 
 ### Players that float
 
