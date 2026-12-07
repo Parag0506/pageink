@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bars that stay while the page scrolls</title>
+<style>
+  /* A long page with an ad bar fixed to the bottom of the screen, as clock sites have it, and a
+     section whose banner is sticky: it scrolls with the page, sticks to the top of the screen while
+     its section passes, and goes with the end of its section. The ads come from another origin.
+     No colour of the page or of its ads is near the pen's dark blue, so a dark blue pixel in a
+     screenshot is ink. */
+  body { font: 17px/1.5 sans-serif; margin: 0; padding: 40px 40px 0; color: #444; background: #fff; }
+  p { margin: 0 0 14px; }
+  #sec { margin: 30px 0; }
+  #band { position: sticky; top: 0; z-index: 4; background: #fff; padding: 0 0 4px; }
+  #band iframe, #bottom iframe { border: 0; display: block; }
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; }
+  #wrap { display: flex; background: #fff; }
+  #wrap .x { width: 38px; }
+</style>
+</head>
+<body>
+<h1>Notes on bars that stay</h1>
+<div id="words"></div>
+<section id="sec"><div id="band"></div><div id="secwords"></div></section>
+<div id="more"></div>
+<script src="report.js"></script>
+<script>
+  // Test only. The words are plain and grey. The sticky banner and the bottom ad come from the
+  // other origin of this Mac (127.0.0.1 and localhost are two), late, as a site's ads do.
+  const para = (n) =>
+    Array.from({ length: n }, (_, i) => `<p>Line ${i + 1} of the page, words that run on and on so the page is long enough to scroll a good way down.</p>`).join('');
+  document.getElementById('words').innerHTML = para(8);
+  document.getElementById('secwords').innerHTML = para(30);
+  document.getElementById('more').innerHTML = para(60);
+  const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  const ads = `${location.protocol}//${other}:${location.port}`;
+  const frame = (id, into, kind, w, h, delay) =>
+    setTimeout(() => {
+      const f = document.createElement('iframe');
+      f.id = id;
+      f.title = 'Advertisement';
+      f.width = w;
+      f.height = h;
+      f.src = `${ads}/clockad.html?kind=${kind}`;
+      document.getElementById(into).prepend(f);
+    }, delay);
+  frame('bn', 'band', 'banner', 468, 60, 300);
+  // The bottom ad's script adds its bar at the end of the body, with a close column, and the ad.
+  setTimeout(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="bottom"><div id="wrap"><div class="x"></div></div></div>');
+    frame('st', 'wrap', 'wide', 728, 90, 0);
+  }, 600);
+  const rect = (id) => {
+    const e = document.getElementById(id);
+    if (!e) return '-';
+    const r = e.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)).join(',');
+  };
+  window.reportMore = () => [
+    `st=${rect('st')}`,
+    `bn=${rect('bn')}`,
+    `sec=${rect('sec')}`,
+    `ch=${document.documentElement.clientHeight}`,
+    `vvh=${Math.round(visualViewport ? visualViewport.height : 0)}`,
+  ];
+</script>
+</body>
+</html>
