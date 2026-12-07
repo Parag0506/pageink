@@ -272,7 +272,14 @@ pen's colour outside every ad and player seen, the same parts for both shots com
 placing log it says which step placed each note first, and how often the step changed. A run in
 which Draw could not be turned on is skipped and says so. `INK_SIM_K_PAGE=clockads.html` uses a
 page of the run's own server instead of time.is: the same layout, with ads and a player that come
-late, change from load to load or do not come, and a sticky ad that comes 3 s late or not at all.
+late, change from load to load or do not come, and a sticky ad that comes 3 s late or not at all. With
+`INK_SIM_K_TEST=test04_FloatProbe` it writes no ink and records, from Safari's accessibility tree,
+where the video player is at the top, scrolled past its slot, further on, back and after a reload:
+on time.is the same element of the tree, at the same size, sits in the bottom right corner above
+the sticky ad. Phase K also loads `clockfloat.html`, whose player floats the same way (test05): ink
+written over the player in its slot does not show on the floating player and is at its place again
+at the top, and ink written on the floating player shows only while it floats, also after a reload
+scrolled past the slot.
 
 ### How the extension is turned on by automation
 

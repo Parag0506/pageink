@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clock with a player that floats</title>
+<style>
+  /* Test only: the layout of a clock site in portrait on an 11 inch iPad, with a video player of
+     another origin under the city clocks that floats as time.is makes its player float: when its
+     slot scrolls out of view the same frame is made fixed in the bottom right corner, above the
+     sticky ad, and it goes back when the slot shows again. No colour here is near the pen's dark
+     blue, so a dark blue pixel in a screenshot is ink. */
+  body { font: 17px/1.35 sans-serif; margin: 0; padding: 18px 40px 0; color: #333; background: #fff; }
+  h1 { font-size: 26px; margin: 4px 0 2px; }
+  p { margin: 0 0 10px; }
+  #clock { font: 700 128px/1 sans-serif; text-align: center; margin: 14px 0 8px; letter-spacing: -2px; }
+  .cities { display: flex; gap: 10px; justify-content: flex-end; margin: 12px 0 0; }
+  .cities div { background: #eee; padding: 4px 14px; text-align: right; width: 106px; }
+  .cities b { display: block; font-size: 17px; }
+  .row { display: flex; justify-content: space-between; margin: 14px -40px 0; }
+  #slot { width: 300px; height: 250px; background: #e9e2d0; }
+  #player { width: 400px; }
+  #player iframe { border: 0; display: block; }
+  #player iframe.float { position: fixed; right: 15px; bottom: 105px; z-index: 6; }
+  .zones { columns: 2; margin: 24px 0; }
+  .zones p { margin: 0 0 18px; font-size: 22px; }
+  footer { background: #333; color: #ccc; padding: 12px 40px; margin: 0 -40px; height: 1600px; }
+  #sticky { position: fixed; left: 27px; bottom: 0; z-index: 5; width: 728px; height: 90px; background: #d8d0b8; }
+</style>
+</head>
+<body>
+<h1>Your time is exact!</h1>
+<p>The difference from the clock here was +0.019 seconds.</p>
+<div id="clock">09:19:02</div>
+<div class="cities">
+  <div><b>London</b><span>02:19pm</span></div>
+  <div><b>Paris</b><span>03:19pm</span></div>
+  <div><b>Tokyo</b><span id="tok">11:19pm</span></div>
+</div>
+<div class="row"><div id="slot"></div><div id="player"></div></div>
+<div class="zones" id="zones"></div>
+<footer>Popular time zones and the time in each of them now.</footer>
+<div id="sticky"></div>
+<script src="report.js"></script>
+<script>
+  // Test only. The player comes from the other origin of this Mac, 600 ms after the page. When
+  // the player's slot is out of view it floats, with no room kept for it: the row is as high as
+  // the still ad beside it. A reload keeps the place, so the player floats from the start.
+  const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  const zones = document.getElementById('zones');
+  for (const z of ['Amsterdam', 'Baghdad', 'Bangkok', 'Barcelona', 'Beijing', 'Cairo', 'Chicago', 'Delhi', 'Dhaka', 'Dubai', 'Dublin', 'Helsinki', 'Istanbul', 'Jakarta', 'Karachi', 'Lagos', 'Lima', 'London', 'Manila', 'Mexico City', 'Moscow', 'Mumbai', 'Oslo', 'Paris', 'Rome', 'Seoul', 'Sydney', 'Tokyo', 'Toronto', 'Vienna', 'Warsaw', 'Zurich']) {
+    const p = document.createElement('p');
+    p.textContent = `${z}: the time there now`;
+    zones.append(p);
+  }
+  let vid = null;
+  let floats = 0;
+  const check = () => {
+    if (!vid) return;
+    const r = document.getElementById('player').getBoundingClientRect();
+    const out = r.bottom < 0;
+    if (out !== vid.classList.contains('float')) {
+      vid.classList.toggle('float', out);
+      floats++;
+    }
+  };
+  setTimeout(() => {
+    vid = document.createElement('iframe');
+    vid.id = 'vid';
+    vid.title = 'Video player';
+    vid.width = 400;
+    vid.height = 225;
+    vid.src = `${location.protocol}//${other}:${location.port}/clockvideo.html`;
+    document.getElementById('player').append(vid);
+    check();
+  }, 600);
+  addEventListener('scroll', check, { passive: true });
+  const two = (v) => String(v).padStart(2, '0');
+  setInterval(() => {
+    const d = new Date();
+    document.getElementById('clock').textContent = `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+  }, 1000);
+  const rect = (id) => {
+    const e = document.getElementById(id);
+    if (!e) return '-';
+    const r = e.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)).join(',');
+  };
+  window.reportMore = () => [
+    `vid=${rect('vid')}`,
+    `player=${rect('player')}`,
+    `float=${vid?.classList.contains('float') ? 1 : 0}`,
+    `flips=${floats}`,
+  ];
+</script>
+</body>
+</html>

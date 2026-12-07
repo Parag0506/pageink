@@ -547,6 +547,92 @@ final class K_FrameInkTests: XCTestCase {
 
   // MARK: - The player that floats
 
+  /// A player that floats, on a page of this run's server (clockfloat.html): the page makes the
+  /// same player frame fixed in the bottom right corner, above the sticky ad, when its slot is out
+  /// of view, as time.is does. Ink written across the player's left edge and inside it, in its
+  /// slot, belongs to the slot: none of it shows on the floating player, and it is back at its
+  /// place at the top. Ink written on the floating player shows only while it floats, at its
+  /// place in the corner, also after a reload that keeps the place. Nothing goes to the tray.
+  func test05_FloatingPlayer() throws {
+    Page.currentPath = "clockfloat.html"
+    Page.open("clockfloat.html")
+    let inSlot = { (r: Report) in r.values["float"] == "0" && self.onScreen(r, "vid") != nil && r.int("sy") == 0 }
+    guard Page.report(within: 15, where: inSlot) != nil else { return XCTFail("clockfloat.html did not show its player") }
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    guard let r1 = Page.report(within: 10, where: inSlot), let v = onScreen(r1, "vid") else { return XCTFail("the player is not in its slot") }
+    let boxOf = { (pts: [CGPoint]) -> CGRect in
+      let xs = pts.map(\.x), ys = pts.map(\.y)
+      return CGRect(x: xs.min()! - 6, y: ys.min()! - 6, width: xs.max()! - xs.min()! + 12, height: ys.max()! - ys.min()! + 12)
+    }
+    // Across the player's left edge, half on the page, and inside the player, in its slot.
+    let edge = line(CGPoint(x: v.minX - 50, y: v.midY + 20), CGPoint(x: v.minX + 50, y: v.midY - 20))
+    try path(edge)
+    Thread.sleep(forTimeInterval: 3)
+    let inside = circle(CGPoint(x: v.midX + 60, y: v.midY), 40, 20)
+    try path(inside)
+    Thread.sleep(forTimeInterval: 3)
+    let slotBoxes = [boxOf(edge), boxOf(inside)].map { $0.insetBy(dx: -30, dy: -30) }
+    let shot0 = Shot()
+    let c0 = slotBoxes.map { shot0.inkCenter(in: $0) }
+    XCTAssertTrue(c0.allSatisfy { $0 != nil }, "The ink in the slot was not drawn")
+    attach(self, "float written in the slot")
+    let tap = { (label: String) in
+      let b = Sim.safari.webViews.buttons[label].firstMatch
+      if b.exists { b.tap() }
+    }
+    // Past the slot: the player floats in the corner. No ink of the slot is on it.
+    tap("Scroll to end")
+    guard let r2 = Page.report(within: 10, where: { $0.values["float"] == "1" }), let fv = onScreen(r2, "vid") else { return XCTFail("the player did not float") }
+    Thread.sleep(forTimeInterval: 1.5)
+    let onFloat = Shot().inkCount(in: fv)
+    attach(self, "float past the slot")
+    // A note on the floating player.
+    let own = circle(CGPoint(x: fv.midX, y: fv.midY), 50, 25)
+    try path(own)
+    Thread.sleep(forTimeInterval: 3)
+    let ownBox = boxOf(own).insetBy(dx: -30, dy: -30)
+    let f0 = Shot().inkCenter(in: ownBox)
+    XCTAssertNotNil(f0, "The ink on the floating player was not drawn")
+    attach(self, "float written on the floating player")
+    // Back at the top: the player is in its slot, the slot's ink is at its place, and the note on
+    // the floating player is not shown.
+    tap("Scroll to top")
+    _ = Page.report(within: 10, where: inSlot)
+    Thread.sleep(forTimeInterval: 1.5)
+    let shot1 = Shot()
+    let moved = zip(c0, slotBoxes.map { shot1.inkCenter(in: $0) }).map { a, b in
+      a.flatMap { a in b.map { b in hypot(b.x - a.x, b.y - a.y) } } ?? 99
+    }
+    let ownAtTop = shot1.inkCount(in: ownBox.intersection(Sim.safari.frame).insetBy(dx: 20, dy: 20))
+    attach(self, "float back at the top")
+    // Past it again, and a reload there: the browser keeps the place, the player floats at once.
+    tap("Scroll to end")
+    _ = Page.report(within: 10, where: { $0.values["float"] == "1" })
+    Thread.sleep(forTimeInterval: 1.5)
+    let f1 = Shot().inkCenter(in: ownBox)
+    let old = Page.report()?.values["load"]
+    Page.reload()
+    let r3 = Page.report(within: 20, where: { $0.values["load"] != old && $0.values["float"] == "1" })
+    Thread.sleep(forTimeInterval: 2)
+    let f2 = Shot().inkCenter(in: ownBox)
+    attach(self, "float reload past the slot")
+    let dist = { (a: CGPoint?, b: CGPoint?) -> Double in a.flatMap { a in b.map { b in Double(hypot(b.x - a.x, b.y - a.y)) } } ?? 99 }
+    let notes = Popup.notes()
+    note("floatplayer", String(format: "slot ink on the floating player %d px; slot ink moved %@ pt back at the top; ink of the note on the floating player at the top %d px, moved %.1f pt floating again, %.1f pt after a reload past the slot (%@); %@", onFloat, moved.map { String(format: "%.1f", $0) }.joined(separator: "/"), ownAtTop, dist(f0, f1), dist(f0, f2), r3 == nil ? "the player did not float after the reload" : "floating", notes))
+    XCTAssertLessThanOrEqual(onFloat, 10, "Ink of the slot showed on the floating player")
+    for m in moved { XCTAssertLessThanOrEqual(m, 6, "The slot's ink moved \(m) pt") }
+    XCTAssertLessThanOrEqual(ownAtTop, 10, "The note on the floating player showed with the player in its slot")
+    XCTAssertLessThanOrEqual(dist(f0, f1), 6, "The note on the floating player was not at its place when it floated again")
+    XCTAssertNotNil(r3, "The player did not float after a reload past the slot")
+    XCTAssertLessThanOrEqual(dist(f0, f2), 6, "The note on the floating player was not at its place after a reload")
+    XCTAssertEqual(notes, "3 notes on this page")
+    tap("Scroll to top")
+    XCTAssertTrue(Popup.setDraw(true))
+    XCTAssertTrue(clearPage(), "Clear page was not found on the bar")
+    XCTAssertTrue(Popup.setDraw(false))
+  }
+
   /// What the page does with its video player when its slot scrolls out of view, from Safari's
   /// accessibility tree: each video player and ad frame with its place in the tree (the line of
   /// the tree it is on and how deep), its size and where it is on the screen. At the top, scrolled
