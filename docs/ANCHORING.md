@@ -553,12 +553,17 @@ in the part fixed to its corner, as a note on a bar is, so the browser keeps it 
 frame of a scroll and no script runs for it.
 
 **One stroke, one owner.** A bar and a player that floats are both boxes that stay on the screen.
-A stroke that lies partly on such a box and partly on the page goes with what most of it is on.
-Most means at least half of the ink's box lies on the fixed box, measured when it is written.
-Then it is the box's: it keeps the screen edge, and what it is on ends at that box. On a bar it
-always shows; on a player that floats it shows only while the player floats. Otherwise it is the
-page's. It is described again as if the box were not there, so its anchor and its references are
-the page's words and blocks under and beside it, and it scrolls with the page. This holds also
+A stroke that lies partly on such boxes and partly on the page goes with what most of it is on,
+measured when it is written. When the boxes under it together hold at least half of the ink's box,
+it stays on the screen and belongs to the one box with the larger share of it; a tie goes to the bar.
+So a loop across a player that floats right above a bottom bar, half on each or with a gap between
+them, stays on the screen and is held by the browser in every frame of a scroll. Before, with a gap
+between them, neither box held half of it, so it was the page's and scrolled with it. It is then that
+box's: it keeps the screen edge, and what
+it is on ends at that box. When its anchor was found on the other box or on the page, it is tied to
+what of its own box is most under the ink. On a bar it always shows; on a player that floats it
+shows only while the player floats. Otherwise it is the page's. It is described again as if the
+boxes were not there, so its anchor and its references are the page's words and blocks under and beside it, and it scrolls with the page. This holds also
 when a quarter or more of it lies on a video or an ad frame in the box, which for a box in the
 page's flow is enough to tie a note to it. A person writing mostly on the page means the page. A
 note is one drawing, so it is drawn whole, in one part of the layer, never split at the box's edge.

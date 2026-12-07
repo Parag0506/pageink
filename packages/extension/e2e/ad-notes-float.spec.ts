@@ -14,7 +14,8 @@
  * already scrolled past them. V09 to V13 and V16 to V18: a note written with a pen on the floating
  * player keeps its place on the screen while it floats, is hidden while the player is in its slot,
  * and never goes to the tray. V19: a note written on the sticky bar while the player floats keeps
- * showing throughout. Cases: e2e/ad-notes/README.md.
+ * showing throughout. V20 and V21: one stroke from the floating player over the gap into the
+ * sticky bar under it goes with the one that holds more of it. Cases: e2e/ad-notes/README.md.
  */
 import type { Page } from '@playwright/test';
 import {
@@ -193,7 +194,7 @@ async function ownRow(
   row: string,
   kind: FloatKind,
   f: { context: Parameters<typeof extPage>[0]; origin: Parameters<typeof openLab>[1] },
-  o: { bar?: boolean; cold?: boolean } = {},
+  o: { bar?: boolean; cold?: boolean; across?: [number, number] } = {},
 ) {
   const cfg = { float: { kind } };
   const ext = await extPage(f.context);
@@ -213,6 +214,14 @@ async function ownRow(
         : '.afloat';
   const pts = async (p: Page) => {
     const v = await boxOf(p, target);
+    if (o.across) {
+      // From `across[0]` px above the floating player's bottom edge, over the gap, to `across[1]`
+      // px into the sticky bar under it.
+      const bar = await boxOf(p, '#sticky');
+      const top = v.y + v.h - o.across[0];
+      const bottom = bar.y + o.across[1];
+      return [scribble({ x: v.x + v.w / 2, y: (top + bottom) / 2 }, 60, bottom - top)];
+    }
     return [scribble({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, 60, 30)];
   };
   let id: string;
@@ -316,4 +325,25 @@ test("V19 a note written on the sticky bar's ad while a player floats flush acro
 }) => {
   test.setTimeout(budget(150_000));
   await ownRow('V19', 'e-bare', { context, origin }, { bar: true });
+});
+
+/**
+ * A stroke across the floating player in the bottom right corner and the sticky bar right under
+ * it, as on time.is: the two hold most of it together, with a gap of the page between them. It
+ * stays on the screen and goes with the one that holds more of it.
+ */
+test('V20 a stroke mostly over the floating player and partly over the sticky bar under it, across the gap, goes with the player: on its place on the screen while it floats, hidden while it is in its slot, never in the tray', async ({
+  context,
+  origin,
+}) => {
+  test.setTimeout(budget(150_000));
+  await ownRow('V20', 'a', { context, origin }, { across: [36, 14] });
+});
+
+test('V21 a stroke more over the sticky bar than over the floating player above it, less than half on either, across the gap, goes with the bar: on its place on the screen, shown with the player floating or in its slot', async ({
+  context,
+  origin,
+}) => {
+  test.setTimeout(budget(150_000));
+  await ownRow('V21', 'a', { context, origin }, { across: [22, 28], bar: true });
 });

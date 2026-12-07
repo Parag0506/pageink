@@ -716,12 +716,36 @@ export function useRefs(
       return !r && held(a) ? undefined : (pin(a, place(a, f, r ?? null)) ?? undefined);
     };
 
-  /** Most of the ink box lies on e: at least half of its area. */
-  const mostly = (box: Rect, e: Element): boolean => {
-    const h = docRect(e);
-    const w = Math.min(box.x + box.w, h.x + h.w) - Math.max(box.x, h.x);
-    const t = Math.min(box.y + box.h, h.y + h.h) - Math.max(box.y, h.y);
-    return w > 0 && t > 0 && 2 * w * t >= box.w * box.h;
+  /**
+   * The boxes that stay on the screen under the ink (bars and players that float), each with the
+   * element of it most often on top, and the one the ink belongs to: when together they hold at
+   * least half of the ink's box, the one with the larger share of it, a tie to a bar. Else null.
+   */
+  const owner = (box: Rect): [Element | null, Map<Element, Element>] => {
+    const top = new Map<Element, Element>();
+    const hits = new Map<Element, number>();
+    for (let i = 0; i < 49; i++) {
+      const e = at(box.x + (box.w * ((i % 7) + 0.5)) / 7, box.y + (box.h * (((i / 7) | 0) + 0.5)) / 7);
+      const h = e && flow(e);
+      if (!h || !fixed(h)) continue;
+      hits.set(e, (hits.get(e) ?? 0) + 1);
+      if ((hits.get(e) ?? 0) > (hits.get(top.get(h)!) ?? 0)) top.set(h, e);
+    }
+    let o: Element | null = null;
+    let most = -1;
+    let sum = 0;
+    for (const h of top.keys()) {
+      const r = docRect(h);
+      const w = Math.min(box.x + box.w, r.x + r.w) - Math.max(box.x, r.x);
+      const t = Math.min(box.y + box.h, r.y + r.h) - Math.max(box.y, r.y);
+      const a = w > 0 && t > 0 ? w * t : 0;
+      sum += a;
+      if (a > most || (a === most && !afloatAt(h))) {
+        o = h;
+        most = a;
+      }
+    }
+    return [sum && 2 * sum >= box.w * box.h ? o : null, top];
   };
   /**
    * References for ink in box with its origin at o: where it sits in the flow of its column. Ink
@@ -739,7 +763,13 @@ export function useRefs(
     // In a fixed box, what the ink is on ends at that box: what holds the slot it left is not under it.
     const fh = el && flow(el);
     let s = el && foreign(el, fh && fixed(fh) ? fh : null);
-    for (const e of [...lateEls, ...doc.querySelectorAll(BOXES)]) s ||= meets(e) && foreign(e);
+    // A box that stays on the screen the ink does not belong to is not under it.
+    const [ow] = owner(box);
+    const mine = (e: Element): boolean => {
+      const h = flow(e);
+      return !h || !fixed(h) || h === ow;
+    };
+    for (const e of [...lateEls, ...doc.querySelectorAll(BOXES)]) s ||= meets(e) && mine(e) && foreign(e);
     // The block the note is on (that content, else its anchor's element, else the one under the
     // ink), and its column: the page's own element right round it.
     const k = s || el;
@@ -816,15 +846,16 @@ export function useRefs(
     // when the content the note is on is centred there, else the nearer side.
     let edge: AnchorRef | undefined;
     if (home && win.getComputedStyle(home).position === 'fixed') {
-      // On the bar only when most of the ink is: a stroke that only reaches onto the bar from the
-      // page is the page's, and keeps no references there.
-      if (!mostly(box, home)) return [];
+      // On the bar only when the ink belongs to it: a stroke that only reaches onto the bar from
+      // the page is the page's, and keeps no references there.
+      if (ow !== home) return [];
       const e = edgeOf(home, k || col);
       const p = edgeAt(e);
       edge = { css: ':root', h: '', x: r1(o.x - p.x), y: r1(o.y - p.y), k: 4, e };
-      // Content not the page's own that floats is not a bar, as a player in a corner while its
-      // slot is out of view: the note is shown only while it floats.
-      if (s && afloatAt(s)) edge.f = 1;
+      // A box that floats is not a bar, as a player in a corner while its slot is out of view:
+      // the note is shown only while it floats. Its content may look like the page's own, as a
+      // player the page built before the chunk came in and has not changed since.
+      if (k && afloatAt(k)) edge.f = 1;
     }
     for (const e of [row && k, ahead && n, b, col, p, !ahead && n])
       if (e && ok(e)) {
@@ -859,25 +890,37 @@ export function useRefs(
   const prev = ctx.boxed;
   ctx.boxed = (d0: Described, box: Rect, again?: () => Described): Described => {
     let d = prev ? prev(d0, box) : d0;
-    // A stroke over a box that stays on the screen, a bar or a player that floats, is that box's
-    // only when most of its ink is on it. Else it is the page's, as if the box were not there: it
-    // is described again with the box left out of every hit test, and scrolls with the page.
+    // A stroke over boxes that stay on the screen, bars and players that float, is one box's when
+    // together they hold at least half of its ink: the one with the larger share. Else it is the
+    // page's, as if they were not there. It is described again with the boxes it is not on left out
+    // of every hit test: the page's, and scrolls with it, or on the box it belongs to.
+    const [o, top] = owner(box);
     const fe = resolvePath(ctx, d.anchor.path).next().value;
     const fx = fe && flow(fe);
-    if (again && fx && fixed(fx) && !mostly(box, fx)) {
-      const st = fx.getAttribute('style');
-      const s = (fx as HTMLElement).style;
-      s.setProperty('pointer-events', 'none', 'important');
-      s.setProperty('visibility', 'hidden', 'important');
+    if (again && fx && fixed(fx) && fx !== o) {
+      const off = [...new Set([fx, ...top.keys()])].filter((h) => h !== o);
+      const st = off.map((h) => h.getAttribute('style'));
+      for (const h of off) {
+        const s = (h as HTMLElement).style;
+        s.setProperty('pointer-events', 'none', 'important');
+        s.setProperty('visibility', 'hidden', 'important');
+      }
       try {
         d0 = again();
         d = prev ? prev(d0, box) : d0;
       } finally {
-        if (st === null) fx.removeAttribute('style');
-        else fx.setAttribute('style', st);
+        for (const [i, h] of off.entries()) {
+          if (st[i] === null) h.removeAttribute('style');
+          else h.setAttribute('style', st[i]!);
+        }
         ma.takeRecords();
       }
     }
+    // Belongs to a box its anchor is not on, as a stroke over a player, a gap and a bar with no
+    // majority of hits on either: tied to what of that box is most under it.
+    const on = o && top.get(o);
+    const ae = resolvePath(ctx, d.anchor.path).next().value;
+    if (on && (!ae || flow(ae) !== o)) d = { ...d, anchor: { ...d.anchor, path: pathOf(on) } };
     // Under words that are not the page's own, as a player's, which change: the block's bottom edge.
     const a = d.anchor;
     const el = resolvePath(ctx, a.path).next().value;

@@ -342,13 +342,14 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // is: 10,571 B. With players that float, a stroke described again when most of it is off a box
   // that stays on the screen, and a banner sticky at the bottom: 12,749 B. With the tip rule
   // and Safari's PDF path joined: the viewer 119,154 B, the tools 90,778 B, the stub 3,015 B in
-  // Chrome and 3,071 B in Safari. The chunk is new and unreleased, so its limit was set once more to what
-  // the finished mechanism measures, plus a little.
+  // Chrome and 3,071 B in Safari. With a stroke across boxes that stay on the screen together given
+  // to the one with the larger share: 13,318 B. The chunk is new and unreleased, so its limit was
+  // set once more to what the finished mechanism measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(12_759);
+    expect(Buffer.byteLength(refs)).toBeLessThan(13_328);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it

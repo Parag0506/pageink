@@ -187,6 +187,8 @@ One test per row. The id starts the test's title.
 | V17 | the same, with no placeholder                                                                                   | float  |
 | V18 | the same, written on a load already scrolled past the slot, before PageInk came in                              | float  |
 | V19 | a note written on the sticky bar's ad while the player floats flush across the top: it keeps showing            | float  |
+| V20 | a stroke across the floating player and the sticky bar under it, more on the player: it goes with the player    | float  |
+| V21 | the same, more on the bar: it goes with the bar and keeps showing                                               | float  |
 
 ### Players that float
 
@@ -201,7 +203,10 @@ for every note. V09 to V13 and V16 to V18 write a note with a pen on the floatin
 of the page's own at the screen's bottom right corner (`corner`): in every state while the player
 floats it is shown within 2 px of its place, in every state while the player is in its slot it is
 not shown, on a load at the top too, and the tray stays empty. V19 writes on the sticky bar's ad
-while the player floats, and the note shows in every state: the bar keeps today's rule. The probe keeps a sample when what it
+while the player floats, and the note shows in every state: the bar keeps today's rule. V20 and
+V21 write one stroke from the floating player over the gap of the page into the sticky bar under it,
+as on time.is: the two hold most of it together, so it stays on the screen. V20 has more of it on the
+player and is measured as V09 is; V21 has more on the bar and is measured as V19 is. The probe keeps a sample when what it
 reads changed, so a state holds until the next sample; the 300 ms after each switch are left out.
 
 ### Landmarks the rules name

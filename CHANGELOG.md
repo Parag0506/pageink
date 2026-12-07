@@ -5,6 +5,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A stroke across a video player that floats in a corner and the ad bar right under it stays on the
+  screen while the page scrolls, when the two hold at least half of it together. It goes with the one
+  that holds more of it, a tie to the bar. With a gap between them it used to scroll with the page.
 - A note on a clock that shows hours and minutes is held by the clock's own step from the start. It
   switched from its words to that step the first time the minute changed, which a check of the
   placing steps saw as a change at rest.
