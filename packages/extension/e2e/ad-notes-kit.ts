@@ -169,7 +169,7 @@ export type LabCfg = {
   float?: { kind?: FloatKind };
 };
 /** How the lab floats a player when its slot scrolls out of view (lab.js). */
-export type FloatKind = 'a' | 'a-bare' | 'b' | 'b-bare' | 'c' | 'c-paused' | 'd' | 'd-bare';
+export type FloatKind = 'a' | 'a-bare' | 'b' | 'b-bare' | 'c' | 'c-paused' | 'd' | 'd-bare' | 'e' | 'e-bare';
 
 /** Open the lab in a new tab, set up so. */
 export async function openLab(

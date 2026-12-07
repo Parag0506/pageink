@@ -180,19 +180,27 @@ One test per row. The id starts the test's title.
 | V11 | the same, on a player moved into a fixed box                                                                    | float  |
 | V12 | the same, on a second player in a fixed box                                                                     | float  |
 | V13 | the same, on the video frame made fixed                                                                         | float  |
+| V14 | the same element made fixed flush across the top of the screen, a placeholder left in its slot                  | float  |
+| V15 | the same, no placeholder                                                                                        | float  |
+| V16 | a note written with a pen on the player floating flush across the top, with a placeholder                       | float  |
+| V17 | the same, with no placeholder                                                                                   | float  |
+| V18 | the same, written on a load already scrolled past the slot, before PageInk came in                              | float  |
+| V19 | a note written on the sticky bar's ad while the player floats flush across the top: it keeps showing            | float  |
 
 ### Players that float
 
 The lab's `float` option makes a player pop out of its slot when the slot scrolls out of view, into
 the bottom right corner above the sticky bar, and go back when the slot shows again, the four ways
-sites do it (`lab.js`). time.is makes the same element fixed. V01 to V08 load the standard set,
+sites do it (`lab.js`), and flush across the top of the screen (`e`), as a sticky player on a phone.
+time.is makes the same element fixed. V01 to V08 load the standard set,
 scroll past the slot by steps, on by 300 px, and back to the top, then reload scrolled past the slot,
-where the player floats from the start: the notes on the players (`player`, `playerEdge`, `video`,
+where the player floats from the start (V14 and V15 for the player flush across the top): the notes on the players (`player`, `playerEdge`, `video`,
 `videoEdge`) stay at their slots, measured from the page's heading above each, with the six outcomes
-for every note. V09 to V13 write a note with a pen on the floating player and measure it from a mark
+for every note. V09 to V13 and V16 to V18 write a note with a pen on the floating player and measure it from a mark
 of the page's own at the screen's bottom right corner (`corner`): in every state while the player
 floats it is shown within 2 px of its place, in every state while the player is in its slot it is
-not shown, on a load at the top too, and the tray stays empty. The probe keeps a sample when what it
+not shown, on a load at the top too, and the tray stays empty. V19 writes on the sticky bar's ad
+while the player floats, and the note shows in every state: the bar keeps today's rule. The probe keeps a sample when what it
 reads changed, so a state holds until the next sample; the 300 ms after each switch are left out.
 
 ### Landmarks the rules name

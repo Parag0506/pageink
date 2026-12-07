@@ -426,6 +426,8 @@
   //   "b", "b-bare": the player moved into a fixed box, with or without a placeholder
   //   "c": a second player in a fixed box while the first is hidden; "c-paused": the first stays
   //   "d", "d-bare": the video frame element made fixed, with or without a placeholder
+  //   "e", "e-bare": the same element made fixed flush across the top of the screen, as a sticky
+  //     player on a phone, with or without a placeholder
   // a, b and c float the player the page's script builds (sp), d the video frame. A mark of the
   // page's own at the screen's bottom right corner (corner) measures a note on the floating player.
   if (cfg.float) {
@@ -437,7 +439,8 @@
       '.afloat{position:fixed!important;right:16px;bottom:120px;width:240px!important;height:135px!important;z-index:9;margin:0}' +
       '#dock{position:fixed;right:16px;bottom:120px;width:240px;height:135px;z-index:9}' +
       '#dock>*{width:240px!important;height:135px!important}' +
-      '#corner{position:fixed;right:0;bottom:0;width:2px;height:2px}';
+      '#corner{position:fixed;right:0;bottom:0;width:2px;height:2px}' +
+      '.aedge{position:fixed!important;left:0;right:0;top:0;width:auto!important;height:180px!important;z-index:9;margin:0}';
     document.head.append(css);
     const corner = document.createElement('div');
     corner.id = 'corner';
@@ -459,6 +462,7 @@
       }
       if (bare) slot.style.minHeight = '0';
       if (kind[0] === 'a' || frame) pl.classList.add('afloat');
+      else if (kind[0] === 'e') pl.classList.add('aedge');
       else {
         const dock = document.createElement('div');
         dock.id = 'dock';
@@ -474,7 +478,7 @@
     const back = () => {
       on = false;
       if (kind[0] === 'b' && first) slot.prepend(first);
-      first?.classList.remove('afloat');
+      first?.classList.remove('afloat', 'aedge');
       if (first) first.style.visibility = '';
       ph?.remove();
       ph = null;

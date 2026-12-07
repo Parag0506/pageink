@@ -5,12 +5,16 @@
  * fixed (a), the player moved into a fixed box (b), a second player in a fixed box (c), and the
  * video frame made fixed (d), with and without a placeholder in the slot.
  *
- * V01 to V08: the standard set, written on the players in their slots, stays at the slots while
+ * The lab also floats the player flush across the top of the screen (e), as a sticky player on a
+ * phone, beside a real bar: the sticky bar at the bottom, whose notes keep showing.
+ *
+ * V01 to V08, V14 and V15: the standard set, written on the players in their slots, stays at the slots while
  * they float, with the page as it scrolls, and is over the players again when they come back: the
  * six outcomes on every note, on a load that scrolls past the slots and back, and on a reload
- * already scrolled past them. V09 to V13: a note written with a pen on the floating player keeps
- * its corner of the screen while it floats, is hidden while the player is in its slot, and never
- * goes to the tray. Cases: e2e/ad-notes/README.md.
+ * already scrolled past them. V09 to V13 and V16 to V18: a note written with a pen on the floating
+ * player keeps its place on the screen while it floats, is hidden while the player is in its slot,
+ * and never goes to the tray. V19: a note written on the sticky bar while the player floats keeps
+ * showing throughout. Cases: e2e/ad-notes/README.md.
  */
 import type { Page } from '@playwright/test';
 import {
@@ -20,10 +24,12 @@ import {
   cycle,
   type Dump,
   dump,
+  expect,
   extPage,
   type FloatKind,
   labUrl,
   type NoteRef,
+  notesOf,
   Outcomes,
   openLab,
   placesFrom,
@@ -35,6 +41,7 @@ import {
   trayShown,
   writeProbes,
 } from './ad-notes-kit';
+import { stroke } from './fixtures';
 
 /** The slot the lab floats a player from, for each kind. */
 const slotOf = (k: FloatKind) => (k[0] === 'd' ? '#vidfig' : '#sp');
@@ -110,6 +117,12 @@ const SLOT: [string, FloatKind, string][] = [
   ['V06', 'c-paused', 'a second player in a fixed box while the first stays'],
   ['V07', 'd', 'the video frame made fixed, a placeholder left in the slot'],
   ['V08', 'd-bare', 'the video frame made fixed, no placeholder'],
+  [
+    'V14',
+    'e',
+    'the same element made fixed flush across the top of the screen, a placeholder left in the slot',
+  ],
+  ['V15', 'e-bare', 'the same element made fixed flush across the top of the screen, no placeholder'],
 ];
 for (const [row, kind, what] of SLOT)
   test(`${row} a player floats: ${what}; the notes on it stay at the slot and are over it again when it comes back`, async ({
@@ -127,7 +140,7 @@ for (const [row, kind, what] of SLOT)
  * 300 ms after the switch, when the player and the note have switched, to the next switch: every
  * state the note was in, shown or not, and how far from its corner.
  */
-function corner(d: Dump, ref: NoteRef, log: { t: number; ev: string }[]) {
+function corner(d: Dump, ref: NoteRef, log: { t: number; ev: string }[], always?: boolean) {
   const out = { shownFloating: 0, floating: 0, shownBack: 0, back: 0, worst: 0 };
   const phases: { from: number; to: number; on: boolean }[] = [];
   let from = 0;
@@ -149,11 +162,12 @@ function corner(d: Dump, ref: NoteRef, log: { t: number; ev: string }[]) {
       if (!ph.on) {
         out.back++;
         if (shown) out.shownBack++;
-        continue;
+        if (!always || !shown) continue;
+      } else {
+        out.floating++;
+        if (!shown) continue;
+        out.shownFloating++;
       }
-      out.floating++;
-      if (!shown) continue;
-      out.shownFloating++;
       const lm = s.lm[ref.lm];
       if (lm)
         out.worst = Math.max(
@@ -169,77 +183,137 @@ function corner(d: Dump, ref: NoteRef, log: { t: number; ev: string }[]) {
   return out;
 }
 
-const OWN: [string, FloatKind][] = [
-  ['V09', 'a'],
-  ['V10', 'a-bare'],
-  ['V11', 'b'],
-  ['V12', 'c'],
-  ['V13', 'd'],
+/**
+ * A note written with a pen on the floating player (or, with `bar`, on the sticky bar's ad while
+ * the player floats), then a load past the slot and back, a load at the top and a reload past the
+ * slot. `cold`: written on a load already scrolled past the slot, where the player floated before
+ * PageInk came in, so its tools never saw it in its slot.
+ */
+async function ownRow(
+  row: string,
+  kind: FloatKind,
+  f: { context: Parameters<typeof extPage>[0]; origin: Parameters<typeof openLab>[1] },
+  o: { bar?: boolean; cold?: boolean } = {},
+) {
+  const cfg = { float: { kind } };
+  const ext = await extPage(f.context);
+  const page = await openLab(f.context, f.origin, cfg);
+  await page
+    .locator(`${slotOf(kind)} ${kind[0] === 'd' ? 'iframe' : '> *'}`)
+    .first()
+    .waitFor();
+  await page.waitForTimeout(600);
+  const url = labUrl(f.origin);
+  const target = o.bar
+    ? '#se iframe'
+    : kind[0] === 'c' || kind[0] === 'b'
+      ? '#dock > *'
+      : kind[0] === 'e'
+        ? '.aedge'
+        : '.afloat';
+  const pts = async (p: Page) => {
+    const v = await boxOf(p, target);
+    return [scribble({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, 60, 30)];
+  };
+  let id: string;
+  if (o.cold) {
+    // Past the slot, then a reload there: the player floats at once, before PageInk is in.
+    await page.evaluate((y) => scrollTo(0, y), await yNear(pastOf(kind))(page));
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForFunction(() =>
+      (window as unknown as { adlab: { log: { ev: string }[] } }).adlab.log.some((l) => l.ev === 'float'),
+    );
+    await page.waitForTimeout(600);
+    const before = new Set((await notesOf(ext, url)).map((n) => n.id));
+    for (const s of await pts(page)) await stroke(page, s);
+    await expect.poll(async () => (await notesOf(ext, url)).filter((n) => !before.has(n.id)).length).toBe(1);
+    id = (await notesOf(ext, url)).find((n) => !before.has(n.id))!.id;
+    await page.waitForTimeout(800);
+  } else {
+    const ids = await writeProbes(page, ext, url, [
+      { name: 'floating', lm: 'corner', near: pastOf(kind), strokes: pts },
+    ]);
+    id = ids.floating!;
+    await scrollNear(page, pastOf(kind));
+    await page.waitForTimeout(800);
+  }
+  if (process.env.ADNOTES_DEBUG)
+    console.log(`anchor ${JSON.stringify((await notesOf(ext, url)).find((n) => n.id === id)?.anchor)}`);
+  const [ref] = placesFrom(await dump(page), [
+    { name: 'floating', id, lm: 'corner', corner: 'tl', screen: false },
+  ]);
+  const out = new Outcomes(row);
+  const loads: [string, Parameters<typeof cycle>[1]][] = [
+    ['past the slot and back', { cfg, ms: 6000, actions: there(kind) }],
+    ['a load at the top', { cfg, ms: 3000 }],
+    [
+      'a reload past the slot',
+      {
+        cfg,
+        ms: 4000,
+        nav: async (p: Page) => {
+          await p.evaluate((y) => scrollTo(0, y), await yNear(pastOf(kind))(p));
+          await p.waitForTimeout(200);
+          await p.reload({ waitUntil: 'commit' });
+        },
+      },
+    ],
+  ];
+  for (const [label, l] of loads) {
+    const d = await cycle(page, l);
+    const log = await floats(page);
+    const c = corner(d, ref!, log, o.bar);
+    console.log(`ADNOTES ${JSON.stringify({ row, load: label, kind, log, ...c })}`);
+    const floated = log.some((x) => x.ev === 'float');
+    if (label !== 'a load at the top' && !c.floating) out.add(label, 'the player did not float');
+    if (c.shownFloating < c.floating)
+      out.add(
+        label,
+        `not shown in ${c.floating - c.shownFloating} of ${c.floating} samples while the player floats`,
+      );
+    if (c.worst > TOL_PX) out.add(label, `${c.worst} px from its place on the screen`);
+    if (o.bar && c.shownBack < c.back)
+      out.add(
+        label,
+        `not shown in ${c.back - c.shownBack} of ${c.back} samples while the player is in its slot`,
+      );
+    if (!o.bar && c.shownBack)
+      out.add(label, `shown in ${c.shownBack} of ${c.back} samples while the player is in its slot`);
+    if (label === 'a load at the top' && floated) out.add(label, 'the player floated at the top');
+    for (const t of trayShown(d)) out.add(label, `tray: ${t}`);
+  }
+  out.check();
+}
+
+const OWN: [string, FloatKind, string, { bar?: boolean; cold?: boolean }][] = [
+  ['V09', 'a', 'the same element made fixed', {}],
+  ['V10', 'a-bare', 'the same element made fixed, no placeholder', {}],
+  ['V11', 'b', 'moved into a fixed box', {}],
+  ['V12', 'c', 'a second player in a fixed box', {}],
+  ['V13', 'd', 'the video frame made fixed', {}],
+  ['V16', 'e', 'flush across the top of the screen, a placeholder in the slot', {}],
+  ['V17', 'e-bare', 'flush across the top of the screen, no placeholder', {}],
+  [
+    'V18',
+    'e-bare',
+    'flush across the top, no placeholder, on a load already scrolled past the slot',
+    { cold: true },
+  ],
 ];
-for (const [row, kind] of OWN)
-  test(`${row} a note written on the floating player (${kind}) keeps its corner of the screen while it floats and is hidden while the player is in its slot, never in the tray`, async ({
+for (const [row, kind, what, o] of OWN)
+  test(`${row} a note written on the floating player (${what}) keeps its place on the screen while it floats and is hidden while the player is in its slot, never in the tray`, async ({
     context,
     origin,
   }) => {
     test.setTimeout(budget(150_000));
-    const cfg = { float: { kind } };
-    const ext = await extPage(context);
-    const page = await openLab(context, origin, cfg);
-    await page
-      .locator(`${slotOf(kind)} ${kind[0] === 'd' ? 'iframe' : '> *'}`)
-      .first()
-      .waitFor();
-    await page.waitForTimeout(600);
-    const url = labUrl(origin);
-    const probe = {
-      name: 'floating',
-      lm: 'corner',
-      near: pastOf(kind),
-      strokes: async (p: Page) => {
-        const v = await boxOf(p, kind[0] === 'c' || kind[0] === 'b' ? '#dock > *' : '.afloat');
-        return [scribble({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, 60, 30)];
-      },
-    };
-    const ids = await writeProbes(page, ext, url, [probe]);
-    await scrollNear(page, pastOf(kind));
-    await page.waitForTimeout(800);
-    const [ref] = placesFrom(await dump(page), [
-      { name: 'floating', id: ids.floating!, lm: 'corner', corner: 'tl', screen: false },
-    ]);
-    const out = new Outcomes(row);
-    const loads: [string, Parameters<typeof cycle>[1]][] = [
-      ['past the slot and back', { cfg, ms: 6000, actions: there(kind) }],
-      ['a load at the top', { cfg, ms: 3000 }],
-      [
-        'a reload past the slot',
-        {
-          cfg,
-          ms: 4000,
-          nav: async (p: Page) => {
-            await p.evaluate((y) => scrollTo(0, y), await yNear(pastOf(kind))(p));
-            await p.waitForTimeout(200);
-            await p.reload({ waitUntil: 'commit' });
-          },
-        },
-      ],
-    ];
-    for (const [label, o] of loads) {
-      const d = await cycle(page, o);
-      const log = await floats(page);
-      const c = corner(d, ref!, log);
-      console.log(`ADNOTES ${JSON.stringify({ row, load: label, kind, log, ...c })}`);
-      const floated = log.some((l) => l.ev === 'float');
-      if (label !== 'a load at the top' && !c.floating) out.add(label, 'the player did not float');
-      if (c.shownFloating < c.floating)
-        out.add(
-          label,
-          `not shown in ${c.floating - c.shownFloating} of ${c.floating} samples while the player floats`,
-        );
-      if (c.worst > TOL_PX) out.add(label, `${c.worst} px from its corner while the player floats`);
-      if (c.shownBack)
-        out.add(label, `shown in ${c.shownBack} of ${c.back} samples while the player is in its slot`);
-      if (label === 'a load at the top' && floated) out.add(label, 'the player floated at the top');
-      for (const t of trayShown(d)) out.add(label, `tray: ${t}`);
-    }
-    out.check();
+    await ownRow(row, kind, { context, origin }, o);
   });
+
+test("V19 a note written on the sticky bar's ad while a player floats flush across the top keeps showing at its place, with the player floating or in its slot", async ({
+  context,
+  origin,
+}) => {
+  test.setTimeout(budget(150_000));
+  await ownRow('V19', 'e-bare', { context, origin }, { bar: true });
+});
