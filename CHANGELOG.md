@@ -3,6 +3,23 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
+## Unreleased
+
+- Ink over an app shown in a frame takes the colours of the app, not of the page round it. A dark
+  page with a light app in a frame drew near white ink on the app; it now draws dark ink there, and
+  the highlighter blends as on a light page. A light page with a dark app draws light ink on it. The
+  colour stays with the note on every load. Over a frame PageInk cannot get into, the frame's own
+  background decides. On such a page the bar's pen and highlighter swatches show both colours, one
+  half each.
+- A note written on an app whose content scrolls inside its frame stays on that content. It moves
+  with the app's scroll, is cut to the frame's box, comes back on the same content after a reload
+  wherever the app is scrolled, and follows the frame when the page's layout moves or widens it, in
+  the frame of the change. While the app scrolls the note is up to two frames behind it, and exact
+  once it stops. It used to stay put while the content moved under it, and a frame the layout moved
+  left it behind.
+- After a load, such a note waits hidden until the frame says where its content is, and goes to the
+  tray when the frame says nothing, as a frame PageInk cannot get into. It is never shown at a guess.
+
 ## 0.2.3 (2026-12-07)
 
 - A stroke across a video player that floats in a corner and the ad bar right under it stays on the

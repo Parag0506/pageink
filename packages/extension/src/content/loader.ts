@@ -6,6 +6,7 @@
 import { pageIdentity } from 'pageink-core/anchor';
 import { acceptRecord, showsInk } from 'pageink-core/store';
 import type {
+  FrameContent,
   HostHooks,
   InkState,
   KV,
@@ -23,6 +24,7 @@ import { agentViewer } from './agent';
 import { FIRST_PASS_CHUNKS } from './chunks';
 import { probeFor } from './diag';
 import { placeLog } from './diag-place';
+import { hereNow } from './here';
 import { diagOf, type LoaderStart, world } from './modules';
 import { watchNavigation } from './nav';
 
@@ -175,6 +177,19 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   // A pointer that went down in another frame is here: the frame where it went down ends its stroke.
   // Each frame hears the word, also from itself, where nothing is open older than the word.
   let away: ((m: ToContent) => void) | undefined;
+  // The top page: what PageInk in its frames says they show, with each gesture made there and,
+  // once asked, as their content scrolls. Kept until the frame chunk is in (pageink-core
+  // anchor/framed.ts), which takes it before the gesture is made on the page.
+  let said: ((c: FrameContent) => void) | undefined;
+  const told: FrameContent[] = [];
+  const fc = (m: ToContent): void => {
+    const c = m?.ink === 'fc' ? m.c : m?.ink === 'up' && m.m?.k === 'ink' ? m.m.g?.c : undefined;
+    if (!c) return;
+    if (said) said(c);
+    else if (told.push(c) > 9) told.shift();
+  };
+  const want = new Set<string>();
+  let asking = 0;
   const hooks: HostHooks = {
     ...hooksFor(api),
     onArrive: (k, t) => void send(api, { ink: 'here', k, t }).catch(() => {}),
@@ -192,6 +207,23 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
       bar?.share();
     },
     ...guest?.hooks,
+    // A gesture made in a frame says what the frame showed then.
+    ...(guest ? { onGesture: (g) => guest.hooks.onGesture!({ ...g, c: hereNow() }) } : {}),
+    ...(top
+      ? {
+          onFrames(s) {
+            said = s;
+            for (const c of told.splice(0)) s(c);
+            return (q) => {
+              want.add(q.join('.'));
+              clearTimeout(asking);
+              asking = setTimeout(
+                () => void send(api, { ink: 'watch', w: [...want] }).catch(() => {}),
+              ) as unknown as number;
+            };
+          },
+        }
+      : {}),
     onTools(cmd) {
       guest?.hooks.onTools?.(cmd);
       away = (m) => m?.ink === 'here' && cmd.away?.(m.k, m.t);
@@ -210,6 +242,7 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
         });
     },
   };
+  if (top) api.runtime.onMessage.addListener(fc);
   const opts: ViewerOptions = {
     kv,
     shadowRootOf: shadowAccessor(api),
@@ -226,8 +259,10 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   const v = __INK_AGENT__ ? await agentViewer(api, opts, top, createInkViewer) : await createInkViewer(opts);
   viewer = v;
   const stops: (() => void)[] = [];
+
   const end = (): void => {
     if (away) api.runtime.onMessage.removeListener(away);
+    api.runtime.onMessage.removeListener(fc);
     for (const f of stops.splice(0)) f();
   };
   if (!top) {

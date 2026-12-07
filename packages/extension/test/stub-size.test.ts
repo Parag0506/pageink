@@ -59,6 +59,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const refs = read(b.dir, 'content/refs.js');
   const fuzzy = read(b.dir, 'content/fuzzy.js');
   const inframe = read(b.dir, 'content/inframe.js');
+  const framed = read(b.dir, 'content/framed.js');
+  const watch = read(b.dir, 'content/watch.js');
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
   const share = read(b.dir, 'content/share.js');
@@ -70,6 +72,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     'box.js',
     'brief.js',
     'cover.js',
+    'framed.js',
     'fuzzy.js',
     'inframe.js',
     'live.js',
@@ -80,6 +83,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     'refs.js',
     'share.js',
     'tools.js',
+    'watch.js',
   ];
 
   test('the content folder holds plain scripts only: the first read, loader, tools, brief and PDF', () => {
@@ -377,6 +381,19 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // the clipboard for chat and a note's thumbnail. The tools ask for it the first time one of these
   // is used, never for a stroke. Measured at 3,640 B in Chrome, with a limit a little above. It took
   // the tools from 90,802 B to 87,916 B. No other limit changed.
+  test('the viewer asks for the framed chunk through the stub, and it and the watch script fit their budgets', () => {
+    // Ink over a frame in the colours under it, and notes on a frame's content that follow its
+    // scroll (pageink-core anchor/framed.ts). New and unreleased: the limits were set once to what
+    // they measure, plus a little: framed.js 4,252 B, watch.js 1,768 B.
+    expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
+    expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
+    expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
+    expect(Buffer.byteLength(framed)).toBeLessThan(4_280);
+    // A plain script that needs nothing of PageInk in the frame it goes into.
+    expect(watch).not.toContain('globalThis.__ink.loader');
+    expect(Buffer.byteLength(watch)).toBeLessThan(1_800);
+  });
+
   test('the tools ask for the share chunk on first use, and it fits its budget', () => {
     expect(tools.match(/globalThis\.__ink\.need\(`share`\)/g)).toHaveLength(1);
     expect(loader).not.toContain('need(`share`)');

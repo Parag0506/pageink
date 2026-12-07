@@ -1,0 +1,264 @@
+/**
+ * Ink on a frame's content (anchor/framed.ts). The host says what each frame shows (FrameContent):
+ * its scroll and its theme. Ink over a frame takes the colours under it; ink over a frame whose
+ * document scrolls is on that content: it follows the content's scroll at once, is cut to the
+ * frame's box, follows the frame when the page's layout moves it, comes back on the same content
+ * after a reload, waits hidden until the frame says where its content is, and goes to the tray
+ * when the frame says nothing.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { closeAll, drawn, openViewer, type Rig, setPage, settle, until, wait } from '../app/testkit';
+import { PALETTES } from '../render/theme';
+import { memoryKV } from '../store/memory';
+import type { FrameContent, Gesture, HostHooks, KV } from '../types';
+
+beforeAll(async () => {
+  await page.viewport(1000, 800);
+});
+afterAll(async () => {
+  await page.viewport(414, 896);
+});
+afterEach(() => {
+  closeAll();
+  document.body.innerHTML = '';
+});
+
+const ROWS = Array.from(
+  { length: 60 },
+  (_, i) => `<div style="height:40px">Row ${i + 1} of the list</div>`,
+).join('');
+
+/** A dark shell with an app in a frame, the app light (or dark) and taller than its frame. */
+async function shell(o: { shell?: string; app?: string; frameBg?: string } = {}): Promise<HTMLIFrameElement> {
+  setPage(
+    `<style>body{margin:0;background:${o.shell ?? '#1f1f1e'};color:#eee}header{height:60px}` +
+      `iframe{display:block;margin-left:200px;width:500px;height:400px;border:0;background:${o.frameBg ?? 'transparent'}}</style>` +
+      `<header>Shell</header><main id="main"><iframe id="app"></iframe></main><p>Shell text below the app frame.</p>`,
+  );
+  const f = document.getElementById('app') as HTMLIFrameElement;
+  const loaded = new Promise((r) => f.addEventListener('load', r, { once: true }));
+  f.srcdoc = `<!doctype html><body style="margin:0;background:${o.app ?? '#f4f6fb'};font:16px sans-serif">${ROWS}</body>`;
+  await loaded;
+  return f;
+}
+
+/** A viewer whose host hands the frame chunk what frames say, and records what it asks. */
+async function top(kv: KV): Promise<{ rig: Rig; said: () => (c: FrameContent) => void; asked: number[][] }> {
+  let said: ((c: FrameContent) => void) | undefined;
+  const asked: number[][] = [];
+  const hooks: HostHooks = {
+    onFrames(s) {
+      said = s;
+      return (q) => void asked.push(q);
+    },
+  };
+  const rig = await openViewer(kv, { hooks });
+  return { rig, said: () => said!, asked };
+}
+
+/** A pen stroke across a row of the app, in the top page's document space. */
+function across(f: HTMLIFrameElement, row: number, scroll = 0, tool: Gesture['tool'] = 'pen'): Gesture {
+  const r = f.getBoundingClientRect();
+  const y = r.top + scrollY + row * 40 + 20 - scroll;
+  const t = performance.now();
+  const samples = Array.from({ length: 12 }, (_, i) => ({
+    x: r.left + 40 + i * 20,
+    y: y + (i % 2) * 6,
+    p: 0.5,
+    t: t + i * 8,
+  }));
+  return { tool, pointerType: 'pen', samples, t0: t, t1: t + 88 };
+}
+
+const app = (o: Partial<FrameContent> = {}): FrameContent => ({ q: [0], x: 0, y: 0, t: 'light', s: 1, ...o });
+
+/** The colour a note's first stroke is painted with. */
+function fill(rig: Rig, id: string): string {
+  const p = rig.v!.layer.root.querySelector<SVGPathElement>(`g[data-note="${id}"] path`)!;
+  return getComputedStyle(p).fill;
+}
+const rgb = (hex: string): string => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`;
+};
+
+/** The box a note on a frame's content is cut to: the outer box of its part of the layer. */
+function cut(rig: Rig, id: string): { r: DOMRect; overflow: string; visibility: string } | null {
+  const g = rig.v!.layer.root.querySelector(`g[data-note="${id}"]`);
+  const box = g?.closest('svg')?.parentElement;
+  if (box?.localName !== 'div') return null;
+  const cs = getComputedStyle(box);
+  return { r: box.getBoundingClientRect(), overflow: cs.overflow, visibility: cs.visibility };
+}
+
+/** Writes across a row with the frame saying what it shows, as a frame's host does with each gesture. */
+async function write(
+  t: Awaited<ReturnType<typeof top>>,
+  f: HTMLIFrameElement,
+  row: number,
+  c: FrameContent,
+  tool: Gesture['tool'] = 'pen',
+): Promise<string> {
+  const cmd = await t.rig.cmd();
+  await until(() => !!t.said(), 'the frame chunk');
+  const n = t.rig.notes().length;
+  t.said()(c);
+  cmd.gesture!(across(f, row, c.y, tool));
+  await until(() => t.rig.notes().length === n + 1, 'the note');
+  await settle();
+  return t.rig.notes()[n]!.id;
+}
+
+describe('ink on a frame content', () => {
+  test('a dark shell with a light app: the ink takes the app colours, kept with the note', async () => {
+    const f = await shell();
+    const kv = memoryKV();
+    const t = await top(kv);
+    const id = await write(t, f, 5, app());
+    expect(t.rig.v!.layer.theme()).toBe('dark');
+    const note = t.rig.notes()[0]!;
+    expect(note.anchor.box?.th).toBe('light');
+    expect(note.strokes[0]!.color).toBe('ink-1');
+    await until(() => fill(t.rig, id) === rgb(PALETTES.light['ink-1']), 'dark ink on the light app');
+    // The bar's pen swatch shows both: the page's colour and the app's, one half each.
+    const sw = t.rig.v!.layer.root.querySelector<HTMLElement>('.iu .sw')!;
+    await until(() => sw.style.background.includes('gradient'), 'a swatch of both colours');
+    expect(sw.style.background).toContain(rgb(PALETTES.dark['ink-1']));
+    expect(sw.style.background).toContain(rgb(PALETTES.light['ink-1']));
+  });
+
+  test('a page whose frames are all of its own theme: the swatch shows one colour', async () => {
+    const f = await shell({ shell: '#ffffff' });
+    const t = await top(memoryKV());
+    await write(t, f, 5, app());
+    await settle();
+    const sw = t.rig.v!.layer.root.querySelector<HTMLElement>('.iu .sw')!;
+    expect(sw.style.background).toBe(rgb(PALETTES.light['ink-1']));
+  });
+
+  test('a light shell with a dark app: light ink, and the highlighter blends as on a dark page', async () => {
+    const f = await shell({ shell: '#ffffff', app: '#16181d' });
+    const t = await top(memoryKV());
+    const id = await write(t, f, 5, app({ t: 'dark' }), 'hi');
+    expect(t.rig.v!.layer.theme()).toBe('light');
+    const p = t.rig.v!.layer.root.querySelector<SVGPathElement>(`g[data-note="${id}"] path`)!;
+    await until(() => getComputedStyle(p).fill === rgb(PALETTES.dark['hi-1']), 'the dark highlighter colour');
+    expect(getComputedStyle(p.closest('svg')!).mixBlendMode).toBe('screen');
+  });
+
+  test('a frame PageInk is not in: the frame element background decides, else the page theme', async () => {
+    const f = await shell({ frameBg: '#ffffff' });
+    const t = await top(memoryKV());
+    const cmd = await t.rig.cmd();
+    await until(() => !!t.said(), 'the frame chunk');
+    cmd.gesture!(across(f, 5));
+    await until(() => t.rig.notes().length === 1, 'the note');
+    await settle();
+    const n = t.rig.notes()[0]!;
+    expect(n.anchor.box?.th).toBe('light');
+    expect(n.anchor.box?.s).toBeUndefined();
+    await until(() => fill(t.rig, n.id) === rgb(PALETTES.light['ink-1']), 'dark ink on the white frame');
+    // No background on the frame element: nothing tells, so the page's theme stays.
+    f.style.background = 'transparent';
+    cmd.gesture!(across(f, 8));
+    await until(() => t.rig.notes().length === 2, 'the second note');
+    await settle();
+    const m = t.rig.notes()[1]!;
+    expect(m.anchor.box?.th).toBeUndefined();
+    await until(() => fill(t.rig, m.id) === rgb(PALETTES.dark['ink-1']), 'the page colours');
+  });
+
+  test('follows the content as it scrolls, at once, cut to the frame box', async () => {
+    const f = await shell();
+    const t = await top(memoryKV());
+    const id = await write(t, f, 5, app());
+    expect(t.rig.notes()[0]!.anchor.box?.s).toEqual({ q: [], x: 0, y: 0 });
+    // The frame is asked to say what it shows from now on.
+    expect(t.asked).toEqual([[0]]);
+    const d0 = drawn(t.rig, id)!;
+    const fr = f.getBoundingClientRect();
+    const c0 = cut(t.rig, id)!;
+    expect(c0.overflow).toBe('hidden');
+    expect(Math.abs(c0.r.left - fr.left) + Math.abs(c0.r.top - fr.top)).toBeLessThan(1);
+    expect(Math.abs(c0.r.width - f.clientWidth) + Math.abs(c0.r.height - f.clientHeight)).toBeLessThan(1);
+    // The frame says it scrolled 120 px: the ink moves with no pass.
+    t.said()(app({ y: 120 }));
+    const d1 = drawn(t.rig, id)!;
+    expect(Math.round(d0.y - d1.y)).toBe(120);
+    // Placed again for the tools once the scroll stops.
+    const y0 = t.rig.placed(id)!.origin.y;
+    await wait(250);
+    await settle();
+    expect(Math.round(y0 - t.rig.placed(id)!.origin.y)).toBe(120);
+    // Scrolled out of the frame: the box still cuts it there.
+    t.said()(app({ y: 400 }));
+    expect(drawn(t.rig, id)!.y + drawn(t.rig, id)!.h).toBeLessThan(fr.top + scrollY);
+    expect(cut(t.rig, id)!.overflow).toBe('hidden');
+  });
+
+  test('follows the frame when the page layout moves or widens it', async () => {
+    const f = await shell();
+    const t = await top(memoryKV());
+    const id = await write(t, f, 5, app());
+    const d0 = drawn(t.rig, id)!;
+    f.style.marginLeft = '60px';
+    f.style.width = '700px';
+    await until(() => Math.abs(drawn(t.rig, id)!.x - (d0.x - 140)) < 1, 'with the frame');
+    expect(Math.abs(cut(t.rig, id)!.r.width - 700)).toBeLessThan(1);
+  });
+
+  test('after a reload: hidden until the frame says its scroll, then on the same content', async () => {
+    const f = await shell();
+    const kv = memoryKV();
+    const t = await top(kv);
+    // Written with the app scrolled 400 px: row 15 then sits at the top of the frame.
+    const id = await write(t, f, 15, app({ y: 400 }));
+    expect(t.rig.notes()[0]!.anchor.box?.s).toEqual({ q: [], x: 0, y: 400 });
+    closeAll();
+    const t2 = await top(kv);
+    await t2.rig.viewer.ready;
+    await t2.rig.cmd();
+    await until(() => t2.asked.length > 0, 'the frame asked');
+    expect(t2.rig.viewer.state().tray).toBe(0);
+    expect(cut(t2.rig, id)?.visibility).toBe('hidden');
+    // The app came back at the top: row 15 is 400 px lower than when written.
+    t2.said()(app({ y: 0 }));
+    await until(() => cut(t2.rig, id)?.visibility === 'visible', 'shown');
+    const fr = f.getBoundingClientRect();
+    const d = drawn(t2.rig, id)!;
+    const rowTop = fr.top + scrollY + 15 * 40;
+    expect(Math.abs(d.y + d.h / 2 - (rowTop + 23))).toBeLessThan(8);
+  });
+
+  test('a frame that says nothing: the note goes to the tray, never shown at a guess', async () => {
+    const f = await shell();
+    const kv = memoryKV();
+    const t = await top(kv);
+    const id = await write(t, f, 5, app({ y: 100 }));
+    closeAll();
+    void f;
+    const t2 = await top(kv);
+    await t2.rig.viewer.ready;
+    await t2.rig.cmd();
+    await until(() => t2.asked.length > 0, 'the frame asked');
+    expect(cut(t2.rig, id)?.visibility).toBe('hidden');
+    await until(() => t2.rig.viewer.state().tray === 1, 'in the tray', 4000);
+    // It says something later: the note is back on its content.
+    t2.said()(app({ y: 100 }));
+    await until(() => t2.rig.viewer.state().tray === 0 && cut(t2.rig, id)?.visibility === 'visible', 'back');
+  });
+
+  test('a frame whose document does not scroll: placed as before, in the colours under it', async () => {
+    const f = await shell();
+    const t = await top(memoryKV());
+    const id = await write(t, f, 2, app({ s: undefined }));
+    const n = t.rig.notes()[0]!;
+    expect(n.anchor.box?.s).toBeUndefined();
+    expect(n.anchor.box?.th).toBe('light');
+    expect(t.asked).toEqual([]);
+    await until(() => fill(t.rig, id) === rgb(PALETTES.light['ink-1']), 'dark ink on the light app');
+    // Not cut to the frame: ink over a frame that does not scroll may reach past it, as before.
+    expect(cut(t.rig, id)?.overflow ?? 'visible').toBe('visible');
+  });
+});

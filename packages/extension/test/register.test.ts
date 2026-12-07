@@ -132,6 +132,7 @@ describe('registration', () => {
       'content/refs.js',
       'content/fuzzy.js',
       'content/inframe.js',
+      'content/framed.js',
     ]);
   });
 
@@ -300,6 +301,7 @@ describe('Safari and older browsers', () => {
       'refs',
       'fuzzy',
       'inframe',
+      'framed',
       'bar',
       'reach',
       'off',

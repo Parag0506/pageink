@@ -9,6 +9,7 @@ import type { PlaceReply, ToBackground, ToContent, ToPlace, TopReply } from '../
 import { type Attention, BADGE } from './attention';
 import { coverTab, healTab, keysIn, offsetOf } from './cover';
 import type { Syncer } from './syncer';
+import { watchTab } from './watch';
 
 /**
  * The path of the frame element of frame `frameId`, asked of every frame of the tab. Only a
@@ -228,6 +229,14 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
       // The focus went into a frame, from the top page or from another frame: the bar's keys work there too.
       if (tabId === undefined) return Promise.resolve(0);
       return keysIn(api, tabId, m.draw);
+    case 'watch':
+      // The top frame asks to hear from the frames its notes are on.
+      if (tabId === undefined || s.frameId || !Array.isArray(m.w)) return Promise.resolve(undefined);
+      return watchTab(api, tabId, m.w.map(String));
+    case 'fc':
+      // A frame says what it shows, for the top frame only.
+      if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
+      return toTab(api, tabId, { ink: 'fc', c: m.c }, 0).catch(() => undefined);
     case 'offset':
       // Where a frame some levels down starts on the top page's screen, for the top frame's bar.
       if (tabId === undefined || s.frameId) return Promise.resolve(undefined);

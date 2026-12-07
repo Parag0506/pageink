@@ -958,6 +958,7 @@ export const attachTools: AttachTools = (v) => {
         cmd,
         tray: v.tray,
         cssColor: (c, t) => layer.cssColor(c, t),
+        mix: () => layer.mix,
         barHideMs: config.barHideMs,
         hideSiteOff: !!v.opts.hideSiteOff,
         uiTheme: v.opts.uiTheme,

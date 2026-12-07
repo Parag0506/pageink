@@ -31,7 +31,8 @@ export const GLOBAL = 'globalThis.__ink';
  * notes on an ad, a video or a frame, found again without their content. The refs chunk comes
  * with it too: notes that are not on words, held by the page's own elements round them. So does the
  * fuzzy chunk: the approximate search that finds a note whose words changed, and the inframe chunk:
- * notes that follow the words of a frame the top page can read. The bar chunk links the
+ * notes that follow the words of a frame the top page can read, and the framed chunk: ink over a
+ * frame in the colours under it, and notes on a frame's content that follow its scroll. The bar chunk links the
  * top page's one bar to the frames. The off chunk is the viewer of a site where ink is off.
  * The share chunk holds what the tools do now and then: the page's picture, files, the clipboard
  * for chat and a note's thumbnail. The tools load it the first time one is used.
@@ -48,6 +49,7 @@ export const modulesFor = (_t: Target): string[] => [
   'refs',
   'fuzzy',
   'inframe',
+  'framed',
   'bar',
   'reach',
   'off',
@@ -228,13 +230,27 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     },
   });
   files.push('content/cover.js');
+  // A frame says what it shows as its document scrolls, for the notes on its content in the top
+  // page. The background runs it in the frames the top page asks about, which may have no viewer.
+  await build({
+    ...base(t, mode),
+    build: {
+      outDir: resolve(outDir, 'content'),
+      emptyOutDir: false,
+      copyPublicDir: false,
+      minify: true,
+      target: 'es2022',
+      lib: { entry: src('watch.ts'), formats: ['iife'], name: 'inkWatch', fileName: () => 'watch.js' },
+    },
+  });
+  files.push('content/watch.js');
   // The tools, and the brief they load the first time "Copy for agent" or the agent link needs it.
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))
     .sort();
   if (
     chunks.join() !==
-    'bar.js,box.js,brief.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,share.js,tools.js'
+    'bar.js,box.js,brief.js,framed.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,share.js,tools.js'
   )
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
@@ -253,6 +269,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
         { spec: /^\.\/chunks\/refs\.js$/, name: 'refs' },
         { spec: /^\.\/chunks\/fuzzy\.js$/, name: 'fuzzy' },
         { spec: /^\.\/chunks\/inframe\.js$/, name: 'inframe' },
+        { spec: /^\.\/chunks\/framed\.js$/, name: 'framed' },
         { spec: /^\.\/chunks\/bar\.js$/, name: 'bar' },
         { spec: /^\.\/chunks\/off\.js$/, name: 'off' },
       ],
@@ -265,6 +282,8 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     inframe: toScript(read('chunks/inframe.js'), 'inframe', {
       from: { spec: '../loader.js', name: 'loader' },
     }),
+    // Ink over a frame in the colours under it, and notes on a frame's content, which come with live text.
+    framed: toScript(read('chunks/framed.js'), 'framed', { from: { spec: '../loader.js', name: 'loader' } }),
     // Notes on embedded boxes, which come with live text, and the top page's frame boxes.
     box: toScript(read('chunks/box.js'), 'box', { from: { spec: '../loader.js', name: 'loader' } }),
     // One bar for the page: the top page's bar and its frames.
