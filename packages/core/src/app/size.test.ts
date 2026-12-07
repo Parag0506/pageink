@@ -101,7 +101,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * limits did not change. Notes on bars that stay on the screen drawn in parts of the layer the
  * browser keeps with the bar, read again once a scroll stops: view 113,876 B, split view 117,923 B.
  * To make room, the tray for notes truly gone and the box part of notes written before the box
- * chunk moved from the view to the refs chunk. The limits did not change.
+ * chunk moved from the view to the refs chunk. The limits did not change. Bars and floating
+ * players joined, the quick rung given its deadline by the placer, a pass naming its frame mode
+ * once, and a sticky reference's mark read by the store: view 113,782 B, split view 117,817 B. The
+ * limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -146,7 +149,8 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * went to the share chunk: 88,067 B. The limit did not change. The line of a block at a height
  * (anchor/lines.ts), which only writing reads, moved here from the code the view shares: 90,890 B.
  * The limit did not change. A pointerout that ends no stroke, and a pen sample with no pressure
- * that keeps the pressure before it: 90,874 B. The limit did not change.
+ * that keeps the pressure before it: 90,874 B. The limit did not change. Ink described again
+ * for a box that stays on the screen: 90,898 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**
@@ -205,12 +209,14 @@ export const BOX_BUDGET = 7_055;
  * layer that keep notes on fixed bars, screen edges and sticky elements, the screen edges read from
  * them, and the tray step and box parts moved here from the view: 10,146 B. A screen edge that
  * places its note in every pass and is never gone, a stroke the bar's only when most of its ink is
- * on it, and the part anchored as a bar is: 10,508 B. A note on a player that floats in a corner
- * shown only while it floats, and a fixed element left out of what its parent is mostly. The chunk
- * is new and unreleased, so its limit was set once more to what the finished mechanism measures,
- * plus a little.
+ * on it, and the part anchored as a bar is: 10,508 B. With a note on a player that floats shown
+ * only while it floats, what tells a floating box from a bar, notes saved before references kept
+ * off a floating copy, a stroke described again when most of it is off a box that stays on the
+ * screen, a banner sticky at the bottom and its notes saved by 034891d: 12,684 B. The chunk is new
+ * and unreleased, so its limit was set once more to what the finished mechanism measures, plus
+ * a little.
  */
-export const REFS_BUDGET = 10_518;
+export const REFS_BUDGET = 12_694;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
