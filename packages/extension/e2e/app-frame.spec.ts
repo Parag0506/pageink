@@ -839,12 +839,13 @@ test('app frame pen colour: a frame PageInk cannot get into takes its element ba
   const silent = await ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
   const out: Record<string, unknown> = {};
   for (const fbg of ['white', 'none']) {
-    const top = `${A}/shell.html?sandbox=none&tone=dark&fbg=${fbg}&src=${encodeURIComponent(silent)}`;
+    // A path of its own for each, so the notes of one are not read as the other's.
+    const top = `${A}/shell-${fbg}.html?sandbox=none&tone=dark&fbg=${fbg}&src=${encodeURIComponent(silent)}`;
     const page = await context.newPage();
     await page.goto(top);
     await stubDone(page);
     await page.waitForTimeout(800);
-    const tab = await tabId(ext, `${A}/shell.html*`);
+    const tab = await tabId(ext, `${A}/shell-${fbg}.html*`);
     await setDraw(ext, tab, true);
     await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
     await page.waitForTimeout(800);

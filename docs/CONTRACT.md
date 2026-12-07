@@ -439,7 +439,8 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
 - What a frame shows (`anchor/framed.ts`, the framed chunk, FORMAT "Boxes" `s` and `th`). Each
   gesture a frame hands on carries what the frame shows (`Gesture.c`, `FrameContent`,
   `content/here.ts`): its place from the top page down, its document's scroll, its theme as its own
-  PageInk reads it, and whether its document can scroll. The top frame's viewer hands it to the
+  PageInk reads it, and whether its document can scroll (larger than its frame, with a viewport that
+  does not hide what overflows, or scrolled). The top frame's viewer hands it to the
   framed chunk (`HostHooks.onFrames`) before the gesture is made on the page, and the chunk writes
   on the note the theme under the ink (`box.th`) and, for a document that can scroll, where that
   document is and its scroll (`box.s`), when at least half the ink is over the frame: a note that
