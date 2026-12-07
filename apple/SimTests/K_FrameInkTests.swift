@@ -544,4 +544,63 @@ final class K_FrameInkTests: XCTestCase {
     XCTAssertTrue(label.contains("strokes: 1) touch ") && label.range(of: "strokes: 1\\) touch [^|]* parts1 ", options: .regularExpression) != nil, "The finger stroke was not one stroke: \(label)")
     XCTAssertTrue(Popup.setDraw(false))
   }
+
+  // MARK: - The player that floats
+
+  /// What the page does with its video player when its slot scrolls out of view, from Safari's
+  /// accessibility tree: each video player and ad frame with its place in the tree (the line of
+  /// the tree it is on and how deep), its size and where it is on the screen. At the top, scrolled
+  /// past the slot, back at the top, and after a reload while scrolled. The same element at the
+  /// same line and depth with another size pinned to a corner is a player made fixed; one at
+  /// another place in the tree is a player moved into a fixed box; two players is a second player.
+  /// Writes no ink. Only when asked (INK_SIM_K_TEST=test04_FloatProbe); the page is time.is, or a
+  /// page of this run's server (INK_K_PAGE).
+  func test04_FloatProbe() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard env["INK_K_ASKED"] == "1" else { throw XCTSkip("Runs only when asked for with INK_SIM_K_TEST") }
+    let page = env["INK_K_PAGE"] ?? ""
+    let url = page.isEmpty ? URL(string: "https://time.is/")! : Sim.url(page.replacingOccurrences(of: "PORT", with: "\(Sim.port)"))
+    let web = Sim.safari.webViews.firstMatch
+    let players = { () -> String in
+      let lines = web.debugDescription.split(separator: "\n")
+      var out: [String] = []
+      for (i, l) in lines.enumerated() {
+        let s = String(l)
+        guard s.range(of: "label: '(Video Player|Advertisement|Video)", options: [.regularExpression, .caseInsensitive]) != nil else { continue }
+        let depth = s.prefix { $0 == " " }.count
+        out.append("line \(i) of \(lines.count) depth \(depth): \(s.trimmingCharacters(in: .whitespaces).prefix(160))")
+      }
+      return out.isEmpty ? "none" : out.joined(separator: " | ")
+    }
+    Sim.safari.open(url)
+    let player = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'Video Player'")).firstMatch
+    guard player.waitForExistence(timeout: 30) else { throw XCTSkip("\(url) showed no video player in 30 s") }
+    Thread.sleep(forTimeInterval: 4)
+    note("floattop", "screen \(Sim.safari.frame.size); \(players())")
+    attach(self, "float top")
+    // Past the slot: the player's slot leaves the screen at the top.
+    for _ in 0..<2 { web.swipeUp(velocity: .slow) }
+    Thread.sleep(forTimeInterval: 3)
+    note("floatpast", players())
+    attach(self, "float past")
+    // On down a little more, to see whether a floating player stays put on the screen.
+    web.swipeUp(velocity: .slow)
+    Thread.sleep(forTimeInterval: 3)
+    note("floatfurther", players())
+    attach(self, "float further")
+    let top = Sim.safari.webViews.buttons["Scroll to top"].firstMatch
+    if top.exists { top.tap() } else { for _ in 0..<4 { web.swipeDown(velocity: .slow) } }
+    Thread.sleep(forTimeInterval: 3)
+    note("floatback", players())
+    attach(self, "float back")
+    // A reload while scrolled past the slot.
+    for _ in 0..<2 { web.swipeUp(velocity: .slow) }
+    Thread.sleep(forTimeInterval: 2)
+    Page.currentPath = nil
+    Sim.safari.open(url)
+    _ = player.waitForExistence(timeout: 30)
+    Thread.sleep(forTimeInterval: 5)
+    note("floatreload", players())
+    attach(self, "float reload")
+  }
 }
