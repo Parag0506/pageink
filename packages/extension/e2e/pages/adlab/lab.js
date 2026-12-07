@@ -24,7 +24,8 @@
 // it holds other words), doc2 { change } (the same for the document frame of another origin), rail
 // { at, drop } (the "most viewed" list a script builds, in another order on each load),
 // silent (address for the "silent" frame kind), float { kind } (a player that floats in a corner
-// while its slot is out of view, below).
+// while its slot is out of view, below), band (a sticky banner with an ad at the end of the article,
+// stuck to the bottom of the screen above the bar while the page above it scrolls).
 // window.adlab: route(name) and home() for a page app route, log of what happened and when.
 (() => {
   const q = new URLSearchParams(location.search);
@@ -315,6 +316,15 @@
       note('swap', 'sa sb');
     });
 
+  if (cfg.band) {
+    const b = document.createElement('div');
+    b.id = 'band';
+    b.dataset.lm = 'band';
+    b.style.cssText =
+      'position:sticky;bottom:110px;height:70px;margin-top:12px;background:#e8f0ff;display:flex;align-items:center;justify-content:center';
+    b.innerHTML = `<iframe id="bandad" title="Advertisement" src="${ads}/adlab/creative.html?n=7&w=320&h=50" style="border:0;display:block;width:320px;height:50px"></iframe>`;
+    $('main').append(b);
+  }
   if (cfg.notice) {
     const n = document.createElement('div');
     n.className = 'banner';

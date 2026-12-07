@@ -164,6 +164,7 @@ One test per row. The id starts the test's title.
 | D01 | records saved by 0.2.2: a note kept inside a frame without its box, and under an ad's address                   | stored |
 | D02 | records saved by f4e6da7: a note kept inside a frame with the frame's box                                       | stored |
 | D03 | records saved by 226fe77: notes of the page on a box, with slots that never come                                | stored |
+| O01 | notes written by 034891d, a sticky banner and the bottom bar's edge too: load, reload and a scroll              | old    |
 | L01 | a note on a video inside an inline link is stored and shown, and the page keeps saving (from an encyclopedia)   | live   |
 | L02 | a note on an item of a list a script builds after load, in another order each load (from a news site)           | live   |
 | L03 | after a pen stroke whose end the page never sees, the next stroke is a note of its own (from the runner)        | live   |
@@ -227,3 +228,15 @@ in the next frame. So the probe keeps the window's inner size and the visual vie
 as the frame saw them, and skips the read when they differ. A frame painted at the new size with notes
 in old places is not skipped. Each load's `ADNOTES` line gives `skips`, and `sized` for those skipped
 for size.
+
+### Notes written by an earlier build
+
+O01 loads notes that the 034891d bench build wrote with real input on the lab with its `band`
+option (a banner with an ad, sticky at the bottom of the screen above the bar): the standard set,
+one on the banner (`band`) and one across the top edge of the bar's ad (`barEdge`). Their record
+and the places 034891d drew them at are in `ad-notes/old-034891d.json`. The test seeds that record
+into a fresh profile with this build and checks the six outcomes for every note on a load, a reload
+and a load in which the wheel scrolls the page down and back. With `INK_OLD_BENCH=<folder of a
+034891d bench build>` it writes the notes again with that build, keeps them in the file, and opens
+the same profile with this build, put in the old build's folder so the extension keeps its id and
+its storage, as an update does.
