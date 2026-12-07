@@ -195,6 +195,93 @@ export function penBurst(pts: [number, number][]): void {
   stamped(stamp(STEP_MS), () => synthMouse('mouseReleased', x1, y1, 'pen', {}));
 }
 
+/** One Pencil sample: a client point and the pressure the browser reports for it. */
+export interface PenPoint {
+  x: number;
+  y: number;
+  p: number;
+}
+
+/** What ipadPen dispatched, for a test to check the gesture against. */
+export interface PenRun {
+  /** Every sample the moves carried, coalesced ones included, with the press point first. */
+  sent: PenPoint[];
+  /** pointerout events sent while the pen touched. */
+  outs: number;
+}
+
+/**
+ * A Pencil stroke the way WebKit on iPad sends it, synthetic in every engine. Each move carries
+ * `per` coalesced samples, 1000 / rate ms apart. Its boundary events are WebKit's: when the
+ * element under the tip changes, a pointerout goes to the one it left and a pointerover to the
+ * one it reached, with no related target, and the pointerout says buttons 0 although the tip
+ * still touches (WebKit's PointerEvent for a touch gives pointerout, pointerleave, pointerup and
+ * pointercancel no buttons). `each` runs before every move, for a test that changes the page
+ * under the pen. Returns what was sent.
+ */
+export function ipadPen(
+  pts: PenPoint[],
+  o: { rate?: number; per?: number; each?: (i: number) => void; id?: number } = {},
+): PenRun {
+  const step = 1000 / (o.rate ?? 240);
+  const per = Math.max(1, o.per ?? 2);
+  const id = o.id ?? 2;
+  // Dated back so that it ends about now, after the last event made: never ahead of the real clock
+  // unless the last event already is.
+  const at0 = Math.max(lastInput + 1, Date.now() - step * pts.length);
+  let t = 0;
+  const base = (q: PenPoint, buttons: number): PointerEventInit => ({
+    pointerType: 'pen',
+    pointerId: id,
+    isPrimary: true,
+    clientX: q.x,
+    clientY: q.y,
+    pressure: q.p,
+    button: -1,
+    buttons,
+    view: window,
+  });
+  const run: PenRun = { sent: [], outs: 0 };
+  let under: Element | null = null;
+  const reach = (q: PenPoint): Element => {
+    const el = targetAt(q.x, q.y);
+    if (under && under !== el && under.isConnected) {
+      // A removed element hears nothing: WebKit sends no pointerout to a node out of the page.
+      stamped(at0 + t, () => fire(under!, 'pointerout', { ...base(q, 0), relatedTarget: null }));
+      run.outs++;
+    }
+    if (under !== el) stamped(at0 + t, () => fire(el, 'pointerover', base(q, 1)));
+    under = el;
+    return el;
+  };
+  const first = pts[0]!;
+  stamped(at0, () => fire(reach(first), 'pointerdown', { ...base(first, 1), button: 0 }));
+  run.sent.push(first);
+  for (let i = 1; i < pts.length; i += per) {
+    o.each?.(i);
+    const batch = pts.slice(i, i + per);
+    t += step * batch.length;
+    const last = batch[batch.length - 1]!;
+    const el = reach(last);
+    // Each coalesced sample at its own time, the last at the time of the move.
+    const list = batch.map((q, k) => {
+      const c = new PointerEvent('pointermove', base(q, 1));
+      const when = at0 + t - step * (batch.length - 1 - k) - performance.timeOrigin;
+      Object.defineProperty(c, 'timeStamp', { value: when });
+      return c;
+    });
+    stamped(at0 + t, () =>
+      fire(el, 'pointermove', { ...base(last, 1), coalescedEvents: list } as PointerEventInit),
+    );
+    run.sent.push(...batch);
+  }
+  const end = pts[pts.length - 1]!;
+  t += step;
+  stamped(at0 + t, () => fire(under ?? targetAt(end.x, end.y), 'pointerup', { ...base(end, 0), button: 0 }));
+  lastInput = at0 + t;
+  return run;
+}
+
 /**
  * One mouse or pen event at a client point: real in Chromium, synthetic elsewhere. `gap` puts
  * it that many ms after the last event on the input clock (see above). Without it the event

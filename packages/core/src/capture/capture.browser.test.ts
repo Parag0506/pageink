@@ -7,8 +7,10 @@ import {
   ALT,
   engine,
   fromTest,
+  ipadPen,
   isChromium,
   mouseInput,
+  type PenPoint,
   REST_MS,
   STEP_MS,
   session,
@@ -1490,5 +1492,75 @@ describe('a stroke whose pointer may go into another document', () => {
     expect(rig.ends).toHaveLength(1);
     expect(rig.ends[0]!.part).toBe(true);
     f.remove();
+  });
+});
+
+describe('a Pencil stroke over a page that changes under it, as WebKit on iPad sends it', () => {
+  /** An oval of n samples round a centre, with the pressures given in turn. */
+  const oval = (cx: number, cy: number, rx: number, ry: number, n: number, ps: number[]): PenPoint[] =>
+    Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2.1;
+      return { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a), p: ps[i % ps.length]! };
+    });
+  /** Whether this engine keeps the coalesced events of a PointerEvent made by a script. */
+  const coalesces = () =>
+    new PointerEvent('pointermove', {
+      coalescedEvents: [new PointerEvent('pointermove'), new PointerEvent('pointermove')],
+    } as PointerEventInit).getCoalescedEvents().length === 2;
+  /** A clock of digits in boxes of their own, rebuilt on every call, and city boxes that are links. */
+  const clockPage = () => {
+    document.body.innerHTML = `
+      <div id="clock" style="position:absolute;left:60px;top:120px;font:bold 64px sans-serif;white-space:nowrap"></div>
+      <div style="position:absolute;left:40px;top:260px;display:flex;gap:8px">
+        ${['Los Angeles', 'London', 'Paris']
+          .map(
+            (c) =>
+              `<a href="#${c}" style="display:block;width:110px;height:60px;background:#eee">${c}<br><span class="t">03:57pm</span></a>`,
+          )
+          .join('')}
+      </div>
+      <div style="height:4000px"></div>`;
+    let n = 0;
+    return () => {
+      n++;
+      const clock = document.getElementById('clock')!;
+      clock.innerHTML = [...`06:57:${String(n % 60).padStart(2, '0')}`]
+        .map((c) => `<span style="display:inline-block;width:40px">${c}</span>`)
+        .join('');
+      for (const t of document.querySelectorAll('.t'))
+        t.textContent = `03:${String(n % 60).padStart(2, '0')}pm`;
+    };
+  };
+
+  test('each pointerout with buttons 0 while the tip touches leaves the stroke one stroke, every sample kept', () => {
+    const tick = clockPage();
+    tick();
+    // Pressure as a cracked tip may give it: zeros and near zeros among light and firm samples.
+    const ps = [0.3, 0.05, 0, 0.001, 0.01, 0, 0.6, 0.2];
+    const pts = oval(210, 200, 170, 90, 240, ps);
+    const run = ipadPen(pts, { rate: 240, per: 2, each: (i) => i % 24 === 1 && tick() });
+    // The pen crossed digits, links and the gaps between them, and the clock was rebuilt under it.
+    expect(run.outs).toBeGreaterThan(10);
+    expect(rig.starts).toHaveLength(1);
+    expect(rig.ends).toHaveLength(1);
+    expect(rig.cancels).toBe(0);
+    expect(rig.arrived).toEqual([]);
+    const g = rig.ends[0]!;
+    expect(g.part).toBeUndefined();
+    // Every sample is kept, whatever its pressure: none is dropped for a light touch.
+    const want = coalesces() ? run.sent : [run.sent[0]!, ...run.sent.filter((_, i) => i % 2 === 0 && i > 0)];
+    expect(g.samples.length).toBeGreaterThanOrEqual(want.length - 1);
+    expect(g.samples.every((s) => s.p > 0)).toBe(true);
+  });
+
+  test('a real lift and a press 8 ms later stay two strokes: nothing is glued across a lift', () => {
+    const tick = clockPage();
+    tick();
+    const a = oval(210, 200, 170, 90, 60, [0.4]);
+    const b = oval(210, 200, 150, 80, 60, [0.4]).slice(30);
+    ipadPen(a.slice(0, 30), { each: tick });
+    ipadPen(b, { each: tick });
+    expect(rig.ends).toHaveLength(2);
+    expect(rig.ends.every((g) => !g.part)).toBe(true);
   });
 });

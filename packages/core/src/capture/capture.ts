@@ -656,11 +656,20 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   /** The pointer this document saw go down, until it went up: its held moves start nothing. */
   let pressed = -1;
 
+  /**
+   * A pointerout ends nothing by itself. WebKit on iPad gives the pointerout of a touch or a Pencil
+   * buttons 0 even while it touches, and sends one each time the tip goes from one element to
+   * another, so buttons 0 here is no lift. A lift that was not heard, as on a player's controls,
+   * ends the stroke at the next move with nothing held, the next press or a blur. Only the stroke's
+   * own pointer going onto a frame with a button held ends this part: the frame takes the rest.
+   */
   function out(e: PointerEvent): void {
-    // A pen that left with nothing held: its lift was not heard, as on a player's controls, which
-    // keep the press and the lift of a pen to themselves.
-    if (g?.id === e.pointerId && !e.buttons && g.kind !== 'touch') close();
-    else if ((e.relatedTarget as Element | null)?.localName.endsWith('frame') && g?.mode === 'ink') {
+    if (
+      e.buttons &&
+      g?.id === e.pointerId &&
+      g.mode === 'ink' &&
+      (e.relatedTarget as Element | null)?.localName.endsWith('frame')
+    ) {
       g.part = true;
       up(e);
     }

@@ -15,6 +15,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   network's bar. It went to the moved notes tray on each visit until the ad's footer came, then sat
   by the footer's empty close button until the ad came, 2 to 3 s in, and it jumped or hid with each
   change. A stroke that only reaches onto such a bar from the page now stays with the page.
+- A Pencil stroke on an iPad stays one whole line where it crosses from one element of the page to
+  another, as round a clock that ticks or over a row of city clocks. Safari says the pen left each
+  element with no button held, and PageInk took that as a lift: the stroke broke into short dashes
+  with gaps between them.
 - A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
   pass runs between the rebuild and the search that reads it, as could happen while the window was
   resized or turned.
