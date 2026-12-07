@@ -103,7 +103,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * To make room, the tray for notes truly gone and the box part of notes written before the box
  * chunk moved from the view to the refs chunk. The limits did not change. Bars and floating
  * players joined, the quick rung given its deadline by the placer, a pass naming its frame mode
- * once, and a sticky reference's mark read by the store: view 113,782 B, split view 117,817 B. The
+ * once, and a sticky reference's mark read by the store: view 113,782 B, split view 117,817 B. With the tip
+ * as Draw turns on shown by the tools alone, once per page load, for 4 s: view 113,677 B, split
+ * view 117,712 B. The
  * limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
@@ -150,7 +152,9 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * (anchor/lines.ts), which only writing reads, moved here from the code the view shares: 90,890 B.
  * The limit did not change. A pointerout that ends no stroke, and a pen sample with no pressure
  * that keeps the pressure before it: 90,874 B. The limit did not change. Ink described again
- * for a box that stays on the screen: 90,898 B. The limit did not change.
+ * for a box that stays on the screen: 90,898 B. The limit did not change. The tip as Draw turns on:
+ * once per page load, never on a site with ink or once a choice of who writes is saved, gone after
+ * 4 s or at the first tap, scroll or stroke: 90,923 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**

@@ -340,8 +340,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // 10,209 B, the viewer at 119,325 B. With a screen edge that places its note in every pass and is
   // never gone, a stroke the bar's only when most of its ink is on it, and the part anchored as a bar
   // is: 10,571 B. With players that float, a stroke described again when most of it is off a box
-  // that stays on the screen, and a banner sticky at the bottom: 12,749 B, the viewer 119,235 B,
-  // the tools 90,751 B. The chunk is new and unreleased, so its limit was set once more to what
+  // that stays on the screen, and a banner sticky at the bottom: 12,749 B. With the tip rule
+  // and Safari's PDF path joined: the viewer 119,154 B, the tools 90,778 B, the stub 3,015 B in
+  // Chrome and 3,071 B in Safari. The chunk is new and unreleased, so its limit was set once more to what
   // the finished mechanism measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
