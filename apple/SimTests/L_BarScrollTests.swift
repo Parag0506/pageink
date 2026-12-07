@@ -418,6 +418,11 @@ final class L_BarScrollTests: XCTestCase {
     var worst = 0.0
     var least = 1.0
     var unmeasured = 0
+    // The served copy's control strip, when the page has one: the strip's top, the ad's top and the
+    // ink's top at rest.
+    let control = zoomParts(written)
+    var stripApart = 0
+    var offScreen = 0
     let motion = { (name: String, run: () -> Void, after: TimeInterval) in
       let lock = NSLock()
       var images: [UIImage] = []
@@ -446,6 +451,37 @@ final class L_BarScrollTests: XCTestCase {
       let c0 = self.centre(ref)
       for img in images {
         let s = Shot(img)
+        // A served copy with its control (clockads.html?strip): the note against the lime strip the
+        // page fixes to the same edge, in the same shot. When the strip is off its own ad, Safari drew
+        // the page's fixed boxes apart in that frame, and the note is judged against the ad it is on.
+        if let r0 = control {
+          guard let q = self.zoomParts(s) else {
+            // Pulled past the top, Safari moves the page's fixed boxes down with the page, off the
+            // bottom of the screen: the ad and the strip are gone from the shot, and the note must
+            // be gone with them, nowhere else on the screen.
+            // Right of PageInk's bar of tools, whose colour button is the pen's blue.
+            if s.inkPoints(in: CGRect(x: box.minX - 10, y: s.ph * 0.45, width: s.pw - box.minX + 9, height: s.ph * 0.55 - 1)).isEmpty {
+              offScreen += 1
+              parts.append("off")
+              continue
+            }
+            unmeasured += 1
+            parts.append("-")
+            let a = XCTAttachment(image: img)
+            a.name = "\(name) unmeasured shot \(parts.count)"
+            a.lifetime = .keepAlways
+            self.add(a)
+            continue
+          }
+          let toStrip = (q.strip - q.ink) - (r0.strip - r0.ink)
+          let apart = (q.bar - q.strip) - (r0.bar - r0.strip)
+          let toAd = (q.bar - q.ink) - (r0.bar - r0.ink)
+          let d = abs(apart) > 2 ? abs(toAd) : abs(toStrip)
+          if abs(apart) > 2 { stripApart += 1 }
+          worst = max(worst, Double(d))
+          parts.append(String(format: "%+.1f/%+.1f/%+.1f", toStrip, apart, toAd))
+          continue
+        }
         guard let dy = shift(s) else {
           unmeasured += 1
           parts.append("bar?")
@@ -468,7 +504,11 @@ final class L_BarScrollTests: XCTestCase {
     motion("fling", { try? self.path(self.points(CGPoint(x: x - 200, y: 800), CGPoint(x: x - 200, y: 500), 6), 0.12) }, 2.5)
     attach(self, "site scrolled")
     motion("fling back", { try? self.path(self.points(CGPoint(x: x - 200, y: 300), CGPoint(x: x - 200, y: 900), 6), 0.12) }, 2.5)
-    note("barscrollsiteshots", "bar moved: ink kept where written on the bar / its middle moved, pt, per shot: " + rows.joined(separator: "; "))
+    if control != nil {
+      note("barscrollsiteshots", "the note's top against the strip's / the strip's against the ad's / the note's against the ad's, pt, against rest, per shot (strip apart from its ad in \(stripApart), all three off the screen in \(offScreen)): " + rows.joined(separator: "; "))
+    } else {
+      note("barscrollsiteshots", "bar moved: ink kept where written on the bar / its middle moved, pt, per shot: " + rows.joined(separator: "; "))
+    }
     XCTAssertEqual(unmeasured, 0, "The bar was not found in \(unmeasured) shots")
     XCTAssertGreaterThan(least, 0.7, "The ink on the bar left its place in a shot")
     XCTAssertLessThanOrEqual(worst, 2, "The ink on the bar moved \(worst) pt in a shot")
@@ -543,8 +583,9 @@ final class L_BarScrollTests: XCTestCase {
       iy += 0.5
     }
     guard iy < s.ph - 2 else { return nil }
-    // The bottom ad's top: the first row with many warm pixels.
-    var by = s.ph * 0.45
+    // The bottom ad's top: the first row below the strip's top with many warm pixels (the page
+    // may show warm ads of its own higher up).
+    var by = y
     while by < s.ph - 2 {
       if stride(from: CGFloat(2), to: s.pw - 2, by: 2).filter({ x in at(x, by).map(L_BarScrollTests.warm) ?? false }).count >= 40 { break }
       by += 0.5

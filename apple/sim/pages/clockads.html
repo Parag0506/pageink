@@ -59,10 +59,18 @@
   // Test only. Ads and the player come from another origin of this Mac (127.0.0.1 and localhost
   // are two origins), late, and each load serves the next row of PLAN: what the left slot
   // serves (its picture and size), when the player comes, and whether the sticky bottom ad
-  // comes 3 s after the page. #reset or ?reset starts the round again. The first load serves all.
+  // comes 3 s after the page. #reset or ?reset starts the round again. ?strip adds a
+  // control for phase L: a lime strip the page fixes to the bottom of the screen, 40 px taller than
+  // the ad, left of where the note is written on the ad. The first load serves all.
   // On some loads, 5 s in, the bottom ad changes as the real site's does: `swap` empties its wrapper
   // to the close column for a moment and puts in an ad 970 px wide, `other` hides the wrapper and
   // shows another network's bar fixed to the bottom.
+  if (new URLSearchParams(location.search).has('strip')) {
+    const s = document.createElement('div');
+    s.id = 'strip';
+    s.style.cssText = 'position:fixed;bottom:0;right:190px;width:12px;height:130px;background:#00ff00;z-index:7';
+    document.documentElement.append(s);
+  }
   const PLAN = [
     { ad: 'box', aw: 300, ah: 250, at: 700, vid: 1200, sticky: true },
     { ad: 'cards', aw: 300, ah: 250, at: 1500, vid: 900, sticky: false },
@@ -72,7 +80,8 @@
   ];
   const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
   const ads = `${location.protocol}//${other}:${location.port}`;
-  if (location.hash === '#reset' || location.search === '?reset') {
+  const ask = new URLSearchParams(location.search);
+  if (location.hash === '#reset' || ask.has('reset')) {
     localStorage.removeItem('clockads');
     history.replaceState(null, '', location.pathname);
   }
