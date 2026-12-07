@@ -469,6 +469,8 @@ export interface AnchorContext {
    * made in these nodes, block by block. False when it cannot, and the text is then built again.
    */
   patch?(nodes: readonly Node[]): boolean;
+  /** The viewer's layer, once made: the refs chunk builds the parts that keep notes on bars in it. */
+  layer?(): Layer | null;
 }
 
 export interface Described {
@@ -501,6 +503,10 @@ export interface Resolved {
   scroller?: Element;
   /** True when the anchor sits in fixed or sticky content. */
   pinned?: boolean;
+  /** For pinned content: the part of the layer the browser keeps with it (anchor/refs.ts). */
+  part?: InkPart;
+  /** For a note placed by a screen edge reference (`AnchorRef` `k` 4): that edge, as `e` names it. */
+  edge?: string;
   /**
    * Ancestors that clip the anchor, nearest first, below its scroller when it has one.
    * Ink is painted only inside all of them, as the anchor's own content is.
@@ -612,10 +618,24 @@ export interface NotePose {
   /** Follow this inner scroller and clip to its box. */
   scroller?: Element;
   pinned?: boolean;
+  /** Draw in this part of the layer, which the browser keeps with a fixed or sticky bar. */
+  part?: InkPart;
   /** Document-space box the note is cut to: where its anchor content is painted. Empty hides it. */
   clip?: Rect;
   /** The anchor is in the browser's top layer (a modal dialog, an open popover): paint above it. */
   top?: boolean;
+}
+
+/**
+ * A part of the ink layer that the browser itself keeps with a bar while the page scrolls, so no
+ * script runs for it in a scroll: a surface fixed to the screen edge a fixed bar is pinned to, or
+ * one sticky as a sticky element is (anchor/refs.ts builds them). Its groups hold the notes, in
+ * coordinates from its own origin, which was at the document point `o` when last read.
+ */
+export interface InkPart {
+  hi: SVGGElement;
+  pen: SVGGElement;
+  o: Point;
 }
 
 export interface Layer {
@@ -632,7 +652,11 @@ export interface Layer {
   /** Create or update the drawing of an ink note. */
   drawNote(note: Note, pose: NotePose): void;
   /** Create or update a text mark from the client rects of its range, document space. */
-  drawMark(note: Note, rects: Rect[], pose?: Pick<NotePose, 'scroller' | 'pinned' | 'clip' | 'top'>): void;
+  drawMark(
+    note: Note,
+    rects: Rect[],
+    pose?: Pick<NotePose, 'scroller' | 'pinned' | 'clip' | 'top' | 'part'>,
+  ): void;
   removeNote(id: string): void;
   clear(): void;
   setSelected(noteIds: string[]): void;
@@ -644,6 +668,11 @@ export interface Layer {
   hold?(on: boolean): void;
   /** Stand-alone SVG of all ink inside a document rect. */
   toSVG(area: Rect): string;
+  /**
+   * Puts the outer elements of a part beside the fixed surfaces, the highlighter's under the pen's,
+   * and gives the offset of the document surfaces, live, for parts placed in document space.
+   */
+  part?(p: InkPart, hi: Element, pen: Element): Point;
   destroy(): void;
 }
 
@@ -675,6 +704,8 @@ export interface PlacerHost {
   onTiming?(name: string, ms: number): void;
   /** The clock for the pass budgets and timing marks, in ms. Default performance.now(). */
   now?(): number;
+  /** A note is on fixed or sticky content and no part of the layer keeps it there yet. */
+  onPinned?(): void;
 }
 
 export interface Placer {

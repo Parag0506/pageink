@@ -24,6 +24,8 @@ import type {
   AnchorContext,
   AnchorRef,
   Described,
+  InkPart,
+  Layer,
   Note,
   NoteFrame,
   Patch,
@@ -45,7 +47,24 @@ const MOST = 2 / 3;
 /** Two places within this many CSS px are the same place: a layer box's rounding plus one pixel. */
 const NEAR = 2;
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
 const r1 = (n: number): number => Math.round(n * 10) / 10;
+
+/**
+ * True when the part of the page a note was written in is gone. That part is the first of its
+ * references, the page's own element nearest to it, and the element with a stable id round its
+ * anchor: for a note on a box, the page's own part round the box; for one on words, the element
+ * round those words, unless they are live text, which a script keeps changing, or the note keeps
+ * its place in the flow (references with `k`): its anchor may be on content that is not the page's
+ * own, as a player's title, and an id in its path may be a slot's. Either one no longer in the
+ * document says so. Late or changing content leaves both there.
+ */
+export function sectionGone(doc: Document, a: Anchor): boolean {
+  const b = a.box;
+  const id = b ? b.up[b.n]?.id : a.live || a.refs?.some((f) => f.k) ? 0 : /^#([\w-]+)/.exec(a.path.css)?.[1];
+  return (!!id && !doc.getElementById(id)) || (!!a.refs?.[0] && !doc.querySelector(a.refs[0].css));
+}
 
 export function useRefs(
   resolver: Resolver,
@@ -55,6 +74,11 @@ export function useRefs(
   hash: (s: string) => string,
   /** The viewer's: when it is destroyed, the chunk stops watching the page. */
   on?: { signal: AbortSignal },
+  /**
+   * The viewer's own use, with the box chunk: notes written over a box before it came in get their
+   * box part, and notes truly gone go to the tray.
+   */
+  box?: Pick<typeof import('./box'), 'FOREIGN' | 'boxPart'>,
 ): void {
   const doc = ctx.doc;
   /**
@@ -200,10 +224,216 @@ export function useRefs(
     const d = doc.documentElement;
     return { x: win.scrollX, y: win.scrollY, w: d.clientWidth, h: d.clientHeight };
   };
-  /** The point of the screen an edge reference (`k` 4) is measured from: its edges in `e`. */
+  /**
+   * The point of the screen an edge reference (`k` 4) is measured from: its edges in `e`. With a
+   * layer, where the browser puts that edge for fixed boxes right now, read from the part fixed to
+   * it: Safari moves the edges of fixed boxes as its toolbar shrinks and comes back.
+   */
   const edgeAt = (e: string): Point => {
+    const lay = ctx.layer?.();
+    if (lay?.part) {
+      const o = edgePart(lay, e).o;
+      return { x: o.x + +(e[1] === 'r'), y: o.y + +(e[0] === 'b') };
+    }
     const v = screen();
     return { x: v.x + v.w * 'lcr'.indexOf(e[1]!) * 0.5, y: v.y + (e[0] === 'b' ? v.h : 0) };
+  };
+  /**
+   * The screen edge a fixed bar is pinned to, for content k on it: the top or bottom edge, the
+   * nearer one; across, the middle of the screen when k is centred there, else the nearer side.
+   */
+  const edgeOf = (bar: Element, k: Element): string => {
+    const v = screen();
+    const h = docRect(bar);
+    const t = docRect(k);
+    const l = t.x - v.x;
+    const r = v.x + v.w - t.x - t.w;
+    return (
+      (v.y + v.h - h.y - h.h < h.y - v.y ? 'b' : 't') +
+      (Math.abs(l - r) <= 2 * NEAR ? 'c' : l > r ? 'r' : 'l')
+    );
+  };
+
+  // ---- Parts of the layer that keep notes on bars ------------------------------------------
+  // A note on something that stays on the screen while the page scrolls is drawn in a part of the
+  // layer that the browser keeps there itself, so it is on its bar in every frame of a scroll, a
+  // fling or the bounce at an end, however late the page's scripts run (Mobile Safari scrolls
+  // ahead of them). On a fixed bar or by a screen edge: a surface fixed to the same edge, which
+  // Safari moves with its toolbar as it moves the bar. On a sticky element: a surface sticky as
+  // the element is, in a box at the element's containing block, so it sticks and lets go when the
+  // element does.
+  type Part = InkPart & { kind: 'prt'; s: Element; els: Element[]; k?: string; off?: Point };
+  const parts = new Map<string | Element, Part>();
+  /** A part from its outer elements, the highlighter's first, each made with its group. */
+  const make = (
+    lay: Layer,
+    key: string | Element,
+    mk: (hi: boolean) => [Element, Element, SVGGElement],
+  ): Part => {
+    const [ho, , hg] = mk(true);
+    const [po, ps, pg] = mk(false);
+    // A container of the layer's own kind for parts, which the layer gives its plane.
+    const p: Part = { kind: 'prt', hi: hg, pen: pg, o: { x: 0, y: 0 }, s: ps, els: [ho, po] };
+    p.off = lay.part!(p, ho, po);
+    parts.set(key, p);
+    return p;
+  };
+  const svg = (cls: string): [SVGSVGElement, SVGGElement] => {
+    const v = doc.createElementNS(SVG_NS, 'svg');
+    v.setAttribute('class', cls);
+    v.setAttribute('aria-hidden', 'true');
+    const g = doc.createElementNS(SVG_NS, 'g');
+    v.append(g);
+    return [v, g];
+  };
+  /** The part fixed to a screen edge, its origin read now. */
+  const edgePart = (lay: Layer, e: string): Part => {
+    const p =
+      parts.get(e) ??
+      make(lay, e, (hi) => {
+        const [v, g] = svg(hi ? 's f hi' : 's f');
+        const st = v.style;
+        if (e[0] === 'b') {
+          st.setProperty('top', 'auto');
+          st.setProperty('bottom', '0');
+        }
+        if (e[1] !== 'l') st.setProperty('left', e[1] === 'c' ? '50%' : 'auto');
+        if (e[1] === 'r') st.setProperty('right', '0');
+        return [v, v, g];
+      });
+    const r = p.s.getBoundingClientRect();
+    p.o = { x: r.left + win.scrollX, y: r.top + win.scrollY };
+    return p;
+  };
+  /** Where a sticky element would be if it did not stick, from its containing block's top. */
+  const statics = new WeakMap<Element, number>();
+  const px = (v: string): number => Number.parseFloat(v) || 0;
+  /**
+   * A sticky element's box, its containing block (the content box of its parent) and where it
+   * sits in the flow, from that block's top: read while it does not stick, and kept; while it
+   * sticks and was not seen otherwise, from the block before it.
+   */
+  const sticky = (el: Element) => {
+    const cs = win.getComputedStyle(el);
+    const par = flatParent(el)!;
+    const pc = win.getComputedStyle(par);
+    const r = docRect(el);
+    const q = docRect(par);
+    const cb = {
+      x: q.x + px(pc.borderLeftWidth) + px(pc.paddingLeft),
+      y: q.y + px(pc.borderTopWidth) + px(pc.paddingTop),
+      w: par.clientWidth - px(pc.paddingLeft) - px(pc.paddingRight),
+      h: q.h - px(pc.borderTopWidth) - px(pc.borderBottomWidth) - px(pc.paddingTop) - px(pc.paddingBottom),
+    };
+    const t = r.y - win.scrollY;
+    const stuck =
+      (cs.top !== 'auto' && t <= px(cs.top) + 0.5) ||
+      (cs.bottom !== 'auto' && edgeAt('bl').y - win.scrollY - t - r.h <= px(cs.bottom) + 0.5);
+    if (!stuck) statics.set(el, r.y - cb.y);
+    let at = statics.get(el);
+    if (at === undefined) {
+      let b = el.previousElementSibling;
+      while (b && (/absolute|fixed/.test(win.getComputedStyle(b).position) || !b.getClientRects().length))
+        b = b.previousElementSibling;
+      const br = b && docRect(b);
+      at = br
+        ? br.y + br.h + Math.max(px(win.getComputedStyle(b!).marginBottom), px(cs.marginTop)) - cb.y
+        : px(cs.marginTop);
+    }
+    return { cs, r, cb, at: Math.min(at, r.y - cb.y) };
+  };
+  /** How far a sticky element is from its place in the flow now: 0 while it does not stick. */
+  const lift = (el: Element): number => {
+    const { r, cb, at } = sticky(el);
+    return r.y - cb.y - at;
+  };
+  /**
+   * The part sticky as el is. Its box is el's containing block, and in it the sticky surface sits
+   * where el sits in the flow, as tall and with the same insets and bottom margin, so the browser
+   * sticks it over the same stretch of the page as el, and lets it go where el goes.
+   */
+  const stickPart = (lay: Layer, el: Element): Part => {
+    const p =
+      parts.get(el) ??
+      make(lay, el, (hi) => {
+        const box = doc.createElement('div');
+        const st = doc.createElement('div');
+        const [v, g] = svg('s');
+        box.style.setProperty('position', 'absolute');
+        st.style.setProperty('position', 'sticky');
+        st.style.setProperty('z-index', '2147483647');
+        if (hi) st.className = 'hi';
+        st.append(v);
+        box.append(st);
+        return [box, st, g];
+      });
+    const { cs, r, cb, at } = sticky(el);
+    const off = p.off!;
+    const k = [
+      cb.x - off.x,
+      cb.y - off.y,
+      cb.w,
+      cb.h,
+      r.x - cb.x,
+      at,
+      r.w,
+      r.h,
+      cs.top,
+      cs.bottom,
+      cs.marginBottom,
+    ].join();
+    if (k !== p.k) {
+      p.k = k;
+      const set = (e: Element, n: string, v: number | string) =>
+        (e as HTMLElement).style.setProperty(n, typeof v === 'number' ? `${r1(v)}px` : v);
+      for (const box of p.els) {
+        set(box, 'left', cb.x - off.x);
+        set(box, 'top', cb.y - off.y);
+        set(box, 'width', cb.w);
+        set(box, 'height', cb.h);
+        const st = box.firstElementChild!;
+        set(st, 'margin', `${r1(at)}px 0 ${cs.marginBottom} ${r1(r.x - cb.x)}px`);
+        set(st, 'width', r.w);
+        set(st, 'height', r.h);
+        set(st, 'top', cs.top);
+        set(st, 'bottom', cs.bottom);
+      }
+    }
+    p.o = { x: r.x, y: r.y };
+    return p;
+  };
+  /**
+   * A pinned note's part: by the screen edge its reference names, on a fixed bar the edge the bar
+   * is pinned to, on a sticky element a part sticky as it is. Not for a note in a scrolling area,
+   * which follows that area as before, nor without a layer that can hold parts.
+   */
+  const pin = (a: Anchor, r: Resolved | null): Resolved | null => {
+    const lay = ctx.layer?.();
+    if (!r || r.scroller || !lay?.part) return r;
+    if (!r.pinned) {
+      // Placed by references in the flow of the page while what it is on is itself sticky: where
+      // that element sits in the flow, moved by as much as it sticks now, and kept with it.
+      const e = r.method === 'refs' && resolvePath(ctx, a.path).next().value;
+      const s = e && flow(e);
+      if (!s || win.getComputedStyle(s).position !== 'sticky' || s.contains(r.el)) return r;
+      return {
+        ...r,
+        origin: { x: r.origin.x, y: r.origin.y + lift(s) },
+        pinned: true,
+        part: stickPart(lay, s),
+      };
+    }
+    // Parts of sticky elements that left the page go with them.
+    for (const [k, q] of parts)
+      if (typeof k !== 'string' && !k.isConnected) {
+        for (const e of q.els) e.remove();
+        parts.delete(k);
+      }
+    const h = r.edge ? null : flow(r.el);
+    const fixed = h && win.getComputedStyle(h).position === 'fixed';
+    const e = r.edge ?? (fixed ? edgeOf(h!, r.el) : '');
+    if (!e && (!h || win.getComputedStyle(h).position !== 'sticky')) return r;
+    return { ...r, part: e ? edgePart(lay, e) : stickPart(lay, h!) };
   };
   const locate = (a: Anchor): [number, number, Element, AnchorRef][] => {
     const gs: [number, number, Element, AnchorRef][] = [];
@@ -276,8 +506,10 @@ export function useRefs(
     // On a bar or in a scrolling area, the note moves with it as its anchor does. By a screen
     // edge, it stays on the screen.
     const h = flow(x[2]);
-    if (edge || y[3].k === 4 || (h && /fixed|sticky/.test(win.getComputedStyle(h).position)))
+    if (edge || y[3].k === 4) {
       out.pinned = true;
+      out.edge = (edge ? x : y)[3].e ?? 'tl';
+    } else if (h && /fixed|sticky/.test(win.getComputedStyle(h).position)) out.pinned = true;
     else if (h) out.scroller = h;
     return out;
   };
@@ -340,14 +572,14 @@ export function useRefs(
     if (!r && !pin && (lay || (held(a) && resolver.hidden?.(a)))) return null;
     return byRefs(a, f, pin && lay) ?? r;
   };
-  resolver.use?.(() => (a, f, ladder) => place(a, f, ladder()));
+  resolver.use?.(() => (a, f, ladder) => pin(a, place(a, f, ladder())));
   // The quick rung too. When it does not decide, a note on content that is not the page's own, or
   // whose element is gone, is placed by its references now; any other goes on to the full ladder.
   const quick = resolver.quick;
   if (quick)
     resolver.quick = (a, f) => {
       const r = quick(a, f);
-      return !r && held(a) ? undefined : (place(a, f, r ?? null) ?? undefined);
+      return !r && held(a) ? undefined : (pin(a, place(a, f, r ?? null)) ?? undefined);
     };
 
   /**
@@ -373,7 +605,11 @@ export function useRefs(
     // Content that is itself sticky is in the flow of its column until the page scrolls past it,
     // and only within its container: it is taken as what it is when written, in that flow.
     let home = flow(k || col);
-    if (home && home === k && win.getComputedStyle(k).position === 'sticky') home = flow(col);
+    if (home && home === k && win.getComputedStyle(k).position === 'sticky') {
+      home = flow(col);
+      // Measured from where it sits in the flow, also when written while it sticks.
+      o = { x: o.x, y: o.y - lift(k) };
+    }
     /** The page's own, drawn, in the same flow, and found again by its own path. */
     const ok = (e: Element): boolean => {
       const r = docRect(e);
@@ -433,18 +669,11 @@ export function useRefs(
     // always there, whether the bar or what it holds came or not. Which edge is told by where the
     // bar is when written: the top or bottom edge, the nearer one; across, the middle of the screen
     // when the content the note is on is centred there, else the nearer side.
-    let pin: AnchorRef | undefined;
+    let edge: AnchorRef | undefined;
     if (home && win.getComputedStyle(home).position === 'fixed') {
-      const v = screen();
-      const h = docRect(home);
-      const t = docRect(k || col);
-      const l = t.x - v.x;
-      const r = v.x + v.w - t.x - t.w;
-      const e =
-        (v.y + v.h - h.y - h.h < h.y - v.y ? 'b' : 't') +
-        (Math.abs(l - r) <= 2 * NEAR ? 'c' : l > r ? 'r' : 'l');
+      const e = edgeOf(home, k || col);
       const p = edgeAt(e);
-      pin = { css: ':root', h: '', x: r1(o.x - p.x), y: r1(o.y - p.y), k: 4, e };
+      edge = { css: ':root', h: '', x: r1(o.x - p.x), y: r1(o.y - p.y), k: 4, e };
     }
     for (const e of [row && k, ahead && n, b, col, p, !ahead && n])
       if (e && ok(e)) {
@@ -458,7 +687,7 @@ export function useRefs(
           ...(f && { k: f as 1 | 2 | 3 | 5 }),
         });
       }
-    if (pin) out.push(pin);
+    if (edge) out.push(edge);
     return out;
   };
 
@@ -540,6 +769,25 @@ export function useRefs(
   win.addEventListener('load', learn);
   ctx.placed = (p) => {
     last = p;
+    // A note written over a frame, a video or a canvas before the box chunk came in has no box part,
+    // and no read path could place it once the box shows other content: it gets one when it is
+    // placed, from where it is drawn.
+    const up: Note[] = [];
+    for (const q of box ? p : []) {
+      const n = record().notes.find((x) => x.id === q.id);
+      const a = n?.anchor;
+      const el = a?.type === 'media' && !a.box && resolver.locate?.(a);
+      if (el && box!.FOREIGN.has(el.localName))
+        up.push({ ...n!, anchor: { ...a, box: box!.boxPart(ctx, el, q.origin) } });
+    }
+    if (up.length) commit({ update: up });
     if (doc.readyState === 'complete') learn();
   };
+  // A note that only its references place, whose own part of the page is gone, is truly gone: the
+  // tray, not a place the rest of the page guesses (ANCHORING 8, "Truly gone").
+  if (box)
+    resolver.use?.(() => (a, _f, ladder) => {
+      const res = ladder();
+      return res?.method === 'refs' && sectionGone(doc, a) ? null : res;
+    });
 }

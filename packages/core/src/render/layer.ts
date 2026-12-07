@@ -142,11 +142,16 @@ interface Plane {
 
 /** Where a note's groups live. Coordinates differ per kind. */
 interface Container {
-  /** doc: document space. fix: viewport space. scr: scroller content space. */
-  kind: 'doc' | 'fix' | 'scr';
+  /**
+   * doc: document space. fix: viewport space. scr: scroller content space. prt: a part the refs
+   * chunk built (InkPart), space from its own origin.
+   */
+  kind: 'doc' | 'fix' | 'scr' | 'prt';
   hi: SVGGElement;
   pen: SVGGElement;
   plane: Plane;
+  /** Where the origin of its space is, document space, as last read: the scroll for `fix`. */
+  o?: Point;
 }
 
 interface ScrollerView extends Container {
@@ -296,7 +301,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
   let viewCss = '';
 
   const docC: Container = { kind: 'doc', hi: main.hiDoc.g, pen: main.penDoc.g, plane: main };
-  const fixC: Container = { kind: 'fix', hi: main.hiFix.g, pen: main.penFix.g, plane: main };
+  const fixC: Container = { kind: 'fix', hi: main.hiFix.g, pen: main.penFix.g, plane: main, o: scroll };
 
   // ---- the top layer ---------------------------------------------------------------
   // Notes on a modal dialog or an open popover sit in hosts of their own, manual popovers shown
@@ -325,7 +330,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       }
       applyTheme(current);
       topDocC = { kind: 'doc', hi: h.hiDoc.g, pen: t.penDoc.g, plane: t };
-      topFixC = { kind: 'fix', hi: h.hiFix.g, pen: t.penFix.g, plane: t };
+      topFixC = { kind: 'fix', hi: h.hiFix.g, pen: t.penFix.g, plane: t, o: scroll };
       viewDirty = true;
     }
     return { doc: topDocC as Container, fix: topFixC as Container };
@@ -551,7 +556,8 @@ export const createLayer: CreateLayer = (doc, opts) => {
     return sv;
   };
 
-  const containerFor = (pose?: Pick<NotePose, 'scroller' | 'pinned' | 'top'>): Container => {
+  const containerFor = (pose?: Pick<NotePose, 'scroller' | 'pinned' | 'top' | 'part'>): Container => {
+    if (pose?.part) return pose.part as unknown as Container;
     const el = pose?.scroller;
     const top = !!pose?.top && canTop;
     if (el) {
@@ -577,8 +583,8 @@ export const createLayer: CreateLayer = (doc, opts) => {
   /** Document point to container coordinates, using the measured scroll. */
   const toC = (c: Container, p: Point): Point => {
     if (c.kind === 'doc') return p;
+    if (c.o) return { x: p.x - c.o.x, y: p.y - c.o.y };
     const vp = { x: p.x - scroll.x, y: p.y - scroll.y };
-    if (c.kind === 'fix') return vp;
     const sv = c as ScrollerView;
     const base = sv.pinned ? vp : p;
     return { x: base.x - sv.box.x + sv.scroll.x, y: base.y - sv.box.y + sv.scroll.y };
@@ -588,6 +594,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
   const shiftOf = (c: Container, now: Point): Point => {
     if (c.kind === 'doc') return { x: 0, y: 0 };
     if (c.kind === 'fix') return { x: now.x, y: now.y };
+    if (c.o) return c.o;
     const sv = c as ScrollerView;
     const x = sv.box.x - sv.scroll.x + (sv.pinned ? now.x : 0);
     const y = sv.box.y - sv.scroll.y + (sv.pinned ? now.y : 0);
@@ -910,7 +917,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
   const drawMark = (
     note: Note,
     rects: Rect[],
-    pose?: Pick<NotePose, 'scroller' | 'pinned' | 'clip' | 'top'>,
+    pose?: Pick<NotePose, 'scroller' | 'pinned' | 'clip' | 'top' | 'part'>,
   ): void => {
     flush();
     let v = views.get(note.id);
@@ -1128,6 +1135,12 @@ export const createLayer: CreateLayer = (doc, opts) => {
     setHandle,
     setMarkers,
     toSVG,
+    part(p, h, n) {
+      main.hiFix.svg.after(h);
+      main.penFix.svg.after(n);
+      (p as unknown as Container).plane = main;
+      return hostOff;
+    },
     syncTop,
     destroy() {
       dropTop();

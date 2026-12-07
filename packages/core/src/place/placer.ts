@@ -3,6 +3,7 @@ import type { InkLayer } from '../render/layer';
 import type {
   ClipEdge,
   CreatePlacer,
+  InkPart,
   Note,
   NotePose,
   Placed,
@@ -39,6 +40,8 @@ const WRITE_BUDGET_MS = 8;
 const DOCK_BUDGET_MS = 4;
 /** Mutations settle for this long before a pass, so a burst costs one pass. */
 const MUTATION_DEBOUNCE_MS = 25;
+/** How long after the last scroll event the pinned notes are read again. */
+const SETTLE_MS = 150;
 const MUTATION_MAX_WAIT_MS = 100;
 /** Screens above and below the viewport that count as near. */
 const NEAR_SCREENS = 2;
@@ -105,6 +108,8 @@ interface Entry {
   el?: Element;
   scroller?: Element;
   pinned?: boolean;
+  /** The part of the layer that keeps a pinned note with its bar while the page scrolls. */
+  part?: InkPart;
   /** Inner scroll offset when placed, for scroller notes. */
   scroll0?: Point;
   /** Key of what is on screen now; equal keys skip the layer call. */
@@ -308,13 +313,14 @@ const scrollerKey = (el: Element | undefined): string => {
 
 const poseKey = (p: NotePose, strokes: number): string =>
   [
-    rnd(p.origin.x),
-    rnd(p.origin.y),
+    // In a part, the note's place from the part's origin: the page scrolling moves both alike.
+    rnd(p.origin.x - (p.part?.o.x ?? 0)),
+    rnd(p.origin.y - (p.part?.o.y ?? 0)),
     Math.round(p.scale * 1e4),
     p.leaderTo ? `${rnd(p.leaderTo.x)},${rnd(p.leaderTo.y)}` : '',
     p.leaderVia?.map((q) => `${rnd(q.x)},${rnd(q.y)}`).join(';') ?? '',
     p.marker ? clipKey(p.marker) : '',
-    p.pinned ? 'p' : '',
+    p.part ? scrollerKey(p.part.hi) : p.pinned ? 'p' : '',
     scrollerKey(p.scroller),
     clipKey(p.clip),
     p.top ? 't' : '',
@@ -683,24 +689,40 @@ export const createPlacer: CreatePlacer = (host) => {
 
   let pinnedRaf = 0;
   let pinnedOn = false;
+  /** Some pinned note has no part of the layer that keeps it with its bar. */
+  let loose = false;
+  let settle = 0;
+  /** Pinned notes read again: those with no part, or all. */
+  const pinnedPass = (all?: boolean): void => {
+    const subset = [...entries.values()].filter((e) => e.pinned && (all || !e.part));
+    for (const e of subset) e.needResolve = true;
+    pass('frame', subset);
+  };
   const onWinScroll = (): void => {
-    if (pinnedRaf) return;
-    pinnedRaf = win.requestAnimationFrame(() => {
-      pinnedRaf = 0;
-      // Fixed notes keep their screen spot, but sticky ones move until they stick.
-      const subset = [...entries.values()].filter((e) => e.pinned);
-      for (const e of subset) e.needResolve = true;
-      pass('frame', subset);
-    });
+    // A note in a part moves with its bar by itself, in every frame the browser paints, with no
+    // script. Once the scroll stops, one pass reads where such notes are, for the tools and the
+    // picture; its pose from the part's origin is the same, so it writes nothing.
+    win.clearTimeout(settle);
+    settle = win.setTimeout(pinnedPass, SETTLE_MS, true);
+    // Without a part, a pinned note is placed again in each frame, as it moves on the screen.
+    if (loose && !pinnedRaf)
+      pinnedRaf = win.requestAnimationFrame(() => {
+        pinnedRaf = 0;
+        pinnedPass();
+      });
   };
 
   const syncListeners = (): void => {
     const want = new Set<Element>();
     let anyPinned = false;
+    loose = false;
     for (const e of entries.values()) {
       if (e.state !== 'placed') continue;
       if (e.scroller) want.add(e.scroller);
-      if (e.pinned) anyPinned = true;
+      if (e.pinned) {
+        anyPinned = true;
+        loose ||= !e.part;
+      }
     }
     for (const [el, rec] of scrollers) {
       if (want.has(el)) continue;
@@ -1124,6 +1146,8 @@ export const createPlacer: CreatePlacer = (host) => {
      */
     const follow = (e: Entry): boolean | undefined => {
       const p = e.res!;
+      // In a part, its origin is read with the note.
+      if (p.part) return false;
       const a = e.elBox!;
       const b = boxOf(p.el, sx, sy);
       const dx = b.x - a.x;
@@ -1449,7 +1473,7 @@ export const createPlacer: CreatePlacer = (host) => {
         e.clips = undefined;
         e.clip = undefined;
         e.scroller = undefined;
-        e.pinned = undefined;
+        e.pinned = e.part = undefined;
         e.pending = undefined;
         if (e.drawnKey !== undefined)
           writes.push({
@@ -1467,17 +1491,21 @@ export const createPlacer: CreatePlacer = (host) => {
       e.el = r.el;
       e.scroller = r.scroller;
       e.pinned = r.pinned;
+      // A part keeps a note on the page layer only: one in the top layer is drawn there.
+      e.part = top ? undefined : r.part;
+      if (r.pinned && !e.part) host.onPinned?.();
       e.scroll0 = r.scroller ? scrollerInfo.get(r.scroller)?.scroll : undefined;
-      const base: Pick<NotePose, 'scroller' | 'pinned' | 'clip' | 'top'> = {};
+      const base: Pick<NotePose, 'scroller' | 'pinned' | 'clip' | 'top' | 'part'> = {};
       if (r.scroller) base.scroller = r.scroller;
-      if (r.pinned) base.pinned = true;
+      if (e.part) base.part = e.part;
+      else if (r.pinned) base.pinned = true;
       if (cut) base.clip = cut;
       if (top) base.top = true;
       if (e.note.kind === 'textmark') {
         const rs = rects ?? [];
         const bb = union(rs) ?? { x: r.origin.x, y: r.origin.y, w: 0, h: 0 };
         e.placed = placedOf(e, { x: bb.x, y: bb.y }, 1, r.box, r.method, false, bb);
-        const key = `m|${rs.map((q) => `${rnd(q.x)},${rnd(q.y)},${rnd(q.w)},${rnd(q.h)}`).join(';')}|${base.pinned ? 'p' : ''}|${scrollerKey(base.scroller)}|${clipKey(base.clip)}|${base.top ? 't' : ''}`;
+        const key = `m|${rs.map((q) => `${rnd(q.x)},${rnd(q.y)},${rnd(q.w)},${rnd(q.h)}`).join(';')}|${base.part ? scrollerKey(base.part.hi) : base.pinned ? 'p' : ''}|${scrollerKey(base.scroller)}|${clipKey(base.clip)}|${base.top ? 't' : ''}`;
         writes.push({
           e,
           w: { mark: true, pose: { origin: e.placed.origin, scale: 1, ...base }, rects: rs, key },
@@ -1485,9 +1513,11 @@ export const createPlacer: CreatePlacer = (host) => {
         });
         continue;
       }
-      // The element the known pose was taken against is gone: the anchor places it.
+      // The element the known pose was taken against is gone: the anchor places it. So does a
+      // note in a part: the writer's pose is against an element that may not move with it, as the
+      // root a note by a screen edge is found on, and its place found is where the writer saw it.
       let k = e.known;
-      if (k?.el && !at) {
+      if ((k?.el && !at) || r.part) {
         e.known = undefined;
         k = undefined;
       }
@@ -1599,9 +1629,10 @@ export const createPlacer: CreatePlacer = (host) => {
       }
       if (w.key === e.drawnKey) return;
       if (w.mark) {
-        const pose: Pick<NotePose, 'scroller' | 'pinned' | 'clip' | 'top'> = {};
+        const pose: Pick<NotePose, 'scroller' | 'pinned' | 'clip' | 'top' | 'part'> = {};
         if (w.pose.scroller) pose.scroller = w.pose.scroller;
         if (w.pose.pinned) pose.pinned = true;
+        if (w.pose.part) pose.part = w.pose.part;
         if (w.pose.clip) pose.clip = w.pose.clip;
         if (w.pose.top) pose.top = true;
         layer.drawMark(e.note, w.rects ?? [], pose);
@@ -1728,7 +1759,8 @@ export const createPlacer: CreatePlacer = (host) => {
         };
         const pose: NotePose = { origin: e.known.origin, scale: known.scale };
         if (e.scroller) pose.scroller = e.scroller;
-        if (e.pinned) pose.pinned = true;
+        if (e.part) pose.part = e.part;
+        else if (e.pinned) pose.pinned = true;
         if (e.top) pose.top = true;
         layer.drawNote(note, pose);
         e.drawnKey = poseKey(pose, note.strokes.length);
@@ -1787,6 +1819,7 @@ export const createPlacer: CreatePlacer = (host) => {
       post.disconnect();
       if (modelJob) stopIdle(modelJob, modelIsTimeout);
       if (pinnedRaf) win.cancelAnimationFrame(pinnedRaf);
+      win.clearTimeout(settle);
       if (idle) stopIdle(idle, idleIsTimeout);
       if (moTimer) win.clearTimeout(moTimer);
       ro.disconnect();

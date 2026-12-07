@@ -1,7 +1,7 @@
 // When a note that only its references place is truly gone (ANCHORING 8, "Truly gone").
 import { afterEach, expect, test } from 'vitest';
+import { sectionGone } from '../anchor/refs';
 import type { Anchor } from '../types';
-import { sectionGone } from './view';
 
 afterEach(() => {
   document.body.innerHTML = '';

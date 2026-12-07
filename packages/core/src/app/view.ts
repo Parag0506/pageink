@@ -14,7 +14,6 @@ import { merge } from '../store/merge';
 import { applyPatch, emptyRecord, showsInk } from '../store/patch';
 import { BadRecordError, viewStore } from '../store/store';
 import type {
-  Anchor,
   AnchorContext,
   AttachTools,
   CreateViewer,
@@ -53,21 +52,6 @@ export const DRAW_OFFER = 'You left Draw on at this site. Tap Draw to write with
 /** Shown on a phone or a tablet when draw mode comes back on and fingers scroll. Ends as ui.ts OFFER. */
 export const DRAW_TIP_SCROLL =
   'Draw is on for this site. Fingers scroll. Tap the finger on the bar to write with one.';
-
-/**
- * True when the part of the page a note was written in is gone. That part is the first of its
- * references, the page's own element nearest to it, and the element with a stable id round its
- * anchor: for a note on a box, the page's own part round the box; for one on words, the element
- * round those words, unless they are live text, which a script keeps changing, or the note keeps
- * its place in the flow (references with `k`): its anchor may be on content that is not the page's
- * own, as a player's title, and an id in its path may be a slot's. Either one no longer in the
- * document says so. Late or changing content leaves both there.
- */
-export function sectionGone(doc: Document, a: Anchor): boolean {
-  const b = a.box;
-  const id = b ? b.up[b.n]?.id : a.live || a.refs?.some((f) => f.k) ? 0 : /^#([\w-]+)/.exec(a.path.css)?.[1];
-  return (!!id && !doc.getElementById(id)) || (!!a.refs?.[0] && !doc.querySelector(a.refs[0].css));
-}
 
 /**
  * True when the browser has translated the page. Chromium marks <html> with a class.
@@ -242,6 +226,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   const ctx: AnchorContext = {
     doc,
     isOurs: (el) => el === layer?.host || el.localName === LAYER_TAG,
+    layer: () => layer,
   };
   if (opts.shadowRootOf) ctx.shadowRootOf = opts.shadowRootOf;
   if (opts.now) ctx.now = now;
@@ -456,7 +441,6 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // Approximate search (anchor/fuzzy.ts) comes with them: it finds a note whose words changed.
   let live = false;
   let chunksIn = false;
-  let boxUp: ((placed: Placed[]) => void) | undefined;
   const needLive = (): void => {
     if (live) return;
     live = true;
@@ -475,29 +459,9 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
         b.useBox(resolver, ctx, f);
         // In the top page: references round notes that are not on words (anchor/refs.ts).
         if (!f) {
-          r.useRefs(resolver, ctx, () => rec, commit, hashKey, on);
+          r.useRefs(resolver, ctx, () => rec, commit, hashKey, on, b);
           // A frame whose document the top page can read: its notes follow its words.
           w.useInFrame(resolver, ctx, () => placer?.refresh());
-          // A note written over a frame, a video or a canvas before the box chunk came in has no box
-          // part, and no read path could place it once the box shows other content: it gets one when
-          // it is placed, from where it is drawn.
-          boxUp = (placed) => {
-            const up: Note[] = [];
-            for (const p of placed) {
-              const n = rec.notes.find((x) => x.id === p.id);
-              const a = n?.anchor;
-              const el = a?.type === 'media' && !a.box && resolver.locate?.(a);
-              if (el && b.FOREIGN.has(el.localName))
-                up.push({ ...n!, anchor: { ...a, box: b.boxPart(ctx, el, p.origin) } });
-            }
-            if (up.length) commit({ update: up });
-          };
-          // A note that only its references place, whose own part of the page is gone, is truly gone:
-          // the tray, not a place the rest of the page guesses (ANCHORING 8, "Truly gone").
-          resolver.use?.(() => (a, _f, ladder) => {
-            const res = ladder();
-            return res?.method === 'refs' && sectionGone(doc, a) ? null : res;
-          });
         }
         void show();
       },
@@ -512,7 +476,6 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   const onChange = (placed: Placed[], un: Note[]): void => {
     lost = un;
     if (un.length) needLive();
-    boxUp?.(placed);
     // A note the first pass did not find may be found by the chunks: words that changed, live
     // text, a box. Until they are in, the ink drawn stays hidden, so the notes show together. So it
     // does while notes near the screen wait for the next frame because the pass's budget ran out.
@@ -544,7 +507,15 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   const ensure = (): { layer: Layer; placer: Placer } => {
     if (!layer || !placer) {
       layer = createLayer(doc, { theme: config.theme });
-      placer = createPlacer({ doc, resolver, layer, onChange, onTiming, ...(opts.now ? { now } : {}) });
+      placer = createPlacer({
+        doc,
+        resolver,
+        layer,
+        onChange,
+        onTiming,
+        onPinned: needLive,
+        ...(opts.now ? { now } : {}),
+      });
       st = { ...st, theme: layer.theme() };
     }
     return { layer, placer };
