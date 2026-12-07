@@ -50,7 +50,7 @@ section has the numbers, read from the latest runs. [docs/DESIGN.md](docs/DESIGN
 
 ### 1. The page loads as fast as it normally does
 
-A stub of under 3 KB (3,051 bytes minified, 3,066 in Safari) is the only code injected on every page.
+A stub of under 3 KB (3,015 bytes minified, 3,071 in Safari) is the only code injected on every page.
 It makes one read from extension storage and listens for pointer events on the window, so it can wake
 when you start to write with a pen. It does not touch the page. On a site where you have written, the
 background registers the viewer as a content script for that site, so it is already in the page when
