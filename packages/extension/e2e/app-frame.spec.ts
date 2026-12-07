@@ -28,6 +28,7 @@ import {
   type Pt,
   readStorage,
   ring,
+  seedStorage,
   stroke,
   stubDone,
   tabId,
@@ -45,21 +46,29 @@ const ROWS = Array.from(
   (_, i) => `<div class="row" id="r${i + 1}">Row ${i + 1} of the app list, item ${i + 1}</div>`,
 ).join('');
 
-/** The app itself: a button, a field and a list taller than its frame. Its document scrolls. */
-const app = (dark: boolean) => `<!doctype html><html><head><meta charset="utf-8"><style>
-html{color-scheme:${dark ? 'dark' : 'light'}}body{margin:0;font:16px/1.4 sans-serif;background:${dark ? '#16181d;color:#ddd' : '#f4f6fb'}}
+/**
+ * The app itself: a button, a field and a list taller than its frame. Its document scrolls. `wrap`:
+ * an app that follows the system's light or dark setting (color-scheme "light dark") with no
+ * background of its own, its content on a white box, as generated apps often are.
+ */
+const app = (tone: string) => `<!doctype html><html><head><meta charset="utf-8"><style>
+${
+  tone === 'wrap'
+    ? 'html{color-scheme:light dark}body{margin:0;font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;min-height:100vh}'
+    : `html{color-scheme:${tone === '1' ? 'dark' : 'light'}}body{margin:0;font:16px/1.4 sans-serif;background:${tone === '1' ? '#16181d;color:#ddd' : '#f4f6fb'}}`
+}
 .top{padding:10px;display:flex;gap:8px;align-items:center}
 .row{height:40px;line-height:40px;padding:0 12px;border-bottom:1px solid #ddd}
-</style></head><body><div class="top"><button id="btn">Add</button><input id="field" placeholder="Type"><span id="count">0</span></div>
-<div id="rows">${ROWS}</div>
+</style></head><body><div id="wrap"><div class="top"><button id="btn">Add</button><input id="field" placeholder="Type"><span id="count">0</span></div>
+<div id="rows">${ROWS}</div></div>
 <script>
 window.taps = 0;
 document.getElementById('btn').addEventListener('click', () => { window.taps++; document.getElementById('count').textContent = String(window.taps); });
 </script></body></html>`;
 
 /** The page the app frame loads, on the other site. `inner` makes it a host of a second frame. */
-function hostPage(inner: string | null, dark: boolean): string {
-  const APP = app(dark);
+function hostPage(inner: string | null, tone: string): string {
+  const APP = app(tone);
   if (!inner) return APP;
   const json = JSON.stringify(APP).replace(/</g, '\\u003c');
   const make =
@@ -80,8 +89,40 @@ if (!f.isConnected) document.body.appendChild(f);
 </script></body></html>`;
 }
 
+/**
+ * The shell page in the shape of a real one, read from its structure: html and body hide what
+ * overflows and paint a dark grey, color-scheme "light dark"; a header 45 px high in a box fixed to
+ * the top; the app frame, with no background of its own, absolutely placed over the rest of the
+ * window in a box under it, sandboxed with scripts, its own origin, forms, pointer lock and popups;
+ * and a second frame of 1 px, hidden. Nothing in the top layer, and nodes others add are left alone.
+ */
+function realShell(b: string, q: URLSearchParams): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Shell page</title><style>
+html,body{margin:0;height:100%;overflow:hidden;background:rgb(31,31,31);color:#eee;color-scheme:light dark;font:15px sans-serif}
+#bar{position:fixed;left:0;right:0;top:0;height:45px}header{height:45px;display:flex;align-items:center;padding:0 12px}
+main{position:absolute;top:45px;left:0;right:0;bottom:0}#box{position:relative;height:100%}
+#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;overflow:clip;background:transparent}
+#aux{position:absolute;width:1px;height:1px;visibility:hidden;border:0}
+</style></head><body><div id="bar"><header>Shell page header</header></div><main id="main"><div id="box"></div></main><iframe id="aux"></iframe><script>
+const B = ${JSON.stringify(b)};
+const TONE = ${JSON.stringify(q.get('app') ?? 'wrap')};
+function make() {
+  const f = document.createElement('iframe');
+  f.title = 'app frame';
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups');
+  const token = Math.random().toString(36).slice(2);
+  f.src = B + '/app/' + token + '/host.html?t=' + token + '&inner=&dark=' + TONE;
+  document.getElementById('box').replaceChildren(f);
+}
+make();
+window.rerender = make;
+window.widen = () => { document.getElementById('main').style.left = '60px'; };
+</script></body></html>`;
+}
+
 /** The shell page. `bare` is the shared form: a thin header and the frame at full size. */
 function shellPage(b: string, q: URLSearchParams): string {
+  if (q.get('shape') === 'real') return realShell(b, q);
   const sandbox = q.get('sandbox') ?? 'allow-scripts allow-same-origin allow-forms';
   const inner = q.get('inner') ?? '';
   const bare = q.get('bare') === '1';
@@ -119,7 +160,7 @@ const SANDBOX = ${JSON.stringify(sandbox)};
 const INNER = ${JSON.stringify(inner)};
 // With #silent, the frame shows the page the test kept, one no extension gets into, at the same address.
 const SRC = ${JSON.stringify(q.get('src') ?? '')} || (location.hash === '#silent' ? localStorage.getItem('silent') : '');
-const DARK = ${JSON.stringify(q.get('app') === 'dark' ? '1' : '')};
+const DARK = ${JSON.stringify(q.get('app') === 'dark' ? '1' : q.get('app') === 'wrap' ? 'wrap' : '')};
 function make() {
   const f = document.createElement('iframe');
   f.title = 'app frame';
@@ -155,7 +196,7 @@ let B = '';
 
 test.beforeAll(async () => {
   appServer = await serve((u) => ({
-    body: hostPage(u.searchParams.get('inner') || null, u.searchParams.get('dark') === '1'),
+    body: hostPage(u.searchParams.get('inner') || null, u.searchParams.get('dark') ?? ''),
     csp: APP_CSP,
   }));
   B = `http://127.0.0.1:${(appServer.address() as AddressInfo).port}`;
@@ -1032,5 +1073,136 @@ test('app frame: a pen hovering or writing over the app selects no text', async 
   ])
     expect.soft((r[k] as { text: string }).text, k).toBe('');
   expect.soft((r.mouseDragDrawOff as { text: string }).text, 'mouse selects').not.toBe('');
+  await page.close();
+});
+
+test('app frame, the real shape: a dark shell over an app that follows a dark system on a white box', async ({
+  context,
+  ext,
+}) => {
+  // The app's own PageInk reads what is painted under the stroke, not only the document's colours.
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const row = await rowBox(f, 'r6');
+  await stroke(page, ring(mid(row), row.w / 2, row.h / 2 + 4));
+  await page.waitForTimeout(250);
+  // The live stroke the frame draws while the pen writes, and the note the top page keeps.
+  const live = await inLayer(f, (root) => {
+    const c = [...root.querySelectorAll('canvas')].find((x) => x.width > 0);
+    const ctx = c?.getContext('2d');
+    const d = ctx?.getImageData(0, 0, c!.width, c!.height).data;
+    if (!d) return null;
+    for (let i = 3; i < d.length; i += 4) if (d[i]! > 200) return [d[i - 3], d[i - 2], d[i - 1]];
+    return null;
+  }).catch(() => null);
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  const ink = (await inkColours(page))!;
+  const r = {
+    stroke: ink.strokes[0],
+    strokeLum: lum(ink.strokes[0] ?? ''),
+    live,
+    stored: boxOf((await notesOf(ext, top))[0]),
+  };
+  console.log(`APPFRAME real shape colour ${JSON.stringify(r)}`);
+  expect.soft(r.strokeLum!, 'dark ink on the white box').toBeLessThan(0.3);
+  expect.soft(r.stored?.th, 'kept with the note').toBe('light');
+  if (live) expect.soft(lum(`rgb(${live.join(',')})`)!, 'the live stroke is dark too').toBeLessThan(0.3);
+  // The frame's own layer, which draws the live stroke, takes the same theme.
+  expect.soft(await frameTheme(f), 'the frame layer draws its live stroke in light colours').toBe('light');
+  await page.close();
+});
+
+test('app frame, the real shape: the bar shows and is reachable, and the note follows the app', async ({
+  context,
+  ext,
+}) => {
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const { c: rc } = await ringRow(page, ext, top, f, 'r6');
+  await page.waitForTimeout(1200);
+  const bar = await inLayer(page, (root) => {
+    const b = root.querySelector<HTMLElement>('.iu [role="toolbar"]');
+    const r = b?.getBoundingClientRect();
+    return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  });
+  const hit = bar
+    ? await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x as number, y as number)?.localName ?? null,
+        [bar.x, bar.y] as const,
+      )
+    : null;
+  await f.evaluate(() => scrollTo(0, 200));
+  await page.waitForTimeout(600);
+  const rcS = mid(await rowBox(f, 'r6'));
+  const d = (await drawnTop(page))[0];
+  const r = { bar, hit, noteToRow: d ? dist(d.c, rcS) : null, rowMoved: Math.round(rc.y - rcS.y) };
+  console.log(`APPFRAME real shape bar ${JSON.stringify(r)}`);
+  expect.soft(hit, 'the bar is what a finger reaches').toBe('ink-layer');
+  expect.soft(r.noteToRow!, 'on its row after the app scrolled').toBeLessThan(12);
+  await page.close();
+});
+
+test('app frame: with ink off for the shell page, a pen over the app leaves no ink and the app gets the pen', async ({
+  context,
+  ext,
+}) => {
+  await seedStorage(ext, { cfg: { off: ['localhost'] } });
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await f.evaluate(() => {
+    const w = window as unknown as { downs: number };
+    w.downs = 0;
+    addEventListener('pointerdown', () => w.downs++, true);
+  });
+  const row = await rowBox(f, 'r6');
+  await stroke(page, ring(mid(row), row.w / 2, row.h / 2 + 4));
+  await page.waitForTimeout(3000);
+  // What the frame still paints of the stroke, on its live canvas, three seconds on.
+  const held = await inLayer(f, (root) =>
+    [...root.querySelectorAll('canvas')].some((c) => {
+      const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data;
+      return !!d && d.some((v, i) => i % 4 === 3 && v > 0);
+    }),
+  ).catch(() => false);
+  const r = {
+    held,
+    frameLayer: await inLayer(f, (root) => !!root).catch(() => false),
+    downs: await f.evaluate(() => (window as unknown as { downs: number }).downs),
+    stored: (await notesOf(ext, top)).length,
+  };
+  console.log(`APPFRAME site off ${JSON.stringify(r)}`);
+  // A second stroke: nothing of PageInk wakes in the frame, and the app hears it as without PageInk.
+  await f.evaluate(() => {
+    const w = window as unknown as { sel: number };
+    w.sel = 0;
+    document.addEventListener('selectionchange', () => w.sel++);
+  });
+  const row2 = await rowBox(f, 'r9');
+  await stroke(page, line({ x: row2.x + 10, y: row2.y + 20 }, { x: row2.x + 250, y: row2.y + 22 }));
+  await page.waitForTimeout(800);
+  const again = {
+    layer: await inLayer(f, (root) => !!root).catch(() => null),
+    downs: await f.evaluate(() => (window as unknown as { downs: number }).downs),
+  };
+  console.log(`APPFRAME site off again ${JSON.stringify(again)}`);
+  expect.soft(r.stored).toBe(0);
+  expect.soft(!!r.held, 'no ink held in the frame').toBe(false);
+  expect.soft(r.downs, 'the app hears the pen').toBe(1);
+  expect.soft(again.layer ?? false, 'no PageInk layer in the frame').toBe(false);
+  expect.soft(again.downs, 'the app hears the second pen').toBe(2);
   await page.close();
 });

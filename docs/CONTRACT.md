@@ -439,7 +439,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
 - What a frame shows (`anchor/framed.ts`, the framed chunk, FORMAT "Boxes" `s` and `th`). Each
   gesture a frame hands on carries what the frame shows (`Gesture.c`, `FrameContent`,
   `content/here.ts`): its place from the top page down, its document's scroll, its theme as its own
-  PageInk reads it, and whether its document can scroll (larger than its frame, with a viewport that
+  PageInk reads it (the first opaque background under the middle of the stroke, from the top, else
+  the document's theme: an app that follows a dark system but shows its content on a white box is
+  light there), and and whether its document can scroll (larger than its frame, with a viewport that
   does not hide what overflows, or scrolled). The top frame's viewer hands it to the
   framed chunk (`HostHooks.onFrames`) before the gesture is made on the page, and the chunk writes
   on the note the theme under the ink (`box.th`) and, for a document that can scroll, where that
@@ -449,8 +451,8 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   - Colours: ink over content of the other theme is drawn in a part of the layer with that theme's
     colours, and the highlighter blends as it does on a page of that theme (multiply on light,
     screen on dark). A dark shell over a light app draws dark ink on the app. The live stroke in a
-    frame is drawn by the frame's own layer, in the frame's theme, so it is the colour the note
-    keeps. Once the page shows ink on content of both themes, the bar's pen and highlighter swatches
+    frame is drawn by the frame's own layer, in the theme painted at the frame's middle when its
+    viewer starts, so it is the colour the note keeps. Once the page shows ink on content of both themes, the bar's pen and highlighter swatches
     show both colours, one half each (`Layer.mix`).
   - Content: a note with `box.s` is on the frame's content. It is drawn in a part of the layer of its
     own, one per frame document: a box at the frame's content box that cuts what it holds, with a
@@ -473,6 +475,12 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
     a note over a frame PageInk was not in when it was written (no `box.s`): such a note stays on the
     frame's box as before. A note over a frame in a fixed bar keeps the page's colours unless it is
     on the frame's content.
+- A frame's word for the bar (`up`) that the top frame does not take: the background asks the top
+  frame for its state. When ink is off for the top page's site, or the top page has no PageInk at
+  all (a site the browser keeps the extension out of, as one the reader did not allow in Safari),
+  no bar can take it, and the background sends that frame `{ ink: 'site', on: false }`. The frame's
+  PageInk lets go of the stroke it holds and leaves the pen to the page from then on. Before, the
+  frame drew the stroke and kept it on its screen for good, saved nowhere and with no bar.
 - A stroke that crosses the edge of a frame (`capture/capture.ts`). Measured with synthetic pen,
   mouse and touch input: in Chrome (the full browser) a pen or a mouse held down goes to whichever
   document is under it, a frame of another process or the page round it, and the document it left

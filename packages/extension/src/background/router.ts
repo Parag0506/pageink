@@ -5,7 +5,7 @@
 import type { ElementPath } from 'pageink-core/types';
 import type { Api } from '../api';
 import { framePathIn } from '../content/frame-path';
-import type { PlaceReply, ToBackground, ToContent, ToPlace, TopReply } from '../messages';
+import type { BarUp, PlaceReply, StateReply, ToBackground, ToContent, ToPlace, TopReply } from '../messages';
 import { type Attention, BADGE } from './attention';
 import { coverTab, healTab, keysIn, offsetOf } from './cover';
 import type { Syncer } from './syncer';
@@ -60,6 +60,22 @@ const toTab = (api: Api, tabId: number, m: ToContent, frameId?: number) =>
   (frameId === undefined
     ? api.tabs.sendMessage(tabId, m)
     : api.tabs.sendMessage(tabId, m, { frameId })) as Promise<unknown>;
+
+/**
+ * A frame's word for the one bar, which the top frame did not take. When the top frame has ink off
+ * for its site, or has no PageInk at all (a page the browser keeps the extension out of, as a site
+ * the reader did not allow in Safari), no bar can ever take it: the frame is told ink is off, so its
+ * PageInk lets go of the stroke it holds and leaves the pen to the page from then on, as it does on
+ * a site where ink is off. Otherwise the top frame's tools are on their way and the frame asks again.
+ */
+async function upOrOff(api: Api, tabId: number, frameId: number, m: BarUp): Promise<unknown> {
+  const r = await toTab(api, tabId, { ink: 'up', id: frameId, m }, 0).catch(() => undefined);
+  if (r !== undefined) return r;
+  const st = (await toTab(api, tabId, { ink: 'state' }, 0).catch(() => null)) as StateReply | null;
+  if (st && !st.off) return undefined;
+  await toTab(api, tabId, { ink: 'site', on: false }, frameId).catch(() => {});
+  return false;
+}
 
 /** Set draw in the top frame of a tab. Missing stubs (browser pages) are ignored. */
 export const drawIn = (api: Api, tabId: number, on?: boolean) =>
@@ -201,7 +217,7 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
     case 'up':
       // A subframe's message for the one bar, which only the top frame has.
       if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
-      return toTab(api, tabId, { ink: 'up', id: s.frameId, m: m.m }, 0).catch(() => undefined);
+      return upOrOff(api, tabId, s.frameId, m.m);
     case 'down':
       // The bar's pen, from the top frame only, to every frame of its tab.
       if (tabId === undefined || s.frameId) return Promise.resolve(undefined);

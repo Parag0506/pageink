@@ -24,7 +24,7 @@ import { agentViewer } from './agent';
 import { FIRST_PASS_CHUNKS } from './chunks';
 import { probeFor } from './diag';
 import { placeLog } from './diag-place';
-import { hereNow } from './here';
+import { hereNow, paintedTheme } from './here';
 import { diagOf, type LoaderStart, world } from './modules';
 import { watchNavigation } from './nav';
 
@@ -207,8 +207,10 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
       bar?.share();
     },
     ...guest?.hooks,
-    // A gesture made in a frame says what the frame showed then.
-    ...(guest ? { onGesture: (g) => guest.hooks.onGesture!({ ...g, c: hereNow() }) } : {}),
+    // A gesture made in a frame says what the frame showed then, under the middle of the stroke.
+    ...(guest
+      ? { onGesture: (g) => guest.hooks.onGesture!({ ...g, c: hereNow(g.samples[g.samples.length >> 1]) }) }
+      : {}),
     ...(top
       ? {
           onFrames(s) {
@@ -254,7 +256,13 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   // A subframe shows no controls of its own: the top page's bar drives it.
   // It shows no notes either: what is written over a frame is the top page's (./bar.ts). It reads no
   // record of its own address, so a note an earlier version kept there never shows in a frame.
-  if (!top) Object.assign(opts, { guest: true, identity: pageIdentity('about:blank') });
+  // Its live stroke takes the colours of what is painted in the frame, as the note will.
+  if (!top)
+    Object.assign(opts, {
+      guest: true,
+      identity: pageIdentity('about:blank'),
+      config: { theme: paintedTheme() },
+    });
   // The agent build attaches its agent link. Other builds carry none of it: the constant is false there.
   const v = __INK_AGENT__ ? await agentViewer(api, opts, top, createInkViewer) : await createInkViewer(opts);
   viewer = v;

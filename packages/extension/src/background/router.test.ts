@@ -45,6 +45,29 @@ describe('route', () => {
     });
   });
 
+  test('a frame word for the bar that no top page can take: the frame is told ink is off there', async () => {
+    const up = { ink: 'up', m: { k: 'pen' } } as const;
+    // The top frame takes it: its answer goes back.
+    const f = fakeApi();
+    expect(await route({ api: f.api, syncer }, up, sender)).toBe('from-tab');
+    // The top frame's stub is there and ink is on: its tools are on the way, so the frame asks again.
+    const g = fakeApi();
+    g.raw.tabs.sendMessage.mockImplementation((async (_t: number, m: { ink: string }) =>
+      m.ink === 'state' ? { loaded: false, off: false, draw: false, notes: 0 } : undefined) as never);
+    expect(await route({ api: g.api, syncer }, up, sender)).toBeUndefined();
+    expect(g.raw.tabs.sendMessage).not.toHaveBeenCalledWith(5, { ink: 'site', on: false }, { frameId: 4 });
+    // Ink off for the top page's site, or no PageInk in the top page at all: the frame lets go.
+    for (const state of [{ loaded: false, off: true, draw: false, notes: 0 }, 'none']) {
+      const h = fakeApi();
+      h.raw.tabs.sendMessage.mockImplementation((async (_t: number, m: { ink: string }) => {
+        if (m.ink === 'state' && state === 'none') throw new Error('no receiver');
+        return m.ink === 'state' ? state : undefined;
+      }) as never);
+      expect(await route({ api: h.api, syncer }, up, sender)).toBe(false);
+      expect(h.raw.tabs.sendMessage).toHaveBeenCalledWith(5, { ink: 'site', on: false }, { frameId: 4 });
+    }
+  });
+
   test('framePath is asked of every frame of the tab, where the browser can name a frame element', async () => {
     const f = fakeApi();
     // Chrome, Edge: no runtime.getFrameId, so no path, and no frame is asked.

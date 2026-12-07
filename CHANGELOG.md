@@ -17,6 +17,12 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   the frame of the change. While the app scrolls the note is up to two frames behind it, and exact
   once it stops. It used to stay put while the content moved under it, and a frame the layout moved
   left it behind.
+- Over an app that follows a dark system setting but shows its content on a white box of its own,
+  the ink is dark. PageInk in the frame reads the background painted under the stroke, not only the
+  document's colours, so the pen is no longer white on a white app.
+- On a page where ink is off, or where the browser keeps PageInk out of the page itself while the
+  app in its frame lets it in, a pen over the app no longer leaves a stroke that stays on the screen,
+  saved nowhere, with no bar. PageInk in the frame lets go and the app gets the pen as without it.
 - After a load, such a note waits hidden until the frame says where its content is, and goes to the
   tray when the frame says nothing, as a frame PageInk cannot get into. It is never shown at a guess.
 
