@@ -58,9 +58,12 @@ const r1 = (n: number): number => Math.round(n * 10) / 10;
  * round those words, unless they are live text, which a script keeps changing, or the note keeps
  * its place in the flow (references with `k`): its anchor may be on content that is not the page's
  * own, as a player's title, and an id in its path may be a slot's. Either one no longer in the
- * document says so. Late or changing content leaves both there.
+ * document says so. Late or changing content leaves both there. A note by a screen edge (`k` 4) is
+ * never gone: the edge is always there, and the bar on it may come late, empty, swapped for another
+ * ad or hidden by its script for a while, as a clock site's bottom ad is.
  */
 export function sectionGone(doc: Document, a: Anchor): boolean {
+  if (a.refs?.some((f) => f.k === 4)) return false;
   const b = a.box;
   const id = b ? b.up[b.n]?.id : a.live || a.refs?.some((f) => f.k) ? 0 : /^#([\w-]+)/.exec(a.path.css)?.[1];
   return (!!id && !doc.getElementById(id)) || (!!a.refs?.[0] && !doc.querySelector(a.refs[0].css));
@@ -233,7 +236,7 @@ export function useRefs(
     const lay = ctx.layer?.();
     if (lay?.part) {
       const o = edgePart(lay, e).o;
-      return { x: o.x + +(e[1] === 'r'), y: o.y + +(e[0] === 'b') };
+      return { x: o.x + +(e[1] === 'r'), y: o.y };
     }
     const v = screen();
     return { x: v.x + v.w * 'lcr'.indexOf(e[1]!) * 0.5, y: v.y + (e[0] === 'b' ? v.h : 0) };
@@ -286,20 +289,33 @@ export function useRefs(
     v.append(g);
     return [v, g];
   };
-  /** The part fixed to a screen edge, its origin read now. */
+  /**
+   * The part fixed to a screen edge, its origin read now. It is anchored as a bar on that edge is:
+   * a fixed box across the screen, left and right 0, on the top or bottom edge with no height, and
+   * the surface hangs from that edge at the left, the middle or the right. So when Safari moves the
+   * edge, as its toolbar or tab bar comes and goes, it moves the part as it moves such a bar.
+   */
   const edgePart = (lay: Layer, e: string): Part => {
     const p =
       parts.get(e) ??
       make(lay, e, (hi) => {
-        const [v, g] = svg(hi ? 's f hi' : 's f');
-        const st = v.style;
-        if (e[0] === 'b') {
-          st.setProperty('top', 'auto');
-          st.setProperty('bottom', '0');
-        }
-        if (e[1] !== 'l') st.setProperty('left', e[1] === 'c' ? '50%' : 'auto');
-        if (e[1] === 'r') st.setProperty('right', '0');
-        return [v, v, g];
+        const bar = doc.createElement('div');
+        const [v, g] = svg('s');
+        const st = bar.style;
+        for (const [k, x] of [
+          ['position', 'fixed'],
+          ['left', '0'],
+          ['right', '0'],
+          [e[0] === 'b' ? 'bottom' : 'top', '0'],
+          ['height', '0'],
+          ['z-index', '2147483647'],
+          ['pointer-events', 'none'],
+        ])
+          st.setProperty(k!, x!);
+        if (hi) bar.className = 'hi';
+        if (e[1] !== 'l') v.style.setProperty('left', e[1] === 'c' ? '50%' : 'calc(100% - 1px)');
+        bar.append(v);
+        return [bar, v, g];
       });
     const r = p.s.getBoundingClientRect();
     p.o = { x: r.left + win.scrollX, y: r.top + win.scrollY };
@@ -469,8 +485,12 @@ export function useRefs(
     // The block after (`k` 5) is in the order only when it was kept before the column.
     const c = a.refs!.findIndex((g) => g.k === 2);
     const gs = all.filter((g) => g[3].k !== 3 && (g[3].k !== 5 || c < 0 || a.refs!.indexOf(g[3]) < c));
-    let x = gs.find((g) => !Number.isNaN(g[0]));
-    let y = gs.find((g) => !Number.isNaN(g[1]));
+    // By a screen edge, that edge places it: the bar on it changes with its ad (its wrapper grows,
+    // shrinks to a close button, is swapped for one of another width or hidden), and the edge does
+    // not. Its other references, inside the bar, were the order before the edge was kept.
+    const k4 = gs.find((g) => g[3].k === 4);
+    let x = k4 ?? gs.find((g) => !Number.isNaN(g[0]));
+    let y = k4 ?? gs.find((g) => !Number.isNaN(g[1]));
     if (!x || !y) return null;
     // The blocks before and after the content, and the block before the column: when the place
     // found is not over the content and one of them is, by more than 2 px apart, that one wins.
@@ -557,6 +577,9 @@ export function useRefs(
     if (!a.refs) return r;
     const e = resolvePath(ctx, a.path).next().value;
     const pin = a.refs.some((g) => g.k === 4);
+    // A note by a screen edge is on a bar that stays on the screen, as the ink mostly was when it
+    // was written: that edge places it in every layout, whatever its anchor finds on the page.
+    if (pin) return byRefs(a, f, true) ?? r;
     const lay = moved(f, r && !foreign(r.el) ? r.scale : 1);
     if (
       r &&
@@ -671,6 +694,12 @@ export function useRefs(
     // when the content the note is on is centred there, else the nearer side.
     let edge: AnchorRef | undefined;
     if (home && win.getComputedStyle(home).position === 'fixed') {
+      // On the bar only when most of the ink is: a stroke that only reaches onto the bar from the
+      // page is the page's, and keeps no references there.
+      const h = docRect(home);
+      const w = Math.min(box.x + box.w, h.x + h.w) - Math.max(box.x, h.x);
+      const t = Math.min(box.y + box.h, h.y + h.h) - Math.max(box.y, h.y);
+      if (w <= 0 || t <= 0 || 2 * w * t < box.w * box.h) return [];
       const e = edgeOf(home, k || col);
       const p = edgeAt(e);
       edge = { css: ':root', h: '', x: r1(o.x - p.x), y: r1(o.y - p.y), k: 4, e };

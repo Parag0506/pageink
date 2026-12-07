@@ -9,7 +9,8 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { closeAll, drawn, line, openViewer, type Rig, settle, stroke, wait } from '../app/testkit';
+import { chunks, noteAt, seed } from '../anchor/written.testkit';
+import { closeAll, drawn, line, openViewer, type Rig, settle, stroke, until, wait } from '../app/testkit';
 import { inkBox } from '../render/geom';
 import { frame } from '../testkit';
 
@@ -48,16 +49,20 @@ async function write(rig: Rig, pts: [number, number][], after?: number) {
   return rig.notes().at(-1)!;
 }
 
-/** The surface a note's groups are in, and the element the browser keeps on the screen. */
+/**
+ * The surface a note's groups are in, and the element the browser keeps on the screen: for an edge,
+ * the fixed box the surface hangs from (its edge) and where across it the surface hangs.
+ */
 function partOf(rig: Rig, id: string) {
   const g = rig.v!.layer.root.querySelector(`g[data-note="${id}"]`) as SVGGElement;
   const svg = g.ownerSVGElement!;
   const st = getComputedStyle(svg);
   const up = svg.parentElement && getComputedStyle(svg.parentElement);
+  const box = up?.position === 'fixed' ? up : st;
   return {
-    position: up?.position === 'sticky' ? 'sticky' : st.position,
-    top: st.top,
-    bottom: st.bottom,
+    position: up?.position === 'sticky' || up?.position === 'fixed' ? up.position : st.position,
+    top: box.top,
+    bottom: box.bottom,
     left: st.left,
     right: st.right,
   };
@@ -311,10 +316,11 @@ describe('what else sees these notes', () => {
 });
 
 describe('a bar closed with its X', () => {
-  // A screen edge is never gone. The note goes to the tray only when the page's own part round its
-  // box is gone: a bar of the page's own, with its own words and an id, taken out when closed.
-  test('a bar of the page own taken out: the tray; a bar that holds only an ad taken out: the note stays at its edge', async () => {
-    const out: Record<string, boolean> = {};
+  // A screen edge is never gone. A bar may be taken out, emptied or hidden by its script and come
+  // back, as a clock site's bottom ad does, so its note never goes to the tray for that, whether the
+  // bar is the page's own with its own words or holds only an ad.
+  test('a bar of the page own or one that holds only an ad, taken out: the note stays by its edge, out of the tray', async () => {
+    const out: Record<string, unknown> = {};
     for (const [name, label] of [
       ['own', '<span style="position:absolute;left:8px;top:2px;font-size:11px">Advertisement</span>'],
       ['ad only', ''],
@@ -326,12 +332,213 @@ describe('a bar closed with its X', () => {
       const rig = await openViewer();
       const a = $('#ad').getBoundingClientRect();
       const n = await write(rig, line([a.left + 100, a.top + 10], [a.left + 160, a.top + 70]));
+      const bottom = () => Math.round(innerHeight - (drawn(rig, n.id)!.y - scrollY));
+      const b0 = bottom();
       $('#bar').remove();
       await wait(200);
       await settle();
-      out[name] = rig.v!.placer.unplaced().some((u) => u.id === n.id);
+      out[name] = {
+        tray: rig.v!.placer.unplaced().some((u) => u.id === n.id),
+        drawn: !!drawn(rig, n.id),
+        same: bottom() === b0,
+      };
       closeAll();
     }
-    expect(out).toEqual({ own: true, 'ad only': false });
+    expect(out).toEqual({
+      own: { tray: false, drawn: true, same: true },
+      'ad only': { tray: false, drawn: true, same: true },
+    });
+  });
+});
+
+describe('a note stored by 034891d on a bottom ad, as the owner wrote it', () => {
+  // The owner's notes: written over the sticky bottom ad of a clock site, placed by the screen edge
+  // alone (the diagnostics line said "refs" with the screen as the box, `0,418,1024,1280` once the
+  // page had scrolled by 418). Their own frame is gone on the next load: the ad's address and the
+  // ids round it change. Such a note must be in the part fixed to the bottom edge from its first pass.
+  test('loaded again with another, taller ad in the bar, it is drawn in the bottom part and stays on the bar as the page scrolls', async () => {
+    barPage(
+      'left:0;right:0;bottom:0;display:flex;justify-content:center',
+      AD('google_ads_iframe_1', 728, 90),
+    );
+    const a = $('#google_ads_iframe_1').getBoundingClientRect();
+    const n0 = noteAt({ x: a.left + scrollX + 60, y: a.top + scrollY - 30, w: 90, h: 80 }, chunks);
+    const edge = n0.anchor.refs!.filter((f) => f.k === 4);
+    expect(edge.map((f) => f.e)).toEqual(['bc']);
+    // As stored: the screen edge its only reference, its frame by an id the next load does not have.
+    const n = {
+      ...n0,
+      anchor: {
+        ...n0.anchor,
+        refs: edge,
+        path: { css: '#google_ads_iframe_1', xpath: '/html[1]/body[1]/div[1]/video[1]' },
+      },
+    };
+    const kv = await seed([n]);
+    barPage(
+      'left:0;right:0;bottom:0;display:flex;justify-content:center',
+      AD('google_ads_iframe_2', 728, 250),
+    );
+    const rig = await openViewer(kv);
+    await rig.cmd();
+    await until(() => !!rig.placed(n.id), 'placed');
+    await settle();
+    expect(rig.placed(n.id)!.method).toBe('refs');
+    expect(partOf(rig, n.id)).toMatchObject({ position: 'fixed', bottom: '0px' });
+    // Its place from the bottom edge is the one written, whatever the ad's height.
+    const bottom = () => Math.round(innerHeight - (drawn(rig, n.id)!.y - scrollY));
+    const b0 = bottom();
+    const o = rig.placed(n.id)!.origin;
+    expect([Math.round(o.x - scrollX - innerWidth / 2), Math.round(o.y - scrollY - innerHeight)]).toEqual([
+      edge[0]!.x,
+      edge[0]!.y,
+    ]);
+    const done = writes(rig, n.id);
+    const seen: number[] = [];
+    for (let i = 1; i <= 12; i++) {
+      scrollTo(0, i * 50);
+      await frame();
+      seen.push(bottom());
+    }
+    await wait(300);
+    await settle();
+    expect(seen).toEqual(seen.map(() => b0));
+    expect(done()).toBe(0);
+  });
+});
+
+describe('a bottom ad whose wrapper the ad script puts in late', () => {
+  // On the real clock site the note across the sticky ad's edge went to the tray first and showed
+  // only after 1 to 2 s: the element with an id round its box was the ad's own wrapper, which the ad
+  // script puts in late. A screen edge is never gone, so such a note shows with the page.
+  test('a note by the screen edge is placed in the first pass, before the wrapper comes, and never goes to the tray', async () => {
+    const wrapped = () =>
+      `<div id="bottom-ad-slot" style="display:flex"><div id="ad-container-7" style="display:flex">${AD('ad', 728, 90)}</div></div>`;
+    barPage('left:0;right:0;bottom:0;display:flex;justify-content:center', wrapped());
+    const a = $('#ad').getBoundingClientRect();
+    const n0 = noteAt({ x: a.left + scrollX + 60, y: a.top + scrollY - 30, w: 90, h: 80 }, chunks);
+    const kv = await seed([n0]);
+    barPage('left:0;right:0;bottom:0;display:flex;justify-content:center', '');
+    setTimeout(() => $('#bar')?.insertAdjacentHTML('beforeend', wrapped()), 1500);
+    const rig = await openViewer(kv);
+    await rig.cmd();
+    let tray = false;
+    const t0 = performance.now();
+    await until(() => {
+      tray ||= rig.v!.placer.unplaced().some((u) => u.id === n0.id);
+      return !!rig.placed(n0.id);
+    }, 'placed');
+    const at = performance.now() - t0;
+    await wait(2000);
+    tray ||= rig.v!.placer.unplaced().some((u) => u.id === n0.id);
+    expect({ early: at < 1000, tray }).toEqual({ early: true, tray: false });
+  });
+});
+
+describe('the bottom ad of a clock site, built as it really is', () => {
+  // As the diagnostics build read it on the real site in the simulator: a footer fixed to the bottom
+  // across the screen, in it a wrapper fixed to the bottom too, centred, with the ad and a close
+  // column 38 px wide; the ad's slot is a block 0 px high round a positioned box round the frame. The
+  // ad script puts the footer in late, empties the wrapper to its close column (38 by 0, then 26
+  // high), swaps the ad for one 970 px wide (the wrapper is then 1008 px wide, wider than the
+  // screen), and another network's bar fixed to the bottom shows while the wrapper is hidden. The
+  // note was placed by the wrapper, its column there: it jumped with each change, hid with the
+  // wrapper, and went to the tray on the next load until the footer came.
+  const SLOT = (w: number, h: number) =>
+    `<div id="time.is_970x90_728x90_320x50_sti" style="height:0"><div id="google_ads_iframe_slot" style="position:relative">${AD('ad', w, h)}</div></div>`;
+  const footer = (inner: string, h = 90, wh = 90) =>
+    `<div id="fs-sticky-footer" style="position:fixed;left:0;right:0;bottom:0;height:${h}px;z-index:5;background:#f4f4f4"><div id="fs-slot-footer-wrapper" style="position:fixed;bottom:0;left:50%;transform:translateX(-50%);display:flex;align-items:flex-start;height:${wh}px;background:#fff">${inner}<div class="close" style="width:38px;height:26px"></div></div></div>`;
+  const page = (bar: string) => {
+    document.body.innerHTML = `${STYLE}<main>${WORDS.repeat(80)}</main>${bar}`;
+  };
+  const withAd = (w = 728, h = 90) => footer(SLOT(w, h), 90, h);
+
+  test('a note across the ad stays by the bottom edge through every change, never hides, and is placed at once on the next load', async () => {
+    page(withAd());
+    const rig = await openViewer();
+    const a = $('#ad').getBoundingClientRect();
+    const n = await write(rig, line([a.left + 100, a.top - 25], [a.left + 160, a.top + 60]));
+    expect(n.anchor.refs?.find((f) => f.k === 4)).toBeTruthy();
+    // And one inside the ad, tied to its frame by a box part.
+    const m = await write(rig, line([a.left + 300, a.top + 20], [a.left + 360, a.top + 70]), 400);
+    expect([m.id !== n.id, m.anchor.type, !!m.anchor.box, !!m.anchor.refs?.find((f) => f.k === 4)]).toEqual([
+      true,
+      'media',
+      true,
+      true,
+    ]);
+    const at = () => {
+      const d = drawn(rig, n.id);
+      return d
+        ? { x: Math.round(d.x - scrollX), bottom: Math.round(innerHeight - (d.y - scrollY)) }
+        : 'not drawn';
+    };
+    const a0 = at();
+    const seen: Record<string, unknown> = {};
+    const step = async (name: string, change: () => void) => {
+      change();
+      await wait(100);
+      await settle();
+      seen[name] = at();
+    };
+    await step('emptied to its close column', () => {
+      $('#fs-slot-footer-wrapper').innerHTML = '<div class="close" style="width:38px;height:0"></div>';
+      $('#fs-slot-footer-wrapper').style.height = '0';
+    });
+    await step('close column 26 high', () => {
+      ($('#fs-slot-footer-wrapper .close') as HTMLElement).style.height = '26px';
+      $('#fs-slot-footer-wrapper').style.height = '26px';
+    });
+    await step('a wider ad', () => {
+      $('#fs-sticky-footer').outerHTML = withAd(970, 90);
+      $('#fs-sticky-footer').style.height = '26px';
+    });
+    await step('another bar while the wrapper hides', () => {
+      $('#fs-slot-footer-wrapper').style.display = 'none';
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="ad_is_1" style="position:fixed;left:0;right:0;bottom:0;height:68px;z-index:6"><video style="position:absolute;width:100%;height:68px;background:#333"></video></div>',
+      );
+    });
+    scrollTo(0, 400);
+    await settle();
+    seen.scrolled = at();
+    expect(seen).toEqual({
+      'emptied to its close column': a0,
+      'close column 26 high': a0,
+      'a wider ad': a0,
+      'another bar while the wrapper hides': a0,
+      scrolled: a0,
+    });
+    // The next load: the footer comes after 500 ms and its ad after 1.5 s.
+    const kv = rig.kv;
+    closeAll();
+    scrollTo(0, 0);
+    page('');
+    setTimeout(() => document.body.insertAdjacentHTML('beforeend', footer('', 100, 0)), 500);
+    setTimeout(() => {
+      $('#fs-sticky-footer')?.remove();
+      document.body.insertAdjacentHTML('beforeend', withAd());
+    }, 1500);
+    const r2 = await openViewer(kv);
+    await r2.cmd();
+    let tray = false;
+    const t0 = performance.now();
+    await until(() => {
+      tray ||= r2.v!.placer.unplaced().some((u) => u.id === n.id || u.id === m.id);
+      return !!drawn(r2, n.id) && !!drawn(r2, m.id);
+    }, 'drawn on the next load');
+    const first = performance.now() - t0;
+    const b1 = Math.round(innerHeight - (drawn(r2, n.id)!.y - scrollY));
+    await wait(2000);
+    await settle();
+    tray ||= r2.v!.placer.unplaced().some((u) => u.id === n.id || u.id === m.id);
+    const b2 = Math.round(innerHeight - (drawn(r2, n.id)!.y - scrollY));
+    expect({ early: first < 450, tray, b1, b2 }).toEqual({
+      early: true,
+      tray: false,
+      b1: (a0 as { bottom: number }).bottom,
+      b2: (a0 as { bottom: number }).bottom,
+    });
   });
 });
