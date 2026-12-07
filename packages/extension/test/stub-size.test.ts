@@ -351,13 +351,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // the chunk can come while the page parses: 6,533 B. With its watch on the page stopped when
   // the viewer is destroyed: 6,592 B. With the parts of the layer that keep notes on fixed bars,
   // screen edges and sticky elements, and the tray step and box parts it took over from the viewer:
-  // 10,222 B, the viewer at 119,325 B. The chunk is new and unreleased, so its limit was set once
+  // 10,209 B, the viewer at 119,325 B. The chunk is new and unreleased, so its limit was set once
   // more to what the finished mechanism measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(10_232);
+    expect(Buffer.byteLength(refs)).toBeLessThan(10_219);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it
