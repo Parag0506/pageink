@@ -98,7 +98,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * view 113,876 B, split view 117,885 B. The limits did not change. A drawn note read whatever the
  * pass's clock says, or moved with its element when that kept its size, with the placer's idle
  * scheduling and its lists of notes by state shared: view 113,865 B, split view 117,882 B. The
- * limits did not change.
+ * limits did not change. Notes on bars that stay on the screen drawn in parts of the layer the
+ * browser keeps with the bar, read again once a scroll stops: view 113,876 B, split view 117,923 B.
+ * To make room, the tray for notes truly gone and the box part of notes written before the box
+ * chunk moved from the view to the refs chunk. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -195,11 +198,12 @@ export const BOX_BUDGET = 6_870;
  * column, kept for content first in its column and asked when it and the column disagree: 5,212 B.
  * A surface the host marked for ink taken as the page's own with all in it: 6,387 B. What the
  * parser puts in counted as the page's own, now that the chunk can come while the page parses:
- * 6,467 B. Its watch on the page stopped when the viewer is destroyed: 6,526 B. The chunk is new
- * and unreleased, so its limit was set once more to what the finished mechanism measures, plus a
- * little.
+ * 6,467 B. Its watch on the page stopped when the viewer is destroyed: 6,526 B. The parts of the
+ * layer that keep notes on fixed bars, screen edges and sticky elements, the screen edges read from
+ * them, and the tray step and box parts moved here from the view: 10,159 B. The chunk is new and
+ * unreleased, so its limit was set once more to what the finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 6_536;
+export const REFS_BUDGET = 10_170;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
