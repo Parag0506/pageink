@@ -1133,7 +1133,7 @@ test('app frame, the real shape: the bar shows and is reachable, and the note fo
   const bar = await inLayer(page, (root) => {
     const b = root.querySelector<HTMLElement>('.iu [role="toolbar"]');
     const r = b?.getBoundingClientRect();
-    return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
   });
   const hit = bar
     ? await page.evaluate(
