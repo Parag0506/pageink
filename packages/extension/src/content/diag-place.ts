@@ -115,6 +115,59 @@ export function whyOf(p: Placed, n: Note | undefined): string {
 }
 
 /**
+ * How what is at the bottom of the screen is built: from the element under the middle of the
+ * bottom edge, past the ink layer, up to the root, each with its tag, id, computed position, a
+ * transform or will-change when it has one, and its box on the screen. Structure only, never the
+ * page's words: a bar fixed or sticky at the bottom, and what moves it, shows here.
+ */
+export function bottomChain(doc: Document | undefined = globalThis.document): string {
+  const win = doc?.defaultView;
+  if (!doc || !win) return '';
+  const el = doc
+    .elementsFromPoint(win.innerWidth / 2, win.innerHeight - 30)
+    .find((e) => e.localName !== 'ink-layer' && e !== doc.documentElement && e !== doc.body);
+  const out: string[] = [];
+  for (let e: Element | null = el ?? null; e && e !== doc.documentElement; e = e.parentElement) {
+    const cs = win.getComputedStyle(e);
+    const r = e.getBoundingClientRect();
+    const id = e.id ? `#${e.id.slice(0, 32)}` : '';
+    const tf = cs.transform !== 'none' ? ' tf' : '';
+    const wc = cs.willChange !== 'auto' ? ` wc:${cs.willChange}` : '';
+    const ins = cs.position === 'fixed' || cs.position === 'sticky' ? ` b:${cs.bottom} t:${cs.top}` : '';
+    out.push(
+      `${e.localName}${id} ${cs.position}${ins}${tf}${wc} ${round({ x: r.left, y: r.top, w: r.width, h: r.height }).join(',')}`,
+    );
+  }
+  return `vh ${win.innerHeight} ch ${doc.documentElement.clientHeight} sy ${Math.round(win.scrollY)}: ${out.join(' < ')}`;
+}
+
+/** What a note's anchor names and which of it is in the page now: ids and kinds, no words. */
+export function anchorFacts(n: Note | undefined, doc: Document | undefined = globalThis.document): string {
+  const a = n?.anchor as
+    | {
+        type?: string;
+        box?: BoxLike & { up?: Level[] };
+        refs?: { css: string; k?: number; e?: string }[];
+        path?: { css?: string };
+      }
+    | undefined;
+  if (!a || !doc) return '';
+  const has = (css: string): string => {
+    try {
+      return doc.querySelector(css) ? 'y' : 'n';
+    } catch {
+      return '?';
+    }
+  };
+  const up = (a.box?.up ?? []).map(
+    (L, k) =>
+      `${L.tag}${L.id ? `#${L.id.slice(0, 32)}${doc.getElementById(L.id) ? '+' : '-'}` : ''}${k === a.box?.n ? '*' : ''}`,
+  );
+  const refs = (a.refs ?? []).map((f) => `k${f.k ?? 0}${f.e ? `:${f.e}` : ''}${f.k === 4 ? '' : has(f.css)}`);
+  return `anchor ${a.type} path ${has(a.path?.css ?? '')} box ${up.join('<') || '-'} n${a.box?.n ?? '-'} refs ${refs.join(',') || '-'}`;
+}
+
+/**
  * Returns the hook for ViewerOptions.hooks.onPass. `record`: the page's record as the viewer holds
  * it, for the notes' anchors.
  */
@@ -126,6 +179,26 @@ export function placeLog(
   const last = new Map<string, string>();
   const shown: string[] = [];
   let chain: Promise<unknown> = Promise.resolve();
+  const save = (fresh: PlaceEntry[]): void => {
+    chain = chain
+      .then(async () => {
+        const r = await api.storage.local.get(PLACE_KEY);
+        const list = Array.isArray(r[PLACE_KEY]) ? (r[PLACE_KEY] as PlaceEntry[]) : [];
+        await api.storage.local.set({ [PLACE_KEY]: [...list, ...fresh].slice(-KEEP) });
+      })
+      .catch(() => {});
+  };
+  // How the bottom of the screen is built, at moments of the load and while it is open: an ad bar
+  // that comes late, is swapped or moved shows as a change here.
+  let lastChain = '';
+  const looks = (): void => {
+    const c = bottomChain();
+    if (!c || c === lastChain) return;
+    lastChain = c;
+    save([{ at: Date.now(), ms: Math.round(performance.now()), load, id: 'bottom', step: 'chain', why: c }]);
+  };
+  for (const t of [300, 1000, 2000, 4000, 8000, 15000, 30000]) setTimeout(looks, t);
+  globalThis.addEventListener?.('scrollend', looks);
   return (placed, hidden, tray) => {
     const notes = new Map((record()?.notes ?? []).map((n) => [n.id, n]));
     const now = new Map<string, Omit<PlaceEntry, 'at' | 'ms' | 'load' | 'id'>>();
@@ -152,17 +225,21 @@ export function placeLog(
       if (last.get(id) === key) continue;
       if (e.step === 'gone') last.delete(id);
       else last.set(id, key);
-      fresh.push({ at: Date.now(), ms: Math.round(performance.now()), load, id: id.slice(0, 6), ...e });
+      // What the anchor names and finds, when a note goes to the tray or is placed by references.
+      const facts = e.step === 'tray' || e.step === 'refs' ? `; ${anchorFacts(notes.get(id))}` : '';
+      fresh.push({
+        at: Date.now(),
+        ms: Math.round(performance.now()),
+        load,
+        id: id.slice(0, 6),
+        ...e,
+        why: e.why + facts,
+      });
     }
     if (!fresh.length) return;
     for (const f of fresh) shown.push(`${f.id} ${f.step}${f.box ? ` ${f.box.join(',')}` : ''}`);
     diagOf().line?.place(`load ${load.slice(-4)}: ${shown.slice(-4).join('; ')}`);
-    chain = chain
-      .then(async () => {
-        const r = await api.storage.local.get(PLACE_KEY);
-        const list = Array.isArray(r[PLACE_KEY]) ? (r[PLACE_KEY] as PlaceEntry[]) : [];
-        await api.storage.local.set({ [PLACE_KEY]: [...list, ...fresh].slice(-KEEP) });
-      })
-      .catch(() => {});
+    save(fresh);
+    looks();
   };
 }
