@@ -384,14 +384,15 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   test('the viewer asks for the framed chunk through the stub, and it and the watch script fit their budgets', () => {
     // Ink over a frame in the colours under it, and notes on a frame's content that follow its
     // scroll (pageink-core anchor/framed.ts). New and unreleased: the limits were set once to what
-    // they measure, plus a little: framed.js 4,436 B, watch.js 1,768 B.
+    // they measure, plus a little: framed.js 4,436 B, watch.js 1,768 B. The theme painted under a
+    // stroke, which the watch script says too, took watch.js to 2,200 B; its limit was set once more.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
     expect(Buffer.byteLength(framed)).toBeLessThan(4_470);
     // A plain script that needs nothing of PageInk in the frame it goes into.
     expect(watch).not.toContain('globalThis.__ink.loader');
-    expect(Buffer.byteLength(watch)).toBeLessThan(1_800);
+    expect(Buffer.byteLength(watch)).toBeLessThan(2_260);
   });
 
   test('the tools ask for the share chunk on first use, and it fits its budget', () => {

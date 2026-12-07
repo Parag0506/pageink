@@ -13,8 +13,9 @@ import type { FrameContent, Point, Theme } from 'pageink-core/types';
  * setting but shows its content on a white box of its own is light where that box is, whatever the
  * system says. Without such a background, the document's own theme (detectTheme).
  */
-export function paintedTheme(at: Point = { x: innerWidth / 2, y: innerHeight / 2 }): Theme {
-  for (const el of document.elementsFromPoint(at.x, at.y)) {
+export function paintedTheme(at?: Point): Theme {
+  const p = at ?? { x: globalThis.innerWidth / 2, y: globalThis.innerHeight / 2 };
+  for (const el of document.elementsFromPoint?.(p.x, p.y) ?? []) {
     const c = parseRgb(getComputedStyle(el).backgroundColor);
     if (c && c[3] > 0.5) return luminance(c[0], c[1], c[2]) < 0.2 ? 'dark' : 'light';
   }
