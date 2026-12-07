@@ -269,7 +269,7 @@ What the command does, in `sim/run.sh`:
 It builds the bench variant of the extension (`wxt build --mode bench`): the release code plus
 the performance marks the test pages read to see that the stub ran. `INK_SIM_KEEP=1` keeps the
 simulator, `INK_SIM_ID=<udid>` uses one you made, and `INK_SIM_ONLY=B`, `C`, `E`, `G`, `H`, `I`, `K`,
-`L` or `M` runs setup and one phase (`A` runs the setup alone). `INK_SIM_PDF_REAL=1` lets phase M open the
+`L`, `M` or `N` runs setup and one phase (`A` runs the setup alone). `INK_SIM_PDF_REAL=1` lets phase M open the
 real https://arxiv.org/pdf/1706.03762 after the served PDF. `INK_SIM_DIAG=1` instead builds the
 diagnostics variant that the device check uses, with the test server as its one origin, and runs
 `F_DiagnosticsTests`: the check page channel and the website check in Mobile Safari. Pencil
@@ -354,6 +354,10 @@ pages set their text in grey, so dark blue pixels on the words are the first pen
   same words each time.
 - An open accordion section and an inner scroller: the tests write there, close and open the
   section, scroll the box, and report what the ink did.
+- Apps in frames of another site (phase N): sandboxed with scripts only, with their own origin, not
+  sandboxed, through inline, blob and written inner frames, and one made late. The stub must run in
+  each; the first finger stroke over three of them is drawn and kept; a note on the app's content
+  follows the app's own scroll.
 - A PDF address from the test server opens in the extension's PDF viewer by itself (phase M). A
   tap on the handle at the bottom shows the ink bar, Draw and the finger turn on, one finger
   writes on a line of the PDF, the viewer's plus button zooms in, Reload loads it again, and the
