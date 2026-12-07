@@ -412,7 +412,13 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
 - The view chunk computes the page identity, looks up the record through the index, and renders.
 - Saves are read, merge, write. A second tab or a frame on the same page never overwrites.
 - Frames: the stub runs in every frame, blank ones a script fills, inline (`srcdoc`), blob and data
-  frames included (`match_about_blank`, `match_origin_as_fallback`). A script that rewrites a blank
+  frames included (`match_about_blank`, `match_origin_as_fallback`). Measured in Mobile Safari on
+  the iPad simulator with All Websites on Allow (`apple/sim` phase N): it runs in a frame of another
+  site sandboxed with scripts only (an opaque origin), sandboxed with its own origin, not sandboxed,
+  in inline, blob and written inner frames of such a frame, and in one made 2 s after load; the
+  first finger stroke over each of three of them is drawn and kept, and a note on the app's content
+  is where the app scrolled it, 0 pt off. A frame on a site the reader did not allow is still left
+  to the cover (below). A script that rewrites a blank
   frame with `document.open()` takes its window listeners off; the stub puts them back when the
   frame's nodes are replaced. A subframe's stub does no storage read and loads nothing until a pen
   touches down there, or, while Draw is on, any pointer. Then it loads the viewer and the tools with
@@ -436,7 +442,8 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   PageInk reads it, and whether its document can scroll. The top frame's viewer hands it to the
   framed chunk (`HostHooks.onFrames`) before the gesture is made on the page, and the chunk writes
   on the note the theme under the ink (`box.th`) and, for a document that can scroll, where that
-  document is and its scroll (`box.s`). Over a frame PageInk is not in, the frame element's own
+  document is and its scroll (`box.s`), when at least half the ink is over the frame: a note that
+  reaches from the page onto a frame stays with the page and is never cut to it. Over a frame PageInk is not in, the frame element's own
   background gives the theme when it paints one; with none, the page's theme stands.
   - Colours: ink over content of the other theme is drawn in a part of the layer with that theme's
     colours, and the highlighter blends as it does on a page of that theme (multiply on light,
@@ -709,7 +716,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Frame content (`content/framed.js`)          | under 4,280 B (`test/stub-size.test.ts`)                                                                                          | 4,252 B in Chrome                                                       |
+| Frame content (`content/framed.js`)          | under 4,470 B (`test/stub-size.test.ts`)                                                                                          | 4,436 B in Chrome                                                       |
 | Frame watch (`content/watch.js`), minified   | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,768 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Site off viewer (`content/off.js`), minified | under 900 B (`test/stub-size.test.ts`)                                                                                            | 780 B (482 B gzip) in Chrome                                            |

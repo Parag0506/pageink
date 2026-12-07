@@ -249,6 +249,29 @@ describe('ink on a frame content', () => {
     await until(() => t2.rig.viewer.state().tray === 0 && cut(t2.rig, id)?.visibility === 'visible', 'back');
   });
 
+  test('a note that reaches from the page onto the frame stays with the page, never cut to the frame', async () => {
+    const f = await shell();
+    const t = await top(memoryKV());
+    const cmd = await t.rig.cmd();
+    await until(() => !!t.said(), 'the frame chunk');
+    t.said()(app());
+    const r = f.getBoundingClientRect();
+    const tt = performance.now();
+    // From the shell, left of the frame, to 70 px into it: under half of the ink is over it.
+    const samples = Array.from({ length: 14 }, (_, i) => ({
+      x: r.left - 110 + i * 14,
+      y: r.top + scrollY + 120 + (i % 2) * 8,
+      p: 0.5,
+      t: tt + i * 8,
+    }));
+    cmd.gesture!({ tool: 'pen', pointerType: 'pen', samples, t0: tt, t1: tt + 104 });
+    await until(() => t.rig.notes().length === 1, 'the note');
+    await settle();
+    const n = t.rig.notes()[0]!;
+    expect(n.anchor.box?.s).toBeUndefined();
+    expect(cut(t.rig, n.id)?.overflow ?? 'visible').toBe('visible');
+  });
+
   test('a frame whose document does not scroll: placed as before, in the colours under it', async () => {
     const f = await shell();
     const t = await top(memoryKV());

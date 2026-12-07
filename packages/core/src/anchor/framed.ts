@@ -162,7 +162,14 @@ export function useFramed(
     const th = c?.t ?? bgTheme(el);
     if (!th) return d;
     const nb = { ...b!, th };
-    if (c?.s) nb.s = { q: c.q.slice(1), x: c.x, y: c.y };
+    // On the content only when at least half the ink is over the frame: a note that reaches from
+    // the page onto a frame stays with the page, and is never cut to the frame.
+    const r = el.getBoundingClientRect();
+    const v = win.scrollX;
+    const u = win.scrollY;
+    const ow = Math.min(box.x + box.w, r.right + v) - Math.max(box.x, r.left + v);
+    const oh = Math.min(box.y + box.h, r.bottom + u) - Math.max(box.y, r.top + u);
+    if (c?.s && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h) nb.s = { q: c.q.slice(1), x: c.x, y: c.y };
     return { ...d, anchor: { ...d.anchor, box: nb } };
   };
 

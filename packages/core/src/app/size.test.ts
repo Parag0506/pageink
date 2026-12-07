@@ -246,12 +246,12 @@ export const SHARE_BUDGET = 3_590;
 /**
  * Ink on a frame's content (anchor/framed.ts): the colours of what is under ink over a frame, and
  * notes that follow a frame's own scroll, cut to its box. New and unreleased: the limit is set to
- * what the chunk measures, 4,215 B, plus a little. Its bar swatches of both colours took the tools
+ * what the chunk measures, 4,399 B, plus a little. Its bar swatches of both colours took the tools
  * to 90,890 B, with the names, tips and open states of the bar's buttons set by one helper each.
  * The view went to 113,874 B and the split view to 117,924 B for the chunk's place in the first
  * pass and the box part's `s` and `th` in the store's checks. The limits did not change.
  */
-export const FRAMED_BUDGET = 4_260;
+export const FRAMED_BUDGET = 4_450;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
