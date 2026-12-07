@@ -300,7 +300,7 @@ export function placeLog(
     // A note just written: what lay under its ink then, and what its anchor names.
     for (const p of placed) {
       const n = notes.get(p.id);
-      if (!n || noted.has(p.id) || Date.now() - n.createdAt > 30_000) continue;
+      if (!n || noted.has(p.id) || !(Date.now() - n.createdAt < 30_000)) continue;
       noted.add(p.id);
       let path = '';
       try {
