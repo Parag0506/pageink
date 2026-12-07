@@ -182,7 +182,14 @@ long for the first paint. So the first placement uses step 1 alone, on a text mo
 block (`quick` in `anchor/resolve.ts`). That model is widened by neighbouring blocks, then by a parent,
 only as far as the stored prefix and suffix need, and its text is exactly the full text over those
 nodes, so the quote and context checks give the same answers. It skips the one check that needs the
-whole page: whether the block has an identical twin elsewhere. Notes it cannot decide wait. Meanwhile
+whole page: whether the block has an identical twin elsewhere. It may spend 1 ms on one note's
+blocks, so one note does not take the frame from the others. A note on the screen, not drawn yet,
+that it could not decide in that time is tried once more in the same pass with a read budget of
+its own, while the parser still runs or the page's text cannot be built in what is left of the
+pass. Words whose context reaches into the next section, as a clock above the article, need the
+blocks round them; on a slow processor that took longer than 1 ms, the first pass of the load had
+spent its budget, and the note was painted a frame or more after its words in about one load in
+eight. Notes it still cannot decide wait. Meanwhile
 the document text is built in slices of about 6 ms. Once it is ready, every note is resolved by the full
 ladder: waiting notes are placed, and quick placements are checked and moved if the ladder disagrees.
 On the test set pairs, quick placements agree with the full ladder on every note they decide. On a page

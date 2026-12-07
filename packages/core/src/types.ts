@@ -553,8 +553,10 @@ export interface Resolver {
    * The structural path rung alone, with the quote checked on the anchor's own block.
    * Builds no document text. Undefined when only the full ladder can decide. The full
    * ladder can still differ (a twin block elsewhere), so a caller checks later with resolve().
+   * `until`: when building the block's text must stop, by the resolver's clock (`now`). Past
+   * it, the full ladder decides. No limit when not given.
    */
-  quick?(anchor: Anchor, frame: NoteFrame): Resolved | undefined;
+  quick?(anchor: Anchor, frame: NoteFrame, until?: number): Resolved | undefined;
   /**
    * For an anchor resolve() cannot find: the element its path points at, when that element
    * still holds the quote but is not shown (a closed section, a hidden tab). Null otherwise.

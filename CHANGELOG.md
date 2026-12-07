@@ -43,6 +43,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - A note on a banner that sticks to the bottom of the screen stays on it while the page scrolls. It
   went up with the page, as far off the banner as the page had scrolled. A note on such a banner
   saved by the version before is on it too.
+- On a slow device, a note round a clock at the top of a page shows with the page's words as it
+  loads. In about one load in eight it came a frame or more later.
 - A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
   pass runs between the rebuild and the search that reads it, as could happen while the window was
   resized or turned.

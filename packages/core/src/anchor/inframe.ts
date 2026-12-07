@@ -117,5 +117,5 @@ export function useInFrame(resolver: Resolver, ctx: AnchorContext, refresh: () =
   resolver.use?.(() => (a, _f, ladder) => onWords(a, ladder()));
   // The quick rung too, so a pass that has no document text yet puts the note on the same words.
   const quick = resolver.quick;
-  if (quick) resolver.quick = (a, f) => onWords(a, quick.call(resolver, a, f));
+  if (quick) resolver.quick = (a, f, t) => onWords(a, quick.call(resolver, a, f, t));
 }

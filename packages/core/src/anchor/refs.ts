@@ -711,8 +711,8 @@ export function useRefs(
   // whose element is gone, is placed by its references now; any other goes on to the full ladder.
   const quick = resolver.quick;
   if (quick)
-    resolver.quick = (a, f) => {
-      const r = quick(a, f);
+    resolver.quick = (a, f, t) => {
+      const r = quick(a, f, t);
       return !r && held(a) ? undefined : (pin(a, place(a, f, r ?? null)) ?? undefined);
     };
 

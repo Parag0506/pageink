@@ -245,6 +245,48 @@ test('an on-screen note the quick rung cannot decide is decided in the same fram
   expect(g.placer.waiting!()).toBe(0);
 });
 
+test('an on-screen note whose own blocks take the quick rung past its 1 ms is tried again with a budget of its own and drawn in the same frame, while the page text cannot be built', async () => {
+  // As under a slow CPU: the clock's words need the blocks round them for their context, and
+  // building that text costs 3 ms on the placer's clock. The page's text is not built in time,
+  // as while the parser runs. Before, such a note waited for the page's text, a frame or more.
+  paras(5);
+  // The other note costs 5.5 ms, so the slow one's 1 ms ends past the pass's read budget, as the
+  // first pass of a load often does under a slow processor.
+  const base = stagedResolver({ slices: 3, held: true });
+  let tries = 0;
+  const r: Resolver = {
+    ...base.r,
+    quick(a, f, by) {
+      if (a.path.id !== 'q1') {
+        clock.advance(5.5);
+        return base.r.quick!(a, f);
+      }
+      tries++;
+      // This one needs 3 ms. Past its deadline the rung stops and says it cannot decide, as
+      // resolve.ts does.
+      const end = by ?? clock.now() + 1;
+      if (clock.now() + 3 > end) {
+        clock.advance(Math.max(0, end - clock.now()));
+        return undefined;
+      }
+      clock.advance(3);
+      return base.r.quick!(a, f);
+    },
+  };
+  const g = rig(r);
+  const slow = inkNote('q1');
+  const drawnIn: Record<string, number> = {};
+  const orig = g.layer.drawNote;
+  g.layer.drawNote = (n, pose) => {
+    drawnIn[n.anchor.path.id!] ??= g.passes.length;
+    orig(n, pose);
+  };
+  g.placer.setNotes([inkNote('q0'), slow]);
+  await until(() => g.passes.length >= 1, 'first pass');
+  // Both are drawn in the first pass: the slow one is tried again with a read budget of its own.
+  expect({ drawnIn, tries }).toEqual({ drawnIn: { q0: 0, q1: 0 }, tries: 2 });
+});
+
 test('a parsed page whose text builds within the pass is read whole first, a longer one gets the quick rung', async () => {
   paras(5);
   const short = stagedResolver({ slices: 1 });

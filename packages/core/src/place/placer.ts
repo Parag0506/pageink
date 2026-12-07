@@ -32,6 +32,8 @@ import { shapeCut } from './shape';
 
 /** Layout reads in one pass stop after this long; the rest go to idle time. */
 const READ_BUDGET_MS = 6;
+/** Time the quick rung may spend on one note's blocks in a pass; past it, the full ladder decides. */
+const LOCAL_MS = 1;
 /** Anchors not in the page yet that one pass looks up while the page loads. */
 const LOOKUPS_LOADING = 24;
 /** Writes in one idle chunk stop after this long. */
@@ -1054,6 +1056,8 @@ export const createPlacer: CreatePlacer = (host) => {
   const pass = (mode: 'frame' | 'idle', only?: Entry[]): void => {
     if (destroyed) return;
     const t0 = now();
+    /** A pass in a frame, before the paint; else one in idle time. */
+    const inFrame = mode === 'frame';
 
     // ---- read ----
     watchBody();
@@ -1101,7 +1105,7 @@ export const createPlacer: CreatePlacer = (host) => {
       }
       blockSizes = sizes;
       // A long burst is not worth sorting out note by note.
-      scoped = !wide && mode === 'frame' && touched.length < 256;
+      scoped = !wide && inFrame && touched.length < 256;
       for (const e of entries.values()) {
         const el = e.el!;
         const q = e.res?.range;
@@ -1165,7 +1169,7 @@ export const createPlacer: CreatePlacer = (host) => {
     };
     // In a frame, as after a change to the page, so it moves in the frame that paints its content
     // there. The full search follows once the changes settle.
-    if (mode === 'frame' && !only)
+    if (inFrame && !only)
       for (const e of entries.values()) {
         if (e.needResolve || e.state !== 'placed' || !e.res?.el.isConnected) continue;
         const m = follow(e);
@@ -1251,7 +1255,7 @@ export const createPlacer: CreatePlacer = (host) => {
      * within its local box from the corner its anchor gives.
      */
     const offScreen = (e: Entry): boolean => {
-      if (mode !== 'frame' || only || e.placed || e.drawnKey !== undefined || e.known) return false;
+      if (!inFrame || only || e.placed || e.drawnKey !== undefined || e.known) return false;
       const s = spotOf(e);
       if (!s) return true;
       const m = 32 + (e.local ? Math.abs(e.local.y) + e.local.h : 0);
@@ -1277,7 +1281,7 @@ export const createPlacer: CreatePlacer = (host) => {
       return y ? dist(y[0], y[1]) + fromScreen(y[0], y[1]) / FAR : FAR;
     };
     todo.sort((a, b) => rank(a) - rank(b));
-    const spotsUntil = t0 + (mode === 'frame' ? READ_BUDGET_MS : WRITE_BUDGET_MS) / 2;
+    const spotsUntil = t0 + (inFrame ? READ_BUDGET_MS : WRITE_BUDGET_MS) / 2;
     for (const e of todo) {
       if (now() > spotsUntil) break;
       estimate(e);
@@ -1285,7 +1289,7 @@ export const createPlacer: CreatePlacer = (host) => {
     todo.sort((a, b) => rank(a) - rank(b));
     const reads: ReadResult[] = [];
     const scrollerInfo = new Map<Element, ScrollerInfo>();
-    const budget = mode === 'frame' ? READ_BUDGET_MS : WRITE_BUDGET_MS;
+    const budget = inFrame ? READ_BUDGET_MS : WRITE_BUDGET_MS;
     // Until the document text is built, the path rung on each anchor's own block places what
     // it can. Building the text is left to idle slices, except below.
     let quick = resolver.quick && resolver.ready && !resolver.ready() ? resolver.quick : null;
@@ -1294,7 +1298,7 @@ export const createPlacer: CreatePlacer = (host) => {
     // than walking the blocks around each note. A longer page keeps what was built for its slices.
     if (
       quick &&
-      mode === 'frame' &&
+      inFrame &&
       !loading &&
       resolver.prepare &&
       todo.some((e) => !e.placed && !offScreen(e)) &&
@@ -1308,13 +1312,14 @@ export const createPlacer: CreatePlacer = (host) => {
     let nearLeft = false;
     /** Past the budget: only notes already drawn are read now. */
     let over = false;
-    const readAll = (list: Entry[]): void => {
+    /** `by`: when the path rung must stop building a block's text; 1 ms after it starts if not set. */
+    const readAll = (list: Entry[], by?: number): void => {
       for (const e of list) {
         // The budget covers telling which notes are off the screen too: past it, the rest wait.
         // The first note on the screen is tried whatever the clock says. A note already drawn is
         // read whatever the clock says: left, it would be painted where its content no longer is.
         if (!over && now() - t0 > budget && (tried > 0 || offScreen(e))) {
-          nearLeft = mode === 'frame' && estimate(e) === 0 && !offScreen(e);
+          nearLeft = inFrame && estimate(e) === 0 && !offScreen(e);
           over = true;
         }
         if (over) {
@@ -1339,7 +1344,9 @@ export const createPlacer: CreatePlacer = (host) => {
         else if (quick && !(e.waitSince !== undefined && t0 - e.waitSince > MAX_WAIT_MS)) {
           // Notes away from the screen wait for the document text: one check instead of two.
           const far = estimate(e) > 0;
-          const q = far ? undefined : quick.call(resolver, e.note.anchor, e.note.frame);
+          const q = far
+            ? undefined
+            : quick.call(resolver, e.note.anchor, e.note.frame, by ?? now() + LOCAL_MS);
           if (q === undefined) {
             e.waitSince ??= t0;
             e.trial = false;
@@ -1422,7 +1429,7 @@ export const createPlacer: CreatePlacer = (host) => {
             const room = roomOf(e, r, sx, sy, vh, docW);
             if (!room) {
               e.needResolve = true;
-              nearLeft ||= mode === 'frame' && estimate(e) === 0;
+              nearLeft ||= inFrame && estimate(e) === 0;
               over = true;
               continue;
             }
@@ -1437,19 +1444,27 @@ export const createPlacer: CreatePlacer = (host) => {
     // An on-screen note the path rung could not decide waits for the document text. When the
     // parser is done and the rest of this pass's budget builds that text, the note is decided
     // now, so its ink comes with this frame. A long page gets the text in idle slices instead.
-    if (nearWait && quick && mode === 'frame' && !loading && resolver.prepare) {
-      const again = todo.filter(
+    // While the parser runs, or when the text takes longer than what is left, the path rung tries
+    // them again with a read budget of their own. Its 1 ms for each note keeps one note from taking
+    // the frame from the others; but a note on the screen that waits now is painted a frame or more
+    // after its words, and under a slow processor the first pass of a load is often spent already.
+    // Only notes on the screen not drawn yet are tried, so a pass costs at most one budget more.
+    if (nearWait && quick && inFrame) {
+      let again = todo.filter(
         (e) => e.waitSince !== undefined && !e.needResolve && !e.later && estimate(e) === 0,
       );
       const left = budget - (now() - t0);
-      if (again.length && left > 0 && resolver.prepare(left)) {
-        quick = null;
-        for (const e of again) e.needResolve = true;
-        // The first of them is decided whatever the clock says, as the first note of a pass is.
-        tried = 0;
-        over = false;
-        readAll(again);
+      let by: number | undefined;
+      if (again.length && !loading && left > 0 && resolver.prepare?.(left)) quick = null;
+      else {
+        again = again.filter((e) => e.drawnKey === undefined);
+        by = now() + budget;
       }
+      for (const e of again) e.needResolve = true;
+      // The first of them is decided whatever the clock says, as the first note of a pass is.
+      tried = 0;
+      over = false;
+      readAll(again, by);
     }
     readEnd = Number.POSITIVE_INFINITY;
     const tRead = now();
@@ -1562,17 +1577,17 @@ export const createPlacer: CreatePlacer = (host) => {
       );
       // A frame pass gives docking its own few ms. An idle slice shares one budget over reading,
       // docking and writing, so the slice as a whole yields.
-      const tDock = mode === 'frame' ? now() : t0;
+      const tDock = inFrame ? now() : t0;
       for (let i = 0; i < later.length; i++) {
         const { e, r, room, pose } = later[i]!;
         // Past the budget, only notes already drawn are docked now, as they are read.
         if (
           i > 0 &&
           e.drawnKey === undefined &&
-          now() - tDock > (mode === 'frame' ? DOCK_BUDGET_MS : WRITE_BUDGET_MS)
+          now() - tDock > (inFrame ? DOCK_BUDGET_MS : WRITE_BUDGET_MS)
         ) {
           e.needResolve = true;
-          if (mode === 'frame' && estimate(e) === 0) nearLeft = true;
+          if (inFrame && estimate(e) === 0) nearLeft = true;
           continue;
         }
         const own = room.own ?? [];
@@ -1642,8 +1657,8 @@ export const createPlacer: CreatePlacer = (host) => {
     for (const { e, w, near } of writes) {
       // A note on the screen, or already drawn, is written in this frame: leaving a drawn note for
       // later would paint it where its content no longer is.
-      if (near || mode === 'idle' || e.drawnKey !== undefined) {
-        if (mode === 'idle' && !near && e.drawnKey === undefined && now() - t0 > WRITE_BUDGET_MS) {
+      if (near || !inFrame || e.drawnKey !== undefined) {
+        if (!inFrame && !near && e.drawnKey === undefined && now() - t0 > WRITE_BUDGET_MS) {
           e.pending = w;
           continue;
         }
@@ -1653,7 +1668,7 @@ export const createPlacer: CreatePlacer = (host) => {
         e.pending = w;
       }
     }
-    if (mode === 'idle') {
+    if (!inFrame) {
       // Far notes from earlier passes, a slice at a time.
       for (const e of entries.values()) {
         if (!e.pending) continue;

@@ -447,8 +447,6 @@ function shownOf(ctx: AnchorContext, el: Element): boolean | null {
 /** Most block levels a local model climbs, and sibling blocks it adds on each side per level. */
 const CLIMB = 6;
 const WIDEN = 3;
-/** Time one quick resolve may spend building local models. Past it, the full ladder decides. */
-const LOCAL_MS = 1;
 
 /** True for an element that starts a block the full model walks. */
 const blockStart = (ctx: AnchorContext, n: Node | null): n is Element =>
@@ -694,8 +692,8 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
       const next = (make as (p: Parts) => ResolveStep)({ finish, blockFor, near });
       step = s ? (a, f, l, m) => next(a, f, () => s(a, f, l, m), m) : next;
     },
-    quick(anchor: Anchor, frame: NoteFrame): Resolved | undefined {
-      until = (ctx.now?.() ?? performance.now()) + LOCAL_MS;
+    quick(anchor: Anchor, frame: NoteFrame, by = Number.POSITIVE_INFINITY): Resolved | undefined {
+      until = by;
       let got: { m: TextModel; f: Found } | undefined;
       if (anchor.type === 'viewport') {
         got = { m: new TextModel(ctx, { lazy: true }), f: findViewport(ctx, null, anchor) };
