@@ -303,6 +303,36 @@ test('P14 a block comes inside the slots’ section, right above them, after the
   ]);
 });
 
+/** The wheel turned in steps, a frame or two apart, as a finger or a trackpad scrolls the page. */
+const wheel = (dy: number) => async (p: Page) => {
+  await p.mouse.move(500, 300);
+  for (let i = 0; i < 12; i++) {
+    await p.mouse.wheel(0, dy / 12);
+    await p.waitForTimeout(25);
+  }
+};
+
+test('P15 the page scrolls down and back while a note sits on the bar fixed to the bottom of the screen', async ({
+  context,
+  written,
+  origin,
+}) => {
+  // The probe reads during the scroll: the note on the bottom bar stays on its slot, and every
+  // other note on its own landmark, in each read.
+  test.setTimeout(budget(120_000));
+  await rows('P15', { context, written, origin }, [
+    {
+      label: 'scroll, load 1',
+      ms: 7000,
+      actions: [
+        { at: 2000, run: wheel(900) },
+        { at: 3500, run: wheel(-400) },
+        { at: 5000, run: wheel(-600) },
+      ],
+    },
+  ]);
+});
+
 test('G01 the section that held the notes is removed: only then they go to the tray, with markers', async ({
   context,
   written,
