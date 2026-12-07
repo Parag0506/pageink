@@ -309,9 +309,12 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // the viewer of a site where ink is off went to a chunk of its own: 780 B. The viewer is
   // 121,894 B, the tools 91,247 B, frames.js 2,688 B and live.js 6,768 B. Those limits did not
   // change. The stub can load the tools in the top frame when a pen writes in a frame; to make room
-  // its message check and its frame path answer are shorter: 3,046 B, and 3,061 B in Safari.
+  // its message check and its frame path answer are shorter: 3,046 B, and 3,061 B in Safari. A
+  // box that floats passed over for a note written in the page's flow, and a layer in a fixed box
+  // of its own not counted for a box under it: box.js 7,076 B. The chunk is unreleased, so its
+  // limit was set to what it measures, plus about 10 B.
   test('the box, bar and off chunks fit their budgets', () => {
-    expect(Buffer.byteLength(box)).toBeLessThan(6_900);
+    expect(Buffer.byteLength(box)).toBeLessThan(7_086);
     expect(Buffer.byteLength(bar)).toBeLessThan(3_000);
     expect(Buffer.byteLength(off)).toBeLessThan(900);
     // The frames show no bar: the bar chunk carries none of the bar's words.

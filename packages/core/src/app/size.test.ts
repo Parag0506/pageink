@@ -180,9 +180,11 @@ export const LIVE_BUDGET = 8_146;
  * scrolling level measured from its content, and a stable part with an id found by that id alone,
  * with where a box sits in the text moved to the view: 6,666 B. The box or a wrapper that kept its
  * width placing the note when the page round the box takes another width: 6,737 B. The limit did not
- * change.
+ * change. A box that floats passed over for a note written in the page's flow, and a layer in a
+ * fixed box of its own not counted for a box under it: 7,045 B. The chunk is new and unreleased, so
+ * its limit was set to what it measures, plus about 10 B.
  */
-export const BOX_BUDGET = 6_870;
+export const BOX_BUDGET = 7_055;
 /**
  * References round notes that are not on words (anchor/refs.ts). A chunk of its own, loaded
  * together with the live text chunk. Measured at 3,241 B. With the placing by references in it, a
