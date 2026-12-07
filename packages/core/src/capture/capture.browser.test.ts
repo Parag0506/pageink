@@ -1550,7 +1550,9 @@ describe('a Pencil stroke over a page that changes under it, as WebKit on iPad s
     // Every sample is kept, whatever its pressure: none is dropped for a light touch.
     const want = coalesces() ? run.sent : [run.sent[0]!, ...run.sent.filter((_, i) => i % 2 === 0 && i > 0)];
     expect(g.samples.length).toBeGreaterThanOrEqual(want.length - 1);
+    // A sample with no pressure keeps the pressure before it, so a worn tip draws no fat spots.
     expect(g.samples.every((s) => s.p > 0)).toBe(true);
+    expect(g.samples.some((s) => s.p === 0.5)).toBe(false);
   });
 
   test('a real lift and a press 8 ms later stay two strokes: nothing is glued across a lift', () => {

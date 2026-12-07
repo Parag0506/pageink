@@ -92,8 +92,11 @@ function chain(P: [number, number][], segs: Seg[]): void {
   segs.push({ c: 'L', p: [z[0], z[1]] });
 }
 
-/** Pen radius for a pressure. Light touch still leaves a visible line. */
-export const penRadius = (w: number, p: number): number => Math.max(0.35, (w / 2) * (0.35 + 0.95 * p));
+/**
+ * Pen radius for a pressure. However light the touch, the line is at least 1 CSS px wide, 2 pixels
+ * on a 2x screen, so a pen in contact never draws a line too thin to see.
+ */
+export const penRadius = (w: number, p: number): number => Math.max(0.5, (w / 2) * (0.35 + 0.95 * p));
 
 /**
  * Variable width pen outline. Ported from a version proven on iPad with a Pencil:

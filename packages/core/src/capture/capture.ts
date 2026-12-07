@@ -302,7 +302,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       y: q.clientY + sy,
       cx: q.clientX,
       cy: q.clientY,
-      p: kind === 'pen' && q.pressure > 0 ? q.pressure : 0.5,
+      p: kind === 'pen' ? q.pressure : 0.5,
       t: q.timeStamp,
     }));
   }
@@ -310,6 +310,8 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
   function add(gs: G, list: Live[]): void {
     for (const s of list) {
       const last = gs.pts[gs.pts.length - 1];
+      // A pen that says no pressure while it touches, as a worn tip may, keeps the pressure it had.
+      if (!(s.p > 0)) s.p = last?.p ?? 0.5;
       if (last && last.cx === s.cx && last.cy === s.cy && last.p === s.p) continue;
       gs.pts.push(s);
       if (!gs.moved && Math.hypot(s.cx - gs.x0, s.cy - gs.y0) >= TAP_PX) gs.moved = true;
