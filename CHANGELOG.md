@@ -45,6 +45,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   saved by the version before is on it too.
 - On a slow device, a note round a clock at the top of a page shows with the page's words as it
   loads. In about one load in eight it came a frame or more later.
+- The tip "Draw is on. Fingers scroll." no longer stays up. It goes 4 seconds after it shows, or at
+  once with your first stroke, scroll or tap. It shows once per page load at most, and not at all
+  on a site where you have ink or once you have used the finger button. Draw left on at a site on
+  a computer still says so as the page opens, and that line goes after 4 seconds too, as does the
+  line after your first ink.
 - A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
   pass runs between the rebuild and the search that reads it, as could happen while the window was
   resized or turned.

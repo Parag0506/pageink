@@ -6,7 +6,7 @@ import { createRoom } from './room';
 import { CSS } from './style';
 import { inkThumb } from './thumb';
 
-/** The end of every tip that says fingers scroll with Draw on. The bar keeps such a tip up. */
+/** The end of the tip that says fingers scroll with Draw on: it points at the finger button. */
 export const OFFER = 'Tap the finger on the bar to write with one.';
 
 export type Edge = 'bottom' | 'top' | 'left' | 'right';
@@ -273,7 +273,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   bar.append(sel);
 
   // A one-line note beside the bar: a problem, or a hint until the reader does anything, a stroke
-  // included. It takes no pointer events, so a pen that lands on it writes on the page under it.
+  // included, or until a few seconds pass (tools.ts TIP_MS). It takes no pointer events, so a pen that lands on it writes on the page under it.
   // A quiet second line says when nothing is saved, in a private window.
   const note = mk('div', 'pop note');
   const noteMsg = mk('p', 'msg');
@@ -691,8 +691,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   let tipGone: string | undefined;
   function dropTip(): void {
     const t = host.state().tip;
-    // The tip that says fingers scroll stays until a pen or a mouse writes, the finger is tapped or Draw goes off.
-    if (!t || t === tipGone || t.endsWith(OFFER)) return;
+    if (!t || t === tipGone) return;
     tipGone = t;
     render(host.state());
   }

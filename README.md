@@ -181,8 +181,8 @@ nobody until you connect a cloud, and then only to that provider.
 - **Fingers on a touch screen.** With **Draw** on, a pen writes and fingers scroll and zoom, as with
   **Draw** off. No pen? Tap the finger on the bar, after the pen tools: one finger writes and
   two fingers scroll. Tap it again and fingers scroll. The choice is kept, so the next time **Draw** turns
-  on a finger writes at once. The settings have the same choice. When you turn **Draw** on, the bar
-  says what fingers do. The setting that makes the pen wait for **Draw** changes only the pen.
+  on a finger writes at once. The settings have the same choice. When you turn **Draw** on at a site
+  where you have no ink yet, the bar says for a few seconds that fingers scroll. The setting that makes the pen wait for **Draw** changes only the pen.
 - **Tools.** The bar on the page has two pen colours (**P**), a highlighter (**H**), an eraser (**E**), a
   lasso to move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
   letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.

@@ -1286,4 +1286,6 @@ export type AttachTools = (v: ViewerInternals) => {
   destroy(): void;
   /** Open the tray panel. Used by the badge and the page edge markers. */
   openTray?(noteId?: string, byKey?: boolean): void;
+  /** Show a tip the reader did not ask for. It goes by itself after a few seconds. */
+  hint(tip: string): void;
 };

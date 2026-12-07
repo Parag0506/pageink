@@ -323,8 +323,8 @@ pages set their text in grey, so dark blue pixels on the words are the first pen
   in front. After Safari was quit and opened again and every tab was closed, it does not come back.
 - The stub runs in Mobile Safari and adds nothing to a page without ink.
 - With draw mode on and the default choice, one finger scrolls and makes no ink, and the bar's tip
-  says fingers scroll and points at the bar's finger button. With the finger tapped, one finger
-  writes on the words, and the ink shows.
+  says fingers scroll and points at the bar's finger button, then goes by itself a few seconds
+  later. With the finger tapped, one finger writes on the words, and the ink shows.
 - The bar's buttons are at least 44 points and do not cover the page's link, button or field.
 - Scrolled to its end, the page's last line is clear of the bar at the bottom edge.
 - A note whose words are gone shows a count on the bar, and the tray opens with it.

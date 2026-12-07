@@ -230,10 +230,13 @@ the re-anchoring.
 - **The finger, for a reader with no pen:** on a touch screen the bar has a finger button, an icon
   of a hand with one finger up, after the pen tools. One tap and one finger draws, one more and
   fingers scroll. It is pressed while one finger draws,
-  and the choice is kept. The note the bar shows as the toggle turns on says what fingers do. Where
-  fingers scroll it points at the finger, and it stays up until a pen or a mouse writes, the finger is tapped
-  or the toggle goes off. So a reader with no pen, or with a stylus that looks like a finger, sees
-  why a finger scrolls and is one tap away.
+  and the choice is kept. As the toggle turns on, the bar's note says that fingers scroll and points
+  at the finger. It goes 4 seconds after it shows, or at once with the first stroke, scroll, tap on
+  the page or tap on the bar. Changes to the page never bring it back or keep it up. It shows once
+  per page load at most, and not at all on a site where the reader has ink (the site's index is
+  stored) or once a choice of who writes is saved (the finger button or the setting). So a reader
+  with no pen, or with a stylus that looks like a finger, sees why a finger scrolls and is one tap
+  away, and a reader who knows is not told again. A screen reader reads the note as it shows.
 - **The device remembers a stylus touch:** the first real stylus touch from iPad Safari is kept in
   the settings as `stylusSeen`. Events a page script makes never count. A device known for stylus
   touches never needs the pan guard, so fingers scroll natively under a hovering Pencil. It has no

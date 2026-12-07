@@ -49,9 +49,6 @@ export const DRAW_TIP = 'Draw mode is on for this site. Press Esc or Draw to sto
  * mode makes that finger write, not scroll, so it comes back only when the reader taps Draw.
  */
 export const DRAW_OFFER = 'You left Draw on at this site. Tap Draw to write with a finger.';
-/** Shown on a phone or a tablet when draw mode comes back on and fingers scroll. Ends as ui.ts OFFER. */
-export const DRAW_TIP_SCROLL =
-  'Draw is on for this site. Fingers scroll. Tap the finger on the bar to write with one.';
 
 /**
  * True when the browser has translated the page. Chromium marks <html> with a class.
@@ -844,12 +841,10 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     void loadTools()
       .then((t) => {
         if (destroyed || st.draw) return;
-        if (fingerFirst && fingersDraw(config)) {
-          setState({ tip: DRAW_OFFER });
-          return;
-        }
+        if (fingerFirst && fingersDraw(config)) return t.hint(DRAW_OFFER);
         t.cmd.setDraw(true);
-        setState({ tip: fingerFirst ? DRAW_TIP_SCROLL : DRAW_TIP });
+        // On a phone or a tablet the tools show the tip as Draw turns on, once per page load.
+        if (!fingerFirst) t.hint(DRAW_TIP);
       })
       .catch(() => {});
   }

@@ -5,7 +5,7 @@
 import { describe, describeRange } from '../anchor/describe';
 import { recognizeTextMark } from '../anchor/mark';
 import { createCapture } from '../capture/capture';
-import { newId } from '../hash';
+import { idxKey, newId } from '../hash';
 import { createHistory } from '../notes/history';
 import { joinNotes, lassoSelect, moveNote, pickNote, splitNote } from '../notes/index';
 import { svgToPng } from '../render/png';
@@ -48,12 +48,13 @@ const PART_MS = 50;
 /** The one-line hint after the reader's first ink. Shown once, ever. */
 export const FIRST_HINT = 'Your ink stays on this page. Tap the tray to see moved notes.';
 /**
- * On a touch screen, what fingers do with Draw on, shown as it turns on or the choice changes, to
- * a reader who uses a finger or a pen. Where fingers scroll it points at the bar's finger button,
- * and it stays up until a pen or a mouse writes, the finger is tapped, or Draw goes off.
+ * On a touch screen, shown as Draw turns on to a reader who uses a finger or a pen: fingers scroll,
+ * and the bar's finger button lets one write. Once per page load, and never where the reader has
+ * ink on the site or has used the finger button.
  */
 export const SCROLL_TIP = `Draw is on. Fingers scroll. ${OFFER}`;
-export const FINGER_TIP = 'Draw is on. One finger writes and two fingers scroll.';
+/** A tip the reader did not ask for goes by itself this long after it shows. */
+export const TIP_MS = 4000;
 
 /**
  * The brief code (targets, gestures, pictures, text) is a chunk of its own. It loads the first
@@ -284,7 +285,7 @@ export const attachTools: AttachTools = (v) => {
   const firstInk = (): void => {
     if (hinted) return;
     hinted = true;
-    v.setState({ tip: FIRST_HINT });
+    hint(FIRST_HINT);
     void store
       .config()
       .then((c) => (c.hinted ? undefined : saveConfig({ hinted: true })))
@@ -598,6 +599,8 @@ export const attachTools: AttachTools = (v) => {
   const real = v.opts.real ?? ((e: Event) => e.isTrusted);
   const onTapDown = (e: PointerEvent): void => {
     if (!real(e)) return;
+    // A tap or a scroll on the page or the bar, or a stroke, ends the tip.
+    dismissTip();
     lastKind = e.pointerType;
     tapFrom = v.state().placing && !isUi(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
   };
@@ -802,8 +805,15 @@ export const attachTools: AttachTools = (v) => {
     if (off) v.destroy?.();
   };
 
-  /** The tip that says what fingers do, on a touch screen. */
-  const whoTip = (): string => (fingersDraw(config) ? FINGER_TIP : SCROLL_TIP);
+  /** A tip the reader did not ask for. It goes by itself after TIP_MS, if nothing ended it before. */
+  let tipT: ReturnType<typeof setTimeout> | undefined;
+  function hint(tip: string): void {
+    v.setState({ tip });
+    clearTimeout(tipT);
+    tipT = setTimeout(() => v.state().tip === tip && dismissTip(), TIP_MS);
+  }
+  /** The tip as Draw turns on was shown, or is not for this reader. */
+  let told = guest;
 
   /**
    * iPad Safari sent a stylus touch. It is kept in the settings, so later pages need no pan
@@ -833,17 +843,23 @@ export const attachTools: AttachTools = (v) => {
   const cmd: InkCommands = {
     setDraw(on) {
       const was = v.state().draw;
-      v.setState({ draw: on, ...(on && !was && touchNow() ? { tip: whoTip() } : {}) });
+      v.setState({ draw: on });
       if (on) ui.wake();
       if (on !== was && !guest) rememberDraw(on);
+      // Once per page load. The site index says whether the reader has ink on this site, and a
+      // saved choice of who writes that they used the finger button or the setting.
+      if (on && !was && touchNow() && !told) {
+        told = true;
+        const k = idxKey(v.identity().host);
+        void v.opts.kv.get([k]).then(
+          (r) => r[k] || config.touchDraw || !v.state().draw || hint(SCROLL_TIP),
+          () => {},
+        );
+      }
     },
     setTouchDraw(mode) {
       config.touchDraw = mode;
-      v.setState({
-        touchDraw: mode,
-        fingers: fingersDraw(config),
-        ...(v.state().draw && touchNow() ? { tip: whoTip() } : {}),
-      });
+      v.setState({ touchDraw: mode, fingers: fingersDraw(config) });
       if (!guest) void saveConfig({ touchDraw: mode }).catch(() => {});
     },
     setTool(tool) {
@@ -918,12 +934,11 @@ export const attachTools: AttachTools = (v) => {
   const dismissTip = (): void => {
     if (v.state().tip) v.setState({ tip: undefined });
   };
-  // A command ends the tip, but the one that says fingers scroll stays through all but Draw and
-  // the finger button, so a reader with no pen still sees why a finger scrolls.
+  // A command ends the tip.
   for (const k of Object.keys(cmd) as (keyof InkCommands)[]) {
     const f = cmd[k] as (...a: unknown[]) => unknown;
     (cmd as unknown as Record<string, unknown>)[k] = (...a: unknown[]) => {
-      if (k === 'setDraw' || k === 'setTouchDraw' || !v.state().tip?.endsWith(OFFER)) dismissTip();
+      dismissTip();
       return f(...a);
     };
   }
@@ -952,6 +967,8 @@ export const attachTools: AttachTools = (v) => {
       });
 
   win.addEventListener('pointerdown', onTapDown, true);
+  // A wheel listener on the window is passive in every browser.
+  win.addEventListener('wheel', dismissTip, true);
   win.addEventListener('pointerup', onTapUp, true);
   win.addEventListener('click', onClick, true);
   // The same handlers through the front, for pages that stop events at the window.
@@ -978,11 +995,14 @@ export const attachTools: AttachTools = (v) => {
     cmd,
     adopt: (events) => capture.adopt(events),
     openTray: (id, byKey) => ui.openTray(id, byKey),
+    hint,
     destroy() {
       if (dead) return;
       dead = true;
       offSwap();
+      clearTimeout(tipT);
       win.removeEventListener('pointerdown', onTapDown, true);
+      win.removeEventListener('wheel', dismissTip, true);
       win.removeEventListener('pointerup', onTapUp, true);
       win.removeEventListener('click', onClick, true);
       for (const f of offFront) f();

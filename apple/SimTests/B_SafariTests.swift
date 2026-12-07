@@ -70,6 +70,8 @@ final class B_SafariTests: XCTestCase {
     ).firstMatch
     let said = tip.waitForExistence(timeout: 10)
     let offered = Fingers.button.waitForExistence(timeout: 5) && !Fingers.pressed
+    // It goes by itself a few seconds after it shows, with nothing touched.
+    let went = said && waitFor(8) { !tip.exists }
     let before = Page.report()?.int("sy") ?? r.int("sy")
     Touch.drag(CGPoint(x: 400, y: 900), CGPoint(x: 400, y: 500), velocity: .default)
     let after = Page.report(within: 5) { $0.int("sy") > before + 100 }
@@ -79,10 +81,11 @@ final class B_SafariTests: XCTestCase {
     Thread.sleep(forTimeInterval: 1.5)
     let notes1 = Popup.notes()
     XCTAssertTrue(said, "The tip does not say that fingers scroll")
+    XCTAssertTrue(went, "The tip that says fingers scroll did not go by itself")
     XCTAssertTrue(offered, "The bar has no finger button, or it is pressed")
     XCTAssertNotNil(after, "One finger did not scroll with Draw on and the default choice")
     XCTAssertEqual(notes1, notes0, "One finger made ink with Draw on and the default choice")
-    note("defaultscroll", "Draw on, default choice: the tip says fingers scroll and points at the finger, on the bar and not pressed; one finger scrolled \(before) to \(after?.int("sy") ?? -1); a finger across the words made no ink; notes stay \(notes1)")
+    note("defaultscroll", "Draw on, default choice: the tip says fingers scroll and points at the finger, then goes by itself (\(went)), on the bar and not pressed; one finger scrolled \(before) to \(after?.int("sy") ?? -1); a finger across the words made no ink; notes stay \(notes1)")
   }
 
   func test02b_OneFingerWritesOnceChosen() throws {
