@@ -160,7 +160,9 @@ because it was found.
 Notes on boxes and on live text wait for their chunk before their first pass, not in the tray, unless
 they have references: those are placed in the first pass, by their anchor or else by the references. The
 loader starts both chunks as it starts when the page's record has such notes, so they are placed
-with the page's other notes.
+with the page's other notes. A note whose words say a time of day counts as on live text here,
+also before its `live` part is saved: without the chunk it would leave the page for a frame when
+the minute changes, until the chunk came in.
 
 A note beside a block is measured from that block's box, so every step must end at the block that was
 described. That block can be built from smaller blocks, as a formula is built from its symbols, and

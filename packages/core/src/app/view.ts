@@ -139,6 +139,9 @@ const BASE_STATE: InkState = {
   off: false,
 };
 
+/** A time of day in words: hours and minutes, as a clock shows them (the same test as anchor/live.ts). */
+const CLOCK = /(?<!\d)\d{1,2}:\d{2}(?!\d)/;
+
 /** Cheap change test for a note. applyPatch and merge both move updatedAt on any change. */
 const sig = (n: Note): string =>
   `${n.updatedAt}|${n.strokes.length}|${n.strokes[n.strokes.length - 1]?.id ?? ''}`;
@@ -818,10 +821,13 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   // inside a frame is drawn here by the box chunk) and references (anchor/refs.ts), which a note
   // that is not on words gets once the page is seen. When a shown note needs one, the first pass
   // waits for them, so every note of the page is placed in that one pass and none is painted first
-  // by a rule its chunk would change. A page whose notes are all on words waits for nothing.
+  // by a rule its chunk would change. A page whose notes are all on words waits for nothing. Words
+  // that say a time of day are live text before the page saw them change: without the chunk, the
+  // note would leave the page for a pass when the clock changes them, and come back by the chunk.
   const shown = rec.notes.filter(visible);
   st = { ...st, notes: shown.length };
-  const need = ({ anchor: a }: Note): unknown => a.type !== 'text' || a.live || a.refs || a.frame;
+  const need = ({ anchor: a }: Note): unknown =>
+    a.type !== 'text' || a.live || a.refs || a.frame || CLOCK.test(a.quote.exact);
   if (rec.notes.some((n) => need(n) && (visible(n) || n.anchor.frame))) needLive();
   if (shown.length) {
     // The chunks' first pass places them all.

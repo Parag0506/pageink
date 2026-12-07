@@ -11,6 +11,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - A note on a clock that shows hours and minutes is held by the clock's own step from the start. It
   switched from its words to that step the first time the minute changed, which a check of the
   placing steps saw as a change at rest.
+- A note on a clock saved before its words were known as live no longer goes off the page for a
+  frame or two when the minute changes. Without the drawing tools open, nothing loaded the part
+  that follows live text, so the note left the page until that part came in. It now comes with the
+  page's first pass whenever a note's words say a time of day.
 - In Safari, where PageInk's PDF viewer takes the tab's place, the viewer's bar shows the PDF's
   own address as a link, so it can be read, opened and copied. The address bar shows the viewer's.
 - A note on an ad bar fixed to the bottom or top of the screen, or on a sticky banner, stays on it

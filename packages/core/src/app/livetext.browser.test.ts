@@ -420,4 +420,80 @@ describe('live text in the viewer', () => {
       ]);
     }
   });
+
+  test('notes on a big clock and a city clock with no live part saved yet are drawn in every frame as the time changes, on a load without the tools', async () => {
+    // Saved by a build that knew them as live only once their words changed while the page was
+    // open. Without the tools nothing loaded the live text chunk at the start: when the minute
+    // changed, the note on the clock with seconds left the page for a frame or two, until the
+    // chunk came in and placed it again.
+    document.body.innerHTML = `${STYLE}<main><h1>Your time is exact!</h1><p id="plain">The difference from the clock here was +0.019 seconds.</p>
+      <div id="msg">Time in Boston, Massachusetts, United States now:</div>
+      <div id="clock" style="font:700 64px/1 sans-serif">02:19:02<small>pm</small></div>
+      <div id="dd">Saturday, December 5, 2026</div><div id="row" style="display:flex;gap:10px">
+      <div id="c-lon"><b style="display:block">London</b><span>07:19pm</span></div>
+      <div id="c-tok"><b style="display:block">Tokyo</b><span id="tok">04:19am</span></div></div>
+      <p>Popular time zones and the time in each of them now.</p></main>`;
+    const at = (hms: string, lon: string, tok: string) => {
+      $('#clock').innerHTML = `${hms}<small>pm</small>`;
+      $('#c-lon span').textContent = lon;
+      $('#tok').textContent = tok;
+    };
+    const els = [$('#clock'), $('#tok'), $('#c-tok')];
+    const notes = els.map((el) => noteOn(el));
+    expect(notes.some((n) => n.anchor.live)).toBe(false);
+    const kv = await seed(notes);
+    // The layer's shadow root is closed. The test keeps it to look inside.
+    let root: ShadowRoot | null = null;
+    const attach = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init: ShadowRootInit) {
+      const r = attach.call(this, init);
+      if (this.localName === 'ink-layer') root = r;
+      return r;
+    };
+    // Each frame: frames in which a note shown before is not drawn, and how far it is from its element.
+    const hidden = notes.map(() => 0);
+    const moved = notes.map(() => 0);
+    const first = notes.map((): number[] | null => null);
+    let on = true;
+    const look = () => {
+      if (!on) return;
+      notes.forEach((n, k) => {
+        const p = (root as ShadowRoot | null)?.querySelector(`g[data-note="${n.id}"] path`);
+        const b =
+          p?.isConnected && getComputedStyle(p).visibility === 'visible' ? p.getBoundingClientRect() : null;
+        const e = els[k]!.getBoundingClientRect();
+        if (b && b.width > 0) {
+          const d = [b.left - e.left, b.top - e.top];
+          first[k] ??= d;
+          moved[k] = Math.max(moved[k]!, Math.abs(d[0]! - first[k]![0]!), Math.abs(d[1]! - first[k]![1]!));
+        } else if (first[k]) hidden[k]!++;
+      });
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    try {
+      const rig = await openViewer(kv);
+      await rig.viewer.ready;
+      await wait(400);
+      expect(first.every(Boolean)).toBe(true);
+      // The seconds, the minute, and the hour with both digits of the minute.
+      for (const [hms, lon, tok] of [
+        ['02:19:03', '07:19pm', '04:19am'],
+        ['02:20:04', '07:20pm', '04:20am'],
+        ['02:59:58', '07:59pm', '04:59am'],
+        ['03:00:00', '08:00pm', '05:00am'],
+      ] as const) {
+        at(hms, lon, tok);
+        await wait(400);
+      }
+      expect(rig.viewer.state().tray).toBe(0);
+    } finally {
+      on = false;
+      Element.prototype.attachShadow = attach;
+    }
+    expect({ hidden, moved: moved.map((m) => m <= 2) }).toEqual({
+      hidden: [0, 0, 0],
+      moved: [true, true, true],
+    });
+  });
 });

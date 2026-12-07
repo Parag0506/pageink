@@ -532,8 +532,7 @@ export function liveStep(
       if (
         // Words that say a time of day are live from the first sight: a clock changes them every
         // minute, and the step that places the note would change the first time it ticks.
-        (CLOCK.test(a.quote.exact) ||
-          (moved && was && was.at === now.at && was.text !== now.text)) &&
+        (CLOCK.test(a.quote.exact) || (moved && was && was.at === now.at && was.text !== now.text)) &&
         !a.live &&
         !told.has(a) &&
         hasWords(now.live)
