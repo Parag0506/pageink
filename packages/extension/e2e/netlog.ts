@@ -18,6 +18,8 @@ export interface ExtRequest {
   doc: string;
   /** CDP resource type, or "worker" for the service worker. */
   type: string;
+  /** For a navigation: the address of the document that started it. */
+  at?: string;
 }
 
 interface Log {
@@ -77,7 +79,14 @@ async function watch(log: Log, ctx: BrowserContext, target: Page | Frame): Promi
     const from =
       extFrom(e.initiator) ??
       (e.documentURL.startsWith('chrome-extension://') && e.type !== 'Document' ? e.documentURL : undefined);
-    if (from) log.requests.push({ url, from, doc: e.documentURL, type: e.type ?? '' });
+    if (from)
+      log.requests.push({
+        url,
+        from,
+        doc: e.documentURL,
+        type: e.type ?? '',
+        ...(e.type === 'Document' && { at: target.url() }),
+      });
   });
   await cdp.send('Network.enable').catch(() => {});
 }
@@ -129,12 +138,30 @@ export const PACKAGE_DATA =
   /^chrome-extension:\/\/[^/]+\/pdf\/(?:cmaps\/[\w-]+\.bcmap|standard_fonts\/Foxit\w+\.pfb|wasm\/(?:openjpeg|jbig2)\.wasm)$/;
 
 /**
+ * The PDF address a viewer page at the top of its tab names after #src=, when it is a web
+ * address: the one address that page may load in its tab, when it has no bytes for it.
+ */
+export function viewerSource(at: string): string | null {
+  try {
+    const u = new URL(at);
+    const m = /^#src=(.+)$/.exec(u.hash);
+    if (u.protocol !== 'chrome-extension:' || u.pathname !== '/pdf.html' || !m) return null;
+    const src = decodeURIComponent(m[1]!);
+    return /^https?:\/\//i.test(src) ? src : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Requests by the extension that break the rule. Content scripts loaded through a dynamic
  * address carry a per-session origin, so every extension origin counts except those of other
  * extensions a test loads on purpose. The one allowed: the PDF chunk
  * reading the address of the PDF document it runs in, at most once per load of that address.
  * The viewer page's reads of its own data files (PACKAGE_DATA) are not the network and are
- * allowed; any other read of the package with fetch is not.
+ * allowed; any other read of the package with fetch is not. The viewer page at the top of its tab
+ * with no bytes for its PDF loads in its own tab the PDF address its own address names, and only
+ * that one.
  */
 export function forbidden(ctx: BrowserContext, others: string[] = []): ExtRequest[] {
   const log = logs.get(ctx);
@@ -153,6 +180,13 @@ export function forbidden(ctx: BrowserContext, others: string[] = []): ExtReques
   const reads = new Map<string, number>();
   return [...badReads, ...ours].filter((r) => {
     if (r.url.startsWith('chrome-extension://')) return true;
+    if (
+      r.type === 'Document' &&
+      r.at &&
+      viewerSource(r.at) === r.url &&
+      new URL(r.from).host === new URL(r.at).host
+    )
+      return false;
     const pdfRead = r.from.endsWith('/content/pdf.js') && r.url === r.doc && r.type === 'Fetch';
     if (!pdfRead) return true;
     const n = (reads.get(r.url) ?? 0) + 1;

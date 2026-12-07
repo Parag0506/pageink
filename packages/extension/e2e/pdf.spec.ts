@@ -17,7 +17,7 @@ import {
   tabId,
   test,
 } from './fixtures';
-import { forbidden, packageReads } from './netlog';
+import { extensionRequests, forbidden, packageReads } from './netlog';
 import {
   DOC,
   frameBarClick,
@@ -207,7 +207,7 @@ test('at the top of its tab, as in Safari, the viewer shows the PDF address, fin
 
   // A restored tab of the viewer's address, the PDF handed over again for that tab: it opens with
   // both notes. (With no bytes, the viewer loads the PDF address in the tab again; the simulator
-  // covers that path in Safari.)
+  // covers that path in Safari, and the next test in Chromium.)
   const later = await context.newPage();
   await later.goto(url);
   await ready(await viewerOf(later));
@@ -218,6 +218,112 @@ test('at the top of its tab, as in Safari, the viewer shows the PDF address, fin
   await expect(v.locator('#source')).toHaveAttribute('href', url);
   await showPage(v, 2);
   await expect.poll(async () => (await inkCount(v)).notes).toBe(2);
+});
+
+test('a bookmark or a restored tab of the viewer address with no bytes kept loads the PDF address in its tab, and the viewer takes it over with its notes on the same words', async ({
+  context,
+  ext,
+  extId,
+}) => {
+  const url = `${srv.url}/doc.pdf`;
+  const page = await context.newPage();
+  await page.goto(url);
+  const framed = await viewerOf(page);
+  await ready(framed);
+  await showPage(framed, 2);
+  const w = await wordBox(framed, 2, 'quokka2');
+  await stroke(page, ring(centre(w), w.w / 2 + 10, w.h / 2 + 8));
+  await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
+  const place = async (v: Awaited<ReturnType<typeof viewerOf>>) => {
+    const n = await notePoint(v, 2);
+    const t = await wordPoint(v, 2, 'quokka2');
+    return n && { dx: n.x - t.x, dy: n.y - t.y, w: n.w };
+  };
+  const first = (await place(framed))!;
+  expect(first).not.toBeNull();
+
+  // A new tab opens the viewer's own address, as a bookmark or a restored tab does. No bytes are
+  // kept for it, so the viewer loads the PDF address in the same tab.
+  const later = await context.newPage();
+  const loads: string[] = [];
+  later.on('framenavigated', (f) => {
+    if (f === later.mainFrame()) loads.push(f.url());
+  });
+  await later.goto(`chrome-extension://${extId}/pdf.html#src=${encodeURIComponent(url)}`);
+  await expect.poll(() => later.url()).toBe(url);
+  const v = await viewerOf(later);
+  await ready(v);
+  await showPage(v, 2);
+  await expect.poll(async () => (await inkCount(v)).notes).toBe(1);
+  await expect
+    .poll(async () => {
+      const a = await place(v);
+      return a ? Math.abs(a.dx - first.dx) + Math.abs(a.dy - first.dy) + Math.abs(a.w - first.w) : 1;
+    })
+    .toBeLessThan(0.006);
+  // One load of the PDF address after the viewer's: no loop.
+  expect(loads.filter((u) => u === url)).toHaveLength(1);
+  // The extension's one navigation is recorded, and allowed: the address its own address names.
+  expect(
+    extensionRequests(context)
+      .filter((r) => r.type === 'Document')
+      .map((r) => [r.url, r.at?.split('#')[1]]),
+  ).toEqual([[url, `src=${encodeURIComponent(url)}`]]);
+  expect(forbidden(context)).toEqual([]);
+});
+
+test('the allowance for the viewer loading its PDF address is exact: another address, a scheme that is not the web, or another page is refused', async ({
+  context,
+  extId,
+}) => {
+  const page = await context.newPage();
+  await page.goto('about:blank');
+  const viewer = (src: string) => `chrome-extension://${extId}/pdf.html#src=${encodeURIComponent(src)}`;
+  const from = `chrome-extension://${extId}/chunks/pdf-x.js`;
+  const url = `${srv.url}/doc.pdf`;
+  const made = [
+    // Another address than the one the viewer's own address names.
+    { url: `${srv.url}/other.pdf`, at: viewer(url) },
+    // A viewer address that names an address that is not on the web.
+    { url: 'file:///etc/hosts', at: viewer('file:///etc/hosts') },
+    { url, at: `chrome-extension://${extId}/pdf.html#src=data%3Aapplication%2Fpdf%2CJVBERi0=` },
+    // Another page of the extension, and a script of another extension.
+    { url, at: `chrome-extension://${extId}/options.html#src=${encodeURIComponent(url)}` },
+    { url, at: viewer(url), from: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/x.js' },
+    // Not a navigation: a read of the same address from the viewer page.
+    { url, at: viewer(url), type: 'Fetch' },
+  ].map((m) => ({ from, doc: m.url, type: 'Document', ...m }));
+  const log = extensionRequests(context);
+  log.push(...made);
+  try {
+    expect(forbidden(context)).toHaveLength(made.length);
+    // The one it allows.
+    log.push({ url, from, doc: url, type: 'Document', at: viewer(url) });
+    expect(forbidden(context)).toHaveLength(made.length);
+  } finally {
+    log.splice(0);
+  }
+});
+
+test('the viewer never loads an address after #src= that is not on the web', async ({ context, extId }) => {
+  const page = await context.newPage();
+  const bad = [
+    'javascript:alert(1)',
+    'data:application/pdf;base64,JVBERi0=',
+    'file:///etc/hosts',
+    `chrome-extension://${extId}/options.html`,
+    'about:blank',
+    'https://',
+  ];
+  for (const src of bad) {
+    const at = `chrome-extension://${extId}/pdf.html#src=${encodeURIComponent(src)}`;
+    await page.goto('about:blank');
+    await page.goto(at);
+    await page.waitForTimeout(600);
+    expect(page.url(), src).toBe(at);
+    await expect(page.locator('#empty'), src).toBeVisible();
+  }
+  expect(forbidden(context)).toEqual([]);
 });
 
 test('a far page has its ink when it is scrolled to', async ({ context, ext }) => {

@@ -44,7 +44,9 @@ A folder imports only from `../types`, `../hash`, its own files, npm packages al
   Two exceptions, both in section 6: the PDF read, and `packages/extension/src/cloud/`, which is
   built on its own as `cloud.js` and talks only to the cloud the reader connected. Reading a file
   of the extension's own package is not a network call; the PDF viewer page does it for its data
-  files only, from three folders (section 6, "PDF data files").
+  files only, from three folders (section 6, "PDF data files"). The PDF viewer page at the top of
+  its tab, with no bytes for its PDF, may load in that tab the web address its own address names after
+  `#src=`, and no other address (`e2e/netlog.ts`).
 - Nothing is bundled into the product that is not MIT, BSD, ISC or Apache 2.0. Check the licence file
   before adding a dependency. Tools that only run during development may use other open source licences.
 - Docs, comments and UI text: short plain sentences. No em dashes. Comments say why, not what.
