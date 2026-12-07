@@ -134,8 +134,14 @@ wraps `quick()`, so both give the place the first reference found gives, in the 
 was written in, when the anchor's own element is gone or is not the page's own. When `quick()` does
 not decide and the anchor's element is there and the page's own, the full ladder runs. It wraps `ctx.boxed` to write references with new ink, and sets
 `ctx.placed`, which the view calls after each pass, to renew references once per note and load,
-once the page has loaded. The
-view hands it the hash of words.
+once the page has loaded, and to give a note written over a box before the box chunk came its box
+part. The view hands it the hash of words and the box chunk; with the box chunk it also sends a note
+that only its references place, whose own part of the page is gone (`sectionGone`), to the tray.
+For a note on fixed or sticky content it adds `Resolved.part`: an `InkPart` it builds in the layer
+through `Layer.part` (the layer from `ctx.layer`), a surface fixed to the screen edge the bar is
+pinned to or one sticky as the element is, which the browser keeps with the bar while the page
+scrolls (ANCHORING 8, "Bars that stay"). The placer draws such a note in it with no write while the
+page scrolls, and reads it again once a scroll stops.
 `box.ts` (`pageink-core/anchor/box`: `boxed`, `boxStep`, `useBox`, `frameBoxOf`, `frameAt`; not
 exported from the folder's index, so it stays a chunk of its own) is the step for embedded boxes
 (FORMAT "Boxes"), a chunk of its own that comes with the live
@@ -487,14 +493,17 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   references (`content/refs.js`, `anchor/refs.ts`): the viewer asks for them through `need`, as it asks
   for the tools, the first time notes are missing after a pass, when a note is not on words or has
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
-  all on words and found by them, and where nobody writes, never loads them. The refs chunk stays
-  under 6,536 B in core and 6,602 B as `content/refs.js`: new and unreleased, its limit was set once
+  all on words and found by them, and where nobody writes, never loads them, unless a note is on
+  fixed or sticky content (`PlacerHost.onPinned`). The refs chunk stays
+  under 10,170 B in core and 10,232 B as `content/refs.js`: new and unreleased, its limit was set once
   more to what the finished mechanism measures, plus a little, after it took on notes over content a
   script builds before the page is first seen, joined strokes, rows, bars and scrolling areas,
   notes on live text left to the live step, with that step's element held to the anchor's rule, and
   the block before the column for content first in its column, the screen edge a fixed bar is
-  pinned to, the block after the content, a surface the host marked for ink as the page's own, and
-  what the parser puts in as the page's own, since the chunk can come while the page parses.
+  pinned to, the block after the content, a surface the host marked for ink as the page's own,
+  what the parser puts in as the page's own, since the chunk can come while the page parses, the
+  parts of the layer that keep notes on bars that stay on the screen, and the tray step and box
+  parts it took over from the viewer.
   The approximate search
   (`content/fuzzy.js`, `anchor/fuzzy.ts`) comes with them. It left the viewer to make room, and stays
   under 3,160 B in core and 3,210 B as `content/fuzzy.js`. So do the words in a frame

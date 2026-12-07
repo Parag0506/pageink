@@ -462,9 +462,46 @@ or turns keeps the note at the same distance from the same edge. In another layo
 references on the bar were measured in the layout written in. Such a note is not renewed: the
 edge is always found, and a reference on its bar is missing only while the bar is not there. A stroke
 half over a bar and half over the page goes with what its anchor is on, as every note does: the
-bar's ad, or the page's words above it, which scroll. A sticky element is in the flow of its
-container until the page scrolls past it, and only within that container: content that is itself
-sticky is taken as it is when written, in the flow of its column, with no screen edge.
+bar's ad, or the page's words above it, which scroll. The anchor is chosen as for any note, from
+what the ink is over. That is the right rule: a note is one drawing with one place, so it is drawn
+whole, in one part of the layer, at its own size, never split at the bar's edge or stretched. A
+sticky element is in the flow of its container until the page scrolls past it, and only within that
+container: content that is itself sticky keeps references in the flow of its column, measured from
+where it sits in that flow, also when written while it sticks, and no screen edge.
+
+**Bars that stay.** A note on something that stays on the screen while the page scrolls is drawn in
+a part of the layer that the browser itself keeps there, so it is on it in every frame of a scroll,
+a fling and the shrinking of Safari's toolbar, and no script runs for it while the page scrolls.
+Mobile Safari scrolls the page ahead of the page's scripts, so a note placed again by a script on
+each scroll trails its bar by the distance scrolled. The parts (`anchor/refs.ts`, `InkPart`):
+
+- On a fixed bar, and for a note placed by a screen edge: a surface fixed to the same edge, the top
+  or the bottom and the left, the middle or the right. Safari moves the edges of fixed boxes as its
+  toolbar shrinks and comes back, and the surface moves with them, as the bar does. The points a
+  screen edge reference is measured from are read from these surfaces, not from the size of the
+  page's root, which stays at the small size: a note written while the toolbar is small keeps its
+  place on the bar when it is large again.
+- On a sticky element: a surface sticky as the element is. Its box is the element's containing
+  block, and in it the surface sits where the element sits in the flow, as tall, with the same
+  insets and bottom margin. The browser sticks it and lets it go over the same stretch of the page
+  as the element, so there is no jump when the element sticks or lets go. Where the element sits in
+  the flow is read while it does not stick; first seen while it sticks, from the block before it.
+- A note whose content is itself sticky, placed by its references in the flow of the page, is
+  moved by as much as the element sticks now, and goes in its part. With the element gone, the
+  references place it where the element sat in the flow.
+
+A note just written, or with a stroke joined to it, is drawn there from the place found, not from
+the writer's pose: that pose is kept against the note's element, which for a note by a screen edge
+is the root of the page, and the root does not move with a bar. Once a scroll stops, one pass reads
+where these notes are, for the tools and the picture of the screen. Their place from the part's
+origin has not changed, so it writes nothing to them. A note in a scrolling area, a note in a frame
+and a note in the top layer (a modal dialog, an open popover) are drawn as before.
+
+**Bars that go.** A screen edge is never gone. A note on a bar goes to the tray only when the page's
+own part round its box is gone, as for any note on a box: a bar of the page's own, with its own
+words and an id, taken out of the page when it is closed with its X. A bar that holds only an ad is
+not the page's own: closed, emptied, swapped for another ad, grown or shrunk, the note stays by its
+edge, as when the bar never came, and is on the bar again when it comes back.
 
 So a note inside a slot, across any of its edges or on its bottom edge stays where it was in its
 column when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a
@@ -539,8 +576,9 @@ own layout, since a change in that document asks for a pass. Its own words alone
 above them moves the note with them.
 
 **Edge cases.** Where each is tested: core (`anchor/stable.browser.test.ts`,
-`place/hold.browser.test.ts`, `anchor/box.browser.test.ts`), the comparison page (cmp), the end-to-end
-pages (e2e, written apart), or not yet.
+`place/hold.browser.test.ts`, `anchor/box.browser.test.ts`, `place/parts.browser.test.ts`), the
+comparison page (cmp), the end-to-end pages (e2e, written apart), the iPad simulator (sim, phase L of
+`apple/sim/run.sh`), or not yet.
 
 | case                                                                       | where     |
 | -------------------------------------------------------------------------- | --------- |
@@ -562,6 +600,11 @@ pages (e2e, written apart), or not yet.
 | note on a player's own words                                               | core      |
 | scroll container, sticky bar: references inside it only                    | core, e2e |
 | a fixed bar late, empty or never, at the top or bottom: its screen edge    | core      |
+| fixed bar or screen edge: in a part fixed to that edge, no write on scroll | core, sim |
+| sticky element: in a part sticky as it is, also written while it sticks    | core, sim |
+| a scroll, a fling, Safari's toolbar shrinking: on its bar in every frame   | sim, e2e  |
+| pulled past the top, Safari's tab bar showing: not yet (Limits)           | sim       |
+| a bar closed: the tray only when the page's own bar with an id is gone     | core      |
 | the screen changes size or turns: the note keeps its screen edge           | core      |
 | a ticking clock: one step places the note in every pass                    | core      |
 | an ad of another size: the quick rung and the full ladder agree            | core      |
@@ -576,7 +619,10 @@ pages (e2e, written apart), or not yet.
 | dot, very large, highlighter, joined strokes over different things         | e2e       |
 | lasso move, partial erase, undo and redo, Clear page, then reload          | e2e       |
 
-**Limits.** A frame of the same site but another origin cannot be read by the top page, so its
+**Limits.** In the iPad simulator, while Safari brings back its toolbar at the end of a fling to the
+top, or shows its tab bar as the page is pulled past the top, the page's bar and the part a note is
+in were seen apart for one to three shots, by up to 12 pt, the same as before parts. A frame of the
+same site but another origin cannot be read by the top page, so its
 notes follow the page round the frame. A page rebuilt wholly by script on every load (most single page apps) has few elements
 that hold still, so most notes there keep no references and rely on their anchor, as before. A
 narrower column reflows the paragraphs round a note: there the anchor decides, which put two notes

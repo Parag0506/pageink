@@ -5,6 +5,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note on an ad bar fixed to the bottom or top of the screen, or on a sticky banner, stays on it
+  while the page scrolls, in every frame of a scroll and a fling, also while Safari shrinks its
+  toolbar. On an iPad a note on a bottom bar sat off the bar once Safari had shrunk its toolbar, and
+  a note on a sticky banner trailed the banner in a fling. A note on a sticky banner now goes with
+  the banner while it sticks.
 - A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
   pass runs between the rebuild and the search that reads it, as could happen while the window was
   resized or turned.
