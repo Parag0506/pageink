@@ -105,8 +105,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * players joined, the quick rung given its deadline by the placer, a pass naming its frame mode
  * once, and a sticky reference's mark read by the store: view 113,782 B, split view 117,817 B. With the tip
  * as Draw turns on shown by the tools alone, once per page load, for 4 s: view 113,677 B, split
- * view 117,712 B. The
- * limits did not change.
+ * view 117,712 B. With the live text chunk loaded at the start for a note whose words say a time
+ * of day: view 113,733 B, split view 117,768 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
