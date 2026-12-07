@@ -40,6 +40,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   on the player. It went with the bar, or with a floating player's slot at the top of the page. A
   note written on a floating player is held on it by the browser while the page scrolls, as a note
   on a bar is.
+- A note on a banner that sticks to the bottom of the screen stays on it while the page scrolls. It
+  went up with the page, as far off the banner as the page had scrolled. A note on such a banner
+  saved by the version before is on it too.
 - A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
   pass runs between the rebuild and the search that reads it, as could happen while the window was
   resized or turned.

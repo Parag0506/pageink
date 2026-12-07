@@ -188,6 +188,7 @@ const note = obj<Note>({
         'k?': num(1, 5),
         'e?': str(2, /^[tb][lcr]$/),
         'f?': num(1, 1),
+        's?': num(1, 1),
       }),
       8,
     ),

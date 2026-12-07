@@ -494,6 +494,15 @@ each scroll trails its bar by the distance scrolled. The parts (`anchor/refs.ts`
   insets and bottom margin. The browser sticks it and lets it go over the same stretch of the page
   as the element, so there is no jump when the element sticks or lets go. Where the element sits in
   the flow is read while it does not stick; first seen while it sticks, from the block before it.
+  An element stuck to the top is at or below that place, one stuck to the bottom at or above it. An
+  empty block holds the surface's place in the part, not a margin: the browser keeps a sticky
+  element's margins inside its box, so with a margin a surface stuck to the bottom could not rise.
+  A banner sticky at the bottom of the screen keeps its note in every frame of a scroll too.
+- References of a note whose content is itself sticky are marked (`s`): they were measured where
+  the content sits in the flow. Notes saved by 034891d have no mark, and their references were
+  measured where the content stuck when written, which depends on how far the page was scrolled
+  then. Such a note is placed by its own place on that content: the box part's level on the sticky
+  element, else its anchor found in it, so it is on the content where it was written.
 - A note whose content is itself sticky, placed by its references in the flow of the page, is
   moved by as much as the element sticks now, and goes in its part. With the element gone, the
   references place it where the element sat in the flow.
@@ -667,6 +676,7 @@ comparison page (cmp), the end-to-end pages (e2e, written apart), the iPad simul
 | a fixed bar late, empty or never, at the top or bottom: its screen edge    | core      |
 | fixed bar or screen edge: in a part fixed to that edge, no write on scroll | core, sim |
 | sticky element: in a part sticky as it is, also written while it sticks    | core, sim |
+| a banner sticky at the bottom, and a note on it saved by 034891d           | core, e2e |
 | a scroll, a fling, Safari's toolbar shrinking: on its bar in every frame   | sim, e2e  |
 | pulled past the top, Safari's tab bar and toolbar coming back              | sim       |
 | a pinch zoom and a scroll while zoomed: shots kept, not yet measured       | sim       |

@@ -703,3 +703,86 @@ describe('a player that floats in a corner of the screen', () => {
     expect([r(d1), r(d2), r(d3)]).toEqual([r(d0), r(d0), r(d0)]);
   });
 });
+
+describe('a banner sticky at the bottom of the screen', () => {
+  // A banner at the end of the article, sticky 110 px above the bottom of the screen: from the
+  // first screen on it sits there while the article above it scrolls, until the article's end
+  // takes it up. Its natural place in the flow is far below where it sticks. Before, the part took
+  // where it stuck for its place in the flow, and a margin held the surface there, which the
+  // browser keeps inside the part's box: the surface could not rise, and the note went up with
+  // the page, 900 px off its banner after a scroll of 900 px.
+  const P = (i: number) =>
+    `<p>Paragraph ${i} of the article goes on about clocks, railways and the time of day.</p>`;
+  const lab = () => {
+    document.body.innerHTML = `<style>body{margin:0;font:16px/1.5 Arial,sans-serif}main{width:700px;margin:30px 60px}</style><main id="main"><section id="top"><h2>Clocks</h2>${P(0)}</section><section id="story">${Array.from({ length: 60 }, (_, i) => P(i + 1)).join('')}</section><div id="band" style="position:sticky;bottom:110px;height:70px;margin-top:12px;background:#e8f0ff;display:flex;align-items:center;justify-content:center"></div></main>`;
+  };
+  // The banner's ad comes from the ad's script, after the page was first seen.
+  const fill = () => {
+    $('#band').innerHTML = AD('ad', 320, 50);
+  };
+
+  test('a note on it is in a part sticky as it is, on it in every frame of a scroll, and the scroll writes nothing to it', async () => {
+    lab();
+    const rig = await openViewer();
+    await rig.cmd();
+    fill();
+    await settle();
+    const a = $('#ad').getBoundingClientRect();
+    const n = await write(rig, line([a.left + 100, a.top + 8], [a.left + 170, a.top + 42]));
+    expect(n.anchor.refs?.every((f) => f.s === 1)).toBe(true);
+    expect(partOf(rig, n.id).position).toBe('sticky');
+    const at = from(rig, n.id, $('#band'));
+    const done = writes(rig, n.id);
+    const seen = await scrollAlong(rig, n.id, $('#band'), 900, 20);
+    seen.push(...(await scrollAlong(rig, n.id, $('#band'), 0, 20)));
+    await wait(300);
+    await settle();
+    expect(seen).toEqual(seen.map(() => ({ x: at.x, y: at.y })));
+    expect(done()).toBe(0);
+  });
+
+  test('a note stored by 034891d on it, measured where the banner stuck, is on it on load and in every frame of a scroll', async () => {
+    lab();
+    const c = { doc: document, isOurs: (e: Element) => e.localName === 'ink-layer' };
+    const boxed = chunks(c);
+    fill();
+    await wait(50);
+    const a = $('#ad').getBoundingClientRect();
+    const n = noteAt({ x: a.left + scrollX + 100, y: a.top + scrollY + 8, w: 70, h: 34 }, () => boxed, c);
+    // As 034891d stored it: no `s`, and each reference measured from where the banner stuck, its
+    // ad's top left corner being the note's origin.
+    const o = { x: a.left + scrollX, y: a.top + scrollY };
+    const old = {
+      ...n,
+      anchor: {
+        ...n.anchor,
+        refs: n.anchor.refs!.map(({ s: _, ...f }) => {
+          const r = document.querySelector(f.css)!.getBoundingClientRect();
+          const y = r.top + scrollY + (f.k === 1 || f.k === 3 ? r.height : 0);
+          return { ...f, y: Math.round((o.y - y) * 10) / 10 };
+        }),
+      },
+    };
+    expect(old.anchor.refs.map((f) => f.k)).toContain(2);
+    // Where the note's ink is on the banner when written, by the same measure as after.
+    const ink = { x: Math.round(a.left + 100 - $('#band').getBoundingClientRect().left) };
+    const kv = await seed([old]);
+    lab();
+    fill();
+    const rig = await openViewer(kv);
+    await rig.cmd();
+    await until(() => !!drawn(rig, n.id), 'drawn');
+    await settle();
+    expect(rig.v!.placer.unplaced().some((u) => u.id === n.id)).toBe(false);
+    const at = from(rig, n.id, $('#band'));
+    // On the banner, where it was written: its left within the ink's width of the stroke's start.
+    expect(Math.abs(at.x - ink.x)).toBeLessThanOrEqual(2);
+    expect(at.y).toBeGreaterThanOrEqual(0);
+    expect(at.y + at.h).toBeLessThanOrEqual(70);
+    expect(partOf(rig, n.id).position).toBe('sticky');
+    const seen = await scrollAlong(rig, n.id, $('#band'), 900, 20);
+    await wait(300);
+    await settle();
+    expect(seen).toEqual(seen.map(() => ({ x: at.x, y: at.y })));
+  });
+});

@@ -378,7 +378,9 @@ export function useRefs(
         ? br.y + br.h + Math.max(px(win.getComputedStyle(b!).marginBottom), px(cs.marginTop)) - cb.y
         : px(cs.marginTop);
     }
-    return { cs, r, cb, at: Math.min(at, r.y - cb.y) };
+    // Stuck to the top it is at or below its place in the flow; stuck to the bottom, at or above.
+    const now = r.y - cb.y;
+    return { cs, r, cb, at: cs.top !== 'auto' ? Math.min(at, now) : Math.max(at, now) };
   };
   /** How far a sticky element is from its place in the flow now: 0 while it does not stick. */
   const lift = (el: Element): number => {
@@ -402,7 +404,9 @@ export function useRefs(
         st.style.setProperty('z-index', '2147483647');
         if (hi) st.className = 'hi';
         st.append(v);
-        box.append(st);
+        // A spacer holds the surface's place in the flow. A margin would not: the browser keeps the
+        // margin inside the box, so a surface stuck to the bottom could never rise.
+        box.append(doc.createElement('div'), st);
         return [box, st, g];
       });
     const { cs, r, cb, at } = sticky(el);
@@ -418,6 +422,7 @@ export function useRefs(
       r.h,
       cs.top,
       cs.bottom,
+      cs.marginTop,
       cs.marginBottom,
     ].join();
     if (k !== p.k) {
@@ -429,8 +434,9 @@ export function useRefs(
         set(box, 'top', cb.y - off.y);
         set(box, 'width', cb.w);
         set(box, 'height', cb.h);
-        const st = box.firstElementChild!;
-        set(st, 'margin', `${r1(at)}px 0 ${cs.marginBottom} ${r1(r.x - cb.x)}px`);
+        const st = box.lastElementChild!;
+        set(box.firstElementChild!, 'height', at - px(cs.marginTop));
+        set(st, 'margin', `${cs.marginTop} 0 ${cs.marginBottom} ${r1(r.x - cb.x)}px`);
         set(st, 'width', r.w);
         set(st, 'height', r.h);
         set(st, 'top', cs.top);
@@ -651,6 +657,32 @@ export function useRefs(
     }
     // Written on content that floats: shown only while it floats, found by its own path.
     if (afloat(a) && !floats(e)) return null;
+    // On content that is itself sticky, saved before references were measured where that content
+    // sits in the flow (`s`, 034891d): they were measured where it stuck when written. The note's
+    // own place on that content holds it: the box part's level on it, else the anchor found in it.
+    const st = e && flow(e);
+    const col = a.refs.find((g) => g.k === 2);
+    if (
+      st &&
+      !a.refs.some((g) => g.s) &&
+      win.getComputedStyle(st).position === 'sticky' &&
+      col &&
+      q(col.css)?.contains(st)
+    ) {
+      const b = a.box?.up.find((u) => u.id && u.id === st.id);
+      const t = docRect(st);
+      if (b)
+        return {
+          origin: { x: t.x + b.x * t.w, y: t.y + b.y * t.h },
+          scale: 1,
+          box: t,
+          el: st,
+          method: 'box',
+          score: 1,
+          pinned: true,
+        };
+      if (r && st.contains(r.el)) return r;
+    }
     const pin = a.refs.some((g) => g.k === 4);
     // A note by a screen edge is on a bar that stays on the screen, as the ink mostly was when it
     // was written: that edge places it in every layout, whatever its anchor finds on the page.
@@ -716,10 +748,12 @@ export function useRefs(
     // Content that is itself sticky is in the flow of its column until the page scrolls past it,
     // and only within its container: it is taken as what it is when written, in that flow.
     let home = flow(k || col);
+    let lifted = 0;
     if (home && home === k && win.getComputedStyle(k).position === 'sticky') {
       home = flow(col);
-      // Measured from where it sits in the flow, also when written while it sticks.
+      // Measured from where it sits in the flow, also when written while it sticks, and marked so.
       o = { x: o.x, y: o.y - lift(k) };
+      lifted = 1;
     }
     /** The page's own, drawn, in the same flow, and found again by its own path. */
     const ok = (e: Element): boolean => {
@@ -802,6 +836,7 @@ export function useRefs(
           x: r1(o.x - r.x),
           y: r1(o.y - r.y - (f === 1 || f === 3 ? r.h : 0)),
           ...(f && { k: f as 1 | 2 | 3 | 5 }),
+          ...(lifted && { s: 1 as const }),
         });
       }
     if (edge) out.push(edge);

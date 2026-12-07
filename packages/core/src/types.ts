@@ -152,6 +152,12 @@ export interface AnchorRef {
    * a player in a corner while its slot is out of view. The note is shown only while it floats.
    */
   f?: 1;
+  /**
+   * 1 when the note's content is itself sticky and the reference was measured from where that
+   * content sits in the page's flow, not from where it stuck. Notes saved without it (034891d)
+   * were measured where it stuck.
+   */
+  s?: 1;
 }
 
 export interface BoxAnchor {
