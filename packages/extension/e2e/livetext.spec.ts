@@ -146,3 +146,86 @@ test("ink over a ticking clock inside a frame is the page's, and is on the clock
   expect(await overClock()).toBe(true);
   expect(await badgeOf(ext, tab)).toBe('1');
 });
+
+test('a note on a clock saved before its words were known as live keeps its place and shows in every read as the minute changes', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  // A build before this one saved it with no live part: a note written and left before the minute
+  // changed. Its next load found it by its words, and by the live step once the minute changed:
+  // the note jumped by a few pixels then. Now its words say a time of day, so the live step
+  // places it from its first pass.
+  const top = `${origin.a}/cityclock.html`;
+  const page = await context.newPage();
+  // The page's clock can be put forward, as the minutes pass.
+  await page.addInitScript(() => {
+    const D = Date;
+    const w = window as unknown as { inkShift: number; Date: unknown };
+    w.inkShift = Number(sessionStorage.getItem('shift') || 0);
+    w.Date = class extends D {
+      constructor(...a: []) {
+        if (a.length) super(...a);
+        else super(D.now() + w.inkShift);
+      }
+      static override now() {
+        return D.now() + w.inkShift;
+      }
+    };
+  });
+  await page.goto(top);
+  await stubDone(page);
+  // A ring round the clock's words, not its block, which is as wide as the page.
+  const c = await page.evaluate(() => {
+    const r = document.createRange();
+    r.selectNodeContents(document.getElementById('clock')!);
+    const b = r.getBoundingClientRect();
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
+  });
+  await stroke(page, ring(centre(c), c.w / 2 + 10, c.h / 2 + 6));
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  await expect.poll(async () => !!(await notesOf(ext, top))[0]!.anchor.live, { timeout: 10_000 }).toBe(true);
+  // Stored as the earlier build stored it. Three loads, the minute changing on each soon after the
+  // note shows: an hour and a minute on, so both digits of the minutes change.
+  const key = pageKeyOf(top);
+  const rec = (await readStorage(ext, [key]))[key] as { notes: LiveNote[] };
+  for (const n of rec.notes) delete n.anchor.live;
+  // Each read: the note's box against the clock's block, which stays put while its words change.
+  const reads: ({ x: number; y: number } | null)[] = [];
+  const read = async () => {
+    const n = (await layerInfo(page))?.notes[0]?.box;
+    const k = await page.evaluate(() => {
+      const b = document.getElementById('clock')!.getBoundingClientRect();
+      return { x: b.x, y: b.y };
+    });
+    reads.push(n ? { x: n.x - k.x, y: n.y - k.y } : null);
+    return !!n;
+  };
+  for (let load = 0; load < 3; load++) {
+    await page.goto(`${origin.a}/blank.html`);
+    await ext.evaluate((items) => chrome.storage.local.set(items), { [key]: rec });
+    reads.length = 0;
+    await page.goto(top, { waitUntil: 'commit' });
+    const t0 = Date.now();
+    while (!(await read().catch(() => false)) && Date.now() - t0 < 10_000);
+    await page.evaluate(() => {
+      (window as unknown as { inkShift: number }).inkShift += 61 * 60_000;
+    });
+    const end = Date.now() + 1500;
+    while (Date.now() < end) await read();
+    const i = reads.findIndex(Boolean);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const shown = reads.slice(i);
+    const at = shown.filter((r): r is { x: number; y: number } => !!r);
+    const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
+    const got = {
+      load,
+      hidden: shown.length - at.length,
+      dx: spread(at.map((r) => r.x)),
+      dy: spread(at.map((r) => r.y)),
+    };
+    console.log(`clock note: ${JSON.stringify(got)} in ${shown.length} reads`);
+    expect(got.hidden, JSON.stringify(got)).toBe(0);
+    expect(Math.max(got.dx, got.dy), JSON.stringify(got)).toBeLessThanOrEqual(2);
+  }
+});

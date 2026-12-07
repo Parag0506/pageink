@@ -333,6 +333,42 @@ test('P15 the page scrolls down and back while a note sits on the bar fixed to t
   ]);
 });
 
+test('P16 a note on a city clock saved before its words were known as live, alone on the page with the plain note, while the clocks tick', async ({
+  context,
+  written,
+  origin,
+}) => {
+  // As a build before this one saved a note on a clock whose words never changed while it was
+  // open: no live part. No other note of the page needs the live text chunk, so nothing loaded it
+  // at the start, and the note left the page for a frame when the minute changed past what the
+  // words alone match. Two loads, each past a change of both digits of the minutes.
+  test.setTimeout(budget(120_000));
+  const keep = written.refs.filter((r) => r.name === 'clock' || r.name === 'plain');
+  const ids = new Set(keep.map((r) => r.id));
+  const items: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(written.items)) {
+    const rec = v as { notes?: { id: string; anchor: Record<string, unknown> }[] };
+    items[k] = Array.isArray(rec?.notes)
+      ? {
+          ...rec,
+          notes: rec.notes
+            .filter((n) => ids.has(n.id))
+            .map((n) => {
+              const { live: _, ...anchor } = n.anchor;
+              return { ...n, anchor };
+            }),
+        }
+      : v;
+  }
+  const { page } = await seededLab(context, { ...written, items }, origin, { tick: true });
+  const out = new Outcomes('P16');
+  for (const label of ['tick, load 1', 'tick, load 2']) {
+    const d = await cycle(page, { cfg: { tick: true }, ms: 12_000 });
+    out.load(label, d, keep);
+  }
+  out.check();
+});
+
 test('G01 the section that held the notes is removed: only then they go to the tray, with markers', async ({
   context,
   written,

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clock and city clocks</title>
+<style>
+  /* The layout of a clock site: a big clock with its seconds, centred, and a row of city clocks
+     whose names run into their times in the page's text. */
+  body { font: 17px/1.35 sans-serif; margin: 0; padding: 18px 40px 0; color: #333; background: #fff; }
+  h1 { font-size: 26px; margin: 4px 0 2px; }
+  p { margin: 0; }
+  #clock { font: 700 128px/1 sans-serif; text-align: center; margin: 14px 0 8px; letter-spacing: -2px; }
+  #clock small { font-size: 54px; letter-spacing: 0; }
+  .date { text-align: right; font-size: 24px; }
+  .cities { display: flex; gap: 10px; justify-content: flex-end; margin: 12px 0 0; }
+  .cities div { background: #eee; padding: 4px 14px; text-align: right; width: 106px; }
+  .cities b { display: block; font-size: 17px; }
+  .cities span { font-size: 22px; }
+  footer { margin-top: 40px; }
+</style>
+</head>
+<body>
+<h1>Your time is exact!</h1>
+<p>The difference from the clock here was +0.019 seconds.</p>
+<p>Time in Boston, Massachusetts, United States now:</p>
+<div id="clock">09:19:02<small>am</small></div>
+<p class="date">Saturday, December 5, 2026</p>
+<div class="cities">
+  <div id="c-lon"><b>London</b><span>02:19pm</span></div>
+  <div id="c-par"><b>Paris</b><span>03:19pm</span></div>
+  <div id="c-tok"><b>Tokyo</b><span id="tok">11:19pm</span></div>
+</div>
+<footer>Popular time zones and the time in each of them now.</footer>
+<script>
+  // The clocks tick every second from the page's own clock, as the real site's do.
+  const two = (v) => String(v).padStart(2, '0');
+  const hm = (d, h) => `${two(((h + 11) % 12) + 1)}:${two(d.getMinutes())}${h < 12 ? 'am' : 'pm'}`;
+  const tick = () => {
+    const d = new Date();
+    const h = d.getHours();
+    document.getElementById('clock').innerHTML = `${two(((h + 11) % 12) + 1)}:${two(d.getMinutes())}:${two(d.getSeconds())}<small>${h < 12 ? 'am' : 'pm'}</small>`;
+    const u = d.getUTCHours();
+    document.querySelector('#c-lon span').textContent = hm(d, u);
+    document.querySelector('#c-par span').textContent = hm(d, (u + 1) % 24);
+    document.getElementById('tok').textContent = hm(d, (u + 9) % 24);
+  };
+  tick();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>
