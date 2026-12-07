@@ -354,8 +354,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // screen edges and sticky elements, and the tray step and box parts it took over from the viewer:
   // 10,209 B, the viewer at 119,325 B. With a screen edge that places its note in every pass and is
   // never gone, a stroke the bar's only when most of its ink is on it, and the part anchored as a bar
-  // is: 10,571 B. The chunk is new and unreleased, so its limit was set once more to what the
-  // finished mechanism measures, plus a little.
+  // is: 10,571 B. A note on a player that floats in a corner shown only while it floats, and a fixed
+  // element left out of what its parent is mostly. The chunk is new and unreleased, so its limit was
+  // set once more to what the finished mechanism measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);

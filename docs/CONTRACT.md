@@ -502,8 +502,9 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   the block before the column for content first in its column, the screen edge a fixed bar is
   pinned to, the block after the content, a surface the host marked for ink as the page's own,
   what the parser puts in as the page's own, since the chunk can come while the page parses, the
-  parts of the layer that keep notes on bars that stay on the screen, and the tray step and box
-  parts it took over from the viewer.
+  parts of the layer that keep notes on bars that stay on the screen, the tray step and box parts
+  it took over from the viewer, and a note on a player that floats in a corner, shown only while
+  it floats.
   The approximate search
   (`content/fuzzy.js`, `anchor/fuzzy.ts`) comes with them. It left the viewer to make room, and stays
   under 3,160 B in core and 3,210 B as `content/fuzzy.js`. So do the words in a frame
