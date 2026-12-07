@@ -281,7 +281,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
-    expect(Buffer.byteLength(live)).toBeLessThan(8_201);
+    expect(Buffer.byteLength(live)).toBeLessThan(8_206);
   });
 
   // One bar per page, and notes on embedded boxes. The box chunk ties ink over an ad, a video, a

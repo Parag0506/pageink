@@ -348,6 +348,7 @@ group('while the page is open', () => {
     const first = r.resolve(d.anchor, d.frame)!;
     expect(told).toHaveLength(1);
     expect(told[0]!.a).toBe(d.anchor);
+
     // The next load, the clock not changed yet: the live step places it, where the words did.
     const anchor: Anchor = { ...d.anchor, live: told[0]!.live };
     dropModel(document);
@@ -360,6 +361,20 @@ group('while the page is open', () => {
     const later = liveResolver().r.resolve(anchor, d.frame)!;
     expect(later.method).toBe('live');
     near(later.origin, first.origin, 2);
+  });
+
+  test('a ring round a city clock whose name runs into its time in the page text is reported as live at the first sight', () => {
+    // As on a clock site: the city's name in a bold block, the time beside it, no space between in
+    // the text, so the quote reads "Tokyo10:07am".
+    document.body.innerHTML = `${STYLE}<main><h1>World clock</h1><div id="row" style="display:flex;gap:12px">
+      <div class="c"><b style="display:block">London</b><span>01:07am</span></div>
+      <div class="c" id="tk"><b style="display:block">Tokyo</b><span>10:07am</span></div></div>
+      <p>Times in other cities are shown below the clock.</p></main>`;
+    const d = write($('#tk'));
+    expect(d.anchor.quote.exact).toMatch(/Tokyo\s?10:07am/);
+    const { r, told } = liveResolver();
+    r.resolve(d.anchor, d.frame);
+    expect(told).toHaveLength(1);
   });
 
   test('a live note whose row is gone is not placed on another row', () => {

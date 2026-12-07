@@ -547,7 +547,7 @@ export function liveStep(
 }
 
 /** A time of day in words: hours and minutes, as a clock shows them. */
-const CLOCK = /\b\d{1,2}:\d{2}(?!\d)/;
+const CLOCK = /(?<!\d)\d{1,2}:\d{2}(?!\d)/;
 
 /** Most blocks one change brings up to date in the document text. Past that, it is built again. */
 const MAX_BLOCKS = 8;
