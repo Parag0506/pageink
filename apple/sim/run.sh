@@ -22,6 +22,8 @@
 #   INK_SIM_ID=<udid> use this simulator instead of making one, and keep it
 #   INK_SIM_L_SITE=<address> phase L also writes on the bar fixed to the bottom of that real site
 #                     and measures its ink during a scroll. A plain run never visits a site.
+#                     With INK_SIM_DIAG=1 INK_SIM_ONLY=L it runs phase L with the diagnostics build
+#                     and keeps its placing log.
 #   INK_SIM_DIAG=1    instead of B to E, build the diagnostics variant for the device check and
 #                     run phase F: the check page channel and the website check in Mobile Safari.
 #                     With INK_SIM_ONLY=K it runs the time.is part of phase K with that build
@@ -174,6 +176,10 @@ if [ "${INK_SIM_DIAG:-}" = 1 ] && [ "$only" = K ]; then
       -only-testing:"SimTests/K_FrameInkTests/${INK_SIM_K_TEST:-test02_RealTimeIs}" -resultBundlePath "$out/K_run$n.xcresult" \
       -collect-test-diagnostics never test-without-building > "$out/K_run$n.log" 2>&1 || status=1
   done
+elif [ "${INK_SIM_DIAG:-}" = 1 ] && [ "$only" = L ]; then
+  # Phase L with the diagnostics build: its placing log, with how the bottom of the screen is built
+  # (place-*.json), is kept in apple/build/sim. With INK_SIM_L_SITE it visits that real site.
+  [ $status -eq 0 ] && { phase L_BarScrollTests || status=1; }
 elif [ "${INK_SIM_DIAG:-}" = 1 ]; then
   [ $status -eq 0 ] && { phase F_DiagnosticsTests || status=1; }
 elif [ $status -eq 0 ]; then

@@ -18,6 +18,16 @@
   #bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; }
   #wrap { display: flex; background: #fff; }
   #wrap .x { width: 38px; }
+  /* A control: a plain strip the page itself fixes to the bottom left of the screen, magenta. The
+     test measures it against the ad bar, so a frame in which Safari draws two of the page's own
+     bottom-fixed boxes at different places shows up without any ink. */
+  #strip { position: fixed; left: 0; bottom: 0; width: 20px; height: 40px; background: #ff00ff; z-index: 5; }
+  /* More controls, each built another way: cyan, a plain strip that is a child of the root, not of the
+     body; yellow, a box fixed to the bottom with no height, the strip hanging from it; purple, the
+     same in a closed shadow root under a host with no box, a child of the root, as PageInk's part is. */
+  #strip2 { position: fixed; left: 20px; bottom: 0; width: 20px; height: 40px; background: #00ffff; z-index: 5; }
+  #strip3 { position: fixed; left: 0; right: 0; bottom: 0; height: 0; z-index: 5; }
+  #strip3 i { position: absolute; left: 40px; bottom: 0; width: 20px; height: 40px; background: #ffff00; }
 </style>
 </head>
 <body>
@@ -25,6 +35,19 @@
 <div id="words"></div>
 <section id="sec"><div id="band"></div><div id="secwords"></div></section>
 <div id="more"></div>
+<div id="strip"></div>
+<div id="strip3"><i></i></div>
+<script>
+  // Test only: the root's own strip, and one in a shadow root as PageInk's part is built.
+  const s2 = document.createElement('div');
+  s2.id = 'strip2';
+  document.documentElement.append(s2);
+  const host = document.createElement('strip-host');
+  host.style.cssText = 'display:contents';
+  const root = host.attachShadow({ mode: 'closed' });
+  root.innerHTML = '<div style="position:fixed;left:0;right:0;bottom:0;height:0;z-index:2147483647;pointer-events:none"><i style="position:absolute;left:60px;top:-40px;width:20px;height:40px;background:#8000ff"></i></div>';
+  document.documentElement.append(host);
+</script>
 <script src="report.js"></script>
 <script>
   // Test only. The words are plain and grey. The sticky banner and the bottom ad come from the

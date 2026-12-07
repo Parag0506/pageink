@@ -42,26 +42,28 @@ final class L_BarScrollTests: XCTestCase {
 
   /// The bottom ad's colours: red to orange, never the pen's blue.
   static func warm(_ c: (Int, Int, Int)) -> Bool { c.0 > 150 && c.2 < 110 && c.0 - c.2 > 90 }
+  /// The page's own control strip, magenta.
+  static func magenta(_ c: (Int, Int, Int)) -> Bool { c.0 > 200 && c.2 > 200 && c.1 < 90 }
   /// The sticky banner's green.
   static func green(_ c: (Int, Int, Int)) -> Bool { c.1 > c.0 + 30 && c.1 > c.2 + 30 && c.0 < 90 }
 
   /// The top edge of the lowest run of pixels of a colour in a column, scanning up from the
-  /// bottom of the screen. Nil when the column has none.
+  /// bottom of the screen, at least 12 pt tall: a few stray pixels of the colour are not the bar.
+  /// Nil when the column has none.
   func runTop(_ s: Shot, x: CGFloat, _ match: ((Int, Int, Int)) -> Bool) -> CGFloat? {
     var y = s.ph - 1
-    var seen = false
-    var top: CGFloat?
+    var bottom: CGFloat?
     while y >= 0 {
       let hit = s.pixel(CGPoint(x: x, y: y)).flatMap { s.rgb($0.0, $0.1) }.map(match) ?? false
       if hit {
-        seen = true
-        top = y
-      } else if seen {
-        break
+        if bottom == nil { bottom = y }
+      } else if let b = bottom {
+        if b - y >= 12 { return y + 1 }
+        bottom = nil
       }
       y -= 1
     }
-    return top
+    return bottom.flatMap { $0 >= 12 ? 0 : nil }
   }
 
   /// The bottom edge of the highest run of a colour in a column, scanning down from the top.
@@ -134,6 +136,22 @@ final class L_BarScrollTests: XCTestCase {
       },
     ]
     let ref = Shot()
+    // The control: the page's own strip fixed to the bottom left, against the page's own ad bar.
+    // Both are the page's, so any distance between them in a shot is Safari's, not PageInk's.
+    // More controls built other ways (barscroll.html): cyan, a child of the root; yellow, hanging
+    // from a fixed box with no height; purple, that in a shadow root, as the part is built.
+    let controls: [(String, CGFloat, ((Int, Int, Int)) -> Bool)] = [
+      ("body strip", 10, L_BarScrollTests.magenta),
+      ("root strip", 30, { $0.0 < 60 && $0.1 > 200 && $0.2 > 200 }),
+      ("hung strip", 50, { $0.0 > 200 && $0.1 > 200 && $0.2 < 60 }),
+      ("shadow strip", 70, { $0.0 > 90 && $0.0 < 170 && $0.1 < 60 && $0.2 > 200 }),
+    ]
+    let strips = { (s: Shot) -> [CGFloat?] in
+      guard let b = self.runTop(s, x: st.maxX - 12, L_BarScrollTests.warm) else { return controls.map { _ in nil } }
+      return controls.map { c in self.runTop(s, x: c.1, c.2).map { $0 - b } }
+    }
+    let strips0 = strips(ref)
+    note("barscrollcontrols", "at rest, each control's top less the bar's: " + zip(controls, strips0).map { "\($0.0.0) \($0.1.map { String(format: "%.0f", $0) } ?? "not found")" }.joined(separator: ", "))
     let rest: [CGFloat?] = pairs.map { p in
       guard let e = p.edge(ref),
         let c = ref.inkCenter(in: CGRect(x: p.columns.lowerBound, y: 0, width: p.columns.upperBound - p.columns.lowerBound, height: ref.ph))
@@ -148,6 +166,7 @@ final class L_BarScrollTests: XCTestCase {
     // momentum after it lifts. Per motion, the worst offset of each note in any shot.
     var rows: [String] = []
     var byMotion: [String: [CGFloat]] = [:]
+    var control: [String] = []
     var shots = 0
     let motion = { (name: String, run: () -> Void, after: TimeInterval) in
       let lock = NSLock()
@@ -175,7 +194,16 @@ final class L_BarScrollTests: XCTestCase {
       stop = true
       lock.unlock()
       done.wait()
-      let seen = images.map { self.offsets(Shot($0.1), pairs, rest) }
+      let shotsNow = images.map { Shot($0.1) }
+      var seen = shotsNow.map { self.offsets($0, pairs, rest) }
+      // Zoomed in, the distance from the ink to the bar grows with the zoom: a scroll while zoomed is
+      // measured against its own first shot.
+      if name.hasSuffix("zoomed"), let first = seen.first {
+        seen = seen.map { o in o.indices.map { i in o[i].flatMap { v in first[i].map { v - $0 } } } }
+      }
+      let per = shotsNow.map(strips)
+      let ctl = controls.indices.map { i in per.compactMap { p in p[i].flatMap { a in strips0[i].map { abs(a - $0) } } } }
+      control.append("\(name): " + controls.indices.map { i in "\(controls[i].0) \(String(format: "%.1f", ctl[i].max() ?? 0)) in \(ctl[i].count)" }.joined(separator: ", "))
       let during = images.filter { $0.0 <= lifted }.count
       note("barscrollshots", "\(name): \(images.count) shots, \(during) before the finger lifted at \(String(format: "%.2f", lifted.timeIntervalSince(t0))) s: " + seen.map { $0.map { $0.map { String(format: "%.0f", $0) } ?? "-" }.joined(separator: "/") }.joined(separator: " "))
       shots += seen.count
@@ -209,7 +237,17 @@ final class L_BarScrollTests: XCTestCase {
     // Back to the top with a fling down, and the bounce past the top.
     motion("fling back", { try? self.path(self.points(CGPoint(x: x, y: 300), CGPoint(x: x, y: 900), 6), 0.12) }, 2.5)
     motion("bounce at the top", { try? self.path(self.points(CGPoint(x: x, y: 300), CGPoint(x: x, y: 700), 20), 1.0) }, 1.5)
+    // Pinch zoom on the note, a scroll while zoomed, and back. The distance from the ink to the bar
+    // grows with the zoom, so the margin does too: 2 pt plus the distance at rest times the zoom
+    // less one.
+    let zoomAt = CGPoint(x: st.maxX - 110, y: st.minY - 60)
+    motion("pinch in", { try? Touch.pinch(at: zoomAt, spread: 40) }, 2.0)
+    let zoom = (Page.report().map { CGFloat($0.int("zoom")) } ?? 100) / 100
+    note("barscrollzoom", "zoomed to \(Int(zoom * 100))%")
+    motion("scroll zoomed", { try? self.path(self.points(CGPoint(x: x, y: 700), CGPoint(x: x, y: 450), 20), 1.2) }, 1.5)
+    motion("pinch out", { try? Touch.pinch(at: zoomAt, spread: -40) }, 2.0)
     note("barscroll", "\(shots) shots: " + rows.joined(separator: "; "))
+    note("barscrollcontrol", "page-made controls against the page's own bar, worst pt in shots per motion: " + control.joined(separator: "; "))
     if let r = Page.report() {
       note("barscrollend", "scrolled to \(r.values["sy"] ?? "?"): bottom ad \(r.values["st"] ?? "?"), client height \(r.values["ch"] ?? "?"), visual height \(r.values["vvh"] ?? "?"), inner height \(r.values["ih"] ?? "?"), toolbar shrunk \(Toolbar.shrunk)")
     }
@@ -219,13 +257,13 @@ final class L_BarScrollTests: XCTestCase {
           XCTAssertLessThanOrEqual(w[i], 2, "\(motion): the note on the \(p.name) was \(String(format: "%.1f", w[i])) pt off its bar in a shot")
         }
       }
-      // Known: while Safari brings its toolbar or its tab bar back, at the end of a fling back to the
-      // top and in the pull past the top, the page's bar and the part the note is in were seen one
-      // to three shots apart, by up to 12 pt (the same before parts were used). Kept measured, and
-      // reported as an expected failure until it is solved.
-      if motion == "fling back" || motion == "bounce at the top" {
-        XCTExpectFailure("Safari's toolbar and tab bar moving the bar and the part apart for a moment", strict: false, failingBlock: check)
-      } else {
+      if motion.hasSuffix("zoomed") {
+        for (i, p) in pairs.enumerated() {
+          XCTAssertLessThanOrEqual(w[i], 2 * zoom, "\(motion): the note on the \(p.name) moved \(String(format: "%.1f", w[i])) pt against its bar in a shot")
+        }
+      } else if !motion.hasPrefix("pinch") {
+        // While the fingers pinch, the zoom changes the distance itself: those shots are kept and
+        // noted, and the note is checked at rest at the new zoom and in the scroll after.
         check()
       }
     }
@@ -288,7 +326,8 @@ final class L_BarScrollTests: XCTestCase {
     note("barscrollsite", "\(site): a bar fixed to the bottom from \(Int(barTop)) pt")
     XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
     XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
-    let c = CGPoint(x: x + 150, y: barTop + 12)
+    // Right of the bar of tools, which sits over the middle of the bottom of the screen.
+    let c = CGPoint(x: screen.width - 120, y: barTop + 12)
     try path(loop(c, 45, 32))
     Thread.sleep(forTimeInterval: 3)
     XCTAssertTrue(Fingers.set(false), "Fingers scroll could not be chosen")
@@ -348,6 +387,39 @@ final class L_BarScrollTests: XCTestCase {
     note("barscrollsiteshots", "ink kept where written / its middle moved, pt, per shot: " + rows.joined(separator: "; "))
     XCTAssertGreaterThan(least, 0.7, "The ink on the bar left its place in a shot")
     XCTAssertLessThanOrEqual(worst, 2, "The ink on the bar moved \(worst) pt in a shot")
+    // Two loads more: when the ink shows from the moment the address is opened, and how often it is
+    // out after that, sampled for 8 s.
+    var loads: [String] = []
+    for i in 1...2 {
+      Page.currentPath = nil
+      let opened = Date()
+      Sim.safari.open(url)
+      var first: Double?
+      var out = 0
+      var n = 0
+      while Date().timeIntervalSince(opened) < 10 {
+        let k = Shot().inkPoints(in: box).count
+        n += 1
+        if k > ref.count / 2 {
+          if first == nil { first = Date().timeIntervalSince(opened) }
+        } else if first != nil {
+          out += 1
+        }
+      }
+      loads.append("load \(i): shown at \(first.map { String(format: "%.2f s", $0) } ?? "never in 10 s"), out \(out)/\(n)")
+      attach(self, "site load \(i)")
+    }
+    note("barscrollsiteloads", loads.joined(separator: "; "))
+    if env["INK_DIAG"] == "1" {
+      // The diagnostics build's placing log, with how the bottom of the screen was built, goes to
+      // the Mac beside the run's other logs.
+      Page.open("placelog.html")
+      let saved = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'place entries='")).firstMatch
+      _ = waitFor(15) { saved.exists && saved.label.contains("saved=yes") }
+      note("barscrollsitelog", saved.exists ? saved.label : "the log page did not answer")
+      Sim.safari.open(url)
+      Thread.sleep(forTimeInterval: 6)
+    }
     Toolbar.show()
     XCTAssertTrue(Popup.setDraw(true))
     let web = Sim.safari.webViews

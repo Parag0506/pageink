@@ -26,8 +26,16 @@
   #player { width: 400px; }
   .free { height: 110px; }
   footer { background: #333; color: #ccc; padding: 12px 40px; margin: 0 -40px; height: 400px; }
-  #sticky { position: fixed; left: 27px; bottom: 0; z-index: 5; }
-  #sticky iframe { border: 0; display: block; }
+  /* The sticky bottom ad as the real site builds it: a footer fixed to the bottom across the screen,
+     in it a wrapper fixed to the bottom too, centred, with the ad's slot (a block 0 px high round a
+     positioned box round the frame) and a close column 38 px wide. */
+  #fs-sticky-footer { position: fixed; left: 0; right: 0; bottom: 0; height: 100px; z-index: 5; }
+  #fs-slot-footer-wrapper { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-start; height: 0; background: #fff; }
+  #fs-slot-footer-wrapper .close { width: 38px; height: 0; }
+  .sti { height: 0; }
+  .sti > div { position: relative; }
+  .sti iframe, #other iframe { border: 0; display: block; }
+  #other { position: fixed; left: 0; right: 0; bottom: 0; height: 68px; z-index: 6; }
 </style>
 </head>
 <body>
@@ -52,11 +60,14 @@
   // are two origins), late, and each load serves the next row of PLAN: what the left slot
   // serves (its picture and size), when the player comes, and whether the sticky bottom ad
   // comes 3 s after the page. #reset starts the round again. The first load serves all.
+  // On some loads, 5 s in, the bottom ad changes as the real site's does: `swap` empties its wrapper
+  // to the close column for a moment and puts in an ad 970 px wide, `other` hides the wrapper and
+  // shows another network's bar fixed to the bottom.
   const PLAN = [
     { ad: 'box', aw: 300, ah: 250, at: 700, vid: 1200, sticky: true },
     { ad: 'cards', aw: 300, ah: 250, at: 1500, vid: 900, sticky: false },
-    { ad: 'banner', aw: 320, ah: 100, at: 400, vid: 0, sticky: true },
-    { ad: '', at: 0, vid: 1800, sticky: true },
+    { ad: 'banner', aw: 320, ah: 100, at: 400, vid: 0, sticky: true, swap: true },
+    { ad: '', at: 0, vid: 1800, sticky: true, other: true },
     { ad: 'big', aw: 336, ah: 280, at: 1000, vid: 1000, sticky: false },
   ];
   const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
@@ -82,16 +93,34 @@
     }, delay);
   if (plan.ad) frame('ad', 'slot', `${ads}/clockad.html?kind=${plan.ad}`, plan.aw, plan.ah, 'Advertisement', plan.at);
   if (plan.vid) frame('vid', 'player', `${ads}/clockvideo.html`, 400, 225, 'Video player', plan.vid);
-  // The sticky ad's script adds its box at the end of the body, empty at first, and the ad 3 s
-  // after the page. On a load without it, there is no box at all.
+  // The sticky ad's script adds its footer at the end of the body, with only the close column at
+  // first, and the ad 3 s after the page. On a load without it, there is no footer at all.
+  const wrap = () => document.getElementById('fs-slot-footer-wrapper');
+  const putAd = (w) => {
+    wrap().innerHTML = `<div class="sti"><div id="google_ads_iframe_slot"></div></div><div class="close"></div>`;
+    wrap().style.height = '90px';
+    frame('st', 'google_ads_iframe_slot', `${ads}/clockad.html?kind=wide`, w, 90, 'Advertisement', 0);
+  };
   if (plan.sticky) {
     setTimeout(() => {
-      const d = document.createElement('div');
-      d.id = 'sticky';
-      document.body.append(d);
+      document.body.insertAdjacentHTML('beforeend', '<div id="fs-sticky-footer"><div id="fs-slot-footer-wrapper"><div class="close"></div></div></div>');
       came.box = Math.round(performance.now());
     }, 1000);
-    frame('st', 'sticky', `${ads}/clockad.html?kind=wide`, 728, 90, 'Advertisement', 3000);
+    setTimeout(() => putAd(728), 3000);
+    if (plan.swap) {
+      setTimeout(() => {
+        wrap().innerHTML = '<div class="close"></div>';
+        wrap().style.height = '0';
+      }, 5000);
+      setTimeout(() => putAd(970), 5400);
+    }
+    if (plan.other) {
+      setTimeout(() => {
+        wrap().style.display = 'none';
+        document.body.insertAdjacentHTML('beforeend', '<div id="other"></div>');
+        frame('ot', 'other', `${ads}/clockad.html?kind=banner`, 820, 68, 'Advertisement', 0);
+      }, 5000);
+    }
   }
 
   // The clocks tick, as the real site's do.
