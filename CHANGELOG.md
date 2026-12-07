@@ -10,6 +10,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   toolbar. On an iPad a note on a bottom bar sat off the bar once Safari had shrunk its toolbar, and
   a note on a sticky banner trailed the banner in a fling. A note on a sticky banner now goes with
   the banner while it sticks.
+- A note on a clock site's bottom ad shows with the page on each visit and stays by the bottom edge
+  of the screen while the ad empties, grows, is swapped for a wider one or is hidden behind another
+  network's bar. It went to the moved notes tray on each visit until the ad's footer came, then sat
+  by the footer's empty close button until the ad came, 2 to 3 s in, and it jumped or hid with each
+  change. A stroke that only reaches onto such a bar from the page now stays with the page.
 - A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
   pass runs between the rebuild and the search that reads it, as could happen while the window was
   resized or turned.
