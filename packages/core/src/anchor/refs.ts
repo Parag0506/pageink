@@ -128,16 +128,35 @@ export function useRefs(
         if (n.nodeType === 1) lateEls.push(n as Element);
       }
     }
+    // A player the page moved into a fixed box floats.
+    for (const n of put) if (out.has(n) && n.nodeType === 1 && boxy(n as Element)) seen(n as Element);
     // Amortised: the list is cut to what is still in the page each time it doubles.
     if (lateEls.length > keep) {
       lateEls = lateEls.filter((e) => e.isConnected);
       keep = 2 * lateEls.length + 64;
     }
   });
-  const watch = () => mo.observe(doc, { childList: true, subtree: true });
+  // What the page made float in this load: an element that holds a box, made fixed by a change of
+  // its class or style, or moved into a fixed box.
+  const floated = new WeakSet<Element>();
+  const boxy = (e: Element): boolean => e.matches(BOXES) || !!e.querySelector(BOXES);
+  const seen = (e: Element): void => {
+    const h = flow(e);
+    if (h && fixed(h)) floated.add(e);
+  };
+  const ma = new MutationObserver((rs) => {
+    for (const r of rs) if (boxy(r.target as Element)) seen(r.target as Element);
+  });
+  const watch = () => {
+    mo.observe(doc, { childList: true, subtree: true });
+    ma.observe(doc, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+  };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', watch, on);
   else watch();
-  on?.signal.addEventListener('abort', () => mo.disconnect());
+  on?.signal.addEventListener('abort', () => {
+    mo.disconnect();
+    ma.disconnect();
+  });
 
   /** The element at a CSS path, or null, also for a path that is not a selector. */
   const q = (css: string): Element | null => {
@@ -189,10 +208,11 @@ export function useRefs(
     );
   };
   const fixed = (e: Element): boolean => win.getComputedStyle(e).position === 'fixed';
-  /** The outermost element from el up that is not the page's own, or null. */
-  const foreign = (el: Element): Element | null => {
+  /** The outermost element from el up to `top` that is not the page's own, or null. */
+  const foreign = (el: Element, top?: Element | null): Element | null => {
     let out: Element | null = null;
-    for (let e: Element | null = el; e && e !== doc.body; e = flatParent(e)) if (!own(e)) out = e;
+    for (let e: Element | null = el; e && e !== doc.body; e = e === top ? null : flatParent(e))
+      if (!own(e)) out = e;
     return out;
   };
   /**
@@ -453,6 +473,35 @@ export function useRefs(
     if (!e && (!h || win.getComputedStyle(h).position !== 'sticky')) return r;
     return { ...r, part: e ? edgePart(lay, e) : stickPart(lay, h!) };
   };
+  /**
+   * The fixed box el is held in, when it floats, else null. It floats when the page made it or what
+   * is in it float in this load, when it is held off the screen's top and bottom edges, where a bar
+   * is not, or when it is still in a slot of the page's column: beside a placeholder (an empty
+   * element with a size), or in an element that sits between blocks of the page's own. A bar is
+   * put at the start or the end of the body, or in a wrapper there.
+   */
+  const afloatAt = (el: Element): Element | null => {
+    const h = flow(el);
+    if (!h || !fixed(h)) return null;
+    for (let e: Element | null = el; e; e = e === h ? null : flatParent(e)) if (floated.has(e)) return h;
+    const v = screen();
+    const r = docRect(h);
+    if (r.y - v.y > NEAR && v.y + v.h - r.y - r.h > NEAR) return h;
+    const p = flatParent(h);
+    if (!p || p === doc.body || flow(p)) return null;
+    if (
+      [...p.children].some(
+        (c) => c !== h && !fixed(c) && area(c) > 0 && !c.children.length && !c.textContent!.trim(),
+      )
+    )
+      return h;
+    // Its slot is in the column: it, or what holds it, sits between blocks of the page's own.
+    const block = (x: Element | null) => !!x && !fixed(x) && !!x.getClientRects().length && own(x);
+    for (let q: Element | null = p; q && q !== doc.body; q = flatParent(q))
+      if (block(q.previousElementSibling) && block(q.nextElementSibling)) return h;
+    return null;
+  };
+  ctx.floats = (e) => !!afloatAt(e);
   const locate = (a: Anchor): [number, number, Element, AnchorRef][] => {
     const gs: [number, number, Element, AnchorRef][] = [];
     for (const f of a.refs!) {
@@ -535,9 +584,12 @@ export function useRefs(
     else if (h) out.scroller = h;
     return out;
   };
+  /** Drawn and not hidden. */
+  const shows = (e: Element): boolean =>
+    win.getComputedStyle(e).visibility !== 'hidden' && !!e.getClientRects().length;
   /** Shown and held in a fixed flow: content that floats now. */
   const floats = (e?: Element | null): boolean => {
-    const h = e?.getClientRects().length && win.getComputedStyle(e).visibility !== 'hidden' && flow(e);
+    const h = e && shows(e) && flow(e);
     return !!h && fixed(h);
   };
   /** Written on content that floats (`f`). */
@@ -583,8 +635,20 @@ export function useRefs(
     // whether the bar or its ad came or not, and the bar's wrappers round its ad take that ad's size.
     // The layout is the page's: its window width and the text size of its own content. The size
     // of content that is not its own, as an ad of another size, is not the layout.
-    if (!a.refs) return r;
+    // A note with no references, saved before them, is never placed on content that floats, which
+    // it was not written on: it waits in the tray until that content is back in its slot.
     const e = resolvePath(ctx, a.path).next().value;
+    // A note with no references, saved before them, is never placed on content that floats, nor
+    // by a look-alike while what it was on floats: it waits in the tray until that is back in its
+    // slot. Content not the page's own never hides it, as a player hidden while its copy floats.
+    if (!a.refs) {
+      const out = (x?: Element | null) => !!x && !!foreign(x) && !!afloatAt(x);
+      if ((r && out(r.el)) || (!a.box && out(e))) return null;
+      if (!r || !foreign(r.el)) return r;
+      let h = r.el;
+      while (!shows(h) && !own(h) && flatParent(h)) h = flatParent(h)!;
+      return shows(h) ? { ...r, el: h } : r;
+    }
     // Written on content that floats: shown only while it floats, found by its own path.
     if (afloat(a) && !floats(e)) return null;
     const pin = a.refs.some((g) => g.k === 4);
@@ -633,7 +697,9 @@ export function useRefs(
       return r.x < box.x + box.w && r.x + r.w > box.x && r.y < box.y + box.h && r.y + r.h > box.y;
     };
     const el = resolvePath(ctx, a.path).next().value;
-    let s = el && foreign(el);
+    // In a fixed box, what the ink is on ends at that box: what holds the slot it left is not under it.
+    const fh = el && flow(el);
+    let s = el && foreign(el, fh && fixed(fh) ? fh : null);
     for (const e of [...lateEls, ...doc.querySelectorAll(BOXES)]) s ||= meets(e) && foreign(e);
     // The block the note is on (that content, else its anchor's element, else the one under the
     // ink), and its column: the page's own element right round it.
@@ -718,11 +784,9 @@ export function useRefs(
       const e = edgeOf(home, k || col);
       const p = edgeAt(e);
       edge = { css: ':root', h: '', x: r1(o.x - p.x), y: r1(o.y - p.y), k: 4, e };
-      // Content not the page's own held off the screen's top and bottom edges is not a bar: it
-      // floats, as a player does in a corner while its slot is out of view. The note is shown
-      // only while it floats.
-      const v = screen();
-      if (s && h.y - v.y > NEAR && v.y + v.h - h.y - h.h > NEAR) edge.f = 1;
+      // Content not the page's own that floats is not a bar, as a player in a corner while its
+      // slot is out of view: the note is shown only while it floats.
+      if (s && afloatAt(s)) edge.f = 1;
     }
     for (const e of [row && k, ahead && n, b, col, p, !ahead && n])
       if (e && ok(e)) {

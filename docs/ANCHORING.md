@@ -524,11 +524,34 @@ floats, at its size, and is over the player again when it comes back. A stroke a
 edge is one note and goes the same way. A fixed element is not laid out in its parent, so it never
 makes its parent "mostly" content that is not the page's own. A note written on the player while it
 floats is on a fixed flow of its own, with no element of the page's own in it, so it keeps the
-screen edge (`k` 4). The content it is on is held off the screen's top and bottom edges, which a bar
-is not, so that reference is marked as floating (`f`). Such a note is shown only while the content
-its anchor's path finds is shown and fixed. Otherwise it is hidden, never in the tray: at the top of
-the page, with the player back in its slot, or on a load before the player floats. A floating box
-that touches the top or bottom edge counts as a bar and is shown with the page.
+screen edge (`k` 4). What it is on ends at the fixed box: the slot it left, which may now hold only a
+placeholder, is not under the ink. When that box floats, the reference is marked as floating (`f`).
+Such a note is shown only while the content its anchor's path finds is shown and fixed. Otherwise it
+is hidden, never in the tray: at the top of the page, with the player back in its slot, or on a load
+before the player floats.
+
+**Floating or a bar.** A fixed box floats when one of these holds. The refs chunk saw the page make
+it, or something in it that holds a box, fixed by a change of class or style in this load, or move a
+player into it. It is held off the screen's top and bottom edges. Or it is still in a slot of the
+page's column: beside a placeholder (an empty element with a size), or in an element that sits, alone
+or inside others, between two blocks of the page's own. A bar is put at the start or the end of the
+body, or in a wrapper there, and keeps today's rule: a note on it keeps showing whether its ad comes
+or not. Where it can still be wrong: a player moved into a box flush to the top or bottom edge, or a
+second player in such a box, on a load where the chunk came in after it floated, counts as a bar;
+an ad bar flush to an edge in a wrapper that also holds an empty element with a size, or that sits
+between two blocks of the page's own, counts as floating, so a note on it hides when its ad does not
+come. The check only reads layout: what the page does to the box, not what it is called.
+
+**A layer over a box.** The few words of a layer over a frame or a video count for that box when a
+note is written. A layer in a fixed box of its own that does not hold the box, as a player that floats
+over an ad of the page, does not: it lies over the box only while the page scrolls under it.
+
+**Notes saved before references.** A note with no references (from 0.2.1, or saved before them) is
+never placed on content that floats. The box step passes over a box that floats and climbs to the
+wrapper left in the page, at the saved place there, when one kept its size; when none did, or the
+note has no box part and the element its path names floats, it waits in the tray until the player is
+back in its slot, where it is placed and renewed as before. A player of the page hidden while a second
+one floats does not hide such a note: content not the page's own never hides a note.
 
 So a note inside a slot, across any of its edges or on its bottom edge stays where it was in its
 column when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a
@@ -635,6 +658,8 @@ comparison page (cmp), the end-to-end pages (e2e, written apart), the iPad simul
 | a bar closed: the tray only when the page's own bar with an id is gone     | core      |
 | a player floats in a corner, four ways, and comes back: the slot's notes   | core, e2e |
 | a note on the floating player: its corner, shown only while it floats      | core, e2e |
+| a player floats flush across the top; a real bar beside it keeps its notes | core, e2e |
+| a note saved before references, on a player that floats: slot or tray      | core      |
 | the screen changes size or turns: the note keeps its screen edge           | core      |
 | a ticking clock: one step places the note in every pass                    | core      |
 | an ad of another size: the quick rung and the full ladder agree            | core      |

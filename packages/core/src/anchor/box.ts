@@ -171,6 +171,13 @@ const outerSvg = (e: Element): Element => {
   return top;
 };
 
+/** True when t is in a fixed box that does not hold e. */
+const apart = (t: Element, e: Element): boolean => {
+  for (let x: Element | null = t; x && !x.contains(e); x = flatParent(x))
+    if (getComputedStyle(x).position === 'fixed') return true;
+  return false;
+};
+
 /** The box most of the ink is on, or null. Over a player or a slot, its overlays count for its box. */
 export function boxUnder(ctx: AnchorContext, box: Rect): Element | null {
   const doc = ctx.doc;
@@ -202,10 +209,12 @@ export function boxUnder(ctx: AnchorContext, box: Rect): Element | null {
       // Over a player or a slot: its timer, title, buttons and any other layer with few words over
       // the box count for it, wherever the player keeps them. Not for pictures, and not a paragraph
       // laid over a video or a canvas behind the text: that is prose.
+      // A layer in a fixed box of its own, as a player that floats over the page, is not the
+      // box's: it lies over the box only while the page scrolls under it.
       const ok =
         e === top ||
         e.contains(top) ||
-        (FOREIGN.has(e.localName) && (top.textContent ?? '').trim().length <= OVERLAY_TEXT);
+        (FOREIGN.has(e.localName) && (top.textContent ?? '').trim().length <= OVERLAY_TEXT && !apart(top, e));
       if (ok) hits.set(e, (hits.get(e) ?? 0) + (i ? 1 : 2));
       break;
     }
@@ -398,7 +407,7 @@ function trimPath(p: { css: string; xpath: string }, k: number): { css: string; 
  * or, without one, round the place the box's wrappers sat in. It holds the note at the distance it was written
  * at, so the note never waits for the frame, never follows it and never goes when it does.
  */
-function stableOf(ctx: AnchorContext, b: BoxAnchor): { el: Element; k: number } | null {
+function stableOf(ctx: AnchorContext, b: BoxAnchor): { el: Element; k: number; f?: boolean } | null {
   const L = b.up[b.n];
   const p = L && trimPath(b.path, b.n);
   // One with an id is that element or gone: another element at its old path is not it.
@@ -410,10 +419,15 @@ function stableOf(ctx: AnchorContext, b: BoxAnchor): { el: Element; k: number } 
 }
 
 /** Which level of b is on the page now, and its element. Null when none, or when two agree as well. */
-function find(ctx: AnchorContext, b: BoxAnchor, climb: boolean): { el: Element; k: number } | null {
+function find(
+  ctx: AnchorContext,
+  b: BoxAnchor,
+  climb: boolean,
+): { el: Element; k: number; f?: boolean } | null {
   const m = getModel(ctx);
   const doc = ctx.doc;
   const levels = climb ? b.up.length : 1;
+  let f = false;
   for (let k = 0; k < levels; k++) {
     const L = b.up[k]!;
     const cands = new Map<Element, boolean>();
@@ -435,6 +449,11 @@ function find(ctx: AnchorContext, b: BoxAnchor, climb: boolean): { el: Element; 
     let tie = false;
     for (const [e, onPath] of cands) {
       if (e.localName !== L.tag || (L.id && e.id !== L.id) || ctx.isOurs?.(e)) continue;
+      // Not the copy of a player that floats in a corner: the note was written in the page's flow.
+      if (ctx.floats?.(e)) {
+        f = true;
+        continue;
+      }
       const s = score(m, b, k, e, onPath, climb);
       if (s < 0) continue;
       if (s > top) {
@@ -444,7 +463,7 @@ function find(ctx: AnchorContext, b: BoxAnchor, climb: boolean): { el: Element; 
       } else if (s === top) tie = true;
     }
     if (tie) return null;
-    if (best) return { el: best, k };
+    if (best) return { el: best, k, f };
   }
   return null;
 }
@@ -497,6 +516,7 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
       // wrapper that kept its width, where the page put it now, places the note.
       const low = k >= b.n && Math.abs(w - L.w) > SAME_PX ? find(ctx, b, true) : null;
       const f = low && low.k < k ? low : hit;
+      let kept = false;
       for (let j = f.k; j < b.up.length; j++) {
         const e = levelEl(f.el, b, f.k, j);
         if (!e) break;
@@ -506,8 +526,11 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
         const [qx, qy] = cornerOf(e);
         ox = qx + Lj.x * Lj.w;
         oy = qy + Lj.y * Lj.h;
+        kept = true;
         break;
       }
+      // The player floats and no level left in the page kept its size: the slot's place is not known.
+      if (!kept && hit.f) return null;
     }
     const out: Resolved = {
       origin: { x: ox + v.sx, y: oy + v.sy },

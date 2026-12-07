@@ -35,13 +35,17 @@ export const chunks = (c: AnchorContext) => {
   return c.boxed!;
 };
 
-/** A note written over r, as the tools write it. `wrap` adds what the chunks add. */
+/**
+ * A note written over r, as the tools write it. `wrap` adds what the chunks add. `c0`: a context
+ * whose chunks came in earlier, so they saw what the page did since.
+ */
 export function noteAt(
   r: Rect,
   wrap?: (c: AnchorContext) => (d: ReturnType<typeof describeInk>, r: Rect) => ReturnType<typeof describeInk>,
+  c0?: AnchorContext,
 ): Note {
   dropModel(document);
-  const c = ctx();
+  const c = c0 ?? ctx();
   const d0 = describeInk(c, r);
   const d = wrap ? wrap(c)(d0, r) : d0;
   const s = makeStroke(

@@ -15,7 +15,7 @@ import { closeAll, drawn, openViewer, type Rig, until, wait } from '../app/testk
 import type { memoryKV } from '../store/memory';
 import type { Note, Placed, Rect } from '../types';
 import { dropModel } from './text';
-import { $, box, chunks, noteAt, STYLE, seed } from './written.testkit';
+import { $, box, chunks, ctx, noteAt, STYLE, seed } from './written.testkit';
 
 beforeAll(async () => {
   await page.viewport(820, 900);
@@ -31,8 +31,34 @@ afterEach(() => {
 });
 
 /** How a site floats its player. */
-type Kind = 'a' | 'a-bare' | 'a-row' | 'b' | 'b-bare' | 'c' | 'c-paused' | 'd' | 'd-bare' | 'd-row';
-const KINDS: Kind[] = ['a', 'a-bare', 'a-row', 'b', 'b-bare', 'c', 'c-paused', 'd', 'd-bare', 'd-row'];
+type Kind =
+  | 'a'
+  | 'a-bare'
+  | 'a-row'
+  | 'b'
+  | 'b-bare'
+  | 'c'
+  | 'c-paused'
+  | 'd'
+  | 'd-bare'
+  | 'd-row'
+  | 'e'
+  | 'e-bare';
+/** e: the same element made fixed flush across the top of the screen, as a sticky player on a phone. */
+const KINDS: Kind[] = [
+  'a',
+  'a-bare',
+  'a-row',
+  'b',
+  'b-bare',
+  'c',
+  'c-paused',
+  'd',
+  'd-bare',
+  'd-row',
+  'e',
+  'e-bare',
+];
 
 /** A player a script builds: a video, its title and its timer. */
 const PLAYER = (id: string) =>
@@ -42,6 +68,7 @@ const FRAME = '<iframe id="pl" class="pl" title="Video" style="border:0;backgrou
 const CSS = `<style>
   .pl{position:relative;display:block;width:480px;height:270px}
   .float{position:fixed!important;right:16px;bottom:16px;width:240px!important;height:135px!important;z-index:9}
+  .edge{position:fixed!important;left:0;right:0;top:0;width:auto!important;height:180px!important;z-index:9}
   #dock{position:fixed;right:16px;bottom:16px;width:240px;height:135px;z-index:9}
   #dock .pl{width:240px;height:135px}
   .ph{height:270px}
@@ -79,9 +106,9 @@ function lab(kind: Kind) {
     $('#slot').append(ph);
   };
   const float = () => {
-    if (kind.startsWith('a') || kind.startsWith('d')) {
+    if (kind.startsWith('a') || kind.startsWith('d') || kind.startsWith('e')) {
       placeholder();
-      pl().classList.add('float');
+      pl().classList.add(kind.startsWith('e') ? 'edge' : 'float');
     } else if (kind === 'b' || kind === 'b-bare') {
       const dock = document.createElement('div');
       dock.id = 'dock';
@@ -100,7 +127,7 @@ function lab(kind: Kind) {
   const back = () => {
     if (kind === 'b' || kind === 'b-bare') $('#slot').prepend(pl());
     else if (kind === 'c' || kind === 'c-paused') pl().style.visibility = '';
-    else pl().classList.remove('float');
+    else pl().classList.remove('float', 'edge');
     ph?.remove();
     ph = null;
     document.getElementById('dock')?.remove();
@@ -294,12 +321,16 @@ describe('a note written over a player in its slot', () => {
 
 describe('a note written on the floating player', () => {
   /** A note on the player in its corner, written while it floats. */
-  const write = (kind: Kind) => {
+  // The chunks came in before the player floated: a reader who already writes on the page.
+  const write = async (kind: Kind) => {
     const site = lab(kind);
+    const c = ctx();
+    chunks(c);
     past();
     site.float();
+    await wait(50);
     const r = site.floating().getBoundingClientRect();
-    const n = noteAt({ x: r.left + scrollX + 60, y: r.top + scrollY + 40, w: 80, h: 40 }, chunks);
+    const n = noteAt({ x: r.left + scrollX + 60, y: r.top + scrollY + 40, w: 80, h: 40 }, () => c.boxed!, c);
     return { n, screen: { x: Math.round(r.left + 60), y: Math.round(r.top + 40) } };
   };
   /** Where a note's ink is on the screen. */
@@ -308,22 +339,22 @@ describe('a note written on the floating player', () => {
     return d && { x: Math.round(d.x - scrollX), y: Math.round(d.y - scrollY) };
   };
 
-  test('keeps the corner of the screen it was written in', () => {
+  test('keeps the corner of the screen it was written in', async () => {
     const seen: Record<string, unknown> = {};
     for (const kind of KINDS) {
-      const { n } = write(kind);
+      const { n } = await write(kind);
       seen[kind] = n.anchor.refs?.map((f) => `${f.k}${f.k === 4 ? f.e : ''}${f.f ? 'f' : ''}`).join(' ');
       document.body.innerHTML = '';
       scrollTo(0, 0);
     }
-    expect(seen).toEqual(Object.fromEntries(KINDS.map((k) => [k, '4brf'])));
+    expect(seen).toEqual(Object.fromEntries(KINDS.map((k) => [k, k.startsWith('e') ? '4tcf' : '4brf'])));
   });
 
   test('is shown only while the player floats, at its corner, also on a load already scrolled past the slot', async () => {
     const seen: Record<string, unknown> = {};
     for (const kind of KINDS) {
       closeAll();
-      const { n } = write(kind);
+      const { n } = await write(kind);
       const kv = await seed([n]);
       // Where it was written on the screen: its ink, drawn while the player floats.
       let site = lab(kind);
@@ -383,4 +414,167 @@ describe('a note written on the floating player', () => {
     };
     expect(seen).toEqual(Object.fromEntries(KINDS.map((k) => [k, want])));
   }, 90_000);
+});
+
+describe('a real bar on the same page', () => {
+  test('a note on a sticky ad at the bottom keeps the bar rule while a player floats flush across the top', async () => {
+    // The bar and its ad come from the ad's script, after the page was first seen, as on a clock site.
+    const bar = () => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="bottom" style="position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center"><div id="sticky" style="display:flex;background:#fff"><iframe title="Advertisement" style="border:0;display:block;width:728px;height:90px"></iframe></div></div>',
+      );
+    };
+    const out: Record<string, unknown> = {};
+    for (const kind of ['e', 'e-bare'] as Kind[]) {
+      closeAll();
+      const site = lab(kind);
+      const c = ctx();
+      chunks(c);
+      bar();
+      past();
+      site.float();
+      await wait(50);
+      const f = $('#sticky iframe').getBoundingClientRect();
+      const n = noteAt(
+        { x: f.left + scrollX + 60, y: f.top + scrollY - 30, w: 60, h: 60 },
+        () => c.boxed!,
+        c,
+      );
+      const edge = n.anchor.refs?.find((g) => g.k === 4);
+      const kv = await seed([n]);
+      const shown: Record<string, boolean> = {};
+      // At the top with the player in its slot, then past it while it floats, then without the ad.
+      document.body.innerHTML = '';
+      const s2 = lab(kind);
+      bar();
+      const w = await watch(kv);
+      await until(() => !!drawn(w.rig, n.id), `${kind}: the bar note at the top`);
+      shown.top = true;
+      past();
+      s2.float();
+      await wait(400);
+      shown.floating = !!drawn(w.rig, n.id);
+      scrollTo(0, 0);
+      s2.back();
+      $('#sticky iframe').remove();
+      await wait(400);
+      shown.noAd = !!drawn(w.rig, n.id);
+      out[kind] = { edge: edge && `${edge.e}${edge.f ? 'f' : ''}`, ...shown, tray: w.trayed(n.id) };
+    }
+    expect(out).toEqual({
+      e: { edge: 'bc', top: true, floating: true, noAd: true, tray: false },
+      'e-bare': { edge: 'bc', top: true, floating: true, noAd: true, tray: false },
+    });
+  }, 30_000);
+});
+
+describe('a note saved before references, on the player in its slot', () => {
+  /**
+   * The shapes earlier builds wrote. 0.2.1: a media anchor on the player's video or frame, with
+   * no box part and no references. 034891d, on a page with no stable element round the slot: the
+   * box part without a stable ancestor, here with its references left out, as a note saved before
+   * them has none.
+   */
+  const old = () => {
+    const r = $('#pl').getBoundingClientRect();
+    const at = { x: r.left + scrollX + 180, y: r.top + scrollY + 90, w: 100, h: 60 };
+    const r021 = noteAt(at);
+    const n = noteAt(at, chunks);
+    const b = n.anchor.box!;
+    const { refs: _, ...a } = n.anchor;
+    const r034 = { ...n, anchor: { ...a, box: { ...b, up: b.up.slice(0, b.n) } } };
+    return { r021, r034 };
+  };
+  /** True when a drawn note lies on the floating player. */
+  const onCopy = (d: Rect | null, el: Element) => {
+    if (!d) return false;
+    const r = el.getBoundingClientRect();
+    const x = r.left + scrollX;
+    const y = r.top + scrollY;
+    return d.x < x + r.width && d.x + d.w > x && d.y < y + r.height && d.y + d.h > y;
+  };
+
+  test('stays at the slot or waits in the tray while the player floats, never on the floating copy, and is back at the slot when it returns', async () => {
+    const seen: Record<string, unknown> = {};
+    for (const kind of KINDS) {
+      closeAll();
+      lab(kind);
+      const { r021, r034 } = old();
+      expect([r021.anchor.type, r021.anchor.box, r021.anchor.refs]).toEqual(['media', undefined, undefined]);
+      // Where they are drawn as written, the player in its slot.
+      lab(kind);
+      let w = await watch(await seed([r021, r034]));
+      await until(() => !!at(w.rig, r021.id) && !!at(w.rig, r034.id), `${kind}: placed`);
+      const was = { r021: at(w.rig, r021.id)!, r034: at(w.rig, r034.id)!, top: slotTop() };
+      closeAll();
+      // A load already scrolled past the slot, the player floating from the start, with the
+      // records as saved: the load above gave them references. Off the screen, nothing renews them.
+      const kv = await seed([r021, r034]);
+      const site = lab(kind);
+      past();
+      site.float();
+      w = await watch(kv);
+      await wait(600);
+      const dy = Math.round(slotTop() - was.top);
+      const state = (id: string, r: Rect) => {
+        const d = at(w.rig, id);
+        if (onCopy(d, site.floating())) return 'on the floating copy';
+        if (d)
+          return off(d, { ...r, y: r.y + dy }) <= 2
+            ? 'at the slot'
+            : `off by ${off(d, { ...r, y: r.y + dy })} ${w.now()?.placed.get(id)?.method} ${JSON.stringify(d)} ${JSON.stringify({ ...r, y: r.y + dy })}`;
+        return w.now()?.tray.has(id) ? 'tray' : 'not drawn';
+      };
+      const floating = { r021: state(r021.id, was.r021), r034: state(r034.id, was.r034) };
+      scrollTo(0, 0);
+      site.back();
+      await wait(600);
+      const back = {
+        r021: off(at(w.rig, r021.id), was.r021) <= 2,
+        r034: off(at(w.rig, r034.id), was.r034) <= 2,
+      };
+      seen[kind] = { floating, back };
+    }
+    const ok = Object.fromEntries(
+      Object.entries(seen).map(([k, v]) => {
+        const s = v as { floating: Record<string, string>; back: Record<string, boolean> };
+        return [
+          k,
+          {
+            floating: Object.values(s.floating).every((x) => x === 'at the slot' || x === 'tray'),
+            back: Object.values(s.back).every(Boolean),
+          },
+        ];
+      }),
+    );
+    expect(ok, JSON.stringify(seen)).toEqual(
+      Object.fromEntries(KINDS.map((k) => [k, { floating: true, back: true }])),
+    );
+  }, 120_000);
+});
+
+describe('ink on a floating player over an ad of the page', () => {
+  test('is on the floating player, not on the ad frame the page scrolls under it', async () => {
+    // A player a script builds from ordinary elements, with its title and timer, floats flush
+    // across the top of the screen over an ad frame of the page. Before, the player's few words
+    // counted as a layer over the frame, and the note was tied to the frame and scrolled away.
+    document.body.innerHTML = `${STYLE}<main><h1>Clock news of the day</h1>
+      <h2 id="ph">Live from the clock tower</h2><div id="sp"></div>
+      <p id="cap">The player above is built by the page's own script.</p>
+      <iframe title="Advertisement" style="border:0;display:block;width:480px;height:270px;margin-top:-20px"></iframe>
+      ${'<p>More words of the page.</p>'.repeat(40)}</main>`;
+    // The player comes from the page's script, after the page was first seen.
+    const c = ctx();
+    chunks(c);
+    $('#sp').innerHTML =
+      '<div id="pl" style="position:fixed;left:0;right:0;top:0;height:180px;background:#345;color:#fff;z-index:9">Now playing: clip 7 <span>0:12 / 3:12</span></div>';
+    await wait(50);
+    const r = $('#pl').getBoundingClientRect();
+    const n = noteAt({ x: r.left + scrollX + 300, y: r.top + scrollY + 60, w: 80, h: 40 }, () => c.boxed!, c);
+    expect([
+      n.anchor.box?.up[0]?.tag,
+      n.anchor.refs?.map((f) => `${f.k}${f.e ?? ''}${f.f ? 'f' : ''}`),
+    ]).toEqual([undefined, ['4tcf']]);
+  });
 });

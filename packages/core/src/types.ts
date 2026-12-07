@@ -470,6 +470,12 @@ export interface AnchorContext {
    */
   placed?(p: readonly Placed[]): void;
   /**
+   * Set by the refs chunk (anchor/refs.ts): true for an element held in a fixed box that floats,
+   * as a player in a corner while its slot is out of view, not a bar. The box step never places a
+   * note written in the page's flow on it.
+   */
+  floats?(el: Element): boolean;
+  /**
    * Set by the live text chunk (anchor/live.ts): brings the document text up to date with changes
    * made in these nodes, block by block. False when it cannot, and the text is then built again.
    */

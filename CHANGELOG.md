@@ -27,6 +27,14 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   was shown all the time, also with the player back in its slot, and when the player kept no room
   in its slot the note scrolled away with the page. A note written on the player in its slot stays
   at the slot while the player floats, as before; tests now cover four ways sites float a player.
+- A player that floats flush across the top or bottom of the screen, as a sticky player on a phone,
+  counts as floating when it is still in a slot of the page, or the page was seen to make it float;
+  a note written on it shows only while it floats. Notes on real bars, such as a sticky ad at the
+  bottom, keep showing as before. Ink on a player floating over an ad of the page is on the player,
+  not on that ad.
+- A note saved before references, on a player that floats, no longer rides the floating copy, which
+  also renewed it there for good. It stays at the slot when the page keeps a wrapper of its size, and
+  otherwise waits in the tray until the player is back.
 - A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
   pass runs between the rebuild and the search that reads it, as could happen while the window was
   resized or turned.
