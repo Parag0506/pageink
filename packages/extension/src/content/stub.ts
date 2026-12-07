@@ -213,13 +213,12 @@ export function startStub(env: StubEnv): void {
     local.get([key, 'cfg']).then((r) => {
       const t = __INK_BENCH__ ? win.performance.now() : 0;
       cfg = r.cfg as Partial<InkConfig> | undefined;
-      // The browser's PDF viewer: no ink here. The PDF chunk may hand it to the extension's viewer.
-      // Safari keeps its own viewer, so its build has no PDF chunk.
-      const PDF = 'application/pdf';
-      if (listed(cfg?.off, host) || (__INK_TARGET__ === 'safari' && win.document.contentType === PDF)) halt();
-      else if (__INK_TARGET__ !== 'safari' && win.document.contentType === PDF) {
+      // The browser's PDF viewer: no ink here. The PDF chunk hands it to the extension's viewer.
+      if (listed(cfg?.off, host)) halt();
+      else if (win.document.contentType === 'application/pdf') {
         halt();
-        load('pdf').then((m) => m.start({ api, cfg }));
+        // The PDF chunk starts itself and reads the settings it needs.
+        load('pdf');
       } else {
         // A pen that needs the draw toggle must still scroll the page like a finger.
         if ((cfg?.penReady ?? env.penReady) && !cfg?.penNeedsToggle) listen(true, TOUCH, stylus, block);

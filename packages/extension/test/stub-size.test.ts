@@ -63,42 +63,24 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const off = read(b.dir, 'content/off.js');
   const share = read(b.dir, 'content/share.js');
 
-  // Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
-  const want =
-    b.target === 'safari'
-      ? [
-          'bar.js',
-          'boot.js',
-          'box.js',
-          'brief.js',
-          'cover.js',
-          'fuzzy.js',
-          'inframe.js',
-          'live.js',
-          'loader.js',
-          'off.js',
-          'reach.js',
-          'refs.js',
-          'share.js',
-          'tools.js',
-        ]
-      : [
-          'bar.js',
-          'boot.js',
-          'box.js',
-          'brief.js',
-          'cover.js',
-          'fuzzy.js',
-          'inframe.js',
-          'live.js',
-          'loader.js',
-          'off.js',
-          'pdf.js',
-          'reach.js',
-          'refs.js',
-          'share.js',
-          'tools.js',
-        ];
+  // Every build has the PDF chunk: Safari hands a PDF address to the bundled viewer too.
+  const want = [
+    'bar.js',
+    'boot.js',
+    'box.js',
+    'brief.js',
+    'cover.js',
+    'fuzzy.js',
+    'inframe.js',
+    'live.js',
+    'loader.js',
+    'off.js',
+    'pdf.js',
+    'reach.js',
+    'refs.js',
+    'share.js',
+    'tools.js',
+  ];
 
   test('the content folder holds plain scripts only: the first read, loader, tools, brief and PDF', () => {
     expect(readdirSync(dir).sort()).toEqual(want);

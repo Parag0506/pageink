@@ -27,5 +27,8 @@ export const DESCRIPTION =
 export const DESCRIPTION_SAFARI =
   'Handwrite and draw on any web page. Your notes come back on the same words and go only where you choose.';
 
+/** The title of the frame that shows a PDF in the extension's viewer. The popup finds it by this. */
+export const PDF_FRAME_TITLE = `${NAME} PDF viewer`;
+
 /** Firefox add-on id. It is permanent once the add-on is listed, so change it only before then. */
 export const FIREFOX_ID = 'pageink@pageink';

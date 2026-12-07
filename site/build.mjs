@@ -987,7 +987,7 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 <li>Write and draw by hand on any web page. On an iPad, Apple Pencil writes and a finger still scrolls. A pen on a Windows touch screen writes the same way.</li>
 <li>With a mouse or a trackpad, switch on Draw and write. On a touch screen with no pen, tap the finger on the bar to write with one finger.</li>
 <li>Highlight and underline words. A straight highlighter or pen line over text becomes a mark on those words, and it is redrawn on them at any width.</li>
-<li>Annotate PDFs in the extension's own viewer. In Chrome and Edge a PDF opens there by itself. In Safari, you pick the file.</li>
+<li>Annotate PDFs in the extension's own viewer. In Chrome, Edge and Safari a PDF opens there by itself.</li>
 <li>Come back later and your notes are on the same words. If a passage is gone, its note waits in a tray with its words.</li>
 <li>Save a page with its ink as a picture, save your notes as a Markdown file, or print the page with its ink.</li>
 <li>Show a coding agent what to change on your own web page: draw on it, and the agent reads your marks through a local helper built from the source code${agents ? `. <a href="${href(agents.path)}">How it works</a>` : ''}.</li>
@@ -1023,7 +1023,7 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 <li><code>nativeMessaging</code> in Safari only, to reach the app on the same device.</li>
 </ul>
 <p>After you add it, a short guide opens once in a tab. The extension also suggests a shortcut, Alt+Shift+D, to turn on Draw. Holding Alt while you drag the mouse makes a quick mark. You can pick another key, or none, for the mouse in the extension's settings.</p>
-<p>In Chrome and Edge, a PDF you open in the browser shows in the extension's own viewer, so you can write on it. To keep the browser's own PDF viewer, turn off <strong>Open PDFs with ink</strong> in the extension's settings. A button on the PDF then opens the extension's viewer when you want it. Firefox and Safari keep their own PDF viewer.</p>
+<p>In Chrome, Edge and Safari, a PDF you open in the browser shows in the extension's own viewer, so you can write on it. To keep the browser's own PDF viewer, turn off <strong>Open PDFs with ink</strong> in the extension's settings. A button on the PDF, and one in the toolbar button's menu, then opens the extension's viewer when you want it. Firefox keeps its own PDF viewer: open the file from <strong>Open a PDF</strong> in the settings.</p>
 <p>${n} does not change your search engine, your home page or your new tab page.</p>
 <h3>How to turn it off or remove it</h3>
 <ul>

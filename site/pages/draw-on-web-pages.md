@@ -49,7 +49,7 @@ Use the eraser, or undo. To remove all ink on a page, choose **Clear page** in t
 
 ## Can I draw on a PDF?
 
-Yes, in the extension's own PDF viewer. The ink stays on the PDF page at any zoom, and printing prints the PDF with its ink. In Chrome and Edge, a PDF opens in the viewer by itself. In Firefox and Safari, open the PageInk settings, choose **Open a PDF** and pick the file.
+Yes, in the extension's own PDF viewer. The ink stays on the PDF page at any zoom, and printing prints the PDF with its ink. In Chrome, Edge and Safari, a PDF opens in the viewer by itself. In Firefox, open the PageInk settings, choose **Open a PDF** and pick the file.
 
 ## Related guides
 

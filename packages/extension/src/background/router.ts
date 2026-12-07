@@ -133,9 +133,48 @@ async function activeTop(api: Api, s: Sender): Promise<boolean> {
 
 const NOT_ALLOWED = { error: 'not allowed' };
 
+/**
+ * Safari: the bytes of the last PDF each tab handed to the viewer page, as base64, kept while the
+ * background runs so a reload of the viewer opens it again at once. At most a few tabs. A viewer
+ * page that finds nothing loads the PDF address again, and the PDF chunk hands it over anew.
+ */
+const keptPdf = new Map<number, { url: string; data: string }>();
+const KEEP_TABS = 4;
+
+/** The viewer page at the top of its tab, never pdf.html in a frame of some site. */
+function topViewer(api: Api, s: Sender): boolean {
+  return extensionPath(api, s.url) === 'pdf.html' && (s.frameId ?? 0) === 0 && s.tab?.id !== undefined;
+}
+
+/** Hand-off of a PDF from the PDF chunk to the viewer page in the same tab (handoff.ts). */
+function pdfHandoff(api: Api, m: ToBackground, s: Sender): Promise<unknown> | undefined {
+  const tabId = s.tab?.id;
+  if (m.ink === 'pdfKeep') {
+    // From the content script on the PDF address, in the top frame of its tab.
+    if (tabId === undefined || (s.frameId ?? 0) !== 0 || extensionPath(api, s.url) !== null) return undefined;
+    if (
+      typeof m.url !== 'string' ||
+      typeof m.data !== 'string' ||
+      s.url?.split('#')[0] !== m.url.split('#')[0]
+    )
+      return Promise.resolve(false);
+    keptPdf.delete(tabId);
+    keptPdf.set(tabId, { url: m.url, data: m.data });
+    for (const k of keptPdf.keys()) if (keptPdf.size > KEEP_TABS) keptPdf.delete(k);
+    return Promise.resolve(true);
+  }
+  if (m.ink === 'pdfTake') {
+    if (!topViewer(api, s)) return Promise.resolve(undefined);
+    const kept = keptPdf.get(tabId!);
+    return Promise.resolve(kept && kept.url === m.url ? kept.data : undefined);
+  }
+  return undefined;
+}
+
 export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknown> | undefined {
   const { api } = d;
   const tabId = s.tab?.id;
+  if (m.ink === 'pdfKeep' || m.ink === 'pdfTake') return pdfHandoff(api, m, s);
   // pdf.html can be shown in a frame by any site. It needs the picture of its tab, nothing else.
   if (otherExtensionPage(api, s) && m.ink !== 'capture') return undefined;
   switch (m.ink) {

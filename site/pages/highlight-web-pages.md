@@ -26,7 +26,7 @@ Yes. Choose **Save notes as Markdown** in the **More** menu on the bar. The file
 
 ## Can I highlight a PDF?
 
-Yes, in the extension's own PDF viewer. A highlight becomes a mark on the PDF's words. In Chrome and Edge, a PDF opens in the viewer by itself. In Firefox and Safari, open the PageInk settings, choose **Open a PDF** and pick the file.
+Yes, in the extension's own PDF viewer. A highlight becomes a mark on the PDF's words. In Chrome, Edge and Safari, a PDF opens in the viewer by itself. In Firefox, open the PageInk settings, choose **Open a PDF** and pick the file.
 
 ## Where are my highlights kept?
 

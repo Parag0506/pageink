@@ -140,9 +140,12 @@ describe.each(all.map((b) => [b.name, b] as const))('%s', (_name, b) => {
     }
     const { bad, used } = check(hits, forTarget(b.target));
     expect(bad).toEqual([]);
-    // The PDF read is in content/pdf.js. Safari keeps PDFs in its own viewer and has no such file.
-    const want = forTarget(b.target).filter((a) => b.target !== 'safari' || a.file !== 'content/pdf.js');
-    expect([...used].map((a) => a.file).sort()).toEqual(want.map((a) => a.file).sort());
+    // The PDF read is in content/pdf.js, in every build.
+    expect([...used].map((a) => a.file).sort()).toEqual(
+      forTarget(b.target)
+        .map((a) => a.file)
+        .sort(),
+    );
   });
 
   test('PDF.js is in the build with its network code removed', () => {

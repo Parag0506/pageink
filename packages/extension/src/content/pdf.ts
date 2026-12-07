@@ -1,33 +1,42 @@
 /**
  * The PDF chunk. The stub loads it in the top frame of a document whose type
- * is application/pdf. It reads the same address once more (served from the
+ * is application/pdf, on a site where ink is on, and it starts itself. It reads the same address once more (served from the
  * cache), swaps the built-in viewer for a full-size frame of the extension's
  * viewer page and hands the bytes over (CONTRACT 6). The address bar keeps
  * the PDF address, so reload and history work as before.
  * When the reader turned this off, or the read fails, the built-in viewer
- * stays and a small button offers the extension's viewer.
+ * stays and a small button offers the extension's viewer. The popup's
+ * button for this PDF asks for the same ({ ink: 'pdf-open' }).
  */
-import type { Api } from '../api';
-import { NAME } from '../brand';
+import { type Api, pickApi } from '../api';
+import { NAME, PDF_FRAME_TITLE } from '../brand';
+import type { ToBackground } from '../messages';
 import { type CfgWithPdf, pdfOn } from '../pdf/cfg';
-import { fromViewer, looksLikePdf, type ToViewer, viewerAddress } from '../pdf/handoff';
-
-export interface PdfStart {
-  api: Api;
-  cfg?: CfgWithPdf;
-}
+import { fromViewer, looksLikePdf, type ToViewer, toBase64, viewerAddress } from '../pdf/handoff';
 
 /** The viewer must say it is ready within this long, or the built-in viewer comes back. */
 const READY_MS = 15_000;
 
 let started = false;
+/** The extension's viewer is in the page, or on its way. */
+let shown = false;
 
-export function start({ api, cfg }: PdfStart): void {
+export function start(api: Api): void {
   if (started) return;
   started = true;
-  const go = () => (pdfOn(cfg) ? void take(api) : offer(`Open with ${NAME}`, () => take(api)));
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true });
-  else go();
+  // Only this extension's own messages reach here.
+  api.runtime.onMessage.addListener((m: { ink?: string } | undefined) => {
+    if (m?.ink === 'pdf-open') void take(api);
+  });
+  void api.storage.local
+    .get('cfg')
+    .catch(() => ({}))
+    .then((r: { cfg?: CfgWithPdf }) => {
+      const go = () => (pdfOn(r.cfg) ? void take(api) : offer(`Open with ${NAME}`, () => take(api)));
+      if (document.readyState === 'loading')
+        document.addEventListener('DOMContentLoaded', go, { once: true });
+      else go();
+    });
 }
 
 /** The one network read in the product: this same address again. */
@@ -40,19 +49,41 @@ async function read(url: string): Promise<ArrayBuffer> {
 }
 
 async function take(api: Api): Promise<void> {
+  if (shown) return;
+  shown = true;
   removeOffer();
   const url = location.href;
   let bytes: ArrayBuffer;
   try {
     bytes = await read(url);
   } catch {
+    shown = false;
     // Local files and some servers refuse a second read. The viewer page can still open the file.
     offer(`Open in ${NAME}`, () => {
       window.open(api.runtime.getURL('/pdf.html'), '_blank', 'noopener');
     });
     return;
   }
+  if (__INK_TARGET__ === 'safari') return void open(api, url, bytes);
   mount(api, url, bytes);
+}
+
+/**
+ * Safari: the viewer page takes the tab's place, at the top. The background keeps the bytes for
+ * this tab; the viewer asks for them, and loads this address again when they are gone.
+ */
+async function open(api: Api, url: string, bytes: ArrayBuffer): Promise<void> {
+  const ok = await api.runtime
+    .sendMessage({ ink: 'pdfKeep', url, data: toBase64(bytes) } satisfies ToBackground)
+    .catch(() => false);
+  if (ok !== true) {
+    shown = false;
+    offer(`Open in ${NAME}`, () => {
+      window.open(api.runtime.getURL('/pdf.html'), '_blank', 'noopener');
+    });
+    return;
+  }
+  location.replace(viewerAddress(api.runtime.getURL('/pdf.html'), url));
 }
 
 function mount(api: Api, url: string, bytes: ArrayBuffer): void {
@@ -62,7 +93,7 @@ function mount(api: Api, url: string, bytes: ArrayBuffer): void {
   const oldTitle = doc.title;
   const frame = doc.createElement('iframe');
   frame.src = viewerAddress(api.runtime.getURL('/pdf.html'), url);
-  frame.title = `${NAME} PDF viewer`;
+  frame.title = PDF_FRAME_TITLE;
   frame.allow = 'clipboard-write; fullscreen';
   Object.assign(frame.style, {
     position: 'fixed',
@@ -80,6 +111,7 @@ function mount(api: Api, url: string, bytes: ArrayBuffer): void {
   let pending: ArrayBuffer | null = bytes;
   /** Puts the built-in viewer back. The offer is left out when the viewer cannot run here at all. */
   const restore = (again = true) => {
+    shown = false;
     removeEventListener('message', onMsg);
     clearTimeout(timer);
     if (body.isConnected && old) body.replaceWith(old);
@@ -147,3 +179,5 @@ function offer(label: string, act: () => void): void {
   document.documentElement.append(host);
   button = host;
 }
+
+start(pickApi());

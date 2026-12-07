@@ -45,6 +45,12 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   saved by the version before is on it too.
 - On a slow device, a note round a clock at the top of a page shows with the page's words as it
   loads. In about one load in eight it came a frame or more later.
+- Safari: a PDF you open, such as an arXiv paper, now opens in PageInk's PDF viewer by itself, in
+  the same tab, as in Chrome and Edge, so you can write on it. Before, Safari kept its own viewer
+  and no tools showed. With "Open PDFs with ink" off, Safari's viewer stays, with a button in its corner.
+- When a PDF shows in the browser's own viewer, the toolbar button's menu says so and has an
+  **Open in PageInk** button. On a PDF in PageInk's viewer it says how to write with a pen, a mouse
+  or a finger.
 - The tip "Draw is on. Fingers scroll." no longer stays up. It goes 4 seconds after it shows, or at
   once with your first stroke, scroll or tap. It shows once per page load at most, and not at all
   on a site where you have ink or once you have used the finger button. Draw left on at a site on

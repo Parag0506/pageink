@@ -35,26 +35,24 @@ export const GLOBAL = 'globalThis.__ink';
  * top page's one bar to the frames. The off chunk is the viewer of a site where ink is off.
  * The share chunk holds what the tools do now and then: the page's picture, files, the clipboard
  * for chat and a note's thumbnail. The tools load it the first time one is used.
- * Safari keeps PDFs in its own viewer, so its build has no PDF chunk.
+ * The PDF chunk hands a PDF address to the bundled viewer, in every browser that runs content
+ * scripts on the browser's own PDF view (Chrome, Edge and Safari; not Firefox, where it never runs).
  */
-export const modulesFor = (t: Target): string[] =>
-  t === 'safari'
-    ? ['loader', 'tools', 'brief', 'share', 'live', 'box', 'refs', 'fuzzy', 'inframe', 'bar', 'reach', 'off']
-    : [
-        'loader',
-        'tools',
-        'brief',
-        'share',
-        'live',
-        'box',
-        'refs',
-        'fuzzy',
-        'inframe',
-        'bar',
-        'reach',
-        'off',
-        'pdf',
-      ];
+export const modulesFor = (_t: Target): string[] => [
+  'loader',
+  'tools',
+  'brief',
+  'share',
+  'live',
+  'box',
+  'refs',
+  'fuzzy',
+  'inframe',
+  'bar',
+  'reach',
+  'off',
+  'pdf',
+];
 
 function base(t: Target, mode: string): InlineConfig {
   return {

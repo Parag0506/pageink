@@ -367,8 +367,14 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
     those files into that frame and document with `scripting.executeScript`. A pen touch asks for the
     viewer and the tools in one request. The viewer asks for the tools through `globalThis.__ink.need`,
     and the tools ask for the brief the same way the first time "Copy for agent" needs it.
-  - Safari does the same (Safari 17 or later; 4.2). Two differences: Safari keeps PDFs in its own
-    viewer, so its build has no `content/pdf.js`; and Safari stops its background often, so the stub
+  - Safari does the same (Safari 17 or later; 4.2), the PDF chunk included: the stub runs in
+    Safari's own PDF view and hands it to the bundled viewer. Two differences. The viewer page takes
+    the tab's place instead of a frame on the PDF address, since on the iPad simulator a finger's
+    moves never reached the extension's frame, only its taps: the PDF chunk sends the bytes as base64
+    to the background (`pdfKeep`, kept per tab while the background runs) and replaces the address
+    with `pdf.html#src=<address>`, which asks for them (`pdfTake`, only from the top frame of that
+    tab), and loads the PDF address again when they are gone. And Safari
+    stops its background often, so the stub
     sends a lost inject request once more, and each start of the background registers the viewer
     again if Safari lost the registration. A scripting option a browser refuses
     (`persistAcrossSessions`, `injectImmediately`) is dropped and the call made again without it.
@@ -669,7 +675,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Long task caused by ink, 200 notes           | none over 50 ms that would be within it without its ink part, or with over 50 ms of ink; ink part of any one task at most 16.7 ms | `docs/RESULTS.md`, beside the page's longest task without the extension |
 
 Sizes are of the release builds. The bench build adds the performance marks: its stub is 3,396 B.
-The PDF chunk (`content/pdf.js`, not in Safari) is 3,026 B. The share chunk holds what the tools do
+The PDF chunk (`content/pdf.js`, in every build) is 3,026 B. The share chunk holds what the tools do
 now and then: the page's picture, files, the clipboard for chat and a note's thumbnail. The tools
 load it the first time one of these is used, never for a stroke. The library's own view bundle has its
 budget in `packages/core/src/app/size.test.ts`.
@@ -679,6 +685,11 @@ budget in `packages/core/src/app/size.test.ts`.
 - **PDF bytes.** A content script on a PDF address re-reads that same address once and hands the bytes
   to the bundled viewer in a frame. Outside `cloud.js` this is the only network read in the product. It
   is listed in `network-allow.json` by file and exact count, and the no-network test checks that its address is the page's own. Local PDF files are opened from the viewer page with a file picker.
+  When a PDF stays in the browser's own viewer (the setting is off, or the read failed), the
+  popup finds it with `scripting.executeScript` (the document's type, and whether the viewer's
+  frame is there), says so, and its **Open in** button sends `{ ink: 'pdf-open' }` to the top
+  frame, where the PDF chunk opens the viewer. Firefox runs no content script in its own PDF
+  viewer, so there a PDF opens from **Open a PDF**.
 - **PDF data files.** The cmaps, the Foxit standard fonts and the image decoders ship as the files
   pdfjs-dist has, unchanged, under `pdf/cmaps/`, `pdf/standard_fonts/` and `pdf/wasm/`. No data
   ships as base64 text. The viewer page reads them with `fetch` from its own origin, which is the

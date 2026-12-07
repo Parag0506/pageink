@@ -3,7 +3,7 @@ import { localKV } from '../../src/adapters/kv';
 import { pickApi } from '../../src/api';
 import type { Attention } from '../../src/background/attention';
 import { folderKind } from '../../src/background/folder';
-import { NAME } from '../../src/brand';
+import { NAME, PDF_FRAME_TITLE } from '../../src/brand';
 import { hostOf, readCfg, setSite } from '../../src/cfg';
 import type { StateReply, ToBackground, ToContent } from '../../src/messages';
 import { showAccess } from '../../src/ui/access';
@@ -36,6 +36,54 @@ function show(s: StateReply | undefined) {
   const n = s?.notes ?? 0;
   count.textContent =
     n === 0 ? 'No notes on this page' : n === 1 ? '1 note on this page' : `${n} notes on this page`;
+}
+
+/**
+ * What the tab shows when it is a PDF: the extension's viewer, or the browser's own viewer, where
+ * no ink goes. Undefined for any other page, or where the browser lets no script into the tab.
+ */
+async function pdfOf(tabId: number): Promise<'viewer' | 'browser' | undefined> {
+  try {
+    const [r] = await api.scripting.executeScript({
+      target: { tabId },
+      func: (title: string) =>
+        document.contentType !== 'application/pdf'
+          ? ''
+          : document.querySelector(`iframe[title="${title}"]`)
+            ? 'viewer'
+            : 'browser',
+      args: [PDF_FRAME_TITLE],
+    });
+    return (r?.result || undefined) as 'viewer' | 'browser' | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A PDF tab: no Draw button and no note count for the browser's viewer; one line that says how to write. */
+function showPdf(tabId: number, shown: 'viewer' | 'browser') {
+  draw.hidden = true;
+  count.hidden = true;
+  $('pdf').hidden = false;
+  const go = $<HTMLButtonElement>('pdf-go');
+  if (shown === 'viewer') {
+    $('pdf-text').textContent =
+      `This PDF is open in ${NAME}. Write on its pages with a pen. To use a mouse or a finger, tap the handle at the bottom, then Draw. For a finger, also tap the finger.`;
+    return;
+  }
+  if (!site.checked) {
+    $('pdf-text').textContent = `${NAME} is off for this site. Turn it on here to write on this PDF.`;
+    return;
+  }
+  $('pdf-text').textContent =
+    `This PDF is in the browser's own viewer, where you cannot write. Open it in ${NAME} to write on it.`;
+  go.hidden = false;
+  go.addEventListener('click', async () => {
+    await api.tabs
+      .sendMessage(tabId, { ink: 'pdf-open' } satisfies ToContent, { frameId: 0 })
+      .catch(() => {});
+    window.close();
+  });
 }
 
 const openOptions = (tab: string) => async (e: Event) => {
@@ -106,6 +154,9 @@ async function main() {
   if (!tab?.id) return show(undefined);
   const tabId = tab.id;
   show(await ask(tabId));
+  // In Safari the viewer page takes the PDF's place at the top of the tab.
+  const shown = tab.url?.startsWith(api.runtime.getURL('/pdf.html#src=')) ? 'viewer' : await pdfOf(tabId);
+  if (shown) showPdf(tabId, shown);
 
   draw.addEventListener('click', async () => {
     const on = draw.getAttribute('aria-pressed') !== 'true';

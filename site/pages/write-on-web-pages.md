@@ -49,7 +49,7 @@ Your notes are kept in the browser's storage for the extension, on your device. 
 - Draw circles, arrows and sketches by hand. The [drawing guide](/draw-on-web-pages/) lists the tools.
 - Use the lasso to move, split or join notes.
 - Use the **More** menu on the bar to **Save as image**, **Save notes as Markdown**, **Copy for chat** or **Print** the page with its ink.
-- Write on PDFs in the extension's own viewer. In Chrome and Edge, a PDF opens there by itself.
+- Write on PDFs in the extension's own viewer. In Chrome, Edge and Safari, a PDF opens there by itself.
 
 ## What it cannot do
 

@@ -46,7 +46,7 @@ Install the free app from the [App Store](https://apps.apple.com/app/id683784605
 
 - It does not have a Save as PDF button. Use **Save as image** or **Save notes as Markdown** from the **More** menu, or **Print**, or use Markup. Printing from PageInk on an iPad has not been checked on a real device.
 - It does not turn handwriting into text.
-- It writes on a PDF only in its own PDF viewer, not in Safari's.
+- It writes on a PDF only in its own PDF viewer, not in Safari's. A PDF you open in Safari goes to that viewer by itself.
 
 ## Where are PageInk notes kept?
 

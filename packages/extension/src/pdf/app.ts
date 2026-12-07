@@ -15,7 +15,7 @@ import { probeFor } from '../content/diag';
 import type { ToBackground } from '../messages';
 import { showCheckBack } from './check-back';
 import { pageOfAnchor, stepZoom } from './geometry';
-import { bytesFrom, type FromViewer, originOf, sourceOf } from './handoff';
+import { bytesFrom, type FromViewer, fromBase64, originOf, sourceOf } from './handoff';
 import { arxivHtml, fileTitle, pdfIdentity } from './identity';
 import { openPdf } from './pdfjs';
 import { printWithInk, watchMenuPrint } from './print';
@@ -339,6 +339,27 @@ export function startApp(deps: AppDeps): PdfApp {
       if (bytes) void open(bytes, { url: src });
     });
     toParent({ ink: 'pdf-ready' });
+  } else if (src) {
+    // Safari: this page took the PDF's place at the top of the tab. The background has its bytes
+    // while it runs; when they are gone (a reload after the background stopped), the PDF address
+    // loads again and hands them over anew. Once per address in a row, so a refusal cannot loop.
+    say('Opening…');
+    const again = 'ink-pdf-again';
+    void (api.runtime.sendMessage({ ink: 'pdfTake', url: src } satisfies ToBackground) as Promise<unknown>)
+      .catch(() => undefined)
+      .then((data) => {
+        let tried: string | null = null;
+        try {
+          tried = win.sessionStorage.getItem(again);
+          if (typeof data === 'string') win.sessionStorage.removeItem(again);
+          else win.sessionStorage.setItem(again, src);
+        } catch {
+          // No session storage: the address is tried once more all the same.
+        }
+        if (typeof data === 'string') return open(fromBase64(data), { url: src });
+        if (tried === src) return say(`This PDF could not be opened here. Open it again from its page.`);
+        win.location.replace(src);
+      });
   }
 
   return {

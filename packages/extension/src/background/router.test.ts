@@ -328,4 +328,35 @@ describe('the connect screen messages', () => {
     const viewer = { ...activeTop, url: 'chrome-extension://abc/pdf.html?file=x' } as never;
     expect(await route(d as never, { ink: 'capture' }, viewer)).toMatch(/^data:image\/png/);
   });
+
+  test('a PDF handed to the viewer page in its tab: only the PDF address keeps it, only the top viewer of that tab takes it', async () => {
+    const f = fakeApi();
+    const d = { api: f.api, syncer };
+    const url = 'https://papers.test/a.pdf';
+    const onPdf = { tab: { id: 7, url, windowId: 2 }, frameId: 0, url } as never;
+    // Not the PDF's own address, or in a frame: nothing is kept.
+    const other = { tab: { id: 7, url, windowId: 2 }, frameId: 0, url: 'https://evil.test/' } as never;
+    expect(await route(d, { ink: 'pdfKeep', url, data: 'JVBERi0=' }, other)).toBe(false);
+    expect(
+      await route(d, { ink: 'pdfKeep', url, data: 'JVBERi0=' }, {
+        ...(onPdf as object),
+        frameId: 2,
+      } as never),
+    ).toBeUndefined();
+    expect(await route(d, { ink: 'pdfKeep', url, data: 'JVBERi0=' }, onPdf)).toBe(true);
+    const viewer = (id: number, frameId = 0) =>
+      ({
+        tab: { id, url: `chrome-extension://abc/pdf.html#src=${encodeURIComponent(url)}`, windowId: 2 },
+        frameId,
+        url: `chrome-extension://abc/pdf.html#src=${encodeURIComponent(url)}`,
+      }) as never;
+    expect(await route(d, { ink: 'pdfTake', url }, viewer(7))).toBe('JVBERi0=');
+    // A reload of the viewer takes it again while the background runs.
+    expect(await route(d, { ink: 'pdfTake', url }, viewer(7))).toBe('JVBERi0=');
+    // Another tab, a framed viewer, another address, or a page that is not the viewer: nothing.
+    expect(await route(d, { ink: 'pdfTake', url }, viewer(8))).toBeUndefined();
+    expect(await route(d, { ink: 'pdfTake', url }, viewer(7, 3))).toBeUndefined();
+    expect(await route(d, { ink: 'pdfTake', url: 'https://papers.test/b.pdf' }, viewer(7))).toBeUndefined();
+    expect(await route(d, { ink: 'pdfTake', url }, onPdf)).toBeUndefined();
+  });
 });

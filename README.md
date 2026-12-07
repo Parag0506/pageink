@@ -222,10 +222,12 @@ nobody until you connect a cloud, and then only to that provider.
 - **Turn it off for a site** from the toolbar button or the **More** menu. Your notes are kept.
 - **PDFs.** A PDF opens in the extension's bundled viewer, where you write on it like any page. Ink is
   anchored to the PDF page and stays in place at any zoom, highlights become text marks on the PDF's
-  words, and printing prints the PDF with its ink. In Chrome and Edge, a PDF address opens in the viewer
-  by itself, and a setting keeps PDFs in the browser's own viewer with a button to switch. On Firefox and
-  Safari, choose **Open a PDF** in the extension's settings and pick the file there. Local files work
-  the same way: pick the file, and the notes come back when you open the same file again, under any name.
+  words, and printing prints the PDF with its ink. In Chrome, Edge and Safari, a PDF address opens in the
+  viewer by itself, and a setting keeps PDFs in the browser's own viewer with a button to switch. When a
+  PDF shows in the browser's own viewer, the toolbar button says so and opens it in the viewer with one
+  tap. On Firefox, choose **Open a PDF** in the extension's settings and pick the file there. Local files
+  work the same way: pick the file, and the notes come back when you open the same file again, under
+  any name.
 
 ## Privacy
 
@@ -359,8 +361,9 @@ on an iPad simulator. Some things still need checking or doing:
   real iPad yet. Pen-to-ink delay has not been measured on a device; the bench times pen-down to
   first pixel only with synthetic pen input in headless Chromium. Touch laptops and Windows and Android
   pens have only been tested with synthetic input.
-- **PDFs on Firefox and Safari.** The viewer does not take over a PDF address there. Pick the file in
-  the viewer page instead.
+- **PDFs on Firefox.** The viewer does not take over a PDF address there. Pick the file in the viewer
+  page instead. In Safari, a PDF address opens in the viewer on the iPad simulator; a real iPad and
+  Safari on a Mac have not been checked with a PDF address yet.
 - **Anchoring.** The table above shows where the shipped anchor module meets its targets and where it
   does not. [docs/ANCHORING.md](docs/ANCHORING.md) lists the failure classes that remain. Text marks are
   recognised on one line at a time. Notes in the tray are listed with their words and position, not drawn

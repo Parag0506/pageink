@@ -288,21 +288,8 @@ describe('Safari and older browsers', () => {
     });
   });
 
-  test('Safari injects the viewer, the tools and the brief only: it keeps PDFs in its own viewer', () => {
-    expect(modulesFor('safari')).toEqual([
-      'loader',
-      'tools',
-      'brief',
-      'share',
-      'live',
-      'box',
-      'refs',
-      'fuzzy',
-      'inframe',
-      'bar',
-      'reach',
-      'off',
-    ]);
+  test('every build injects the same chunks: Safari hands a PDF address to the bundled viewer too', () => {
+    expect(modulesFor('safari')).toEqual(modulesFor('chrome'));
     expect(modulesFor('chrome')).toEqual([
       'loader',
       'tools',

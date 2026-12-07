@@ -82,8 +82,13 @@ Scribble does not start, and it keeps the pointer events for the tools, so the f
 a page load writes in full.
 
 This needs Safari 17 or later, the same floor as the app (iOS and iPadOS 17, macOS 14). What
-Safari supports, with versions and sources, is in `docs/CONTRACT.md` section 4.2. Safari keeps
-PDF addresses in its own viewer; the extension's PDF viewer opens from **Open a PDF**.
+Safari supports, with versions and sources, is in `docs/CONTRACT.md` section 4.2. A PDF address
+opens in the extension's PDF viewer by itself, as in Chrome: the stub runs in Safari's own PDF
+view, and the PDF chunk reads the address once more and opens the viewer page in the tab in its
+place (the address bar then shows the viewer's address; Reload and Back work). With
+**Open PDFs with ink** off in the settings, Safari's view stays, with a button in its corner, and
+the toolbar button's menu says the PDF is in Safari's viewer and has **Open in PageInk**. A file
+from Files opens from **Open a PDF**.
 
 ## How notes are stored
 
@@ -171,6 +176,9 @@ What to check on the Mac:
 - [ ] Write a note next to a paragraph, then remove that paragraph in the Web Inspector and
       reload. The tray button on the bar shows a count. Open the tray: the note is listed with
       its words. **Place** puts it back where you click.
+- [ ] Open a PDF address, such as https://arxiv.org/pdf/1706.03762. The extension's PDF viewer
+      takes it over: its bar with the page count is at the top. If Safari's own PDF view stays
+      instead, click the toolbar button: say what its menu shows.
 - [ ] Click the toolbar button, then **Settings**, then **Open a PDF**. Click **Open file** and pick a PDF.
       Its pages show and take ink. Open the same file again: the ink comes back.
 - [ ] Open the app's **Notes**: the pages appear with a small drawing of the ink.
@@ -220,6 +228,10 @@ Use three unrelated sites, for example a Wikipedia article, a news article and a
 - [ ] Clear website data (**Settings > Apps > Safari > Clear History and Website Data**), reload:
       the ink is still there.
 - [ ] Open the app: the pages appear in **Notes** with a small drawing of the ink.
+- [ ] Open https://arxiv.org/pdf/1706.03762 in Safari. PageInk's viewer takes it over: a light bar
+      at the top shows "1 of 15" and the zoom buttons. Write on a page with the Pencil, zoom in with
+      the plus button, reload: the ink is on the same words. If Safari's own PDF view stays, tap the
+      PageInk button in Safari's toolbar, then **Open in PageInk**.
 - [ ] Tap the extension's button in Safari, then **Settings**, then **Open a PDF**, tap
       **Open file** and pick a PDF from Files. The Pencil writes on its pages.
 - [ ] Without a keyboard there is no shortcut. **Draw on this page** in the extension's menu turns drawing on and off.
@@ -250,15 +262,17 @@ What the command does, in `sim/run.sh`:
 4. Runs the UI tests in phases: `A_SetupTests`, `B_SafariTests`, `G_ConnectTests` (the Sync
    screen shows the three choices, and "Not set up in this build." without client ids), then it
    shuts the simulator down, boots it again and runs `C_AfterRebootTests`, then `H_TimingTests`,
-   `I_ToolbarTests` and `E_SiteAccessTests`. Then it deletes the simulator.
+   `K_FrameInkTests`, `L_PdfTests` (a PDF address in the extension's viewer), `I_ToolbarTests`
+   and `E_SiteAccessTests`. Then it deletes the simulator.
 
 It builds the bench variant of the extension (`wxt build --mode bench`): the release code plus
 the performance marks the test pages read to see that the stub ran. `INK_SIM_KEEP=1` keeps the
 simulator, `INK_SIM_ID=<udid>` uses one you made, and `INK_SIM_ONLY=B`, `C`, `E`, `G`, `H`, `I`, `K`
-or `L` runs setup and one phase (`A` runs the setup alone). `INK_SIM_DIAG=1` instead builds the
+or `L` runs setup and one phase (`A` runs the setup alone). `INK_SIM_PDF_REAL=1` lets phase L open the
+real https://arxiv.org/pdf/1706.03762 after the served PDF. `INK_SIM_DIAG=1` instead builds the
 diagnostics variant that the device check uses, with the test server as its one origin, and runs
-`F_DiagnosticsTests`: the check page channel and the website check in Mobile Safari. Strokes in
-the PDF viewer still need an iPad and a Pencil. Runs are silent: `simctl` boots the simulator with no window, and when the Simulator app is open,
+`F_DiagnosticsTests`: the check page channel and the website check in Mobile Safari. Pencil
+strokes in the PDF viewer still need an iPad; phase L writes there with a finger. Runs are silent: `simctl` boots the simulator with no window, and when the Simulator app is open,
 which would show it in a window, `sim/run.sh` and the iPad part of `build.sh test` stop unless
 `INK_SIM_VISIBLE=1`. A plain run never visits time.is. `INK_SIM_DIAG=1 INK_SIM_ONLY=K` runs the
 time.is part of phase K with the diagnostics build instead, `INK_SIM_K_RUNS` times in a row, and
@@ -339,7 +353,11 @@ pages set their text in grey, so dark blue pixels on the words are the first pen
   same words each time.
 - An open accordion section and an inner scroller: the tests write there, close and open the
   section, scroll the box, and report what the ink did.
-- A PDF address opens in the extension's PDF viewer and its text shows.
+- A PDF address from the test server opens in the extension's PDF viewer by itself (phase L). A
+  tap on the handle at the bottom shows the ink bar, Draw and the finger turn on, one finger
+  writes on a line of the PDF, the viewer's plus button zooms in, Reload loads it again, and the
+  ink is on the same line of text each time. `INK_SIM_PDF_REAL=1` does the same on
+  https://arxiv.org/pdf/1706.03762.
 - **Clear History and Website Data** (All history) clears the site's data, and the ink stays,
   because notes live in the extension's storage and the app's container. The page shows that
   its cookie is gone. In the simulator its localStorage for `127.0.0.1` stays, and the site is

@@ -95,3 +95,22 @@ export function bytesFrom(e: Msg, parent: unknown, src: string): ArrayBuffer | n
   if (!(b instanceof ArrayBuffer) || !looksLikePdf(b)) return null;
   return b;
 }
+
+/**
+ * Safari hands a PDF to the viewer page at the top of the tab, not in a frame: on the iPad
+ * simulator a finger's moves never reached the extension's frame inside the page, only its taps.
+ * The bytes go through the background as base64 (messages carry text).
+ */
+export function toBase64(buf: ArrayBuffer): string {
+  const b = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export function fromBase64(s: string): ArrayBuffer {
+  const bin = atob(s);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u.buffer;
+}

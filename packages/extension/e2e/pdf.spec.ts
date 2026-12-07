@@ -14,6 +14,7 @@ import {
   seedStorage,
   shotPath,
   stroke,
+  tabId,
   test,
 } from './fixtures';
 import { forbidden, packageReads } from './netlog';
@@ -225,6 +226,44 @@ test('with "Open PDFs with ink" off, the built-in viewer stays and a button open
   const v = await viewerOf(page);
   await ready(v);
   await expect(page.locator('ink-pdf-offer')).toHaveCount(0);
+});
+
+test('the popup says where a PDF is shown, and its button opens one from the built-in viewer', async ({
+  context,
+  ext,
+  extId,
+}) => {
+  await seedStorage(ext, { cfg: { v: 1, device: 'test', pdf: false } });
+  const page = await context.newPage();
+  await page.goto(`${srv.url}/doc.pdf`);
+  await expect(page.locator('ink-pdf-offer').locator('button')).toHaveText(`Open with ${NAME}`);
+  const tab = await tabId(ext, `${srv.url}/doc.pdf`);
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extId}/popup.html?tab=${tab}`);
+  await expect(popup.locator('#pdf-text')).toHaveText(
+    `This PDF is in the browser's own viewer, where you cannot write. Open it in ${NAME} to write on it.`,
+  );
+  await expect(popup.locator('#draw')).toBeHidden();
+  await expect(popup.locator('#count')).toBeHidden();
+  await popup.locator('#pdf-go').click();
+  const v = await viewerOf(page);
+  await ready(v);
+  await expect(page.locator('ink-pdf-offer')).toHaveCount(0);
+
+  // On the viewer, the popup says how to write.
+  const again = await context.newPage();
+  await again.goto(`chrome-extension://${extId}/popup.html?tab=${tab}`);
+  await expect(again.locator('#pdf-text')).toHaveText(
+    new RegExp(`^This PDF is open in ${NAME}\\. Write on its pages with a pen\\.`),
+  );
+  await expect(again.locator('#pdf-go')).toBeHidden();
+
+  // An ordinary page has no PDF line.
+  await page.goto(`${srv.url}/none.html`).catch(() => {});
+  const plain = await context.newPage();
+  await plain.goto(`chrome-extension://${extId}/popup.html?tab=${tab}`);
+  await expect(plain.locator('#count')).toBeVisible();
+  await expect(plain.locator('#pdf')).toBeHidden();
 });
 
 test('the settings page switches PDFs off and links to the viewer page', async ({ context, extId, ext }) => {

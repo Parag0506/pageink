@@ -635,15 +635,14 @@ describe('stub', () => {
 });
 
 describe('stub on a PDF document', () => {
-  test('hands the page to the PDF chunk with the settings, loads no viewer and drops its pen listener', async () => {
+  test('loads the PDF chunk, which starts itself, loads no viewer and drops its pen listener', async () => {
     const cfg = { pdf: false, modifier: 'Alt' };
     const s = setup({ contentType: 'application/pdf', stored: { cfg, [idxKey('a.test')]: { v: 1, m: {} } } });
     await s.flush();
     await s.flush();
     expect(s.load).toHaveBeenCalledWith('pdf');
     expect(s.load).not.toHaveBeenCalledWith('loader');
-    expect(s.pdf.start).toHaveBeenCalledTimes(1);
-    expect(s.pdf.start.mock.calls[0]![0]).toMatchObject({ cfg });
+    expect(s.load.mock.calls.filter(([n]) => n === 'pdf')).toHaveLength(1);
     expect(s.removed.some((l) => l.type === 'pointerdown')).toBe(true);
     s.pointer('pointerdown', 'pen');
     await s.flush();

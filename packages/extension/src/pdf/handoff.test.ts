@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'vitest';
-import { bytesFrom, fromViewer, looksLikePdf, originOf, sourceOf, viewerAddress } from './handoff';
+import {
+  bytesFrom,
+  fromBase64,
+  fromViewer,
+  looksLikePdf,
+  originOf,
+  sourceOf,
+  toBase64,
+  viewerAddress,
+} from './handoff';
 
 const pdfBytes = () => new TextEncoder().encode('%PDF-1.4\n%...').buffer as ArrayBuffer;
 const EXT = 'chrome-extension://abcdefghijklmnop';
@@ -89,5 +98,15 @@ describe('viewer side', () => {
     expect(bytesFrom({ ...ok(), data: { ink: 'pdf-ready' } }, parent, SRC)).toBeNull();
     expect(bytesFrom(ok(), null, SRC)).toBeNull();
     expect(bytesFrom(ok(), parent, 'not an address')).toBeNull();
+  });
+});
+
+describe('base64 for the hand-off through the background (Safari)', () => {
+  test('bytes come back as they went, also past one chunk of the encoder', () => {
+    const bytes = new Uint8Array(100_000);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 31 + 7) % 256;
+    const back = new Uint8Array(fromBase64(toBase64(bytes.buffer)));
+    expect(back).toEqual(bytes);
+    expect(new Uint8Array(fromBase64(toBase64(new ArrayBuffer(0)))).length).toBe(0);
   });
 });

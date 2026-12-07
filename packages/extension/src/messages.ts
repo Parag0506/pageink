@@ -29,6 +29,8 @@ export type ToContent =
   | { ink: 'framePath'; frameId: number }
   /** Ink switched on or off for this site, from the popup. Sent to every frame. */
   | { ink: 'site'; on: boolean }
+  /** From the popup, to a PDF in the browser's own viewer: open it in the extension's viewer. */
+  | { ink: 'pdf-open' }
   /**
    * To the top frame: subframe `id` runs a viewer at this address and place, or is gone when they
    * are left out. Reply: the ids of the notes that frame shows (FrameReply).
@@ -82,6 +84,13 @@ export interface StateReply {
 export type ToBackground =
   /** From a subframe. Reply: TopReply. */
   | { ink: 'top' }
+  /**
+   * Safari: from the PDF chunk in the top frame of a PDF address, the PDF's bytes as base64, kept
+   * for that tab, which then opens the viewer page in place of the PDF (handoff.ts).
+   */
+  | { ink: 'pdfKeep'; url: string; data: string }
+  /** Safari: from the viewer page at the top of the same tab. Reply: the base64 kept for url, or undefined. */
+  | { ink: 'pdfTake'; url: string }
   /** From a subframe. Relayed to every frame of the tab. Reply: ElementPath or undefined. */
   | { ink: 'framePath'; frameId: number }
   /** From the top frame in the agent build. Relays `wake` to every frame. */

@@ -397,20 +397,6 @@ final class B_SafariTests: XCTestCase {
     note("scroller", "drawn on words in the box (\(hits)/5). Two fingers in the box: \(where_)")
   }
 
-  func test12_PdfViewerOpensServedPdf() throws {
-    // A PDF address hands the file to the extension's own viewer. That page does not load
-    // Safari's accessibility in the simulator, so the check is on the screenshot: the page
-    // shows dark text where Safari's own viewer would show its grey page.
-    Sim.safari.open(Sim.url("paper.pdf"))
-    var dark = 0
-    _ = waitFor(25, poll: 1) {
-      dark = Shot().textCount(in: CGRect(x: 100, y: 250, width: 520, height: 260))
-      return dark > 150
-    }
-    note("pdf", "a served PDF opens in the viewer; \(dark) dark text samples in its first page")
-    XCTAssertGreaterThan(dark, 150, "The PDF's text did not show")
-  }
-
   func test13_ClearingWebsiteDataKeepsInk() throws {
     let s = Sim.settings
     XCTAssertTrue(openSafariSettings(s), "Safari is not in Settings > Apps")

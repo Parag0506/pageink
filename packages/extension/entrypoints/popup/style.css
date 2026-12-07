@@ -60,6 +60,16 @@ nav {
 a {
   color: var(--accent);
 }
+.pdf {
+  display: grid;
+  gap: 8px;
+}
+.pdf[hidden] {
+  display: none;
+}
+.pdf p {
+  margin: 0;
+}
 .attention {
   border: 1px solid var(--line);
   border-radius: 8px;

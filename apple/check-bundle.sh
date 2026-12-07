@@ -270,6 +270,7 @@ const PAGE_SCRIPTS = [
   'content/reach.js',
   'content/cover.js',
   'content/off.js',
+  'content/pdf.js',
   'content/boot.js',
 ];
 for (const f of ['stub.js', ...PAGE_SCRIPTS]) {

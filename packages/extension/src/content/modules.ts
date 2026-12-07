@@ -34,9 +34,12 @@ export interface LoaderModule {
   start(ctx: LoaderStart): Promise<Viewer>;
 }
 
-/** The PDF chunk. Started by the stub in the top frame of a PDF document. */
+/**
+ * The PDF chunk. The stub loads it in the top frame of a PDF document on a site where ink is on,
+ * and it starts itself there: it reads the settings it needs.
+ */
 export interface PdfModule {
-  start(ctx: { api: Api; cfg?: Partial<InkConfig> }): void;
+  start(api: Api): void;
 }
 
 export interface Modules {

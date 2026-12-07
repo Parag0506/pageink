@@ -9,7 +9,9 @@
 # and boots it again. Phase H times the stub and the first ink from the bench build's marks.
 # Phase K writes over ads of another origin and a blank frame a script fills, on a served page. Phase L
 # writes on a bar fixed to the bottom of the screen and on a sticky banner, and measures in shots
-# taken during a scroll, a fling and the bounce at the top how far each note is from its bar. Phase I turns Safari's "Hide Tab Bar While Scrolling" on, checks that the popup is still
+# taken during a scroll, a fling and the bounce at the top how far each note is from its bar. Phase L
+# also opens a served PDF address, which the extension's viewer takes over, writes on it with a
+# finger, zooms in and reloads. Phase I turns Safari's "Hide Tab Bar While Scrolling" on, checks that the popup is still
 # reached after Safari shrinks its toolbar, and turns it off again. Phase E sets All Websites to
 # Ask, checks what the popup and the app say, and sets it back to Allow. At the end it deletes
 # the simulator.
@@ -19,6 +21,7 @@
 #                     window. Without it the run stops then, so a test never opens a window.
 #   INK_SIM_ONLY=B    run only phase A and the named phase (B, C, E, G, H, I, K or L), for work on the
 #                     tests. INK_SIM_ONLY=A runs the setup alone.
+#   INK_SIM_PDF_REAL=1 phase L also opens the real https://arxiv.org/pdf/1706.03762 in the viewer.
 #   INK_SIM_ID=<udid> use this simulator instead of making one, and keep it
 #   INK_SIM_L_SITE=<address> phase L also writes on the bar fixed to the bottom of that real site
 #                     and measures its ink against the bar during a scroll. A plain run never visits
@@ -148,7 +151,7 @@ done
 phase() {
   local name="$1"
   say "Phase $name"
-  TEST_RUNNER_INK_PORT="$port" TEST_RUNNER_INK_DIAG="${INK_SIM_DIAG:-0}" TEST_RUNNER_INK_CLOUD_IDS="$cloud_ids" TEST_RUNNER_INK_L_SITE="${INK_SIM_L_SITE:-}" xcodebuild -project "$proj" -derivedDataPath "$dd" -scheme SimTests \
+  TEST_RUNNER_INK_PORT="$port" TEST_RUNNER_INK_DIAG="${INK_SIM_DIAG:-0}" TEST_RUNNER_INK_CLOUD_IDS="$cloud_ids" TEST_RUNNER_INK_L_SITE="${INK_SIM_L_SITE:-}" TEST_RUNNER_INK_PDF_REAL="${INK_SIM_PDF_REAL:-0}" xcodebuild -project "$proj" -derivedDataPath "$dd" -scheme SimTests \
     -destination "id=$id" "${sign[@]}" -only-testing:"SimTests/$name" -resultBundlePath "$out/$name.xcresult" \
     -collect-test-diagnostics never test-without-building > "$out/$name.log" 2>&1
 }
@@ -202,6 +205,11 @@ elif [ $status -eq 0 ]; then
   if [ -z "$only" ] || [ "$only" = K ]; then
     xcrun simctl terminate "$id" com.apple.mobilesafari > /dev/null 2>&1 || true
     phase K_FrameInkTests || status=1
+  fi
+  # A PDF address in the extension's viewer, on a served PDF. The real arXiv PDF only when asked for.
+  if [ -z "$only" ] || [ "$only" = L ]; then
+    xcrun simctl terminate "$id" com.apple.mobilesafari > /dev/null 2>&1 || true
+    phase L_PdfTests || status=1
   fi
   # These change a Safari setting and put it back, so they run after the others. Phase L writes on
   # bars that stay on the screen and measures, in shots taken while the page scrolls, how far each
