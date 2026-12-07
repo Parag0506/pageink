@@ -24,7 +24,7 @@
   #strip { position: fixed; left: 0; bottom: 0; width: 20px; height: 40px; background: #ff00ff; z-index: 5; }
   /* More controls, each built another way: cyan, a plain strip that is a child of the root, not of the
      body; yellow, a box fixed to the bottom with no height, the strip hanging from it; purple, the
-     same in a closed shadow root under a host with no box, a child of the root, as PageInk's part is. */
+     same in a closed shadow root under a host with no box, a child of the root, as the extension's part is. */
   #strip2 { position: fixed; left: 20px; bottom: 0; width: 20px; height: 40px; background: #00ffff; z-index: 5; }
   #strip3 { position: fixed; left: 0; right: 0; bottom: 0; height: 0; z-index: 5; }
   #strip3 i { position: absolute; left: 40px; bottom: 0; width: 20px; height: 40px; background: #ffff00; }
@@ -43,7 +43,7 @@
 <div id="strip3"><i></i></div>
 <div id="strip4"></div>
 <script>
-  // Test only: the root's own strip, and one in a shadow root as PageInk's part is built.
+  // Test only: the root's own strip, and one in a shadow root as the extension's part is built.
   const s2 = document.createElement('div');
   s2.id = 'strip2';
   document.documentElement.append(s2);

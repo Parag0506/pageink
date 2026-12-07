@@ -1,7 +1,7 @@
 import XCTest
 
 /// A PDF address in Mobile Safari, opened the way a person would: Safari loads the PDF from its
-/// site, PageInk's viewer page takes its place in the tab, the ink tools show at the bottom, a finger writes on a
+/// site, the extension's viewer page takes its place in the tab, the ink tools show at the bottom, a finger writes on a
 /// line of the PDF, the viewer zooms in, the page reloads, and the ink is on the same line each
 /// time. The viewer page is an extension page, whose contents the simulator does not put in
 /// Safari's accessibility tree, so the test reads the screen: the viewer's own colours, the lines
@@ -62,7 +62,7 @@ final class M_PdfTests: XCTestCase {
   }
 
   /// Lines of text between two heights, from the top: rows with dark grey text, joined across
-  /// gaps of up to 2 points. Ink is blue and does not count.
+  /// gaps of up to 2 points. The pen's marks are blue and does not count.
   static func bands(_ s: Shot, from top: CGFloat, to bottom: CGFloat) -> [(minY: CGFloat, maxY: CGFloat, minX: CGFloat, maxX: CGFloat)] {
     var out: [(minY: CGFloat, maxY: CGFloat, minX: CGFloat, maxX: CGFloat)] = []
     var y = top

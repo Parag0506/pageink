@@ -145,7 +145,7 @@ final class L_BarScrollTests: XCTestCase {
     ]
     let ref = Shot()
     // The control: the page's own strip fixed to the bottom left, against the page's own ad bar.
-    // Both are the page's, so any distance between them in a shot is Safari's, not PageInk's.
+    // Both are the page's, so any distance between them in a shot is Safari's, not the extension's.
     // More controls built other ways (barscroll.html): cyan, a child of the root; yellow, hanging
     // from a fixed box with no height; purple, that in a shadow root, as the part is built.
     let controls: [(String, CGFloat, ((Int, Int, Int)) -> Bool)] = [
@@ -459,7 +459,7 @@ final class L_BarScrollTests: XCTestCase {
             // Pulled past the top, Safari moves the page's fixed boxes down with the page, off the
             // bottom of the screen: the ad and the strip are gone from the shot, and the note must
             // be gone with them, nowhere else on the screen.
-            // Right of PageInk's bar of tools, whose colour button is the pen's blue.
+            // Right of the extension's bar of tools, whose colour button is the pen's blue.
             if s.inkPoints(in: CGRect(x: box.minX - 10, y: s.ph * 0.45, width: s.pw - box.minX + 9, height: s.ph * 0.55 - 1)).isEmpty {
               offScreen += 1
               parts.append("off")
@@ -595,11 +595,11 @@ final class L_BarScrollTests: XCTestCase {
   }
 
   /// How far the bar fixed to the bottom moved between two shots, in points: the vertical shift that
-  /// best matches the rows just inside its top in the first shot, columns of the ink and of PageInk's
+  /// best matches the rows just inside its top in the first shot, columns of the ink and of the extension's
   /// bar of tools left out. Nil
   /// when no shift within 150 pt matches.
   func barShift(_ a: Shot, _ b: Shot, top: CGFloat, skip: ClosedRange<CGFloat>, width: CGFloat) -> CGFloat? {
-    // PageInk's bar of tools and its tip sit over the middle of the bottom of the screen: left out.
+    // The extension's bar of tools and its tip sit over the middle of the bottom of the screen: left out.
     let xs = stride(from: CGFloat(20), to: width - 20, by: 12).filter { !skip.contains($0) && abs($0 - width / 2) > 260 }
     let ys = stride(from: top + 3, to: top + 31, by: 2).map { $0 }
     let at = { (s: Shot, x: CGFloat, y: CGFloat) -> (Int, Int, Int)? in s.pixel(CGPoint(x: x, y: y)).flatMap { s.rgb($0.0, $0.1) } }

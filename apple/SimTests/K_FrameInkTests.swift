@@ -549,9 +549,9 @@ final class K_FrameInkTests: XCTestCase {
 
   /// A player that floats, on a page of this run's server (clockfloat.html): the page makes the
   /// same player frame fixed in the bottom right corner, above the sticky ad, when its slot is out
-  /// of view, as time.is does. Ink written across the player's left edge and inside it, in its
+  /// of view, as time.is does. The ink written across the player's left edge and inside it, in its
   /// slot, belongs to the slot: none of it shows on the floating player, and it is back at its
-  /// place at the top. Ink written on the floating player shows only while it floats, at its
+  /// place at the top. The ink written on the floating player shows only while it floats, at its
   /// place in the corner, also after a reload that keeps the place. Nothing goes to the tray.
   func test05_FloatingPlayer() throws {
     Page.currentPath = "clockfloat.html"
@@ -620,7 +620,7 @@ final class K_FrameInkTests: XCTestCase {
     let dist = { (a: CGPoint?, b: CGPoint?) -> Double in a.flatMap { a in b.map { b in Double(hypot(b.x - a.x, b.y - a.y)) } } ?? 99 }
     let notes = Popup.notes()
     note("floatplayer", String(format: "slot ink on the floating player %d px; slot ink moved %@ pt back at the top; ink of the note on the floating player at the top %d px, moved %.1f pt floating again, %.1f pt after a reload past the slot (%@); %@", onFloat, moved.map { String(format: "%.1f", $0) }.joined(separator: "/"), ownAtTop, dist(f0, f1), dist(f0, f2), r3 == nil ? "the player did not float after the reload" : "floating", notes))
-    XCTAssertLessThanOrEqual(onFloat, 10, "Ink of the slot showed on the floating player")
+    XCTAssertLessThanOrEqual(onFloat, 10, "The slot's ink showed on the floating player")
     for m in moved { XCTAssertLessThanOrEqual(m, 6, "The slot's ink moved \(m) pt") }
     XCTAssertLessThanOrEqual(ownAtTop, 10, "The note on the floating player showed with the player in its slot")
     XCTAssertLessThanOrEqual(dist(f0, f1), 6, "The note on the floating player was not at its place when it floated again")
