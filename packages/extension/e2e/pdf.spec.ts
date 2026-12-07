@@ -149,6 +149,77 @@ test('a PDF address opens in the ink viewer; ink on page 2 stays on the same PDF
   expect(srv.hits('/doc.pdf') - hits0).toBeLessThanOrEqual(4);
 });
 
+test('at the top of its tab, as in Safari, the viewer shows the PDF address, finds the notes written on that address, and a restored tab of its own address opens it with them', async ({
+  context,
+  ext,
+  extId,
+}) => {
+  const url = `${srv.url}/doc.pdf`;
+  // A note written on the PDF the way Chrome shows it, the viewer in a frame under the PDF address.
+  const page = await context.newPage();
+  await page.goto(url);
+  const framed = await viewerOf(page);
+  await ready(framed);
+  await expect(framed.locator('#source')).toBeHidden();
+  await showPage(framed, 2);
+  const w = await wordBox(framed, 2, 'quokka2');
+  await stroke(page, ring(centre(w), w.w / 2 + 10, w.h / 2 + 8));
+  await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
+
+  // As Safari does: the PDF chunk of this tab hands the bytes to the background, and the viewer
+  // page takes the tab's place, with the PDF address after #src=.
+  const tab = await tabId(ext, url);
+  // The bytes the PDF chunk would have read again, sent from a content script of that tab.
+  const keep = (t: number) =>
+    ext.evaluate(
+      async ([t, u, d]) => {
+        const [r] = await chrome.scripting.executeScript({
+          target: { tabId: t as number },
+          args: [u as string, d as string],
+          func: (a: string, data: string) => chrome.runtime.sendMessage({ ink: 'pdfKeep', url: a, data }),
+        });
+        return r?.result;
+      },
+      [t, url, Buffer.from(DOC).toString('base64')] as const,
+    );
+  const kept = await keep(tab);
+  expect(kept).toBe(true);
+  const viewerUrl = `chrome-extension://${extId}/pdf.html#src=${encodeURIComponent(url)}`;
+  await page.goto(viewerUrl);
+  const top = page.mainFrame();
+  await ready(top);
+  // The address bar shows the viewer's address, so the bar shows the PDF's own, as a link to it.
+  const source = top.locator('#source');
+  await expect(source).toBeVisible();
+  await expect(source).toHaveAttribute('href', url);
+  await expect(source).toHaveText(url.replace(/^https?:\/\//, ''));
+  // The note written on Chrome's path is there: the record is the PDF address's.
+  await showPage(top, 2);
+  await expect.poll(async () => (await inkCount(top)).notes).toBe(1);
+  // One more note here joins the same record, under the PDF's own address.
+  const w2 = await wordBox(top, 2, 'quokka2');
+  await page.waitForTimeout(1700);
+  await stroke(page, ring({ x: centre(w2).x, y: centre(w2).y + 60 }, 20, 12));
+  await expect.poll(async () => (await allNotes(ext)).length).toBe(2);
+  const recs = await records(ext);
+  expect(Object.keys(recs)).toEqual([pageKeyOf(url)]);
+  expect(Object.values(recs)[0]!.key).toBe(url);
+
+  // A restored tab of the viewer's address, the PDF handed over again for that tab: it opens with
+  // both notes. (With no bytes, the viewer loads the PDF address in the tab again; the simulator
+  // covers that path in Safari.)
+  const later = await context.newPage();
+  await later.goto(url);
+  await ready(await viewerOf(later));
+  expect(await keep(await tabId(ext, url))).toBe(true);
+  await later.goto(viewerUrl);
+  const v = later.mainFrame();
+  await ready(v);
+  await expect(v.locator('#source')).toHaveAttribute('href', url);
+  await showPage(v, 2);
+  await expect.poll(async () => (await inkCount(v)).notes).toBe(2);
+});
+
 test('a far page has its ink when it is scrolled to', async ({ context, ext }) => {
   const url = `${srv.url}/doc.pdf`;
   const page = await context.newPage();

@@ -5,6 +5,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- In Safari, where PageInk's PDF viewer takes the tab's place, the viewer's bar shows the PDF's
+  own address as a link, so it can be read, opened and copied. The address bar shows the viewer's.
 - A note on an ad bar fixed to the bottom or top of the screen, or on a sticky banner, stays on it
   while the page scrolls, in every frame of a scroll and a fling, also while Safari shrinks its
   toolbar. On an iPad a note on a bottom bar sat off the bar once Safari had shrunk its toolbar, and

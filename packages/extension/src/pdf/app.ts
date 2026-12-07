@@ -50,6 +50,7 @@ export function startApp(deps: AppDeps): PdfApp {
   const empty = $<HTMLElement>(doc, 'empty');
   const title = $<HTMLElement>(doc, 'title');
   const htmlLink = $<HTMLAnchorElement>(doc, 'html-version');
+  const source = $<HTMLAnchorElement>(doc, 'source');
   const pageInput = $<HTMLInputElement>(doc, 'page');
   const pageCount = $<HTMLElement>(doc, 'count');
   const zoomLabel = $<HTMLElement>(doc, 'zoom');
@@ -115,6 +116,14 @@ export function startApp(deps: AppDeps): PdfApp {
       const html = from.url ? arxivHtml(from.url) : null;
       htmlLink.hidden = !html;
       if (html) htmlLink.href = html;
+      // At the top of its tab the address bar shows this page's address, not the PDF's: the bar
+      // shows the PDF's own address, which opens it and copies as a link.
+      source.hidden = framed || !from.url;
+      if (from.url && !framed) {
+        source.href = from.url;
+        source.textContent = from.url.replace(/^https?:\/\//, '');
+        source.title = from.url;
+      }
 
       empty.hidden = true;
       view = await createPdfView({
@@ -194,6 +203,7 @@ export function startApp(deps: AppDeps): PdfApp {
     id = null;
     doc.documentElement.classList.remove('has-doc');
     htmlLink.hidden = true;
+    source.hidden = true;
   }
 
   // ---- files -------------------------------------------------------------------

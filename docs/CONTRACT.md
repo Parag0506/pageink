@@ -373,7 +373,10 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
     moves never reached the extension's frame, only its taps: the PDF chunk sends the bytes as base64
     to the background (`pdfKeep`, kept per tab while the background runs) and replaces the address
     with `pdf.html#src=<address>`, which asks for them (`pdfTake`, only from the top frame of that
-    tab), and loads the PDF address again when they are gone. And Safari
+    tab), and loads the PDF address again when they are gone. The address bar then shows the
+    viewer's address, so the viewer's bar shows the PDF's own address as a link, to read, open and
+    copy. Notes stay keyed by the PDF's address, the one after `#src=`, so ink written in Chrome's
+    frame or here is the same record. And Safari
     stops its background often, so the stub
     sends a lost inject request once more, and each start of the background registers the viewer
     again if Safari lost the registration. A scripting option a browser refuses

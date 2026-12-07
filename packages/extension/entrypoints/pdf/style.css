@@ -82,6 +82,20 @@ body {
 .html-link[hidden] {
   display: none;
 }
+/* Where the viewer took the tab's place (Safari), the PDF's own address, since the address bar
+   shows the viewer's: to read, to open and to copy. */
+.source {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.source[hidden] {
+  display: none;
+}
 .group {
   flex: none;
   margin: 0;
