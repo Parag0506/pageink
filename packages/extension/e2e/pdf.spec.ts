@@ -6,6 +6,7 @@ import {
   barClick,
   centre,
   expect,
+  inLayer,
   layerInfo,
   line,
   readStorage,
@@ -325,6 +326,82 @@ test('the viewer never loads an address after #src= that is not on the web', asy
   }
   expect(forbidden(context)).toEqual([]);
 });
+
+/**
+ * Each note is drawn once: no more drawn paths for its id over all surfaces of the layer than it
+ * has strokes. And the capture layer holds no wet ink once the pen is up and the note is drawn.
+ */
+async function drawnOnce(
+  v: Awaited<ReturnType<typeof viewerOf>>,
+  ext: Parameters<typeof allNotes>[0],
+  label: string,
+) {
+  const want = new Map((await allNotes(ext)).map((n) => [n.id, n.strokes.length]));
+  const info = await layerInfo(v);
+  for (const n of info?.notes ?? [])
+    expect(n.strokes, `${label}: note ${n.id}`).toBeLessThanOrEqual(want.get(n.id) ?? 0);
+  const wet = await inLayer(v, (root) =>
+    [...root.querySelectorAll('canvas')].some((c) => {
+      const d = c.width && c.height ? c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data : null;
+      for (let i = 3; d && i < d.length; i += 4) if (d[i]) return true;
+      return false;
+    }),
+  );
+  expect(wet, `${label}: wet ink on the capture layer`).toBe(false);
+}
+
+for (const zoom of [1, 1.22, 1.5])
+  test(`at ${Math.round(zoom * 100)}%, each note is drawn once through writes, scrolls, zooms and a reload, and no wet ink stays`, async ({
+    context,
+    ext,
+  }) => {
+    const url = `${srv.url}/doc.pdf`;
+    const page = await context.newPage();
+    await page.goto(url);
+    let v = await viewerOf(page);
+    await ready(v);
+    // A pinch on a trackpad: a wheel with Control, from the zoom now to the one wanted.
+    const zoomTo = async (f: typeof v, z: number) => {
+      const now = Number.parseInt((await f.locator('#zoom').textContent()) ?? '100', 10) / 100;
+      await f.evaluate(
+        (d) => window.dispatchEvent(new WheelEvent('wheel', { deltaY: d, ctrlKey: true, cancelable: true })),
+        -300 * Math.log(z / now),
+      );
+      await expect
+        .poll(async () =>
+          Math.abs(Number.parseInt((await f.locator('#zoom').textContent()) ?? '0', 10) - z * 100),
+        )
+        .toBeLessThanOrEqual(1);
+    };
+    await zoomTo(v, zoom);
+    await showPage(v, 2);
+    const w = await wordBox(v, 2, 'quokka2');
+    // A circle round the word, and a second stroke right after, which joins it.
+    await stroke(page, ring(centre(w), w.w / 2 + 10, w.h / 2 + 8));
+    await stroke(page, ring({ x: centre(w).x + w.w, y: centre(w).y }, 14, 10));
+    await expect.poll(async () => (await allNotes(ext)).reduce((k, n) => k + n.strokes.length, 0)).toBe(2);
+    await page.waitForTimeout(300);
+    await drawnOnce(v, ext, 'written');
+    // Scrolled by steps, as a reader does.
+    for (let i = 0; i < 6; i++) {
+      await v.evaluate(() => window.scrollBy(0, 90));
+      await page.waitForTimeout(40);
+      await drawnOnce(v, ext, `scroll ${i}`);
+    }
+    await showPage(v, 2);
+    await zoomTo(v, zoom * 1.1);
+    await page.waitForTimeout(300);
+    await drawnOnce(v, ext, 'zoomed');
+    await zoomTo(v, zoom);
+    await page.reload();
+    v = await viewerOf(page);
+    await ready(v);
+    await zoomTo(v, zoom);
+    await showPage(v, 2);
+    await expect.poll(async () => (await inkCount(v)).notes).toBeGreaterThan(0);
+    await page.waitForTimeout(300);
+    await drawnOnce(v, ext, 'reloaded');
+  });
 
 test('a far page has its ink when it is scrolled to', async ({ context, ext }) => {
   const url = `${srv.url}/doc.pdf`;

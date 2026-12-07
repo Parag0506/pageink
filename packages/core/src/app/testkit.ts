@@ -34,6 +34,8 @@ export async function stroke(
   o: { after?: number } = {},
 ): Promise<void> {
   const [x0, y0] = pts[0]!;
+  const gen = ++strokes;
+  const p0 = drawnPaths();
   const first = o.after === undefined ? {} : { gap: o.after };
   const next = { gap: STEP_MS };
   if (kind === 'pen') await mouse('mouseMoved', x0, y0, kind, first);
@@ -42,6 +44,56 @@ export async function stroke(
     await mouse('mouseMoved', x, y, kind, { down: true, force: 0.6, modifiers, ...next });
   const [x1, y1] = pts[pts.length - 1]!;
   await mouse('mouseReleased', x1, y1, kind, { modifiers, ...next });
+  void liveClears(gen, p0);
+}
+
+/**
+ * Frames a finished stroke may stay on the capture layer once its note is drawn: the tools wipe it
+ * two frames after, so it never blinks out, and never longer, or the reader sees it twice wherever
+ * the note is placed apart from it. Before the note is drawn it stays, so nothing goes blank.
+ */
+const LIVE_FRAMES = 4;
+/** Strokes begun so far: the wet ink of a stroke begun after another is that stroke's. */
+let strokes = 0;
+/** Strokes whose wet ink stayed longer, with the frames it stayed. */
+const lateLive: string[] = [];
+/** True when a canvas of a layer holds any ink. */
+const inked = (c: HTMLCanvasElement): boolean => {
+  if (!c.width || !c.height) return false;
+  const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data;
+  for (let i = 3; d && i < d.length; i += 4) if (d[i]) return true;
+  return false;
+};
+/** Drawn paths of every note over every open viewer's layer. */
+const drawnPaths = (): number =>
+  rigs.reduce((k, r) => k + (r.v?.layer.root.querySelectorAll('g[data-note] path').length ?? 0), 0);
+async function liveClears(gen: number, p0: number): Promise<void> {
+  // A guest in a frame keeps its wet ink until the top page has the gesture, by design.
+  const live = () =>
+    rigs.flatMap((r) => (guests.has(r) ? [] : [...(r.v?.layer.root.querySelectorAll('canvas') ?? [])]));
+  let both = 0;
+  for (let n = 0; n < 120; n++) {
+    if (!rigs.length || gen !== strokes) return;
+    if (!live().some(inked)) return;
+    // The stroke is drawn as a note, and its wet ink still shows: the reader sees it twice.
+    if (drawnPaths() > p0 && ++both > LIVE_FRAMES)
+      return void lateLive.push(`wet ink stayed ${both} frames after its note was drawn`);
+    await frame();
+  }
+  lateLive.push('wet ink stayed more than 120 frames after the pointer was up');
+}
+
+/**
+ * Each note is drawn once at most: no more drawn paths for its id over all surfaces of the layer
+ * (the page's, the parts fixed to an edge or sticky, scrolling areas) than it has
+ * strokes, one for a text mark. Fewer is a pass still to come.
+ */
+function once(rig: Rig, id: string): void {
+  const n = rig.notes().find((x) => x.id === id);
+  if (!n || !rig.v) return;
+  const k = rig.v.layer.root.querySelectorAll(`g[data-note="${id}"] path`).length;
+  const want = n.kind === 'ink' ? n.strokes.length : 1;
+  if (k > want) throw new Error(`note ${id} has ${want} strokes and ${k} drawn paths`);
 }
 
 /** Straight line from a to b in steps. */
@@ -188,6 +240,7 @@ export interface Rig {
 }
 
 const rigs: Rig[] = [];
+const guests = new WeakSet<Rig>();
 
 export async function openViewer(kv: KV = memoryKV(), opts: Partial<ViewerOptions> = {}): Promise<Rig> {
   const rig: Rig = {
@@ -214,21 +267,32 @@ export async function openViewer(kv: KV = memoryKV(), opts: Partial<ViewerOption
     ...opts,
   });
   rigs.push(rig);
+  if (opts.guest) guests.add(rig);
   return rig;
 }
 
 /** Destroy every viewer opened by the test and reset session choices. */
 export function closeAll(): void {
+  const late = lateLive.splice(0);
+  for (const r of rigs)
+    for (const n of r.notes())
+      try {
+        once(r, n.id);
+      } catch (e) {
+        late.push(String(e));
+      }
   for (const r of rigs.splice(0)) r.viewer.destroy();
   resetToolSession();
   resetUiSession();
   for (const el of document.querySelectorAll('ink-layer')) el.remove();
+  if (late.length) throw new Error(late.join('; '));
 }
 
 /** What is on screen for a note: the union of its drawn paths, in document space. */
 export function drawn(rig: Rig, id: string): Rect | null {
   const root = rig.v?.layer.root;
   if (!root) return null;
+  once(rig, id);
   const rs: DOMRect[] = [];
   for (const g of root.querySelectorAll(`g[data-note="${id}"] path`)) {
     const r = g.getBoundingClientRect();
