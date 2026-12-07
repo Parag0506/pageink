@@ -42,7 +42,7 @@ body:
     id: version
     attributes:
       label: Browser version and PageInk version
-      placeholder: Chrome 159, PageInk 0.2.2
+      placeholder: Chrome 159, PageInk 0.2.3
     validations:
       required: true
   - type: input

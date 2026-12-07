@@ -3,18 +3,16 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
-## Unreleased
+## 0.2.3 (2026-12-07)
 
 - A stroke across a video player that floats in a corner and the ad bar right under it stays on the
   screen while the page scrolls, when the two hold at least half of it together. It goes with the one
   that holds more of it, a tie to the bar. With a gap between them it used to scroll with the page.
-- A note on a clock that shows hours and minutes is held by the clock's own step from the start. It
-  switched from its words to that step the first time the minute changed, which a check of the
-  placing steps saw as a change at rest.
+- A note on a clock that shows hours and minutes is placed the same way from the first load. It
+  used to change how it was placed the first time the minute changed.
 - A note on a clock saved before its words were known as live no longer goes off the page for a
-  frame or two when the minute changes. Without the drawing tools open, nothing loaded the part
-  that follows live text, so the note left the page until that part came in. It now comes with the
-  page's first pass whenever a note's words say a time of day.
+  frame or two when the minute changes. The part that follows live text now loads with the page
+  whenever a note's words say a time of day.
 - In Safari, where PageInk's PDF viewer takes the tab's place, the viewer's bar shows the PDF's
   own address as a link, so it can be read, opened and copied. The address bar shows the viewer's.
 - A note on an ad bar fixed to the bottom or top of the screen, or on a sticky banner, stays on it
@@ -38,7 +36,7 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   their slot scrolls out of view, stays at that corner and shows only while the player floats. It
   was shown all the time, also with the player back in its slot, and when the player kept no room
   in its slot the note scrolled away with the page. A note written on the player in its slot stays
-  at the slot while the player floats, as before; tests now cover four ways sites float a player.
+  at the slot while the player floats, as before.
 - A player that floats flush across the top or bottom of the screen, as a sticky player on a phone,
   counts as floating when it is still in a slot of the page, or the page was seen to make it float;
   a note written on it shows only while it floats. Notes on real bars, such as a sticky ad at the
@@ -108,8 +106,7 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - The PDF viewer uses the modern build of PDF.js. The legacy build carried the core-js polyfills,
   whose old Internet Explorer code the Chrome Web Store read as hidden code. The few newer
   built-ins that Chrome 119, Firefox 140 and Safari 17 lack are added in plain code. The PDF
-  files are about 110 KB smaller. A new check in the tests scans every shipped file of every
-  build, the embed script and the core library for code a store reviewer would read as hidden.
+  files are about 110 KB smaller.
 - The PDF viewer's character maps and standard fonts ship as the binary files PDF.js has, not as
   base64 text, and the viewer reads them from the extension's own package. On Chrome, Edge and
   Firefox it decodes JPEG 2000, JBIG2 and fax images with PDF.js's WebAssembly decoders, so the
@@ -169,7 +166,6 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   saves beside it.
 - What the extension writes always passes its own check, and a page with many addresses or a very
   long one keeps saving.
-
 - A note beside, over or across content a script puts in late or keeps changing, such as a video
   player, an ad or a clock, no longer depends on it. Each such note keeps a few parts of the page's
   own round it. On reload it shows at once with the page's other notes, whether the player comes,
