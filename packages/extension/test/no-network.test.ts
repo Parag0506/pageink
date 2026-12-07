@@ -108,11 +108,13 @@ test("the package read must name a data folder of the page's own origin", () => 
   ].join('\n');
   expect(check(hits(ok), [entry]).bad).toEqual([]);
   expect(check(hits('fetch(new URL(`/pdf/cmaps/#{n}`, location.origin))'), [entry]).bad).toEqual([]);
+  // The page's own address as the base: the path starts at the root, so the origin is the page's.
+  expect(check(hits('fetch(new URL(`/pdf/cmaps/#{n}`, location.href))'), [entry]).bad).toEqual([]);
   const bad = [
     // Another folder of the package, another origin, a fixed path, a name that is not one hole.
     'fetch(new URL(`/chunks/#{n}`, location.origin))',
     'fetch(new URL(`/pdf/cmaps/#{n}`, "https://example.org"))',
-    'fetch(new URL(`/pdf/cmaps/#{n}`, location.href))',
+    'fetch(new URL(`/pdf/cmaps/#{n}`, document.referrer))',
     'fetch(new URL("/pdf/cmaps/x.bcmap/../../y", location.origin))',
     'fetch(new URL(`/pdf/cmaps/#{a}/#{b}`, location.origin))',
     'fetch(`/pdf/cmaps/#{n}`)',

@@ -321,14 +321,18 @@ function functionNamed(program: N, name: string): N | null {
 
 /**
  * True when a fetch call reads one of the data folders of the extension's own package:
- * fetch(new URL(path, location.origin)), where path is such a folder and a name, written in
+ * fetch(new URL(path, location.href or location.origin)), where path is such a folder and a name, written in
  * place, held by a local bound once, or returned by a function of the file that returns only
  * such paths (or null). The page's own origin is the extension's, which serves only the package.
  */
 function fetchesOwnData(call: N, ancestors: N[], program: N, src: string): boolean {
   const arg = call.arguments[0] as N | undefined;
   if (arg?.type !== 'NewExpression' || nameOf(arg.callee) !== 'URL') return false;
-  if (arg.arguments.length !== 2 || !isOwnOrigin(arg.arguments[1])) return false;
+  // The path starts at the root of one data folder, so a base of the page's own address
+  // (location.href) gives the same origin as location.origin. Safari needs the address: its
+  // location.origin of an extension page does not load the package.
+  const base = arg.arguments[1] as N | undefined;
+  if (arg.arguments.length !== 2 || !base || !(isOwnOrigin(base) || isOwnHref(base))) return false;
   const p = arg.arguments[0] as N;
   if (p.type !== 'Identifier') return ownDataPath(p, src) && !(p.type === 'Literal' && p.value === null);
   const fn = [...ancestors].reverse().find((a) => FUNCS.has(a.type));

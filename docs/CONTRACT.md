@@ -684,9 +684,13 @@ budget in `packages/core/src/app/size.test.ts`.
   ships as base64 text. The viewer page reads them with `fetch` from its own origin, which is the
   extension's package, and from those three folders only (`src/pdf/pdfjs.ts`). The extension page
   policy has `connect-src 'self'` for this. Chrome and Firefox were seen to allow such a read
-  without it; it is there so the policy says what the page does, and because Safari's extension
-  pages cannot be checked without a person at the device. The no-network test checks the one call is
-  `fetch(new URL(path, location.origin))` with a path in one of the folders, and the browser tests
+  without it; it is there so the policy says what the page does. The read is built on the page's own
+  address, `fetch(new URL(path, location.href))`: on the iPad simulator, Safari refused the same
+  read built on `location.origin` ("Load failed"), while the read built on the page's address loaded
+  the file, so the character maps did not load there (the standard fonts go through the same
+  read). The no-network test checks
+  the one call is `fetch(new URL(path, location.href))` (or `location.origin`) with a path in one of
+  the folders, which starts at the package's root, and the browser tests
   fail on any other read of the package. `web_accessible_resources` stays `pdf.html` alone: an
   extension page reads its own files without it.
 - **Image decoders.** Chrome, Edge and Firefox decode JPEG 2000, JBIG2 and CCITT fax images with

@@ -20,7 +20,9 @@ export class BundledData {
   async inkReadObj({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
     const path = dataPath(kind, filename);
     if (!path) throw new Error(`No bundled data for ${kind} ${filename}`);
-    const res = await fetch(new URL(path, location.origin));
+    // The page's own address as the base, not location.origin: Safari refused the read built on
+    // location.origin ("Load failed") and loaded the same path built on the page's address.
+    const res = await fetch(new URL(path, location.href));
     if (!res.ok) throw new Error(`No bundled data for ${kind} ${filename}`);
     return new Uint8Array(await res.arrayBuffer());
   }
