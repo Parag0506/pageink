@@ -145,7 +145,8 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * a frame's edge: 90,943 B. The picture of the page, files, the clipboard for chat and thumbnails
  * went to the share chunk: 88,067 B. The limit did not change. The line of a block at a height
  * (anchor/lines.ts), which only writing reads, moved here from the code the view shares: 90,890 B.
- * The limit did not change.
+ * The limit did not change. A pointerout that ends no stroke, and a pen sample with no pressure
+ * that keeps the pressure before it: 90,874 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**

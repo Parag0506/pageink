@@ -293,7 +293,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // above (new and unreleased). The line of a block at a height, which only writing reads, left the
   // code the viewer shares for the tools: the viewer 119,280 B, the tools 90,747 B. Those limits did
   // not change. The refs chunk's watch stopped with the viewer: the viewer 119,283 B. A drawn note
-  // read whatever the pass's clock says: the viewer 119,278 B.
+  // read whatever the pass's clock says: the viewer 119,278 B. A pointerout that ends no stroke and
+  // a pen sample with no pressure that keeps the one before: the tools 90,731 B.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
