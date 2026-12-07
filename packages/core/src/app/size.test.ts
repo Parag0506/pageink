@@ -200,10 +200,12 @@ export const BOX_BUDGET = 6_870;
  * parser puts in counted as the page's own, now that the chunk can come while the page parses:
  * 6,467 B. Its watch on the page stopped when the viewer is destroyed: 6,526 B. The parts of the
  * layer that keep notes on fixed bars, screen edges and sticky elements, the screen edges read from
- * them, and the tray step and box parts moved here from the view: 10,146 B. The chunk is new and
- * unreleased, so its limit was set once more to what the finished mechanism measures, plus a little.
+ * them, and the tray step and box parts moved here from the view: 10,146 B. A screen edge that
+ * places its note in every pass and is never gone, a stroke the bar's only when most of its ink is
+ * on it, and the part anchored as a bar is: 10,508 B. The chunk is new and unreleased, so its limit
+ * was set once more to what the finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 10_156;
+export const REFS_BUDGET = 10_518;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
