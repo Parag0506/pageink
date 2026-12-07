@@ -122,7 +122,9 @@ because it was found.
    offset from the start of that element's text, scaled by the font of that text, as the ladder scales
    it. A label in a smaller font at the start of a clock's box keeps the note at its size. This step is a chunk of its own (`anchor/live.ts`). It
    runs after the ladder, except for an anchor known to be live, where the masked numbers come first: a
-   number alone can match a look-alike, and the row label tells them apart. The quick path rung,
+   number alone can match a look-alike, and the row label tells them apart. Words that say a time of
+   day are known live from the first sight, so the step that places a note on a clock does not change
+   the first time the minute does. The quick path rung,
    which places notes before the page's text is built, leaves such an anchor to this step: it needs
    the exact words, so it would answer only while a clock shows what it showed when the note was
    written, and the step that places the note would change with the clock. FORMAT "Live text" has the

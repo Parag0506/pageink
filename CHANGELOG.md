@@ -5,6 +5,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note on a clock that shows hours and minutes is held by the clock's own step from the start. It
+  switched from its words to that step the first time the minute changed, which a check of the
+  placing steps saw as a change at rest.
 - In Safari, where PageInk's PDF viewer takes the tab's place, the viewer's bar shows the PDF's
   own address as a link, so it can be read, opened and copied. The address bar shows the viewer's.
 - A note on an ad bar fixed to the bottom or top of the screen, or on a sticky banner, stays on it

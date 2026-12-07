@@ -530,10 +530,10 @@ export function liveStep(
     if (now) {
       seen.set(a.quote, now);
       if (
-        moved &&
-        was &&
-        was.at === now.at &&
-        was.text !== now.text &&
+        // Words that say a time of day are live from the first sight: a clock changes them every
+        // minute, and the step that places the note would change the first time it ticks.
+        (CLOCK.test(a.quote.exact) ||
+          (moved && was && was.at === now.at && was.text !== now.text)) &&
         !a.live &&
         !told.has(a) &&
         hasWords(now.live)
@@ -545,6 +545,9 @@ export function liveStep(
     return out;
   };
 }
+
+/** A time of day in words: hours and minutes, as a clock shows them. */
+const CLOCK = /\b\d{1,2}:\d{2}(?!\d)/;
 
 /** Most blocks one change brings up to date in the document text. Past that, it is built again. */
 const MAX_BLOCKS = 8;

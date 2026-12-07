@@ -98,7 +98,9 @@ in another row (one counter now shows what the other showed), the place whose su
 with numbers masked wins. This needs no new field, so it works for notes saved before live text was
 known.
 
-**`live`.** Set once the words under a note were seen to change while the page was open. It holds:
+**`live`.** Set once the words under a note were seen to change while the page was open, or at once
+when they say a time of day (hours and minutes, as a clock shows them), which a clock changes every
+minute. It holds:
 
 | field  | meaning                                                                                                                                                    |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |

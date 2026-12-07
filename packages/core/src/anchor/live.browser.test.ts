@@ -336,6 +336,32 @@ group('while the page is open', () => {
     expect(liveResolver().r.resolve(d.anchor, d.frame)).toBeNull();
   });
 
+  test('words that say a time of day are reported as live at the first sight, so the next load places the note by the live step from its first pass', () => {
+    // A city clock shows hours and minutes. Before, its note was found by its words until the
+    // minute changed the first time, and then by the live step: the step that placed it changed
+    // once at rest, on whichever load that happened.
+    clockPage('08:07:28pm');
+    const tokyo = $('#side .t');
+    const d = write(tokyo);
+    expect(d.anchor.quote.exact).toContain('10:07');
+    const { r, told } = liveResolver();
+    const first = r.resolve(d.anchor, d.frame)!;
+    expect(told).toHaveLength(1);
+    expect(told[0]!.a).toBe(d.anchor);
+    // The next load, the clock not changed yet: the live step places it, where the words did.
+    const anchor: Anchor = { ...d.anchor, live: told[0]!.live };
+    dropModel(document);
+    const got = liveResolver().r.resolve(anchor, d.frame)!;
+    expect(got.method).toBe('live');
+    near(got.origin, first.origin, 2);
+    // And after the minute changed, the same step, at the same place.
+    tokyo.textContent = '10:08am';
+    dropModel(document);
+    const later = liveResolver().r.resolve(anchor, d.frame)!;
+    expect(later.method).toBe('live');
+    near(later.origin, first.origin, 2);
+  });
+
   test('a live note whose row is gone is not placed on another row', () => {
     document.body.innerHTML = `${STYLE}<main><div class="row"><span>Top story:</span> <div id="head">Harbour lights</div></div>
       <div class="row"><span>Weather:</span> <div id="w">Rain later</div></div></main>`;

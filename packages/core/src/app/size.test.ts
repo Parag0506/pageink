@@ -176,10 +176,11 @@ export const BRIEF_BUDGET = 66_230;
  * words are live took it to 66,160 B. The other limits did not change. A note held on its element
  * scaled by the font of the text it is measured from: 6,643 B. The limit is that plus about 10 B.
  * The document text brought up to date block by block after changes to content (patch), so a page
- * whose words change all the time never builds it again: 8,136 B. The chunk is new and unreleased,
- * so its limit was set once more to what it measures, plus about 10 B.
+ * whose words change all the time never builds it again: 8,136 B. Words that say a time of day
+ * known live at the first sight: 8,187 B. The chunk is new and unreleased, so its limit was set
+ * once more to what it measures, plus about 10 B.
  */
-export const LIVE_BUDGET = 8_146;
+export const LIVE_BUDGET = 8_197;
 /**
  * Boxes (anchor/box.ts): ink over an ad, a video, a frame, a canvas or a picture tied to that box,
  * found again without its content, and a frame note drawn over its frame. A chunk of its own,
