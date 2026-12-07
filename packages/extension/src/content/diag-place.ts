@@ -200,6 +200,7 @@ export function placeLog(
   for (const t of [300, 1000, 2000, 4000, 8000, 15000, 30000]) setTimeout(looks, t);
   globalThis.addEventListener?.('scrollend', looks);
   return (placed, hidden, tray) => {
+    diagOf().line?.pass();
     const notes = new Map((record()?.notes ?? []).map((n) => [n.id, n]));
     const now = new Map<string, Omit<PlaceEntry, 'at' | 'ms' | 'load' | 'id'>>();
     for (const p of placed) {

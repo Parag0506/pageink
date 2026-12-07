@@ -85,6 +85,8 @@ describe('the builds that ship', () => {
       expect(text.includes('Back to the Pencil check'), f).toBe(false);
       // So is the line on every page that says who writes and what each touch did.
       expect(text.includes('saved touchDraw='), f).toBe(false);
+      // And its account of the last strokes, kept over a load.
+      expect(text.includes('diag:strokes'), f).toBe(false);
       expect(text.includes('attachShadow=function'), f).toBe(false);
     }
   });
@@ -99,6 +101,7 @@ describe('a diagnostics build, when one has been made', () => {
 
   test.skipIf(!d)('shows the line that says who writes in the stub, which runs on every page', () => {
     expect(read(d!.dir, 'stub.js')).toContain('saved touchDraw=');
+    expect(read(d!.dir, 'stub.js')).toContain('diag:strokes');
   });
 });
 

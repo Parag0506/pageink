@@ -5,6 +5,7 @@
  */
 import { NAME } from 'pageink-core/brand';
 import { createProbe } from 'pageink-core/capture';
+import { CFG_KEY } from 'pageink-core/hash';
 import { memoryKV } from 'pageink-core/store';
 import type { StrokeProbe } from 'pageink-core/types';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -18,19 +19,31 @@ import {
   stroke,
   textRect,
 } from '../../../core/src/app/testkit';
-import { swipeAlong, touchEmulation } from '../../../core/src/capture/testkit';
+import { ipadPen, type PenPoint, swipeAlong, touchEmulation } from '../../../core/src/capture/testkit';
 import { until } from '../../../core/src/testkit';
 import type { Api } from '../api';
 import type { DiagRecord } from './diag';
-import { type DiagLine, startLine } from './diag-line';
+import { type DiagLine, STROKES_KEY, startLine } from './diag-line';
 
 const saved = { v: 1, device: 'd', touchDraw: 'auto', penNeedsToggle: true, stylusSeen: false };
 
+/** The extension's storage, in memory, shared by every line a test starts: one per page load. */
+const stored: Record<string, unknown> = { cfg: saved };
+
 function fakeApi(): Api {
+  const pick = (k: string | string[]) =>
+    Object.fromEntries(
+      (Array.isArray(k) ? k : [k]).map((key) => [key, key === CFG_KEY ? saved : stored[key]]),
+    );
   return {
     runtime: { getManifest: () => ({ version: '9.9.9' }) },
     storage: {
-      local: { get: async (k: string) => ({ [k]: saved }) },
+      local: {
+        get: async (k: string | string[]) => pick(k),
+        set: async (o: Record<string, unknown>) => {
+          Object.assign(stored, o);
+        },
+      },
       onChanged: { addListener: () => {} },
     },
   } as unknown as Api;
@@ -81,4 +94,72 @@ test('says what decides who writes, and what a finger and the pen did with Draw 
   expect(under / read).toBeGreaterThanOrEqual(0.8);
   // The touch before it moves down to second place.
   expect(diag.text()).toContain('2) touch/');
+});
+
+test('says for each stroke what the browser sent and what PageInk made of it, and keeps it over a load', async () => {
+  closeAll();
+  document.body.innerHTML = `<div id="clock" style="font:bold 80px sans-serif;margin:60px 40px;width:520px"></div>
+    <p style="font:18px sans-serif;margin:0 40px">Time in Boston now. ${'Plain words to fill the page. '.repeat(40)}</p>`;
+  let n = 0;
+  const tick = () => {
+    n++;
+    document.getElementById('clock')!.innerHTML = [...`06:57:${String(n % 60).padStart(2, '0')}`]
+      .map((c) => `<span>${c}</span>`)
+      .join('');
+  };
+  tick();
+  const probe = createProbe(window, (p: StrokeProbe) =>
+    diag.record({ ...p, where: 'page', id: '', page: '', at: 0 } as DiagRecord),
+  );
+  const rig = await openViewer(memoryKV({ cfg: saved }), {
+    hooks: { probe, onState: (s) => diag.state(s), onPass: () => diag.pass() },
+  });
+  (await rig.cmd()).setDraw(true);
+  await settle();
+  // A Pencil oval round the clock as WebKit on iPad sends it, with the clock ticking under it and
+  // pressure that falls to zero now and then.
+  const r = document.getElementById('clock')!.getBoundingClientRect();
+  const ps = [0.4, 0.05, 0, 0.01, 0.3];
+  const pts: PenPoint[] = Array.from({ length: 120 }, (_, i) => {
+    const a = (i / 120) * Math.PI * 2;
+    return {
+      x: r.left + r.width / 2 + (r.width / 2 + 20) * Math.cos(a),
+      y: r.top + r.height / 2 + (r.height / 2 + 14) * Math.sin(a),
+      p: ps[i % 5]!,
+    };
+  });
+  const run = ipadPen(pts, { rate: 240, per: 2, each: (i) => i % 16 === 1 && tick() });
+  await settle();
+  await until(
+    () => diag.text().includes('strokes: 1) pen ') && diag.text().includes(' p.00-.40 '),
+    'the stroke on the line',
+  );
+  const m = diag
+    .text()
+    .match(
+      /strokes: 1\) pen ev(\d+)\/(\d+) kept(\d+) p\.00-\.40 zero(\d+) gap(\d+)ms out(\d+) cancel0 lost0 parts(\d+) page(\d+) pass(\d+)/,
+    );
+  expect(m, diag.text()).toBeTruthy();
+  const [events = 0, samples = 0, kept = 0, zeros = 0, gap = 0, outs = 0, parts = 0, page = 0] = m!
+    .slice(1, 9)
+    .map((v) => Number(v));
+  // The down, the moves and the lift; every sample, coalesced ones too where the engine keeps them.
+  expect(events).toBe(2 + Math.ceil((pts.length - 1) / 2));
+  expect(samples).toBeGreaterThanOrEqual(events);
+  expect(kept).toBeGreaterThan(10);
+  expect(zeros).toBeGreaterThan(0);
+  // 240 samples a second: about 4 ms apart.
+  expect(gap).toBeGreaterThanOrEqual(3);
+  expect(gap).toBeLessThan(20);
+  expect(outs).toBe(run.outs);
+  expect(outs).toBeGreaterThan(3);
+  // One press, one stroke: the pointerouts did not break it.
+  expect(parts).toBe(1);
+  expect(page).toBeGreaterThan(0);
+  // The last three are kept: this stroke and the two touches of the test before.
+  expect(stored[STROKES_KEY]).toHaveLength(3);
+  // The next load of the page shows it too, before any touch.
+  const again = startLine(window, fakeApi(), 'abc1234', false)!;
+  await until(() => again.text().includes('strokes: 1) pen '), 'the kept stroke after a load');
+  expect(again.text()).toContain('no touches yet');
 });

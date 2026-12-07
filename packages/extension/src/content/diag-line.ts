@@ -11,7 +11,11 @@
  *
  * For a Pencil stroke it also checks, while the stroke is drawn, whether the live ink is under
  * the tip: a few frames after each move it reads the live canvas's pixels where the event says
- * the tip is. The page is read only from events the browser sent. Nothing leaves the device by
+ * the tip is.
+ *
+ * For the last three strokes it says what the browser sent and what PageInk made of it, so a
+ * picture of the line tells a pen that skips from a product that breaks strokes (Stroke). These
+ * are kept in the extension's storage, so they are still on the line after the page loads again. The page is read only from events the browser sent. Nothing leaves the device by
  * this route: on the check page the line hands each touch to the page, which decides what to send.
  */
 import { NAME } from 'pageink-core/brand';
@@ -29,6 +33,9 @@ const SHOW = 5;
 const SETTLE_MS = 450;
 /** Half the side of the square read around the tip, in CSS pixels. */
 const TIP_PX = 5;
+/** How many strokes the line describes in full, and the storage key that keeps them. */
+const STROKES = 3;
+export const STROKES_KEY = 'diag:strokes';
 
 export interface Gesture {
   /** Pointer types in the order they came, such as ["pen"] or ["touch", "touch"]. */
@@ -50,6 +57,45 @@ export interface Gesture {
   at: number;
 }
 
+/**
+ * One stroke from pointerdown to pointerup of its first pointer, as the browser sent it and as
+ * PageInk wrote it. A pen that skips shows as zero pressure samples or long gaps between events
+ * with one part; PageInk breaking a stroke shows as more than one part for one press.
+ */
+export interface Stroke {
+  /** The pointerType. */
+  type: string;
+  /** Pointer events (down, moves, up), and the samples they carried with coalesced ones. */
+  events: number;
+  samples: number;
+  /** Points kept in the strokes PageInk wrote for it. */
+  kept: number;
+  /** Lowest and highest pressure while down, and how many samples said 0. */
+  pmin: number;
+  pmax: number;
+  zeros: number;
+  /** Longest time between two samples, in ms. */
+  gap: number;
+  /** pointerout events while down, pointercancel, and lostpointercapture. */
+  outs: number;
+  cancels: number;
+  lost: number;
+  /** Strokes PageInk wrote for this one press: 1 when it stayed whole, 0 when nothing was ink. */
+  parts: number;
+  /** Changes to the page's content while down, and placing passes. */
+  page: number;
+  passes: number;
+}
+
+/** A stroke as one short item of the line. */
+export function strokeText(s: Stroke, i: number): string {
+  const p = (v: number) => v.toFixed(2).replace(/^0/, '');
+  return (
+    `${i + 1}) ${s.type} ev${s.events}/${s.samples} kept${s.kept} p${p(s.pmin)}-${p(s.pmax)} zero${s.zeros} ` +
+    `gap${Math.round(s.gap)}ms out${s.outs} cancel${s.cancels} lost${s.lost} parts${s.parts} page${s.page} pass${s.passes}`
+  );
+}
+
 export interface LineState {
   version: string;
   build: string;
@@ -67,6 +113,8 @@ export interface DiagLine {
   record(r: DiagRecord): void;
   /** The latest placing decisions (diag-place.ts). */
   place(text: string): void;
+  /** A placing pass ran (diag-place.ts). */
+  pass(): void;
   /** The line as shown now. */
   text(): string;
 }
@@ -82,6 +130,8 @@ interface Open {
   lastUp: number;
   tip: { read: number; under: number };
   moves: number;
+  /** The stroke of the first pointer, while it is down. */
+  stroke: Stroke & { id: number; down: boolean; last: number };
 }
 
 const yes = (b: boolean | null) => (b === null ? '?' : b ? 'on' : 'off');
@@ -113,6 +163,8 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     zoom: 1,
   };
   const done: Gesture[] = [];
+  /** The last strokes, newest last. */
+  let strokes: Stroke[] = [];
   let placeText = '';
   const records: DiagRecord[] = [];
   let open: Open | null = null;
@@ -143,6 +195,16 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     if (!host.isConnected) (doc.documentElement ?? doc).append(host);
   };
 
+  // ---- what changes while a pointer is down ------------------------------------------
+
+  /** Changes to the page's own content, counted only while a gesture is open. PageInk's are left out. */
+  const ours = (n: Node | null) => !!n && n.nodeType === 1 && (n as Element).localName.startsWith('ink-');
+  const MO = (win as Window & typeof globalThis).MutationObserver;
+  const changed = (list: MutationRecord[], g: Open | null) => {
+    if (g) for (const m of list) if (!ours(m.target) && ![...m.addedNodes].some(ours)) g.stroke.page++;
+  };
+  const watch = MO ? new MO((list) => changed(list, open?.stroke.down ? open : null)) : null;
+
   const describe = (g: Gesture, i: number): string => {
     const tip = g.tip?.read ? `, tip ${g.tip.under}/${g.tip.read}` : '';
     return `${i + 1}) ${g.pointers.join('+')}/${g.touchType} ${g.ended}: ${g.why}${tip}`;
@@ -154,9 +216,11 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
       `stylusSeen=${yes(st.stylusSeen)} | Draw ${yes(st.draw)}, fingers ${st.fingers === null ? '?' : st.fingers ? 'write' : 'scroll'}, zoom ${st.zoom}`;
     const last = done.slice(-SHOW).reverse().map(describe);
     const placing = placeText ? ` | ${placeText}` : '';
-    box.textContent = `${head} | ${last.length ? last.join(' | ') : 'no touches yet'}${placing}`;
+    const lines = strokes.slice(-STROKES).reverse().map(strokeText);
+    const said = lines.length ? ` | strokes: ${lines.join(' | ')}` : '';
+    box.textContent = `${head} | ${last.length ? last.join(' | ') : 'no touches yet'}${said}${placing}`;
     mount();
-    post('line', { state: { ...st }, gestures: done.slice(-SHOW) });
+    post('line', { state: { ...st }, gestures: done.slice(-SHOW), strokes: strokes.slice(-STROKES) });
   };
 
   // ---- the saved settings ----------------------------------------------------------
@@ -167,9 +231,12 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     st.penNeedsToggle = o.penNeedsToggle === true;
     st.stylusSeen = o.stylusSeen === true;
   };
-  void api.storage.local.get(CFG_KEY).then(
+  void api.storage.local.get([CFG_KEY, STROKES_KEY]).then(
     (r) => {
       readCfg(r[CFG_KEY]);
+      // Strokes kept from before this load come first, then any made since it.
+      const kept = r[STROKES_KEY];
+      if (Array.isArray(kept)) strokes = [...(kept as Stroke[]), ...strokes].slice(-STROKES);
       render();
     },
     () => {},
@@ -218,7 +285,46 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     lastUp: 0,
     tip: { read: 0, under: 0 },
     moves: 0,
+    stroke: {
+      id: -1,
+      down: false,
+      last: 0,
+      type: '',
+      events: 0,
+      samples: 0,
+      kept: 0,
+      pmin: 1,
+      pmax: 0,
+      zeros: 0,
+      gap: 0,
+      outs: 0,
+      cancels: 0,
+      lost: 0,
+      parts: 0,
+      page: 0,
+      passes: 0,
+    },
   });
+
+  /** The samples of one pointer event, coalesced ones included, into the open stroke. */
+  function sample(g: Open, p: PointerEvent): void {
+    const s = g.stroke;
+    s.events++;
+    let list: PointerEvent[] = [];
+    try {
+      list = p.type === 'pointermove' ? (p.getCoalescedEvents?.() ?? []) : [];
+    } catch {}
+    // A lift says pressure 0 by rule, so only its time counts.
+    for (const q of list.length ? list : [p]) {
+      s.samples++;
+      if (s.last) s.gap = Math.max(s.gap, q.timeStamp - s.last);
+      s.last = q.timeStamp;
+      if (p.type === 'pointerup' || p.type === 'pointercancel') continue;
+      s.pmin = Math.min(s.pmin, q.pressure);
+      s.pmax = Math.max(s.pmax, q.pressure);
+      if (!q.pressure) s.zeros++;
+    }
+  }
 
   function why(g: Open, rec: DiagRecord | undefined, scrolled: boolean): [string, string] {
     const kinds = new Set(g.order);
@@ -259,7 +365,8 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
   function finish(g: Open): void {
     const t1 = g.lastUp;
     // The probe of the gesture: the one that started while it was down.
-    const rec = [...records].reverse().find((r) => r.where === 'page' && r.t0 >= g.t0 - 20 && r.t0 <= t1 + 5);
+    const recs = records.filter((r) => r.where === 'page' && r.t0 >= g.t0 - 20 && r.t0 <= t1 + 5);
+    const rec = recs[recs.length - 1];
     const scrolled = view() !== g.scroll0;
     const [ended, because] = why(g, rec, scrolled);
     const out: Gesture = {
@@ -277,6 +384,15 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     if (g.order.includes('pen') && ended === 'ink') out.tip = { ...g.tip };
     done.push(out);
     if (done.length > 50) done.shift();
+    const { id: _id, down: _down, last: _last, ...s } = g.stroke;
+    const ink = recs.filter((r) => r.outcome === 'ink');
+    s.parts = ink.length;
+    s.kept = ink.reduce((n, r) => n + r.samples, 0);
+    if (s.pmin > s.pmax) s.pmin = s.pmax = 0;
+    strokes = [...strokes, s].slice(-STROKES);
+    void Promise.resolve()
+      .then(() => api.storage.local.set({ [STROKES_KEY]: strokes }))
+      .catch(() => {});
     post('gesture', { gesture: out });
     render();
   }
@@ -294,10 +410,33 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
       open.pointers.set(p.pointerId, p.pointerType);
       open.order.push(p.pointerType);
     }
+    const s = open.stroke;
+    if (s.id < 0) {
+      s.id = p.pointerId;
+      s.type = p.pointerType;
+      s.down = true;
+      watch?.observe(doc.documentElement, { childList: true, characterData: true, subtree: true });
+      sample(open, p);
+    }
+  });
+  /** The open gesture when this event is its first pointer's, while that is down. */
+  const mine = (e: Event): Open | null => {
+    const g = open;
+    return g?.stroke.down && (e as PointerEvent).pointerId === g.stroke.id ? g : null;
+  };
+  on('pointerout', (e) => {
+    const g = mine(e);
+    if (g) g.stroke.outs++;
+  });
+  on('lostpointercapture', (e) => {
+    const g = mine(e);
+    if (g) g.stroke.lost++;
   });
   on('pointermove', (e) => {
     const p = e as PointerEvent;
     const g = open;
+    const own = mine(e);
+    if (own) sample(own, p);
     if (!g || p.pointerType !== 'pen' || !p.buttons) return;
     // Every third move is enough, and a long stroke reads at most 80 frames.
     if (g.moves++ % 3 || g.tip.read >= 80) return;
@@ -317,6 +456,14 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     const g = open;
     if (!g?.pointers.has(p.pointerId)) return;
     if (e.type === 'pointercancel') g.cancelled = true;
+    if (mine(e)) {
+      sample(g, p);
+      if (e.type === 'pointercancel') g.stroke.cancels++;
+      g.stroke.down = false;
+      // Changes made before the lift whose records have not been handed over yet.
+      if (watch) changed(watch.takeRecords(), g);
+      watch?.disconnect();
+    }
     g.pointers.delete(p.pointerId);
     g.lastUp = p.timeStamp;
     if (g.pointers.size) return;
@@ -362,6 +509,9 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     place(text) {
       placeText = text;
       render();
+    },
+    pass() {
+      if (open?.stroke.down) open.stroke.passes++;
     },
     text: () => box.textContent ?? '',
   };
