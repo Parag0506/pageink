@@ -170,6 +170,9 @@ export function useRefs(
     const q = el.getBoundingClientRect();
     return { x: q.left + win.scrollX, y: q.top + win.scrollY, w: q.width, h: q.height };
   };
+  /** Two boxes of the document overlap. */
+  const meets = (a: Rect, b: Rect): boolean =>
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   /** Drawn area of an element, CSS px squared. */
   const area = (e: Element): number => {
     const r = e.getBoundingClientRect();
@@ -755,10 +758,6 @@ export function useRefs(
     const c = at(box.x + box.w / 2, box.y + box.h / 2);
     // The content not the page's own that the ink is on: its anchor's, else the first that meets
     // the ink.
-    const meets = (e: Element): boolean => {
-      const r = docRect(e);
-      return r.x < box.x + box.w && r.x + r.w > box.x && r.y < box.y + box.h && r.y + r.h > box.y;
-    };
     const el = resolvePath(ctx, a.path).next().value;
     // In a fixed box, what the ink is on ends at that box: what holds the slot it left is not under it.
     const fh = el && flow(el);
@@ -769,7 +768,8 @@ export function useRefs(
       const h = flow(e);
       return !h || !fixed(h) || h === ow;
     };
-    for (const e of [...lateEls, ...doc.querySelectorAll(BOXES)]) s ||= meets(e) && mine(e) && foreign(e);
+    for (const e of [...lateEls, ...doc.querySelectorAll(BOXES)])
+      s ||= meets(docRect(e), box) && mine(e) && foreign(e);
     // The block the note is on (that content, else its anchor's element, else the one under the
     // ink), and its column: the page's own element right round it.
     const k = s || el;
@@ -916,6 +916,13 @@ export function useRefs(
         ma.takeRecords();
       }
     }
+    return settle(d, box, o, top);
+  };
+  /**
+   * The rest of writing, for ink in box that belongs to o (a box that stays on the screen, or the
+   * page with null): its anchor and its references.
+   */
+  const settle = (d: Described, box: Rect, o: Element | null, top: Map<Element, Element>): Described => {
     // Belongs to a box its anchor is not on, as a stroke over a player, a gap and a bar with no
     // majority of hits on either: tied to what of that box is most under it.
     const on = o && top.get(o);
@@ -993,6 +1000,43 @@ export function useRefs(
       const el = a?.type === 'media' && !a.box && resolver.locate?.(a);
       if (el && box!.FOREIGN.has(el.localName))
         up.push({ ...n!, anchor: { ...a, box: box!.boxPart(ctx, el, q.origin) } });
+    }
+    // A note saved before references on a box that floats now, as a player in a corner, written
+    // on it while it floated: the box floats only while its slot is out of view, so the place the
+    // note was saved at, which the page's own levels round the box give, is away from that slot.
+    // Laid on the box as written, its ink is told the rule of new ink (one stroke, one owner):
+    // when boxes that stay on the screen hold half of it, it gets the references of new ink there,
+    // and stays on the screen with them. Else it waits, as before, for the box to be back.
+    for (const q of p) {
+      const n = record().notes.find((x) => x.id === q.id);
+      const a = n?.anchor;
+      const L = a?.box?.up[0];
+      const e =
+        a &&
+        !a.refs &&
+        L &&
+        n.kind === 'ink' &&
+        !moved(n.frame, q.scale) &&
+        resolvePath(ctx, a.path).next().value;
+      const h = e && shows(e) && afloatAt(e);
+      if (!h) continue;
+      const r = docRect(e);
+      const sr = docRect(flatParent(h) ?? h);
+      if (
+        Math.abs(r.w - L.w) > NEAR ||
+        Math.abs(r.h - L.h) > NEAR ||
+        meets(q.bbox, { ...sr, w: Math.max(sr.w, r.w), h: Math.max(sr.h, r.h) })
+      )
+        continue;
+      const o = { x: r.x + L.x * r.w, y: r.y + L.y * r.h };
+      const b = { ...q.bbox, x: q.bbox.x + o.x - q.origin.x, y: q.bbox.y + o.y - q.origin.y };
+      const [ow, top] = owner(b);
+      const d = ow && settle({ anchor: a, frame: n.frame, origin: o }, b, ow, top);
+      if (d?.anchor.refs?.some((f) => f.k === 4)) {
+        // Not learned from where the page's levels drew it this pass.
+        told.add(a);
+        up.push({ ...n, anchor: d.anchor });
+      }
     }
     if (up.length) commit({ update: up });
     if (doc.readyState === 'complete') learn();

@@ -3,6 +3,13 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
+## Unreleased
+
+- A note written across a floating video player and the ad bar under it by a version before 0.2.3
+  stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on
+  the player alone and scrolled with the page on every load; it now gets the screen edge new ink
+  gets the first time it is shown while the player floats.
+
 ## 0.2.3 (2026-12-07)
 
 - A stroke across a video player that floats in a corner and the ad bar right under it stays on the

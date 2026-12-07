@@ -18,6 +18,7 @@
  * sticky bar under it goes with the one that holds more of it. Cases: e2e/ad-notes/README.md.
  */
 import type { Page } from '@playwright/test';
+import { pageKeyOf } from 'pageink-core/hash';
 import {
   type Action,
   boxOf,
@@ -42,7 +43,7 @@ import {
   trayShown,
   writeProbes,
 } from './ad-notes-kit';
-import { stroke } from './fixtures';
+import { type InkNote, readStorage, seedStorage, stroke } from './fixtures';
 
 /** The slot the lab floats a player from, for each kind. */
 const slotOf = (k: FloatKind) => (k[0] === 'd' ? '#vidfig' : '#sp');
@@ -194,7 +195,7 @@ async function ownRow(
   row: string,
   kind: FloatKind,
   f: { context: Parameters<typeof extPage>[0]; origin: Parameters<typeof openLab>[1] },
-  o: { bar?: boolean; cold?: boolean; across?: [number, number] } = {},
+  o: { bar?: boolean; cold?: boolean; across?: [number, number]; before?: boolean } = {},
 ) {
   const cfg = { float: { kind } };
   const ext = await extPage(f.context);
@@ -247,6 +248,18 @@ async function ownRow(
     await scrollNear(page, pastOf(kind));
     await page.waitForTimeout(800);
   }
+  if (o.before) {
+    // As an earlier version saved it: no references. The page is loaded again from storage.
+    const key = pageKeyOf(url);
+    const rec = (await readStorage(ext, [key]))[key] as { notes: InkNote[] };
+    for (const n of rec.notes) if (n.id === id) delete (n.anchor as { refs?: unknown }).refs;
+    await seedStorage(ext, { [key]: rec });
+    // Loaded again further down, so the place the page's levels give is not on the boxes now.
+    await page.evaluate(() => scrollBy(0, 400));
+    await page.waitForTimeout(300);
+    await page.reload();
+    await page.waitForTimeout(1500);
+  }
   if (process.env.ADNOTES_DEBUG)
     console.log(`anchor ${JSON.stringify((await notesOf(ext, url)).find((n) => n.id === id)?.anchor)}`);
   const [ref] = placesFrom(await dump(page), [
@@ -291,6 +304,11 @@ async function ownRow(
       out.add(label, `shown in ${c.shownBack} of ${c.back} samples while the player is in its slot`);
     if (label === 'a load at the top' && floated) out.add(label, 'the player floated at the top');
     for (const t of trayShown(d)) out.add(label, `tray: ${t}`);
+  }
+  if (o.before) {
+    const a = (await notesOf(ext, url)).find((n) => n.id === id)?.anchor as { refs?: { k?: number }[] };
+    if (!a?.refs?.some((g) => g.k === 4))
+      out.add('renewed', 'saved with no references, it got no screen edge');
   }
   out.check();
 }
@@ -346,4 +364,17 @@ test('V21 a stroke more over the sticky bar than over the floating player above 
 }) => {
   test.setTimeout(budget(150_000));
   await ownRow('V21', 'a', { context, origin }, { across: [22, 28], bar: true });
+});
+
+/**
+ * The same stroke as V20, saved as versions before 0.2.3 saved it, with no references: it was
+ * written on the player while it floated, away from its slot. It is given the references of new
+ * ink on the next load and keeps its place on the screen while the player floats.
+ */
+test('V22 a stroke over the floating player and the sticky bar under it, saved with no references by an earlier version, keeps its place on the screen while the player floats, is hidden while it is in its slot, gets the screen edge, never in the tray', async ({
+  context,
+  origin,
+}) => {
+  test.setTimeout(budget(150_000));
+  await ownRow('V22', 'd', { context, origin }, { across: [36, 14], before: true });
 });

@@ -592,6 +592,17 @@ wrapper left in the page, at the saved place there, when one kept its size; when
 note has no box part and the element its path names floats, it waits in the tray until the player is
 back in its slot, where it is placed and renewed as before. A player of the page hidden while a second
 one floats does not hide such a note: content not the page's own never hides a note.
+One kind of such note was written on the player while it floated: before 0.2.3 a stroke across a
+player that floats and the ad bar under it, with neither holding half of it, was saved on the
+player's frame with no references, and the wrapper's saved place then scrolled it with the page, on
+every load, after 0.2.3 too. A player floats only while its slot is out of view, so the place such a
+note was saved at, which the page's own levels round the player give, lies away from the slot (the
+slot at least as big as the player). When that is so, the note is laid on the player as it was
+written there, at its saved place on the player, and its ink is told the rule of new ink ("One
+stroke, one owner"): when boxes that stay on the screen hold half of it, it gets the references new
+ink would get there, a screen edge with them, and from then on stays on the screen as new ink does.
+Else it waits for the player to be back in its slot, as before. A note saved over the slot, in the
+player there, is never moved to the corner.
 
 So a note inside a slot, across any of its edges or on its bottom edge stays where it was in its
 column when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a
