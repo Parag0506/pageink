@@ -254,8 +254,8 @@ What the command does, in `sim/run.sh`:
 
 It builds the bench variant of the extension (`wxt build --mode bench`): the release code plus
 the performance marks the test pages read to see that the stub ran. `INK_SIM_KEEP=1` keeps the
-simulator, `INK_SIM_ID=<udid>` uses one you made, and `INK_SIM_ONLY=B`, `C`, `E`, `G`, `H` or `I`
-runs setup and one phase (`A` runs the setup alone). `INK_SIM_DIAG=1` instead builds the
+simulator, `INK_SIM_ID=<udid>` uses one you made, and `INK_SIM_ONLY=B`, `C`, `E`, `G`, `H`, `I`, `K`
+or `L` runs setup and one phase (`A` runs the setup alone). `INK_SIM_DIAG=1` instead builds the
 diagnostics variant that the device check uses, with the test server as its one origin, and runs
 `F_DiagnosticsTests`: the check page channel and the website check in Mobile Safari. Strokes in
 the PDF viewer still need an iPad and a Pencil. Runs are silent: `simctl` boots the simulator with no window, and when the Simulator app is open,
@@ -279,7 +279,9 @@ on time.is the same element of the tree, at the same size, sits in the bottom ri
 the sticky ad. Phase K also loads `clockfloat.html`, whose player floats the same way (test05): ink
 written over the player in its slot does not show on the floating player and is at its place again
 at the top, and ink written on the floating player shows only while it floats, also after a reload
-scrolled past the slot.
+scrolled past the slot. `INK_SIM_K_TEST=test06_PointerEventsOnAClock` counts the pointer events
+Mobile Safari sends for a touch round a clock the page rebuilds ten times a second
+(`pointerlog.html`), and with the diagnostics build reads the stroke's item on the line.
 
 ### How the extension is turned on by automation
 

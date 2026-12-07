@@ -495,8 +495,8 @@ final class K_FrameInkTests: XCTestCase {
   /// counted by the page (pointerlog.html). A Pencil cannot be made here; a finger goes through
   /// the same pointer events in WebKit, with another pointerType. With the diagnostics build it
   /// then writes the same stroke with One finger writes on and reads the line's stroke item. Only
-  /// when asked for (sim/run.sh, INK_SIM_K_TEST=test05_PointerEventsOnAClock).
-  func test05_PointerEventsOnAClock() throws {
+  /// when asked for (sim/run.sh, INK_SIM_K_TEST=test06_PointerEventsOnAClock).
+  func test06_PointerEventsOnAClock() throws {
     let env = ProcessInfo.processInfo.environment
     guard env["INK_K_ASKED"] == "1" else { throw XCTSkip("Runs only when asked for with INK_SIM_K_TEST") }
     Page.currentPath = "pointerlog.html"
