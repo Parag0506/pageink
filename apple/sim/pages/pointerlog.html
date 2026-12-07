@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pointer events on a clock</title>
+<style>
+  /* A clock rebuilt ten times a second with a box per digit, and city clocks that are links, as on
+     a clock site. Nothing here pans, so a finger's events all reach the page. */
+  html, body { touch-action: none; }
+  body { font: 17px/1.35 sans-serif; margin: 0; padding: 60px 40px 0; color: #333; background: #fff; }
+  #clock { font: 700 128px/1 sans-serif; text-align: center; margin: 14px 0 8px; }
+  #clock span { display: inline-block; }
+  #clock small { font-size: 54px; }
+  .cities { display: flex; gap: 10px; justify-content: flex-end; margin: 12px 0 0; }
+  .cities a { display: block; background: #eee; padding: 4px 14px; width: 106px; color: #333; text-decoration: none; }
+  .cities b { display: block; }
+  .free { height: 600px; }
+</style>
+</head>
+<body>
+<p>Time in Boston, Massachusetts, United States now:</p>
+<div id="clock"></div>
+<div class="cities">
+  <a href="#la" id="c-la"><b>Los Angeles</b><span>03:57pm</span></a>
+  <a href="#lon" id="c-lon"><b>London</b><span>11:57pm</span></a>
+  <a href="#par" id="c-par"><b>Paris</b><span>12:57am</span></a>
+</div>
+<div class="free"></div>
+<script src="report.js"></script>
+<script>
+  // Test only. Counts what the browser sends for the first pointer of each gesture, from its
+  // pointerdown to its pointerup or pointercancel: moves, the pointerout and pointerover events
+  // it gets while it is down, with their buttons and related targets, and pointer capture.
+  const two = (v) => String(v).padStart(2, '0');
+  let n = 0;
+  const tick = () => {
+    n++;
+    const d = new Date();
+    const s = `${two(d.getHours() % 12 || 12)}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+    document.getElementById('clock').innerHTML = `${[...s].map((c) => `<span>${c}</span>`).join('')}<small>pm</small>`;
+    for (const a of document.querySelectorAll('.cities span')) a.textContent = `03:${two(n % 60)}pm`;
+  };
+  tick();
+  setInterval(tick, 100);
+  let g = null;
+  const fresh = (e) => ({
+    id: e.pointerId,
+    type: e.pointerType,
+    target: e.target,
+    moves: 0,
+    outs: 0,
+    outB0: 0,
+    outNull: 0,
+    overs: 0,
+    got: 0,
+    lost: 0,
+    capAtMove: '-',
+    end: '-',
+  });
+  let last = null;
+  const on = (type, fn) => addEventListener(type, fn, true);
+  on('pointerdown', (e) => {
+    if (!g) g = fresh(e);
+  });
+  on('pointermove', (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    if (!g.moves++) g.capAtMove = g.target.isConnected && g.target.hasPointerCapture?.(e.pointerId) ? 'y' : 'n';
+  });
+  on('pointerout', (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    g.outs++;
+    if (!e.buttons) g.outB0++;
+    if (!e.relatedTarget) g.outNull++;
+  });
+  on('pointerover', (e) => {
+    if (g && e.pointerId === g.id) g.overs++;
+  });
+  on('gotpointercapture', (e) => {
+    if (g && e.pointerId === g.id) g.got++;
+  });
+  on('lostpointercapture', (e) => {
+    if (g && e.pointerId === g.id) g.lost++;
+  });
+  const end = (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    g.end = e.type === 'pointerup' ? 'up' : 'cancel';
+    last = g;
+    g = null;
+  };
+  on('pointerup', end);
+  on('pointercancel', end);
+  const clockRect = () => {
+    const r = document.createRange();
+    r.selectNodeContents(document.getElementById('clock'));
+    const b = r.getBoundingClientRect();
+    return [b.left, b.top, b.width, b.height].map((v) => Math.round(v)).join(',');
+  };
+  const rect = (id) => {
+    const b = document.getElementById(id).getBoundingClientRect();
+    return [b.left, b.top, b.width, b.height].map((v) => Math.round(v)).join(',');
+  };
+  // pl: type,moves,outs,outs with buttons 0,outs with no related target,overs,got,lost,capture at
+  // the first move,how it ended. One gesture, the last that ended.
+  window.reportMore = () => [
+    `clk=${clockRect()}`,
+    `la=${rect('c-la')}`,
+    `pl=${last ? [last.type, last.moves, last.outs, last.outB0, last.outNull, last.overs, last.got, last.lost, last.capAtMove, last.end].join(',') : '-'}`,
+  ];
+</script>
+</body>
+</html>

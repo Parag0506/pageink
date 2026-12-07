@@ -489,4 +489,59 @@ final class K_FrameInkTests: XCTestCase {
     XCTAssertTrue(clearPage(), "Clear page was not found on the bar")
     XCTAssertTrue(Popup.setDraw(false))
   }
+
+  /// What Mobile Safari sends for a touch that crosses elements of a page that changes under it:
+  /// a finger round a clock rebuilt ten times a second and over city clocks that are links,
+  /// counted by the page (pointerlog.html). A Pencil cannot be made here; a finger goes through
+  /// the same pointer events in WebKit, with another pointerType. With the diagnostics build it
+  /// then writes the same stroke with One finger writes on and reads the line's stroke item. Only
+  /// when asked for (sim/run.sh, INK_SIM_K_TEST=test05_PointerEventsOnAClock).
+  func test05_PointerEventsOnAClock() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard env["INK_K_ASKED"] == "1" else { throw XCTSkip("Runs only when asked for with INK_SIM_K_TEST") }
+    Page.currentPath = "pointerlog.html"
+    Page.open("pointerlog.html")
+    guard let r0 = Page.report(within: 15, where: { onScreen($0, "clk") != nil && onScreen($0, "la") != nil }),
+      let clock = onScreen(r0, "clk"), let la = onScreen(r0, "la")
+    else { return XCTFail("pointerlog.html did not load") }
+    // pl after a gesture: type,moves,outs,outs with buttons 0,outs with no related target,overs,
+    // got capture,lost capture,capture at the first move,how it ended.
+    let gesture = { (name: String, pts: [CGPoint], was: String?) -> String in
+      do { try self.path(pts) } catch { XCTFail("\(name): \(error)") }
+      let r = Page.report(within: 5) { $0.values["pl"] != nil && $0.values["pl"] != "-" && $0.values["pl"] != was }
+      let pl = r?.values["pl"] ?? "none"
+      note("pointerlog", "\(name): pl=\(pl) (type,moves,outs,outs buttons 0,outs no related target,overs,got,lost,capture at first move,end)")
+      return pl
+    }
+    let round = circle(CGPoint(x: clock.midX, y: clock.midY), clock.width / 2 + 20, clock.height / 2 + 14)
+    // Starts left of the clock, on the page, and goes round the digits.
+    let a = gesture("finger round the clock, from the page", round, nil)
+    // Starts on a digit, which the page takes out a tenth of a second later.
+    let digit = CGPoint(x: clock.minX + clock.width * 0.3, y: clock.midY)
+    let b = gesture("finger from a digit across the clock", line(digit, CGPoint(x: clock.maxX - 20, y: clock.midY + 10)), a)
+    // A loop over a city clock, a link.
+    _ = gesture("finger round a city clock", circle(CGPoint(x: la.midX, y: la.midY), la.width / 2 + 10, la.height / 2 + 8), b)
+    attach(self, "pointer log")
+    guard env["INK_DIAG"] == "1" else { return }
+    // The diagnostics build: the same stroke as ink, and the line's item for it.
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    let diagLine = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "\(Sim.name) ")).firstMatch
+    XCTAssertTrue(diagLine.waitForExistence(timeout: 15), "No diagnostics line on the page")
+    guard let r1 = Page.report(), let c1 = onScreen(r1, "clk") else { return XCTFail("The clock is not on the screen") }
+    // The taps on the popup and the bar end as touches of their own: the stroke is the first item
+    // with many events.
+    Thread.sleep(forTimeInterval: 1)
+    try path(circle(CGPoint(x: c1.midX, y: c1.midY), c1.width / 2 + 20, c1.height / 2 + 14))
+    var label = ""
+    let said = waitFor(10) {
+      label = diagLine.label
+      return label.range(of: "strokes: 1\\) touch ev[0-9]{2,}/", options: .regularExpression) != nil
+    }
+    note("pointerline", label)
+    attach(self, "pointer log ink")
+    XCTAssertTrue(said, "The line did not describe the stroke: \(label)")
+    XCTAssertTrue(label.contains("strokes: 1) touch ") && label.range(of: "strokes: 1\\) touch [^|]* parts1 ", options: .regularExpression) != nil, "The finger stroke was not one stroke: \(label)")
+    XCTAssertTrue(Popup.setDraw(false))
+  }
 }
