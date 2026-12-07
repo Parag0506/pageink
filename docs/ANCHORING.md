@@ -42,7 +42,9 @@ the caret and element hit tests.
   frame, a video, a canvas, an embed or an object, a picture, or a player or ad slot that is mainly one
   of them. For a frame, a video, a canvas, an embed or an object a quarter of the samples is enough,
   so a note half over an ad and half over the page beside it, or across two ads, gets this one anchor
-  and is placed by the page's own part round the box (below), never by the ad's address or id. Over a frame, a video, a canvas, an embed or an object, the timer, title and buttons over it
+  and is placed by the page's own part round the box (below), never by the ad's address or id. A
+  box that stays on the screen, on a bar or a player that floats, takes the note only when most of
+  the ink is on it (section 8, "One stroke, one owner"). Over a frame, a video, a canvas, an embed or an object, the timer, title and buttons over it
   wherever the player keeps them, and any other layer with few words over the box, count for the box,
   so a running timer or a video title never becomes the quote, and a note on a player's edge is held
   like the rest of its notes.
@@ -462,9 +464,8 @@ while another network's bar showed; a note placed by that wrapper jumped with ea
 with it. So the note is shown with the page and never goes to the tray for the bar's sake, whether
 the bar or its ad came, came late, never, or was swapped or hidden. A screen that changes size or
 turns keeps the note at the same distance from the same edge. Such a note is not renewed: the edge
-is always found. A stroke partly over a bar and partly over the page is the bar's when most of its
-ink box lies on the bar (the bar's box, at writing time), and it then keeps the screen edge; else it
-is the page's and keeps no references on the bar, and its anchor places it, scrolling with the page.
+is always found. A stroke partly over a bar and partly over the page follows the rule for every
+box that stays on the screen ("One stroke, one owner" below).
 A note is one drawing with one place, so it is drawn whole, in one part of the layer, at its own
 size, never split at the bar's edge or stretched. Before, a stroke that only met an ad on the bar
 kept the screen edge while its anchor was on the page's words above, and the two took turns: in the
@@ -528,7 +529,21 @@ screen edge (`k` 4). What it is on ends at the fixed box: the slot it left, whic
 placeholder, is not under the ink. When that box floats, the reference is marked as floating (`f`).
 Such a note is shown only while the content its anchor's path finds is shown and fixed. Otherwise it
 is hidden, never in the tray: at the top of the page, with the player back in its slot, or on a load
-before the player floats.
+before the player floats. A screen edge always places its note, but only once that check has passed,
+so a hidden note stays hidden in every pass, also the one after a scroll. While it shows, it is drawn
+in the part fixed to its corner, as a note on a bar is, so the browser keeps it on the player in every
+frame of a scroll and no script runs for it.
+
+**One stroke, one owner.** A bar and a player that floats are both boxes that stay on the screen.
+A stroke that lies partly on such a box and partly on the page goes with what most of it is on.
+Most means at least half of the ink's box lies on the fixed box, measured when it is written.
+Then it is the box's: it keeps the screen edge, and what it is on ends at that box. On a bar it
+always shows; on a player that floats it shows only while the player floats. Otherwise it is the
+page's. It is described again as if the box were not there, so its anchor and its references are
+the page's words and blocks under and beside it, and it scrolls with the page. This holds also
+when a quarter or more of it lies on a video or an ad frame in the box, which for a box in the
+page's flow is enough to tie a note to it. A person writing mostly on the page means the page. A
+note is one drawing, so it is drawn whole, in one part of the layer, never split at the box's edge.
 
 **Floating or a bar.** A fixed box floats when one of these holds. The refs chunk saw the page make
 it, or something in it that holds a box, fixed by a change of class or style in this load, or move a
@@ -658,6 +673,8 @@ comparison page (cmp), the end-to-end pages (e2e, written apart), the iPad simul
 | a bar closed: the tray only when the page's own bar with an id is gone     | core      |
 | a player floats in a corner, four ways, and comes back: the slot's notes   | core, e2e |
 | a note on the floating player: its corner, shown only while it floats      | core, e2e |
+| a note on the floating player: in the part fixed to its corner, no write   | core, sim |
+| a stroke mostly on the page, partly on a bar or a floating player: page    | core      |
 | a player floats flush across the top; a real bar beside it keeps its notes | core, e2e |
 | a note saved before references, on a player that floats: slot or tray      | core      |
 | the screen changes size or turns: the note keeps its screen edge           | core      |

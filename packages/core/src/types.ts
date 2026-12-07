@@ -461,9 +461,10 @@ export interface AnchorContext {
   now?(): number;
   /**
    * Set by the box chunk (anchor/box.ts): looks again at what new ink covers, and ties it to an
-   * embedded box when it is mostly over one. Absent until that chunk is in.
+   * embedded box when it is mostly over one. Absent until that chunk is in. `again` describes the
+   * ink once more, for the refs chunk to leave out a box that stays on the screen.
    */
-  boxed?(d: Described, box: Rect): Described;
+  boxed?(d: Described, box: Rect, again?: () => Described): Described;
   /**
    * Set by the refs chunk (anchor/refs.ts): told what each placing pass placed, to renew the
    * references of notes. Absent until that chunk is in.

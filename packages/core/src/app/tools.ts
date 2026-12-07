@@ -147,7 +147,7 @@ export const attachTools: AttachTools = (v) => {
   /** What ink over this box is written on. The box chunk, once in, ties it to an embedded box. */
   const described = (box: Rect, tool?: StrokeTool): Described => {
     const d = describe(ctx, box, { tool });
-    return ctx.boxed?.(d, box) ?? d;
+    return ctx.boxed?.(d, box, () => describe(ctx, box, { tool })) ?? d;
   };
 
   const syncHistory = (): void => {

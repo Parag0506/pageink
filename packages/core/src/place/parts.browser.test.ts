@@ -542,3 +542,164 @@ describe('the bottom ad of a clock site, built as it really is', () => {
     });
   });
 });
+
+describe("a stroke over a bar, with a quarter or more of it on the bar's ad", () => {
+  // An ad frame or a video takes a note from a quarter of its samples, for ads in the page's flow.
+  // A box that stays on the screen is the box's only when most of the ink box lies on it: else the
+  // stroke is the page's, described as if the bar were not there, and scrolls with the page.
+  for (const share of [0.3, 0.45])
+    test(`with ${share * 100}% of its box on the ad and the rest on the words above, it goes with the words, whole`, async () => {
+      barPage('left:0;right:0;bottom:0;display:flex;justify-content:center');
+      const rig = await openViewer();
+      const a = $('#ad').getBoundingClientRect();
+      const top = a.top - 100 * (1 - share);
+      const n = await write(rig, line([a.left + 100, top], [a.left + 180, top + 100]));
+      expect([n.anchor.type === 'media', !!n.anchor.box, !!n.anchor.refs?.some((f) => f.k === 4)]).toEqual([
+        false,
+        false,
+        false,
+      ]);
+      expect(partOf(rig, n.id).position).toBe('absolute');
+      const g = rig.v!.layer.root.querySelectorAll(`g[data-note="${n.id}"] path`);
+      expect(new Set([...g].map((p) => p.closest('svg')))).toHaveProperty('size', 1);
+      const d0 = drawn(rig, n.id)!;
+      scrollTo(0, 400);
+      await wait(200);
+      await settle();
+      const d1 = drawn(rig, n.id)!;
+      expect([Math.round(d1.x - d0.x), Math.round(d1.y - d0.y), Math.round(d1.w - d0.w)]).toEqual([0, 0, 0]);
+      // On the screen it went up with the page, by as much as the page scrolled.
+      expect(Math.round(d1.y - scrollY - (d0.y - 0))).toBe(-400);
+    });
+
+  test('with 60% of its box on the ad, it goes with the bar', async () => {
+    barPage('left:0;right:0;bottom:0;display:flex;justify-content:center');
+    const rig = await openViewer();
+    const a = $('#ad').getBoundingClientRect();
+    const top = a.top - 40;
+    const n = await write(rig, line([a.left + 100, top], [a.left + 180, top + 100]));
+    expect(n.anchor.refs?.find((f) => f.k === 4)?.e).toBe('bc');
+    expect(partOf(rig, n.id).position).toBe('fixed');
+    const at = from(rig, n.id, $('#ad'));
+    scrollTo(0, 400);
+    await wait(200);
+    await settle();
+    expect(from(rig, n.id, $('#ad'))).toEqual(at);
+  });
+});
+
+describe('a player that floats in a corner of the screen', () => {
+  // A player a script builds pops out of its slot into the bottom right corner while its slot is
+  // out of view (docs/ANCHORING.md, "Players that float"). A note written on it while it floats is
+  // shown only while it floats; while shown, it is held like a note on a bar, in the part fixed to
+  // its corner, with no script as the page scrolls. A note written across the player in its slot
+  // stays at the slot, one piece, while the player floats.
+  const CSS =
+    '<style>.pl{position:relative;display:block;width:480px;height:270px}.float{position:fixed!important;right:16px;bottom:16px;width:240px!important;height:135px!important;z-index:9}</style>';
+  const PLAYER =
+    '<div id="pl" class="pl"><video style="display:block;width:100%;height:100%;background:#3a5a7a"></video></div>';
+  async function lab() {
+    document.body.innerHTML = `${STYLE}${CSS}<main><h1>Clock news</h1><p id="p1">Intro words of the page about clocks.</p><figure id="fig" style="margin:0"><div id="slot"></div><figcaption id="cap">A clip</figcaption></figure>${WORDS.repeat(60)}</main>`;
+    const rig = await openViewer();
+    await rig.cmd();
+    // The player comes from the page's script, after the page was first seen.
+    $('#slot').innerHTML = PLAYER;
+    await settle();
+    return rig;
+  }
+  const float = async () => {
+    scrollTo(0, 700);
+    $('#pl').classList.add('float');
+    await settle();
+  };
+  const back = async () => {
+    scrollTo(0, 0);
+    $('#pl').classList.remove('float');
+    await wait(100);
+    await settle();
+  };
+
+  test('a note written on it while it floats is in the part fixed to its corner, on it in every frame of a scroll with no write, and hidden, not in the tray, once it is back; a scroll then does not show it', async () => {
+    const rig = await lab();
+    await float();
+    const p = $('#pl').getBoundingClientRect();
+    const n = await write(rig, line([p.left + 60, p.top + 30], [p.left + 160, p.top + 100]));
+    expect(n.anchor.refs?.map((f) => `${f.k}${f.e ?? ''}${f.f ? 'f' : ''}`)).toEqual(['4brf']);
+    expect(partOf(rig, n.id)).toMatchObject({ position: 'fixed', bottom: '0px' });
+    const at = from(rig, n.id, $('#pl'));
+    const done = writes(rig, n.id);
+    const seen = await scrollAlong(rig, n.id, $('#pl'), 1500);
+    await wait(300);
+    await settle();
+    expect(seen).toEqual(seen.map(() => ({ x: at.x, y: at.y })));
+    expect(done()).toBe(0);
+    // Back in its slot: not drawn, hidden, not in the tray, also after scrolls and the pass after them.
+    await back();
+    const state = () => ({
+      drawn: !!drawn(rig, n.id),
+      tray: rig.v!.placer.unplaced().some((u) => u.id === n.id),
+    });
+    const atTop = state();
+    for (let y = 20; y <= 200; y += 20) {
+      scrollTo(0, y);
+      await frame();
+    }
+    await wait(400);
+    await settle();
+    const afterScroll = state();
+    expect({ atTop, afterScroll }).toEqual({
+      atTop: { drawn: false, tray: false },
+      afterScroll: { drawn: false, tray: false },
+    });
+    // Floats again: shown at its corner, in the part.
+    await float();
+    expect(from(rig, n.id, $('#pl'))).toEqual(at);
+    expect(partOf(rig, n.id).position).toBe('fixed');
+  });
+
+  test("a stroke written on the floating player with most of its box on the words beside it is the page's and stays with those words", async () => {
+    const rig = await lab();
+    await float();
+    const p = $('#pl').getBoundingClientRect();
+    const n = await write(rig, line([p.left - 70, p.top + 20], [p.left + 30, p.top + 100]));
+    expect([!!n.anchor.box, !!n.anchor.refs?.some((f) => f.k === 4)]).toEqual([false, false]);
+    // Its words: the player back in its slot, which keeps no room, moves them down.
+    const words = document.querySelector(n.anchor.path.css)!;
+    expect($('#pl').contains(words)).toBe(false);
+    const at = from(rig, n.id, words);
+    scrollTo(0, 900);
+    await wait(200);
+    await settle();
+    const scrolled = from(rig, n.id, words);
+    await back();
+    expect([scrolled, from(rig, n.id, words)]).toEqual([at, at]);
+  });
+
+  test("a stroke across the player's edge in its slot stays at the slot, one piece, while it floats, and is over the player when it is back", async () => {
+    const rig = await lab();
+    const p = $('#pl').getBoundingClientRect();
+    const n = await write(rig, line([p.left - 50, p.top + 100], [p.left + 60, p.top + 160]));
+    const d0 = drawn(rig, n.id)!;
+    const one = () =>
+      new Set(
+        [...rig.v!.layer.root.querySelectorAll(`g[data-note="${n.id}"] path`)].map((x) => x.closest('svg')),
+      ).size;
+    await float();
+    // The slot keeps no room: the caption and the page below it move up by the player's height.
+    const d1 = drawn(rig, n.id)!;
+    const slot = $('#slot').getBoundingClientRect().top + scrollY;
+    const parts1 = { part: partOf(rig, n.id).position, pieces: one() };
+    scrollBy(0, 300);
+    await wait(200);
+    await settle();
+    const d2 = drawn(rig, n.id)!;
+    await back();
+    const d3 = drawn(rig, n.id)!;
+    const r = (d: { x: number; y: number }) => [Math.round(d.x), Math.round(d.y)];
+    expect({ parts1, slotSame: Math.round(slot) === Math.round(p.top) }).toEqual({
+      parts1: { part: 'absolute', pieces: 1 },
+      slotSame: true,
+    });
+    expect([r(d1), r(d2), r(d3)]).toEqual([r(d0), r(d0), r(d0)]);
+  });
+});

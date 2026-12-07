@@ -70,8 +70,8 @@ function find(d: Document, tag: string, t: string): Element | null {
  */
 export function useInFrame(resolver: Resolver, ctx: AnchorContext, refresh: () => void): void {
   const boxed = ctx.boxed;
-  ctx.boxed = (d0: Described, box: Rect): Described => {
-    const d = boxed ? boxed(d0, box) : d0;
+  ctx.boxed = (d0: Described, box: Rect, again?: () => Described): Described => {
+    const d = boxed ? boxed(d0, box, again) : d0;
     const b = d.anchor.box;
     const f = b && resolvePath(ctx, b.path).next().value;
     const fd = readable(f);

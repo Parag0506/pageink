@@ -684,6 +684,13 @@ export function useRefs(
       return !r && held(a) ? undefined : (pin(a, place(a, f, r ?? null)) ?? undefined);
     };
 
+  /** Most of the ink box lies on e: at least half of its area. */
+  const mostly = (box: Rect, e: Element): boolean => {
+    const h = docRect(e);
+    const w = Math.min(box.x + box.w, h.x + h.w) - Math.max(box.x, h.x);
+    const t = Math.min(box.y + box.h, h.y + h.h) - Math.max(box.y, h.y);
+    return w > 0 && t > 0 && 2 * w * t >= box.w * box.h;
+  };
   /**
    * References for ink in box with its origin at o: where it sits in the flow of its column. Ink
    * on a fixed or sticky bar or in a scrolling area takes them there only: it is a flow of its own.
@@ -777,10 +784,7 @@ export function useRefs(
     if (home && win.getComputedStyle(home).position === 'fixed') {
       // On the bar only when most of the ink is: a stroke that only reaches onto the bar from the
       // page is the page's, and keeps no references there.
-      const h = docRect(home);
-      const w = Math.min(box.x + box.w, h.x + h.w) - Math.max(box.x, h.x);
-      const t = Math.min(box.y + box.h, h.y + h.h) - Math.max(box.y, h.y);
-      if (w <= 0 || t <= 0 || 2 * w * t < box.w * box.h) return [];
+      if (!mostly(box, home)) return [];
       const e = edgeOf(home, k || col);
       const p = edgeAt(e);
       edge = { css: ':root', h: '', x: r1(o.x - p.x), y: r1(o.y - p.y), k: 4, e };
@@ -818,8 +822,27 @@ export function useRefs(
 
   // Writing: a note gets its references as it is written.
   const prev = ctx.boxed;
-  ctx.boxed = (d0: Described, box: Rect): Described => {
+  ctx.boxed = (d0: Described, box: Rect, again?: () => Described): Described => {
     let d = prev ? prev(d0, box) : d0;
+    // A stroke over a box that stays on the screen, a bar or a player that floats, is that box's
+    // only when most of its ink is on it. Else it is the page's, as if the box were not there: it
+    // is described again with the box left out of every hit test, and scrolls with the page.
+    const fe = resolvePath(ctx, d.anchor.path).next().value;
+    const fx = fe && flow(fe);
+    if (again && fx && fixed(fx) && !mostly(box, fx)) {
+      const st = fx.getAttribute('style');
+      const s = (fx as HTMLElement).style;
+      s.setProperty('pointer-events', 'none', 'important');
+      s.setProperty('visibility', 'hidden', 'important');
+      try {
+        d0 = again();
+        d = prev ? prev(d0, box) : d0;
+      } finally {
+        if (st === null) fx.removeAttribute('style');
+        else fx.setAttribute('style', st);
+        ma.takeRecords();
+      }
+    }
     // Under words that are not the page's own, as a player's, which change: the block's bottom edge.
     const a = d.anchor;
     const el = resolvePath(ctx, a.path).next().value;

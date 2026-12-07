@@ -35,6 +35,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - A note saved before references, on a player that floats, no longer rides the floating copy, which
   also renewed it there for good. It stays at the slot when the page keeps a wrapper of its size, and
   otherwise waits in the tray until the player is back.
+- A stroke that lies mostly on the page and partly on a bar or on a player floating in a corner
+  stays with the page and scrolls with it, also when a quarter or more of it lies on the bar's ad or
+  on the player. It went with the bar, or with a floating player's slot at the top of the page. A
+  note written on a floating player is held on it by the browser while the page scrolls, as a note
+  on a bar is.
 - A note on a player that a script keeps rebuilding no longer blinks out for a frame or two when a
   pass runs between the rebuild and the search that reads it, as could happen while the window was
   resized or turned.
