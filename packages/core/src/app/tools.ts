@@ -332,6 +332,8 @@ export const attachTools: AttachTools = (v) => {
    */
   let er: Eraser | undefined;
   let erP: Promise<Eraser> | undefined;
+  /** The samples of the eraser's pass while the pen is down. */
+  let erasing: Sample[] | null = null;
   const eraser = (): Promise<Eraser> => {
     erP ??= import('./eraser').then((m) => {
       er = m.makeEraser({
@@ -642,7 +644,13 @@ export const attachTools: AttachTools = (v) => {
       dismissTip();
       if (v.state().placing) return;
       if (g.tool === 'eraser') {
-        void eraser().catch(() => {});
+        erasing = [];
+        // When the eraser comes in during the pass, it erases along what the pen has drawn so far.
+        if (!er)
+          void eraser().then(
+            (e) => erasing && e.move(erasing),
+            () => {},
+          );
         er?.begin();
       } else if (g.tool === 'lasso') startDrag(g.at);
       else if (selNotes.length) clearSelection();
@@ -652,8 +660,10 @@ export const attachTools: AttachTools = (v) => {
       v.opts.hooks?.onTiming?.('live.first', performance.now() - t0);
     },
     onMove(g: Gesture) {
-      if (g.tool === 'eraser') er?.move(g.samples);
-      else if (g.tool === 'lasso') dragMove(g);
+      if (g.tool === 'eraser') {
+        erasing = g.samples;
+        er?.move(g.samples);
+      } else if (g.tool === 'lasso') dragMove(g);
     },
     onEnd(g: Gesture) {
       if (dead) return;
@@ -664,11 +674,13 @@ export const attachTools: AttachTools = (v) => {
         capture.clearLive();
         return;
       }
-      if (g.tool === 'eraser')
+      if (g.tool === 'eraser') {
+        erasing = null;
         return void eraser().then(
           (e) => dead || e.end(g.samples),
           () => capture.clearLive(),
         );
+      }
       if (g.tool === 'lasso') {
         // The last moves may come in the same frame as the lift, before onMove has run.
         if (drag) {
@@ -681,6 +693,7 @@ export const attachTools: AttachTools = (v) => {
       write(g);
     },
     onCancel() {
+      erasing = null;
       er?.cancel();
       if (drag) for (const it of drag.notes) undrag(it);
       drag = null;

@@ -116,6 +116,8 @@ describe('the eraser cuts strokes', () => {
     const [s1, s2] = n0.strokes as [Stroke, Stroke];
     await until(() => !!rig.placed(n0.id) && !!pathOf(rig, s1.id), 'drawn');
     const before1 = clientXs(rig, n0.id, s1);
+    // The second stroke's wet ink goes first: the eraser's ring is ink on the same canvas.
+    await settle();
 
     cmd.setTool('eraser');
     const cutX = x0 + 150;
@@ -466,6 +468,8 @@ describe('the eraser that cuts on a page full of ink', () => {
     const before = rig.notes().reduce((n, x) => n + x.strokes.length, 0);
     await stroke(line([p.left + 4, p.top + 4], [p.left + 20 * 38, p.top + 700], 80));
     await until(() => rig.notes().reduce((n, x) => n + x.strokes.length, 0) !== before, 'erased', 30_000);
+    // The notes the pass changed are drawn again before the next viewer opens.
+    await settle();
     expect(moves.length).toBeGreaterThan(10);
     moves.sort((a, b) => a - b);
     return { worst: moves[moves.length - 2]!, median: moves[Math.floor(moves.length / 2)]! };
@@ -562,6 +566,8 @@ describe('the eraser mode and size', () => {
 
   test('the ring that follows the eraser is as large as its radius', async () => {
     const { rig, cmd, x0, y } = await written();
+    // The wave's wet ink goes first: the ring is measured alone on the canvas.
+    await settle();
     for (const size of [4, 32]) {
       cmd.setEraser({ size });
       const lift = await holdDrag(line([x0 + 40, y + 60], [x0 + 60, y + 60], 4));
@@ -594,6 +600,8 @@ describe('the eraser mode and size', () => {
     const s2 = rig.notes()[0]!.strokes[1]!;
     cmd.setTool('eraser');
     cmd.setEraser({ mode: 'whole' });
+    // The second stroke's wet ink goes first: the eraser's ring is ink on the same canvas.
+    await settle();
     const cutX = x0 + 150;
     const lift = await holdDrag(line([cutX, y - 40], [cutX, y + 40], 16));
     // Live: the stroke is hidden whole, and no pieces of it are drawn.
