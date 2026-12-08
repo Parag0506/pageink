@@ -728,7 +728,7 @@ test('the tool keys and Escape work in a frame the focus reached by Tab alone, w
     })
     .toBe('Eraser');
   await page.keyboard.press('p');
-  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen');
   // The frame loaded no viewer: only the keys.
   expect(await cross.evaluate(() => performance.getEntriesByName('ink:view-start').length)).toBe(0);
   await page.keyboard.press('Escape');
@@ -736,7 +736,7 @@ test('the tool keys and Escape work in a frame the focus reached by Tab alone, w
   // With Draw off a letter is the frame's again.
   await page.keyboard.press('e');
   await page.waitForTimeout(300);
-  expect((await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
+  expect((await layerInfo(page))?.bar?.tool).toBe('Pen');
 });
 
 test('the tool keys work in a frame the focus reached by Tab before Draw turned on', async ({

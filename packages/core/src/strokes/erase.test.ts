@@ -4,21 +4,30 @@ import { note, record } from '../store/testkit';
 import { cleanRecord } from '../store/validate';
 import type { Point, Sample, Stroke } from '../types';
 import { decodePts } from './codec';
-import { splitStroke as split } from './erase';
+import { type Pass, splitStroke as split } from './erase';
 import { cursive } from './fixtures';
 import { penRadius } from './outline';
 import { readPath } from './path';
 import { makeStroke, strokeBBox } from './stroke';
 
 /** The tools give the cut the ids of the pieces. */
-const splitStroke = (s: Stroke, centres: Point[], r: number): Stroke[] => split(s, centres, r, newId);
+const splitStroke = (s: Stroke, centres: (Point | Pass)[], r: number): Stroke[] =>
+  split(s, centres, r, newId);
 const S = (x: number, y: number, p = 0.5): Sample => ({ x, y, p, t: 0 });
 const origin = { x: 0, y: 0 };
 const PEN = { tool: 'pen', color: 'ink-3', w: 2 } as const;
 /** Eraser radius, note-local units. */
 const R = 8;
-/** How far from the centre line the eraser cuts a pen of width 2: its radius and the ink's reach. */
-const TOL = R + penRadius(2, 1);
+/**
+ * How far from the eraser's centre the line of a pen of width 2 is cut at pressure 0.5: its radius
+ * and the ink's reach there, so the piece's round end touches the eraser's edge.
+ */
+const TOL = R + penRadius(2, 0.5);
+/** A cut point to a tenth of a unit: points are stored to a tenth. */
+const near = (got: number | undefined, want: number) =>
+  expect(Math.abs((got ?? Number.NaN) - want)).toBeLessThanOrEqual(0.06);
+/** A straight line along y = 0 from 0 to len, at pressure 0.5. */
+const flat = (len: number): Sample[] => Array.from({ length: len + 1 }, (_, i) => S(i, 0, 0.5));
 
 /** A line along y = 0 from 0 to len whose pressure waves, so simplify keeps points inside it. */
 const wave = (len: number): Sample[] =>
@@ -41,7 +50,7 @@ const key = (q: Sample): string => `${q.x},${q.y},${q.p}`;
 
 describe('splitStroke', () => {
   test('a cut in the middle leaves two pieces: points of the stroke, and ends at the eraser edge', () => {
-    const s = pen();
+    const s = pen(flat(100));
     const pieces = splitStroke(s, [{ x: 50, y: 0 }], R);
     expect(pieces).toHaveLength(2);
     const [a, b] = pieces as [Stroke, Stroke];
@@ -52,16 +61,16 @@ describe('splitStroke', () => {
     for (const q of pa.slice(0, -1)) expect(have.has(key(q)), key(q)).toBe(true);
     for (const q of pb.slice(1)) expect(have.has(key(q)), key(q)).toBe(true);
     // The cut ends are where the line leaves the eraser's reach, to a tenth.
-    expect(pa[pa.length - 1]!.x).toBeCloseTo(50 - TOL, 1);
-    expect(pb[0]!.x).toBeCloseTo(50 + TOL, 1);
+    near(pa[pa.length - 1]!.x, 50 - TOL);
+    near(pb[0]!.x, 50 + TOL);
     expect(pa[0]!.x).toBe(0);
     expect(pb[pb.length - 1]!.x).toBe(100);
     // Nothing of either piece is inside the cut.
     for (const p of pieces)
       for (const x of xs(p)) expect(Math.abs(x - 50)).toBeGreaterThanOrEqual(TOL - 0.06);
-    // The outlines stop short of the eraser too.
-    expect(strokeBBox(a).x + strokeBBox(a).w).toBeLessThan(50 - R);
-    expect(strokeBBox(b).x).toBeGreaterThan(50 + R);
+    // The ink of each piece ends on the eraser's circle, within a tenth and a half.
+    expect(Math.abs(strokeBBox(a).x + strokeBBox(a).w - (50 - R))).toBeLessThanOrEqual(0.15);
+    expect(Math.abs(strokeBBox(b).x - (50 + R))).toBeLessThanOrEqual(0.15);
   });
 
   test('pieces are new strokes with the look and the time of the one they come from', () => {
@@ -78,11 +87,11 @@ describe('splitStroke', () => {
   });
 
   test('a cut at an end leaves one piece', () => {
-    const pieces = splitStroke(pen(), [{ x: 100, y: 0 }], R);
+    const pieces = splitStroke(pen(flat(100)), [{ x: 100, y: 0 }], R);
     expect(pieces).toHaveLength(1);
     const pts = xs(pieces[0]!);
     expect(pts[0]).toBe(0);
-    expect(pts[pts.length - 1]).toBeCloseTo(100 - TOL, 1);
+    near(pts[pts.length - 1], 100 - TOL);
   });
 
   test('a stroke the eraser covers is gone', () => {
@@ -105,10 +114,46 @@ describe('splitStroke', () => {
   });
 
   test('a pass across the line, as a drag makes it, cuts it once', () => {
-    const pieces = splitStroke(pen(), along({ x: 40, y: -30 }, { x: 40, y: 30 }), R);
+    const pieces = splitStroke(
+      pen(flat(100)),
+      [
+        [
+          { x: 40, y: -30 },
+          { x: 40, y: 30 },
+        ],
+      ],
+      R,
+    );
     expect(pieces).toHaveLength(2);
-    expect(xs(pieces[0]!).at(-1)).toBeCloseTo(40 - TOL, 0);
-    expect(xs(pieces[1]!)[0]).toBeCloseTo(40 + TOL, 0);
+    near(xs(pieces[0]!).at(-1), 40 - TOL);
+    near(xs(pieces[1]!)[0], 40 + TOL);
+  });
+
+  test('a fast pass, two samples far apart, takes the same ink as a slow one sampled every unit', () => {
+    const s = pen(flat(100));
+    const fast = splitStroke(
+      s,
+      [
+        [
+          { x: 20, y: -30 },
+          { x: 60, y: 30 },
+        ],
+      ],
+      R,
+    );
+    const slow = splitStroke(
+      s,
+      Array.from({ length: 60 }, (_, i): [Point, Point] => [
+        { x: 20 + (40 * i) / 60, y: -30 + i },
+        { x: 20 + (40 * (i + 1)) / 60, y: -29 + i },
+      ]),
+      R,
+    );
+    expect(fast.map((p) => decodePts(p.pts))).toEqual(slow.map((p) => decodePts(p.pts)));
+    // A slanted pass cuts a longer part of the line: the band's width along it.
+    const half = TOL / Math.sin(Math.atan2(60, 40));
+    near(xs(fast[0]!).at(-1), 40 - half);
+    near(xs(fast[1]!)[0], 40 + half);
   });
 
   test('two cuts leave three pieces', () => {
@@ -138,15 +183,38 @@ describe('splitStroke', () => {
     expect(new Set(pa.map((q) => q.p)).size).toBeGreaterThan(3);
   });
 
-  test('a leftover shorter than the eraser is dropped, not kept as a speck', () => {
-    // The cut starts 2.7 units from the start: the piece before it is a sliver.
-    const pieces = splitStroke(pen(), [{ x: 12, y: 0 }], R);
-    expect(pieces).toHaveLength(1);
-    expect(xs(pieces[0]!)[0]).toBeCloseTo(12 + TOL, 1);
+  test('a leftover shorter than the eraser stays: it is ink outside the circle', () => {
+    // The cut starts 3.2 units from the start: the piece before it is short, and kept.
+    const pieces = splitStroke(pen(flat(100)), [{ x: 12, y: 0 }], R);
+    expect(pieces).toHaveLength(2);
+    near(xs(pieces[0]!).at(-1), 12 - TOL);
+    near(xs(pieces[1]!)[0], 12 + TOL);
   });
 
-  test('a stroke shorter than the eraser goes whole when touched', () => {
-    expect(splitStroke(pen(wave(6)), [{ x: 6 + TOL - 1, y: 0 }], R)).toEqual([]);
+  test('a short stroke the eraser only reaches the end of keeps the rest', () => {
+    const pieces = splitStroke(pen(flat(6)), [{ x: 6 + TOL - 1, y: 0 }], R);
+    expect(pieces).toHaveLength(1);
+    near(xs(pieces[0]!).at(-1), 5);
+  });
+
+  test('off the line, the cut is where the circle of reach crosses it, between samples', () => {
+    // Samples 10 units apart: the cut falls between them, where the geometry puts it.
+    const s = pen(Array.from({ length: 11 }, (_, i) => S(i * 10, 0, 0.5)));
+    const half = Math.sqrt(TOL ** 2 - 5 ** 2);
+    const [a, b] = splitStroke(s, [{ x: 47, y: 5 }], R) as [Stroke, Stroke];
+    near(xs(a).at(-1), 47 - half);
+    near(xs(b)[0], 47 + half);
+    // The pressure at a cut is taken between the samples, and the pieces keep the width.
+    for (const p of [a, b]) {
+      expect(p.w).toBe(2);
+      for (const q of decodePts(p.pts)) expect(q.p).toBeCloseTo(0.5, 2);
+    }
+  });
+
+  test('at a heavier pressure the ink reaches farther, and the cut is wider by just that', () => {
+    const heavy = pen(Array.from({ length: 101 }, (_, i) => S(i, 0, 1)));
+    const [a] = splitStroke(heavy, [{ x: 50, y: 0 }], R) as [Stroke];
+    near(xs(a).at(-1), 50 - R - penRadius(2, 1));
   });
 
   test('a single point dot goes whole when touched', () => {
@@ -174,8 +242,8 @@ describe('splitStroke', () => {
     const pieces = splitStroke(hi, [{ x: 100, y: 0 }], R);
     expect(pieces).toHaveLength(2);
     for (const p of pieces) expect(p).toMatchObject({ tool: 'hi', color: 'hi-2', w: 16, t: 5 });
-    // The band's half width counts as reach: the cut is wider than a pen's.
-    expect(xs(pieces[0]!).at(-1)).toBeCloseTo(100 - R - 8, 1);
+    // The band's half width counts as reach: its round end touches the eraser's edge.
+    near(xs(pieces[0]!).at(-1), 100 - R - 8);
   });
 
   test('the pieces pass the record check unchanged', () => {
@@ -207,12 +275,12 @@ describe('splitStroke', () => {
   });
 
   test('a stroke whose outline has several shapes is cut from its points like any other', () => {
-    const s = { ...pen(), d: 'M0 -1L40 -1L40 1L0 1ZM60 -1L100 -1L100 1L60 1Z' };
+    const s = { ...pen(flat(100)), d: 'M0 -1L40 -1L40 1L0 1ZM60 -1L100 -1L100 1L60 1Z' };
     const pieces = splitStroke(s, [{ x: 50, y: 0 }], R);
     expect(pieces).toHaveLength(2);
     for (const p of pieces) expect(subpaths(p.d)).toBe(1);
-    expect(xs(pieces[0]!).at(-1)).toBeCloseTo(50 - TOL, 1);
-    expect(xs(pieces[1]!)[0]).toBeCloseTo(50 + TOL, 1);
+    near(xs(pieces[0]!).at(-1), 50 - TOL);
+    near(xs(pieces[1]!)[0], 50 + TOL);
   });
 
   test('a long stroke and a long drag are split quickly', () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { quiet, until } from '../testkit';
 import type { Front, InkState, Ui } from '../types';
 import { COLORS, type FakeHost, fakeHost } from './fake';
@@ -188,11 +188,10 @@ describe('bar', () => {
     expect(host.cmd.setDraw).toHaveBeenLastCalledWith(true);
     q('.draw').click();
     expect(host.cmd.setDraw).toHaveBeenLastCalledWith(false);
-    b('Pen, second colour').click();
+    b('Pointer').click();
+    expect(host.cmd.setTool).toHaveBeenLastCalledWith('pointer');
+    b('Pen').click();
     expect(host.cmd.setTool).toHaveBeenLastCalledWith('pen');
-    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-2');
-    b('Pen, first colour').click();
-    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-1');
     b('Highlighter').click();
     expect(host.cmd.setTool).toHaveBeenLastCalledWith('hi');
     expect(host.cmd.setColor).toHaveBeenLastCalledWith('hi-1');
@@ -213,7 +212,7 @@ describe('bar', () => {
     expect(draw.getAttribute('aria-pressed')).toBe('false');
     expect(undo.getAttribute('aria-disabled')).toBe('true');
     expect(b('Redo').getAttribute('aria-disabled')).toBe('true');
-    expect(b('Pen, first colour').getAttribute('aria-pressed')).toBe('true');
+    expect(b('Pen').getAttribute('aria-pressed')).toBe('true');
     const tray = q('button[aria-haspopup=dialog]');
     expect(tray.hidden).toBe(true);
 
@@ -223,7 +222,7 @@ describe('bar', () => {
     expect(draw.getAttribute('aria-pressed')).toBe('true');
     expect(undo.getAttribute('aria-disabled')).toBe('false');
     expect(b('Eraser').getAttribute('aria-pressed')).toBe('true');
-    expect(b('Pen, first colour').getAttribute('aria-pressed')).toBe('false');
+    expect(b('Pen').getAttribute('aria-pressed')).toBe('false');
     expect(tray.hidden).toBe(false);
     expect(tray.getAttribute('aria-label')).toBe('Moved notes, 3');
     expect(tray.querySelector('.cnt')?.textContent).toBe('3');
@@ -623,11 +622,11 @@ describe('keyboard', () => {
     expect(stops).toEqual([q('.draw')]);
     q('.draw').focus();
     key(q('.draw'), 'ArrowRight');
-    expect(document.activeElement).toBe(b('Pen, first colour'));
-    expect(b('Pen, first colour').tabIndex).toBe(0);
+    expect(document.activeElement).toBe(b('Pen'));
+    expect(b('Pen').tabIndex).toBe(0);
     expect(q('.draw').tabIndex).toBe(-1);
     key(document.activeElement as Element, 'ArrowDown');
-    expect(document.activeElement).toBe(b('Pen, second colour'));
+    expect(document.activeElement).toBe(b('Pointer'));
     key(document.activeElement as Element, 'End');
     expect(document.activeElement).toBe(b('More'));
     key(document.activeElement as Element, 'ArrowRight');
@@ -828,23 +827,23 @@ describe('the options of a tool', () => {
   const opt = (mount: Element, label: string) =>
     dlg(mount)!.querySelector<HTMLButtonElement>(`[role=radio][aria-label="${label}"]`)!;
 
-  test('the bar keeps its buttons, in their order, and says that a second press opens the options', () => {
+  test('the bar has its buttons in their order, the pointer second, and says that a second press opens the options', () => {
     const { q, b } = setup();
     const bar = names([...q('.bar').querySelectorAll(':scope > button')]);
     expect(bar.slice(bar.indexOf('Draw'), bar.indexOf('Lasso') + 1)).toEqual([
       'Draw',
-      'Pen, first colour',
-      'Pen, second colour',
+      'Pen',
+      'Pointer',
       'Highlighter',
       'Eraser',
       'Lasso',
     ]);
-    expect(b('Pen, first colour').title).toBe('Pen (P). Press again for options');
-    expect(b('Pen, second colour').title).toBe('Pen, second colour. Press again for options');
+    expect(b('Pen').title).toBe('Pen (P). Press again for options');
+    expect(b('Pointer').title).toBe('Pointer, writes nothing');
     expect(b('Highlighter').title).toBe('Highlighter (H). Press again for options');
     expect(b('Eraser').title).toBe('Eraser (E). Press again for options');
     // They stay toggle buttons: pressed or not, and no pop-up of their own.
-    for (const l of ['Pen, first colour', 'Pen, second colour', 'Highlighter', 'Eraser']) {
+    for (const l of ['Pen', 'Pointer', 'Highlighter', 'Eraser']) {
       expect(b(l).getAttribute('aria-pressed')).toMatch(/^(true|false)$/);
       expect(b(l).hasAttribute('aria-haspopup')).toBe(false);
     }
@@ -854,12 +853,11 @@ describe('the options of a tool', () => {
 
   test('a tool not in use is picked by the first press, its options open on the second and close on the third', async () => {
     const { host, mount, b } = setup({ state: { tool: 'eraser' } });
-    b('Pen, second colour').click();
+    b('Pen').click();
     expect(host.cmd.setTool).toHaveBeenLastCalledWith('pen');
-    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-2');
     await wait(50);
     expect(open(mount)).toBe(false);
-    b('Pen, second colour').click();
+    b('Pen').click();
     await until(() => open(mount), 'pen options');
     const d = dlg(mount)!;
     expect(d.getAttribute('role')).toBe('dialog');
@@ -879,14 +877,14 @@ describe('the options of a tool', () => {
     // Each colour shows its colour.
     for (const [i, r] of radios(groups(d)[0]!).entries())
       expect(getComputedStyle(r.querySelector('.sw')!).backgroundColor).toBe(COLORS[`light:ink-${i + 1}`]);
-    b('Pen, second colour').click();
+    b('Pen').click();
     await until(() => !open(mount), 'closed by a third press');
   });
 
-  test('a colour chosen for a pen button is that button’s colour, and the size is the tool’s', async () => {
+  test('a colour chosen for the pen is the pen button’s colour, and the size is the pen’s', async () => {
     const { host, mount, b } = setup({ state: { tool: 'pen', color: 'ink-1', width: 2 } });
     const sw = (l: string) => getComputedStyle(b(l).querySelector('.sw')!).backgroundColor;
-    b('Pen, first colour').click();
+    b('Pen').click();
     await until(() => open(mount), 'open');
     expect(checked(dlg(mount)!)).toEqual([['Navy'], ['Medium']]);
     opt(mount, 'Blue').click();
@@ -894,22 +892,25 @@ describe('the options of a tool', () => {
     opt(mount, 'Thick').click();
     expect(host.cmd.setWidth).toHaveBeenLastCalledWith('pen', 3);
     expect(checked(dlg(mount)!)).toEqual([['Blue'], ['Thick']]);
-    // The button shows its new colour and stays pressed; the second pen keeps its own.
-    expect(sw('Pen, first colour')).toBe(COLORS['light:ink-3']);
-    expect(sw('Pen, second colour')).toBe(COLORS['light:ink-2']);
-    expect(b('Pen, first colour').getAttribute('aria-pressed')).toBe('true');
-    // The second pen button opens the same options for its own colour.
-    b('Pen, second colour').click();
-    await wait(30);
-    b('Pen, second colour').click();
-    await until(() => open(mount) && checked(dlg(mount)!)[0]![0] === 'Red', 'second pen');
-    opt(mount, 'Green').click();
-    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-4', 1);
-    expect(sw('Pen, second colour')).toBe(COLORS['light:ink-4']);
-    expect(sw('Pen, first colour')).toBe(COLORS['light:ink-3']);
+    // The button shows its new colour and stays pressed. Red is one of its colours.
+    expect(sw('Pen')).toBe(COLORS['light:ink-3']);
+    expect(b('Pen').getAttribute('aria-pressed')).toBe('true');
+    opt(mount, 'Red').click();
+    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-2', 0);
+    expect(sw('Pen')).toBe(COLORS['light:ink-2']);
+    // The pointer has no options: a press on it, picked, does nothing more.
+    b('Pointer').click();
+    await until(() => !open(mount), 'the pen options close as the tool changes');
+    expect(host.cmd.setTool).toHaveBeenLastCalledWith('pointer');
+    b('Pointer').click();
+    await wait(50);
+    expect(open(mount)).toBe(false);
     // In the dark the swatches follow the theme.
+    b('Pen').click();
+    b('Pen').click();
+    await until(() => open(mount), 'open again');
     host.set({ theme: 'dark' });
-    expect(sw('Pen, second colour')).toBe(COLORS['dark:ink-4']);
+    expect(sw('Pen')).toBe(COLORS['dark:ink-2']);
     expect(getComputedStyle(opt(mount, 'Green').querySelector('.sw')!).backgroundColor).toBe(
       COLORS['dark:ink-4'],
     );
@@ -951,7 +952,7 @@ describe('the options of a tool', () => {
 
   test('from the keyboard: focus goes in, arrows choose, Tab moves between groups, Escape closes and gives focus back', async () => {
     const { host, mount, b } = setup({ state: { draw: true, tool: 'pen', color: 'ink-1', width: 2 } });
-    const pen = b('Pen, first colour');
+    const pen = b('Pen');
     pen.focus();
     pen.click(); // keyboard activation has detail 0
     await until(() => open(mount), 'open');
@@ -976,7 +977,7 @@ describe('the options of a tool', () => {
   test('the menu, the tray, a stroke on the page and a press outside close the options', async () => {
     const { host, mount, ui, b } = setup({ state: { tool: 'pen', tray: 1 } });
     const reopen = async () => {
-      b('Pen, first colour').click();
+      b('Pen').click();
       await until(() => open(mount), 'open');
     };
     await reopen();
@@ -1014,4 +1015,68 @@ describe('the options of a tool', () => {
     for (const t of dlg(mount)!.querySelectorAll('*'))
       expect(t.textContent ?? '').not.toContain(String.fromCharCode(0x2014));
   });
+});
+
+describe('the bar looks the same whoever writes', () => {
+  /** The whole screen as pixels, read in CSS px. */
+  async function pixels(): Promise<(x: number, y: number) => number[]> {
+    const b64 = await page.screenshot({ save: false });
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const c = document.createElement('canvas');
+    c.width = bmp.width;
+    c.height = bmp.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(bmp, 0, 0);
+    const data = g.getImageData(0, 0, c.width, c.height).data;
+    const k = c.width / innerWidth;
+    return (x, y) => {
+      const i = (Math.floor(y * k) * c.width + Math.floor(x * k)) * 4;
+      return [data[i]!, data[i + 1]!, data[i + 2]!];
+    };
+  }
+
+  /** Every pixel of the bar but the finger button's, as one string per row. */
+  async function barLook(bar: HTMLElement, finger: HTMLElement): Promise<string[]> {
+    await new Promise((r) => setTimeout(r, 400)); // the bar's colour changes have run their course
+    const at = await pixels();
+    const b = bar.getBoundingClientRect();
+    const f = finger.getBoundingClientRect();
+    const rows: string[] = [];
+    for (let y = Math.ceil(b.top); y < b.bottom; y++) {
+      let row = '';
+      for (let x = Math.ceil(b.left); x < b.right; x++)
+        row +=
+          x >= f.left - 1 && x <= f.right + 1 && y >= f.top - 1 && y <= f.bottom + 1 ? '.' : at(x, y).join();
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  for (const theme of ['light', 'dark'] as const)
+    for (const frames of [false, true])
+      test(`${theme}${frames ? ', with a frame of the other theme' : ''}: the finger button changes only itself`, async () => {
+        const { host, q, b, mount } = setup({
+          state: { draw: true, tool: 'pen', color: 'ink-1', touch: true, fingers: false, theme },
+        });
+        // A page with an app in a frame of the other theme used to split the swatches in two.
+        if (frames) Object.assign(host, { mix: () => (theme === 'light' ? 'dark' : 'light') });
+        host.set({ theme });
+        const bar = q<HTMLElement>('.bar');
+        const finger = b('One finger writes');
+        expect(finger.hidden).toBe(false);
+        const before = await barLook(bar, finger);
+        finger.click();
+        expect(host.cmd.setTouchDraw).toHaveBeenLastCalledWith('finger');
+        host.set({ touchDraw: 'finger', fingers: true });
+        expect(finger.getAttribute('aria-pressed')).toBe('true');
+        const after = await barLook(bar, finger);
+        const changed = before.findIndex((r, i) => r !== after[i]);
+        expect(changed, `bar row ${changed} changed`).toBe(-1);
+        // Each swatch is one solid colour: what the pen draws on the top page.
+        for (const sw of mount.querySelectorAll<HTMLElement>('.sw, .hib'))
+          expect(getComputedStyle(sw).backgroundImage).toBe('none');
+      });
 });

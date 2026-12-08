@@ -143,11 +143,8 @@ export const attachTools: AttachTools = (v) => {
   /** Settings this chunk writes. The store keeps only the fields given, so defaults stay out. */
   const saveConfig = (patch: Partial<InkConfig>): Promise<unknown> => store.setConfig(patch);
 
-  /** The colour of a bar button (InkConfig.inks), when it is of the button's family. */
-  const ink = (i: number): InkColor => {
-    const c = config.inks?.[i];
-    return c && isHiColor(c) === i > 1 ? c : INKS[i]!;
-  };
+  /** The colour the pen (0) or the highlighter (2) keeps (InkConfig.inks), checked on read like a stroke's. */
+  const ink = (i: number): InkColor => config.inks?.[i] ?? INKS[i]!;
   session.pen ??= ink(0);
   session.hi ??= ink(2);
   const colorFor = (t: Tool): InkColor => (t === 'hi' ? session.hi : session.pen)!;
@@ -331,6 +328,8 @@ export const attachTools: AttachTools = (v) => {
    * stroke. A pass that began before it was in erases along all its samples once it is.
    */
   let er: Eraser | undefined;
+  /** The tool the barrel button swapped for the eraser. */
+  let back: Tool = 'pen';
   let erP: Promise<Eraser> | undefined;
   /** The samples of the eraser's pass while the pen is down. */
   let erasing: Sample[] | null = null;
@@ -344,6 +343,7 @@ export const attachTools: AttachTools = (v) => {
         commit,
         clear: () => capture.clearLive(),
         hit: hitStroke,
+        box: strokeBBox,
         id: newId,
         ...(hooks.onTiming ? { timing: hooks.onTiming } : {}),
       });
@@ -667,6 +667,8 @@ export const attachTools: AttachTools = (v) => {
     },
     onEnd(g: Gesture) {
       if (dead) return;
+      // The pointer writes nothing, here or in the top page: its trail fades on the live canvas.
+      if (g.tool === 'pointer' && !v.state().placing) return;
       if (guest) return up(g);
       if (v.state().placing) {
         const s = g.samples[0];
@@ -729,6 +731,12 @@ export const attachTools: AttachTools = (v) => {
     ...(ignore ? { ignore: (el: Element) => ignore(el) } : {}),
     ...on,
     onPenNear: () => ui.wake(),
+    // The pen's barrel button swaps the pen and the eraser, and back to the tool before.
+    onBarrel() {
+      const t = v.state().tool;
+      if (t !== 'eraser') back = t;
+      cmd.setTool(t === 'eraser' ? back : 'eraser');
+    },
     ...(hooks.onArrive ? { onArrive: hooks.onArrive } : {}),
   });
 
@@ -883,9 +891,10 @@ export const attachTools: AttachTools = (v) => {
       if (hi) session.hi = color;
       else session.pen = color;
       // The bar button that keeps the colour: 0 and 1 the pens, 2 the highlighter.
+      // Slot 1, the second pen button of 0.2.3 and before, is the pen's now.
       if (hi ? slot === 2 : slot === 0 || slot === 1) {
         const inks = [0, 1, 2].map(ink);
-        inks[slot as number] = color;
+        inks[hi ? 2 : 0] = color;
         config.inks = inks;
         void saveConfig({ inks }).catch(() => {});
       }
@@ -990,7 +999,6 @@ export const attachTools: AttachTools = (v) => {
         cmd,
         tray: v.tray,
         cssColor: (c, t) => layer.cssColor(c, t),
-        mix: () => layer.mix,
         barHideMs: config.barHideMs,
         hideSiteOff: !!v.opts.hideSiteOff,
         uiTheme: v.opts.uiTheme,

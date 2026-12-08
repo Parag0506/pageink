@@ -4,7 +4,7 @@
  * eraser that takes whole strokes. This cuts them where it passed and shows what is left in their
  * place while it moves. Text marks still go whole, through `hit`.
  */
-import { splitStroke } from '../strokes/erase';
+import { type Pass, splitStroke } from '../strokes/erase';
 import type { Patch, Point, Stroke, ViewerInternals } from '../types';
 
 /** A stroke the eraser reached in this pass. Centres and radius are in the units of its note. */
@@ -12,7 +12,7 @@ interface Cut {
   note: string;
   s: Stroke;
   r: number;
-  at: Point[];
+  at: Pass[];
   /** What is left of it: itself until a centre cuts it. */
   left: Stroke[];
   /** Copies of its path with the outlines of the pieces, shown in its place. */
@@ -20,8 +20,8 @@ interface Cut {
 }
 
 export interface Cutter {
-  /** A centre of the eraser that reaches the stroke `s` of the note `note`. */
-  add(note: string, s: Stroke, at: Point, r: number): void;
+  /** A pass of the eraser, from one centre to the next, that reaches the stroke `s` of the note `note`. */
+  add(note: string, s: Stroke, at: Pass, r: number): void;
   /** Cut again the strokes with new centres, and show their pieces in their place. */
   show(): void;
   /** The change for the pass, and the poses of the notes it changes, so they are drawn at once. */

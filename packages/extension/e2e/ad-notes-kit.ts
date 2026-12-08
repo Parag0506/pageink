@@ -706,7 +706,7 @@ export async function writeProbes(
       .toBe(1);
     const n = (await notesOf(ext, url)).find((x) => !before.has(x.id))!;
     ids[p.name] = n.id;
-    if (p.tool === 'hi') await barClick(page, 'Pen, first colour');
+    if (p.tool === 'hi') await barClick(page, 'Pen');
     await page.waitForTimeout(1600);
   }
   if (fingers && !drawWas) await setDrawUrl(ext, page, url, false);

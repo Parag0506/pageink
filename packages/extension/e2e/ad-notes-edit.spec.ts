@@ -273,7 +273,7 @@ test('E02 erase part of a joined note, then reload', async ({ context, written, 
     })
     .toBeLessThan((await notesOf(ext, url)).reduce((k, n) => k + n.strokes.length, 0) + 0.5);
   await page.waitForTimeout(800);
-  await barClick(page, 'Pen, first colour');
+  await barClick(page, 'Pen');
   await setDraw(ext, page, origin, false);
   const ns = await notesOf(ext, url);
   expect(ns.length, 'no other note erased').toBe(count);

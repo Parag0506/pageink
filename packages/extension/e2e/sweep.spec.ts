@@ -40,15 +40,7 @@ test('with the draw toggle on, mouse clicks on the bar never draw', async ({ con
   await page.goto(url);
   await drawOn(ext, url);
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
-  for (const label of [
-    'Pen, second colour',
-    'Highlighter',
-    'Eraser',
-    'Lasso',
-    'Pen, first colour',
-    'More',
-    'More',
-  ])
+  for (const label of ['Pointer', 'Highlighter', 'Eraser', 'Lasso', 'Pen', 'More', 'More'])
     await barClick(page, label);
   // A press on the bar that wanders a little is still not ink.
   const p = (await layerPoint(page, '.iu button[aria-label="Highlighter"]'))!;

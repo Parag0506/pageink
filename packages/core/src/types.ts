@@ -39,7 +39,8 @@ export interface Sample {
 // ---------------------------------------------------------------------------
 
 export type StrokeTool = 'pen' | 'hi';
-export type Tool = StrokeTool | 'eraser' | 'lasso';
+/** `pointer` shows a red dot with a fading trail where the pen goes, and writes nothing. */
+export type Tool = StrokeTool | 'eraser' | 'lasso' | 'pointer';
 /**
  * What the eraser takes. whole, the default: every stroke it touches, all of it. partial: only the
  * part of a stroke it passes over.
@@ -492,6 +493,12 @@ export interface CaptureHost {
   onCancel?(): void;
   /** A pen is hovering or has touched down. */
   onPenNear?(): void;
+  /**
+   * The barrel button of a pen was pressed with the tip off the page (Pointer Events button 2):
+   * the tools swap the pen and the eraser. With the tip on the page and the barrel button held, the
+   * pen erases, as with its eraser end (button 5).
+   */
+  onBarrel?(): void;
   /** The live stroke was painted for the first time. t0 is the pen-down event's timeStamp. */
   onFirstPaint?(t0: number): void;
   /**
@@ -945,8 +952,9 @@ export interface InkConfig {
   penW: number;
   hiW: number;
   /**
-   * The colours of the bar's first and second pen buttons and of the highlighter, as the reader
-   * chose them in the tool's options. Default `['ink-1', 'ink-2', 'hi-1']`.
+   * The colours of the pen (0) and the highlighter (2), as the reader chose them in the tool's
+   * options. 1 held the second pen button's up to 0.2.3 and is no longer read. Default
+   * `['ink-1', 'ink-2', 'hi-1']`.
    */
   inks?: InkColor[];
   /** What the eraser takes. Default whole. */
@@ -1104,8 +1112,8 @@ export interface InkState {
   /** Radius of the eraser, CSS px. Absent until the tools are loaded: 8. */
   eraserSize?: number;
   /**
-   * The colours of the first and second pen buttons and of the highlighter (`InkConfig.inks`).
-   * Absent until the tools are loaded: `['ink-1', 'ink-2', 'hi-1']`.
+   * The colours of the pen (0) and the highlighter (2) (`InkConfig.inks`). Absent until the tools
+   * are loaded: `['ink-1', 'ink-2', 'hi-1']`.
    */
   inks?: InkColor[];
 }
@@ -1138,9 +1146,9 @@ export interface InkCommands {
   setTool(tool: Tool): void;
   /**
    * Colour of the tool in use. A colour of another family changes the tool: a highlighter colour
-   * picks the highlighter, an ink colour the pen. With `slot`, the bar button that keeps the colour
-   * takes it too, and it is saved for every site (`InkConfig.inks`): 0 and 1 are the first and
-   * second pen buttons and 2 the highlighter. A slot that does not fit the colour's family is ignored.
+   * picks the highlighter, an ink colour the pen. With `slot`, the tool keeps the colour, saved for
+   * every site (`InkConfig.inks`): 0 the pen, 2 the highlighter. 1, the second pen button up to
+   * 0.2.3, is the pen. A slot that does not fit the colour's family is ignored.
    */
   setColor(color: InkColor, slot?: number): void;
   /** Width of the pen or the highlighter, saved for every site. A width out of range is ignored. */

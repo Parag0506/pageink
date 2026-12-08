@@ -64,7 +64,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
   const share = read(b.dir, 'content/share.js');
-  const later = Object.fromEntries(['opts', 'eraser', 'md'].map((n) => [n, read(b.dir, `content/${n}.js`)]));
+  const later = Object.fromEntries(
+    ['opts', 'eraser', 'pointer', 'md'].map((n) => [n, read(b.dir, `content/${n}.js`)]),
+  );
   const front = read(b.dir, 'content/front.js');
 
   // Every build has the PDF chunk: Safari hands a PDF address to the bundled viewer too.
@@ -84,6 +86,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     'md.js',
     'off.js',
     'opts.js',
+    'pointer.js',
     'pdf.js',
     'reach.js',
     'refs.js',
@@ -433,9 +436,12 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // 90,358 B, the viewer, with the new colours, 119,326 B. No other limit changed. The layer sets
   // its attributes through one helper: the viewer 118,593 B. The limit did not change. With ink on
   // the content of app frames joined: the viewer 121,113 B, the tools 90,301 B. With notes on
-  // centred and right-set clocks joined: the viewer 121,266 B.
-  test('the tools ask for the options, the eraser and Markdown on first use', () => {
-    const limits: Record<string, number> = { opts: 5_290, eraser: 4_200, md: 1_120 };
+  // centred and right-set clocks joined: the viewer 121,266 B. The eraser that cuts on the circle,
+  // swept between samples: eraser.js 5,407 B. The pointer's red dot and trail (pointer.js), which
+  // the tools ask for the first time the pointer is used: 812 B. With them the tools 90,714 B and
+  // the viewer 121,318 B. No other limit changed.
+  test('the tools ask for the options, the eraser, the pointer and Markdown on first use', () => {
+    const limits: Record<string, number> = { opts: 5_290, eraser: 5_430, pointer: 830, md: 1_120 };
     for (const [n, code] of Object.entries(later)) {
       expect(tools.match(new RegExp(`globalThis\\.__ink\\.need\\(\`${n}\`\\)`, 'g')), n).toHaveLength(1);
       expect(loader, n).not.toContain(`need(\`${n}\`)`);

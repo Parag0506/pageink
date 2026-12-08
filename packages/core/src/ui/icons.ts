@@ -20,6 +20,9 @@ const P: Record<string, string> = {
   join: 'M9 7a5 5 0 1 0 0 10M15 7a5 5 0 1 1 0 10M8 12h8',
   split: 'M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4',
   done: 'M5 12.5l4.5 4.5L19 7.5',
+  // A laser pointer: its body, and the dot it throws, with rays round it.
+  pointer:
+    'M4.6 19.4l6.9-6.9a1.4 1.4 0 0 1 2 2l-6.9 6.9a1.4 1.4 0 0 1-2-2zM17.5 6.5h.01M17.5 2.6v1.3M17.5 9.1v1.3M21.4 6.5h-1.3M14.9 6.5h-1.3',
   // A hand with the index finger up.
   finger:
     'M9 12.5V4.5a1.5 1.5 0 0 1 3 0V11M12 10.5a1.5 1.5 0 0 1 3 0V12M15 11a1.5 1.5 0 0 1 3 0v3.5a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.6-2.2L4 16a1.6 1.6 0 0 1 2.3-2.2L9 16',

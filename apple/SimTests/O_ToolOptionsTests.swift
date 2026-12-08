@@ -4,7 +4,9 @@ import XCTest
 /// pressed again, opens its options: blue and the thickest size are chosen, and a wavy line is
 /// written over the first paragraph. The eraser, pressed twice, opens its own: "Part of a stroke"
 /// and a large size. One pass across the middle of the line leaves ink on both sides of the pass
-/// and none under it. After a reload the line is still blue and still cut. The test reads the
+/// and none under it, ending on the eraser's circle at Large and again at Small. After a reload
+/// the line is still blue and still cut. The pointer then shows a red trail that fades, and makes
+/// no note. The test reads the
 /// screen: the page is light, so the blue of the pen is #1f5fd1.
 final class O_ToolOptionsTests: XCTestCase {
   override func setUp() {
@@ -60,6 +62,31 @@ final class O_ToolOptionsTests: XCTestCase {
     return abs(c.0 - blue.0) <= 40 && abs(c.1 - blue.1) <= 40 && abs(c.2 - blue.2) <= 40
   }
 
+  /// The width of the cut in a line about y: from the last blue point left of mid to the first one
+  /// right of it, in the rows the line takes there.
+  static func gap(_ s: Shot, y: CGFloat, mid: CGFloat) -> Double {
+    let pts = bluePoints(s, in: CGRect(x: mid - 60, y: y - 30, width: 120, height: 60))
+    let l = pts.filter { $0.x < mid }.map(\.x).max() ?? mid
+    let r = pts.filter { $0.x > mid }.map(\.x).min() ?? mid
+    return Double(r - l)
+  }
+
+  static func isRed(_ c: (Int, Int, Int)?) -> Bool {
+    guard let c else { return false }
+    return c.0 > 200 && c.1 < 140 && c.2 < 140
+  }
+
+  /// Red points in a rectangle, one sample per point.
+  static func redPoints(_ s: Shot, in rect: CGRect) -> Int {
+    var n = 0
+    for y in stride(from: rect.minY, through: rect.maxY, by: 1) {
+      for x in stride(from: rect.minX, through: rect.maxX, by: 1) {
+        if let (px, py) = s.pixel(CGPoint(x: x, y: y)), isRed(s.rgb(px, py)) { n += 1 }
+      }
+    }
+    return n
+  }
+
   /// Blue points in a rectangle, one sample per point.
   static func bluePoints(_ s: Shot, in rect: CGRect) -> [CGPoint] {
     var out: [CGPoint] = []
@@ -91,12 +118,12 @@ final class O_ToolOptionsTests: XCTestCase {
     XCTAssertTrue(Fingers.write(), "The bar's finger button did not let one finger write")
 
     // The first pen is in use, so a press on it opens its options.
-    XCTAssertTrue(Self.options(of: "Pen, first colour", first: "Blue"), "The pen's options did not open")
+    XCTAssertTrue(Self.options(of: "Pen", first: "Blue"), "The pen's options did not open")
     attach(self, "pen options")
     XCTAssertTrue(Self.control("Extra thick").exists, "The pen's options have no sizes")
     Self.tap("Blue")
     Self.tap("Extra thick")
-    XCTAssertTrue(Self.close("Pen, first colour", "Blue"), "The pen's options did not close")
+    XCTAssertTrue(Self.close("Pen", "Blue"), "The pen's options did not close")
 
     // A wavy line over the first paragraph, well above the marker words.
     guard let r = Page.report(within: 5, where: { $0.word != nil }), let w = r.word else {
@@ -140,6 +167,9 @@ final class O_ToolOptionsTests: XCTestCase {
     }
     attach(self, "cut")
     XCTAssertTrue(cut, "The eraser did not cut the line where it passed (under it \(under), left \(l), right \(rr))")
+    // The ink ends on the eraser's circle: the gap is its diameter, 44 pt at Large.
+    let large = Self.gap(Shot(), y: y, mid: mid)
+    XCTAssertEqual(large, 44, accuracy: 4, "At Large the cut is \(large) pt wide, not 44")
 
     // After a reload the line is still blue, and still cut.
     Page.reload()
@@ -152,7 +182,40 @@ final class O_ToolOptionsTests: XCTestCase {
     }
     attach(self, "after reload")
     XCTAssertTrue(kept, "After a reload the cut blue line is not as it was (under \(after.under), left \(after.l), right \(after.r))")
-    note("options", "pen options: Blue, Extra thick; \(drawn.count) blue points; eraser options: Part of a stroke, Large; after the pass \(l) blue points left of it, \(rr) right, \(under) under it; after a reload \(after.l), \(after.r) and \(after.under)")
+
+    // A second line, cut at Small: the gap is 16 pt.
+    _ = Popup.setDraw(true)
+    XCTAssertTrue(Self.tap("Pen"), "The pen did not come back")
+    let y2 = y + 70
+    try Self.wave(from: x0, to: x1, at: y2)
+    _ = waitFor(8, poll: 0.5) { Self.bluePoints(Shot(), in: band.offsetBy(dx: 0, dy: 70)).count > 300 }
+    XCTAssertTrue(Self.options(of: "Eraser", first: "Small"), "The eraser's options did not open")
+    Self.tap("Small")
+    _ = Self.close("Eraser", "Small")
+    Touch.drag(CGPoint(x: mid, y: y2 - 50), CGPoint(x: mid, y: y2 + 50))
+    var small = 0.0
+    _ = waitFor(8, poll: 0.5) {
+      small = Self.gap(Shot(), y: y2, mid: mid)
+      return abs(small - 16) <= 4
+    }
+    attach(self, "cut small")
+    XCTAssertEqual(small, 16, accuracy: 4, "At Small the cut is \(small) pt wide, not 16")
+
+    // The pointer: a red dot and trail where the finger goes, gone a moment later, and no note.
+    let notes0 = Popup.notes()
+    _ = Popup.setDraw(true)
+    XCTAssertTrue(Self.tap("Pointer"), "No pointer on the bar")
+    try Self.wave(from: x0, to: x1, at: y + 140)
+    let shown = Self.redPoints(Shot(), in: band.offsetBy(dx: 0, dy: 140))
+    attach(self, "pointer")
+    _ = waitFor(4, poll: 0.5) { Self.redPoints(Shot(), in: band.offsetBy(dx: 0, dy: 140)) == 0 }
+    let left2 = Self.redPoints(Shot(), in: band.offsetBy(dx: 0, dy: 140))
+    XCTAssertGreaterThan(shown, 50, "No red trail right after pointing (\(shown) red points)")
+    XCTAssertEqual(left2, 0, "The pointer's trail did not fade")
+    XCTAssertEqual(Popup.notes(), notes0, "Pointing made a note")
+    _ = Popup.setDraw(true)
+    _ = Self.tap("Pen")
+    note("options", "pen options: Blue, Extra thick; \(drawn.count) blue points; eraser options: Part of a stroke, Large; after the pass \(l) blue points left of it, \(rr) right, \(under) under it, the cut \(large) pt wide (44 wanted); at Small \(small) pt (16 wanted); after a reload \(after.l), \(after.r) and \(after.under); the pointer showed \(shown) red points, then \(left2), and notes stayed \(notes0)")
 
     // Leave the settings as a new device has them: the first pen in its first colour, the
     // eraser taking whole strokes, fingers scrolling and Draw off.
@@ -162,10 +225,10 @@ final class O_ToolOptionsTests: XCTestCase {
       Self.tap("Small")
       _ = Self.close("Eraser", "Whole stroke")
     }
-    if Self.options(of: "Pen, first colour", first: "Navy") {
+    if Self.options(of: "Pen", first: "Navy") {
       Self.tap("Navy")
       Self.tap("Medium")
-      _ = Self.close("Pen, first colour", "Navy")
+      _ = Self.close("Pen", "Navy")
     }
     _ = Fingers.set(false)
     _ = Popup.setDraw(false)

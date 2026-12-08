@@ -1,6 +1,6 @@
 import type { Point, Sample, Stroke } from '../types';
 import { decodePts, encodePts } from './codec';
-import { outlineSegs, reach } from './outline';
+import { outlineSegs, penRadius } from './outline';
 import { writePath } from './path';
 
 const lerp = (a: Sample, b: Sample, f: number): Sample => ({
@@ -16,11 +16,72 @@ const runLength = (r: Sample[]): number => {
   return n;
 };
 
+/** Where the eraser went between two samples: its centre moved from the first point to the second. */
+export type Pass = [Point, Point];
+
 /**
- * The parts of a line farther than tol from every centre, as spans of positions along it: i + f is
- * f of the way from sample i to sample i + 1. Null when no centre comes within tol of the line.
+ * The positions f in [0, 1] along a to b that lie within t of the segment c to d: where the line
+ * crosses the swept circle, a capsule. It is convex, so the parts (the two end circles and the band
+ * between them) join into one interval. Null when the line misses it.
  */
-function keptSpans(pts: Sample[], centres: Point[], tol: number): [number, number][] | null {
+function within(a: Point, b: Point, c: Point, d: Point, t: number): [number, number] | null {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const L2 = dx * dx + dy * dy;
+  let lo = Number.POSITIVE_INFINITY;
+  let hi = Number.NEGATIVE_INFINITY;
+  const take = (l: number, h: number): void => {
+    const l1 = Math.max(0, l);
+    const h1 = Math.min(1, h);
+    if (l1 > h1) return;
+    lo = Math.min(lo, l1);
+    hi = Math.max(hi, h1);
+  };
+  const ux = d.x - c.x;
+  const uy = d.y - c.y;
+  const len = Math.hypot(ux, uy);
+  // The circles at either end: |a + f(b - a) - e| <= t, a quadratic in f. A pass that did not
+  // move is one circle.
+  for (const e of len > 1e-9 ? [c, d] : [c]) {
+    const ex = a.x - e.x;
+    const ey = a.y - e.y;
+    if (!L2) {
+      if (ex * ex + ey * ey <= t * t) take(0, 1);
+      continue;
+    }
+    const h = (ex * dx + ey * dy) / L2;
+    const disc = h * h - (ex * ex + ey * ey - t * t) / L2;
+    if (disc >= 0) take(-h - Math.sqrt(disc), -h + Math.sqrt(disc));
+  }
+  // The band: within t of the line through c and d, and between c and d along it. Both are
+  // linear in f, so each gives an interval.
+  if (len > 1e-9) {
+    const nx = -uy / len;
+    const ny = ux / len;
+    const iv = (v0: number, dv: number, min: number, max: number): [number, number] | null => {
+      if (Math.abs(dv) < 1e-12) return v0 >= min && v0 <= max ? [0, 1] : null;
+      const f0 = (min - v0) / dv;
+      const f1 = (max - v0) / dv;
+      return [Math.min(f0, f1), Math.max(f0, f1)];
+    };
+    const across = iv((a.x - c.x) * nx + (a.y - c.y) * ny, dx * nx + dy * ny, -t, t);
+    const along = iv(((a.x - c.x) * ux + (a.y - c.y) * uy) / len, (dx * ux + dy * uy) / len, 0, len);
+    if (across && along) take(Math.max(across[0], along[0]), Math.min(across[1], along[1]));
+  }
+  return lo <= hi ? [lo, hi] : null;
+}
+
+/**
+ * The parts of a line farther than the reach from every pass, as spans of positions along it:
+ * i + f is f of the way from sample i to sample i + 1. Null when no pass comes within reach.
+ * `tolAt(p)` is the reach at a pressure; `tol` the most it can be.
+ */
+function keptSpans(
+  pts: Sample[],
+  passes: Pass[],
+  tol: number,
+  tolAt: (p: number) => number,
+): [number, number][] | null {
   const n = pts.length;
   if (!n) return null;
   let x0 = Number.POSITIVE_INFINITY;
@@ -33,37 +94,27 @@ function keptSpans(pts: Sample[], centres: Point[], tol: number): [number, numbe
     x1 = Math.max(x1, q.x);
     y1 = Math.max(y1, q.y);
   }
-  const near = centres.filter(
-    (c) => c.x >= x0 - tol && c.x <= x1 + tol && c.y >= y0 - tol && c.y <= y1 + tol,
-  );
-  const t2 = tol * tol;
-  const reached = (a: Sample, c: Point) => (a.x - c.x) ** 2 + (a.y - c.y) ** 2 <= t2;
-  if (n === 1) return near.some((c) => reached(pts[0]!, c)) ? [] : null;
+  const box = ([c, d]: Pass, ax0: number, ay0: number, ax1: number, ay1: number) =>
+    Math.max(c.x, d.x) >= ax0 - tol &&
+    Math.min(c.x, d.x) <= ax1 + tol &&
+    Math.max(c.y, d.y) >= ay0 - tol &&
+    Math.min(c.y, d.y) <= ay1 + tol;
+  const near = passes.filter((q) => box(q, x0, y0, x1, y1));
+  if (n === 1) {
+    const a = pts[0]!;
+    return near.some(([c, d]) => within(a, a, c, d, tolAt(a.p))) ? [] : null;
+  }
 
   const cuts: [number, number][] = [];
   for (let i = 0; i < n - 1; i++) {
     const a = pts[i]!;
     const b = pts[i + 1]!;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const L2 = dx * dx + dy * dy;
-    for (const c of near) {
-      if (c.x < Math.min(a.x, b.x) - tol || c.x > Math.max(a.x, b.x) + tol) continue;
-      if (c.y < Math.min(a.y, b.y) - tol || c.y > Math.max(a.y, b.y) + tol) continue;
-      if (!L2) {
-        if (reached(a, c)) cuts.push([i, i + 1]);
-        continue;
-      }
-      // |a + f(b - a) - c| <= tol, a quadratic in f.
-      const ex = a.x - c.x;
-      const ey = a.y - c.y;
-      const h = (ex * dx + ey * dy) / L2;
-      const disc = h * h - (ex * ex + ey * ey - t2) / L2;
-      if (disc < 0) continue;
-      const r = Math.sqrt(disc);
-      const lo = Math.max(0, -h - r);
-      const hi = Math.min(1, -h + r);
-      if (lo <= hi) cuts.push([i + lo, i + hi]);
+    // The reach at this segment's pressure.
+    const t = tolAt((a.p + b.p) / 2);
+    for (const q of near) {
+      if (!box(q, Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y))) continue;
+      const f = within(a, b, q[0], q[1], t);
+      if (f) cuts.push([i + f[0], i + f[1]]);
     }
   }
   if (!cuts.length) return null;
@@ -92,20 +143,27 @@ function slice(pts: Sample[], [u0, u1]: [number, number]): Sample[] {
 }
 
 /** The parts of a line farther than tol from every centre, as runs of its samples. */
-function keptRuns(pts: Sample[], centres: Point[], tol: number): Sample[][] | null {
-  return keptSpans(pts, centres, tol)?.map((sp) => slice(pts, sp)) ?? null;
-}
 
 const read = new WeakMap<Stroke, Sample[]>();
 
 /**
  * What is left of a stroke after the eraser passed over the centres, with radius, all in the
- * stroke's units. A centre cuts the line where the ink is within its reach, so each cut end sits
- * at the eraser's edge, and the pieces' outlines are drawn again. Pieces are new strokes with the
- * stroke's look and time; a piece shorter than the radius is dropped. A stroke the eraser did not
- * reach comes back as itself, one it covered as nothing.
+ * stroke's units. A centre may be a pass, the circle swept from one point to another, so a fast
+ * move takes the same ink as a slow one. The ink at a point of the line reaches as far round it as the pen's width at
+ * that point's pressure (half the width for the highlighter), and a piece ends in a round cap of
+ * that size. So the line is cut where it comes within the radius and that reach of a centre: the
+ * piece's ink then ends on the edge of the eraser's circle, along the line. The cut is taken
+ * between two samples where the circle crosses, pressure too. Pieces are new strokes with the
+ * stroke's look and time, their outlines drawn again by the same code, with no taper where they
+ * were cut, so their width and pressure stay. Every piece is kept, however short. A stroke the
+ * eraser did not reach comes back as itself, one it covered as nothing.
  */
-export function splitStroke(s: Stroke, centres: Point[], radius: number, id: () => string): Stroke[] {
+export function splitStroke(
+  s: Stroke,
+  centres: (Point | Pass)[],
+  radius: number,
+  id: () => string,
+): Stroke[] {
   // A drag cuts the same stroke again on every frame. Strokes never change, so its points are
   // decoded once.
   let pts = read.get(s);
@@ -113,8 +171,16 @@ export function splitStroke(s: Stroke, centres: Point[], radius: number, id: () 
     pts = decodePts(s.pts);
     read.set(s, pts);
   }
-  const runs = keptRuns(pts, centres, radius + reach(s));
-  if (!runs) return [s];
-  const kept = runs.filter((r) => runLength(r) >= radius);
-  return kept.map((r) => ({ ...s, id: id(), pts: encodePts(r), d: writePath(outlineSegs(r, s)) }));
+  const tolAt = (p: number) => radius + (s.tool === 'hi' ? s.w / 2 : penRadius(s.w, p));
+  const passes = centres.map((c): Pass => (Array.isArray(c) ? c : [c, c]));
+  const spans = keptSpans(pts, passes, tolAt(1), tolAt);
+  if (!spans) return [s];
+  const out: Stroke[] = [];
+  for (const sp of spans) {
+    const r = slice(pts, sp);
+    // Rounding of a cut that only grazes the line leaves no ink to keep.
+    if (runLength(r) < 0.05) continue;
+    out.push({ ...s, id: id(), pts: encodePts(r), d: writePath(outlineSegs(r, s, sp[0] > 0)) });
+  }
+  return out;
 }

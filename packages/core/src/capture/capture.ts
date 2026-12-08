@@ -482,9 +482,14 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
         skip('needs-toggle');
         return;
       }
-      // Button 5 is the eraser end of a pen.
+      // Button 5 is the eraser end of a pen, button 2 its barrel button.
       // A pointer that came in with its button held (over) has button -1.
-      if (e.button === 5 || e.buttons & 32) tool = 'eraser';
+      if (e.button === 2 && !(e.buttons & 1)) {
+        // The barrel button pressed with the tip off the page.
+        host.onBarrel?.();
+        return;
+      }
+      if (e.button === 5 || e.buttons & 34) tool = 'eraser';
       else if (e.button > 0) {
         skip('button');
         return;

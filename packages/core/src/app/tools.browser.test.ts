@@ -641,7 +641,7 @@ describe('the options of a tool with the real tools', () => {
     const cmd = await rig.cmd();
     cmd.setDraw(true);
     await settle();
-    const pen = barBtn(rig, 'Pen, first colour');
+    const pen = barBtn(rig, 'Pen');
     expect(pen.getAttribute('aria-pressed')).toBe('true');
     await press(pen);
     await until(() => dialog(rig)?.hidden === false, 'options open');
@@ -656,15 +656,99 @@ describe('the options of a tool with the real tools', () => {
       width: 3,
       inks: ['ink-3', 'ink-2', 'hi-1'],
     });
-    // The second pen keeps its red.
-    await press(barBtn(rig, 'Pen, second colour'));
-    await until(() => rig.v!.state().color === 'ink-2', 'second pen');
+    // The pointer closes them, and the pen comes back with its colour.
+    await press(barBtn(rig, 'Pointer'));
+    await until(() => rig.v!.state().tool === 'pointer', 'pointer');
     expect(dialog(rig)?.hidden).toBe(true);
     await press(pen);
-    await until(() => rig.v!.state().color === 'ink-3', 'first pen again');
+    await until(() => rig.v!.state().tool === 'pen' && rig.v!.state().color === 'ink-3', 'pen again');
     const r = textRect(document.getElementById('p1')!, 'Paragraph 1');
     await stroke(loop(r));
     await until(() => rig.notes().length === 1, 'written');
     expect(rig.notes()[0]!.strokes[0]).toMatchObject({ tool: 'pen', color: 'ink-3', w: 3 });
+  });
+});
+
+describe('the pointer', () => {
+  test('shows a red dot and a trail that fades by itself, and writes, keeps and sends nothing', async () => {
+    setPage(articleHtml());
+    const kv = memoryKV();
+    const writes: string[] = [];
+    const base = kv.set.bind(kv);
+    kv.set = (items) => {
+      writes.push(...Object.keys(items));
+      return base(items);
+    };
+    const sent: unknown[] = [];
+    const rig = await openViewer(kv, { hooks: { onGesture: async (g) => void sent.push(g) } });
+    const cmd = await rig.cmd();
+    cmd.setDraw(true);
+    cmd.setTool('pointer');
+    await settle();
+    writes.length = 0;
+    const red = (): number => {
+      // The wet ink canvas comes with the first touch.
+      const canvas = rig.v!.layer.root.querySelector('canvas');
+      if (!canvas) return 0;
+      const d = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3]! > 60 && d[i]! > 200 && d[i + 1]! < 120) n++;
+      return n;
+    };
+    const r = textRect(document.getElementById('p1')!, 'Paragraph 1');
+    const pts = loop(r);
+    const [x0, y0] = pts[0]!;
+    await mouseInput('mouseMoved', x0, y0, 'mouse');
+    await mouseInput('mousePressed', x0, y0, 'mouse');
+    for (const [x, y] of pts.slice(1, 20)) await mouseInput('mouseMoved', x, y, 'mouse', { down: true });
+    await until(() => red() > 50, 'the red dot and trail show while the pointer is down');
+    const [x1, y1] = pts[19]!;
+    await mouseInput('mouseReleased', x1, y1, 'mouse');
+    // The trail stays a moment after the lift, so a circle can be seen, then fades away.
+    await wait(150);
+    expect(red()).toBeGreaterThan(20);
+    await until(() => red() === 0, 'the trail faded', 3000);
+    await settle();
+    expect(rig.notes()).toEqual([]);
+    expect(rig.viewer.state()).toMatchObject({ notes: 0, canUndo: false });
+    expect(writes).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('the pointer in a frame', () => {
+  test('a frame shows the dot and trail and sends no gesture to the top page', async () => {
+    setPage(articleHtml());
+    const sent: unknown[] = [];
+    const frame = { url: location.href.split('#')[0]!, path: { css: '', xpath: '(//iframe|//frame)[1]' } };
+    const rig = await openViewer(memoryKV(), {
+      guest: true,
+      frame,
+      hooks: { onGesture: async (g) => void sent.push(g) },
+    });
+    const cmd = await rig.cmd();
+    cmd.setDraw(true);
+    // The bar in the top page sends its tool to the frames.
+    cmd.setTool('pointer');
+    await settle();
+    const red = (): number => {
+      // The wet ink canvas comes with the first touch.
+      const canvas = rig.v!.layer.root.querySelector('canvas');
+      if (!canvas) return 0;
+      const d = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3]! > 60 && d[i]! > 200 && d[i + 1]! < 120) n++;
+      return n;
+    };
+    const pts = loop(textRect(document.getElementById('p1')!, 'Paragraph 1'));
+    const [x0, y0] = pts[0]!;
+    await mouseInput('mouseMoved', x0, y0, 'mouse');
+    await mouseInput('mousePressed', x0, y0, 'mouse');
+    for (const [x, y] of pts.slice(1, 20)) await mouseInput('mouseMoved', x, y, 'mouse', { down: true });
+    await until(() => red() > 50, 'the dot over the frame');
+    const [x1, y1] = pts[19]!;
+    await mouseInput('mouseReleased', x1, y1, 'mouse');
+    await until(() => red() === 0, 'the trail faded', 3000);
+    expect(sent).toEqual([]);
   });
 });

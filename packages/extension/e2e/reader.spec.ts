@@ -106,7 +106,7 @@ test('events a page script makes never write, erase, undo, press the bar or leav
   expect((await allNotes(ext)).filter((n) => ids.has(n.id))).toEqual(before);
   const info = (await layerInfo(page))!;
   expect(info.notes).toHaveLength(2);
-  expect(info.bar).toMatchObject({ draw: true, tool: 'Pen, first colour' });
+  expect(info.bar).toMatchObject({ draw: true, tool: 'Pen' });
   // The menu and its clear step were never opened.
   expect(await inLayer(page, (root) => (root.querySelector('[role=menu]') as HTMLElement).hidden)).toBe(true);
   // Real keys still work.

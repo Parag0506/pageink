@@ -52,13 +52,13 @@ backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) satu
 max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);
 transition:opacity var(--t) ease,visibility 0s linear 0s}
 .iu .bar>.draw[aria-pressed=true]{background:var(--acc);color:var(--on)}
-.iu .bar>.draw[data-fingers]{box-shadow:inset 0 -4px 0 var(--on)}
 .iu .grip{cursor:grab;touch-action:none;color:var(--mut);min-width:20px;width:20px}
 .iu .grip .ic{stroke-width:2.6}
 .iu .sep{flex:none;width:1px;height:18px;margin:0 3px;background:var(--line)}
 .iu .sw{display:block;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 .iu .swb[aria-pressed=true]{background:transparent}
 .iu [aria-pressed=true]>.sw{box-shadow:0 0 0 2px var(--solid),0 0 0 4px var(--acc)}
+.iu .bar>.ptr{color:#e5302e}
 .iu .hib{position:absolute;left:50%;bottom:5px;width:14px;height:3px;margin-left:-7px;border-radius:2px}
 .iu .wn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;margin:auto 4px;border-radius:9px;background:#a46a14;color:#fff;font:700 12px/1 system-ui,sans-serif;cursor:help}
 .iu .cnt{position:absolute;top:2px;right:1px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;
