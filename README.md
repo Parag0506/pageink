@@ -299,19 +299,19 @@ backup. Neither package is on npm yet.
 
 ## Repository layout
 
-| Path                  | Holds                                                                                       |
-| --------------------- | ------------------------------------------------------------------------------------------- |
-| `packages/core/`      | The library. `demo/` is a page that runs it without the extension.                          |
-| `packages/extension/` | The browser extension: stub, loader, background, popup, settings, adapters.                 |
-| `packages/embed/`     | One script build of the library for your own pages, with an example.                        |
-| `packages/mcp/`       | `pageink-mcp`, the local MCP server that lets a coding agent read the ink on a page.        |
-| `apple/`              | The Xcode project that carries the Safari build on Mac and iPad.                            |
-| `testset/`            | The anchor test set: page pairs, note generator, scorer and results.                        |
-| `bench/`              | The speed bench: load cost, time to ink, scroll and stress.                                 |
-| `docs/`               | Design, record format, architecture and module contract, results.                           |
-| `site/`               | The project's web site, as plain files made by `site/build.mjs`.                            |
-| `scripts/`            | Results pages, NOTICE check, network and readable scans, soak, test runner and summary.     |
-| `LICENSES/`           | The MIT text that still covers versions up to 0.2.0 and commits up to ee5d19a.              |
+| Path                  | Holds                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| `packages/core/`      | The library. `demo/` is a page that runs it without the extension.                      |
+| `packages/extension/` | The browser extension: stub, loader, background, popup, settings, adapters.             |
+| `packages/embed/`     | One script build of the library for your own pages, with an example.                    |
+| `packages/mcp/`       | `pageink-mcp`, the local MCP server that lets a coding agent read the ink on a page.    |
+| `apple/`              | The Xcode project that carries the Safari build on Mac and iPad.                        |
+| `testset/`            | The anchor test set: page pairs, note generator, scorer and results.                    |
+| `bench/`              | The speed bench: load cost, time to ink, scroll and stress.                             |
+| `docs/`               | Design, record format, architecture and module contract, results.                       |
+| `site/`               | The project's web site, as plain files made by `site/build.mjs`.                        |
+| `scripts/`            | Results pages, NOTICE check, network and readable scans, soak, test runner and summary. |
+| `LICENSES/`           | The MIT text that still covers versions up to 0.2.0 and commits up to ee5d19a.          |
 
 Start with [docs/DESIGN.md](docs/DESIGN.md) for what the product does and why,
 [docs/FORMAT.md](docs/FORMAT.md) for the record format, and [docs/CONTRACT.md](docs/CONTRACT.md) for the
