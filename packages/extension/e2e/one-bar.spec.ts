@@ -320,7 +320,8 @@ test('in a frame of another site, the pointer writes nothing and the eraser that
     .poll(() => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false))
     .toBe(true);
   for (const label of ['Part of a stroke', 'Large']) await barClick(page, label);
-  await page.keyboard.press('Escape');
+  // Escape would end Draw; the options close at the next stroke on the page.
+  await page.waitForTimeout(300);
   const mid = cb.x + cb.w / 2;
   await stroke(page, line({ x: mid, y: y - 40 }, { x: mid, y: y + 40 }, 2), mouse);
   await expect.poll(async () => (await notesOf(ext, top))[0]?.strokes.length).toBe(2);
