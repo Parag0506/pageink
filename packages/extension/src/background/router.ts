@@ -138,7 +138,7 @@ const NOT_ALLOWED = { error: 'not allowed' };
  * background runs so a reload of the viewer opens it again at once. At most a few tabs. A viewer
  * page that finds nothing loads the PDF address again, and the PDF chunk hands it over anew.
  */
-const keptPdf = new Map<number, { url: string; data: string }>();
+const keptPdf = new Map<number, { url: string; parts: string[]; n: number }>();
 const KEEP_TABS = 4;
 
 /** The viewer page at the top of its tab, never pdf.html in a frame of some site. */
@@ -152,21 +152,33 @@ function pdfHandoff(api: Api, m: ToBackground, s: Sender): Promise<unknown> | un
   if (m.ink === 'pdfKeep') {
     // From the content script on the PDF address, in the top frame of its tab.
     if (tabId === undefined || (s.frameId ?? 0) !== 0 || extensionPath(api, s.url) !== null) return undefined;
+    const n = m.parts ?? 1;
+    const i = m.part ?? 0;
     if (
       typeof m.url !== 'string' ||
       typeof m.data !== 'string' ||
-      s.url?.split('#')[0] !== m.url.split('#')[0]
+      s.url?.split('#')[0] !== m.url.split('#')[0] ||
+      !(Number.isInteger(n) && n >= 1 && Number.isInteger(i) && i >= 0 && i < n)
     )
       return Promise.resolve(false);
+    // Part 0 starts the PDF anew. A later part must follow the parts before it, of the same PDF.
+    const was = keptPdf.get(tabId);
+    if (i > 0 && !(was && was.url === m.url && was.n === n && was.parts.length === i))
+      return Promise.resolve(false);
+    const kept = i > 0 && was ? was : { url: m.url, parts: [], n };
+    kept.parts.push(m.data);
     keptPdf.delete(tabId);
-    keptPdf.set(tabId, { url: m.url, data: m.data });
+    keptPdf.set(tabId, kept);
     for (const k of keptPdf.keys()) if (keptPdf.size > KEEP_TABS) keptPdf.delete(k);
     return Promise.resolve(true);
   }
   if (m.ink === 'pdfTake') {
     if (!topViewer(api, s)) return Promise.resolve(undefined);
     const kept = keptPdf.get(tabId!);
-    return Promise.resolve(kept && kept.url === m.url ? kept.data : undefined);
+    if (!kept || kept.url !== m.url || kept.parts.length !== kept.n) return Promise.resolve(undefined);
+    if (m.part === undefined) return Promise.resolve(kept.n === 1 ? kept.parts[0] : undefined);
+    const data = kept.parts[m.part];
+    return Promise.resolve(data === undefined ? undefined : { data, parts: kept.n });
   }
   return undefined;
 }

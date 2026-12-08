@@ -86,11 +86,16 @@ export type ToBackground =
   | { ink: 'top' }
   /**
    * Safari: from the PDF chunk in the top frame of a PDF address, the PDF's bytes as base64, kept
-   * for that tab, which then opens the viewer page in place of the PDF (handoff.ts).
+   * for that tab, which then opens the viewer page in place of the PDF (handoff.ts). A large PDF
+   * comes in `parts` messages, part 0 first; without them the one message is all of it.
    */
-  | { ink: 'pdfKeep'; url: string; data: string }
-  /** Safari: from the viewer page at the top of the same tab. Reply: the base64 kept for url, or undefined. */
-  | { ink: 'pdfTake'; url: string }
+  | { ink: 'pdfKeep'; url: string; data: string; part?: number; parts?: number }
+  /**
+   * Safari: from the viewer page at the top of the same tab. Reply: the base64 kept for url, or
+   * undefined. With `part`, that part and the count: { data, parts }, or undefined while the
+   * PDF is not all kept.
+   */
+  | { ink: 'pdfTake'; url: string; part?: number }
   /** From a subframe. Relayed to every frame of the tab. Reply: ElementPath or undefined. */
   | { ink: 'framePath'; frameId: number }
   /** From the top frame in the agent build. Relays `wake` to every frame. */

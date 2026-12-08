@@ -99,8 +99,31 @@ export function bytesFrom(e: Msg, parent: unknown, src: string): ArrayBuffer | n
 /**
  * Safari hands a PDF to the viewer page at the top of the tab, not in a frame: on the iPad
  * simulator a finger's moves never reached the extension's frame inside the page, only its taps.
- * The bytes go through the background as base64 (messages carry text).
+ * The bytes go through the background as base64 (messages carry text), in parts of at most
+ * PART characters each way: a PDF of 60 MB in one message never reached the viewer in the
+ * simulator's Safari.
  */
+export const PART = 8 * 1024 * 1024;
+
+/** The base64 of a PDF in parts of PART characters, each a whole number of base64 groups. */
+export function partsOf(s: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < s.length; i += PART) out.push(s.slice(i, i + PART));
+  return out.length ? out : [''];
+}
+
+/** The bytes of base64 parts, in order. */
+export function fromParts(parts: string[]): ArrayBuffer {
+  const bufs = parts.map((p) => new Uint8Array(fromBase64(p)));
+  const out = new Uint8Array(bufs.reduce((n, b) => n + b.length, 0));
+  let at = 0;
+  for (const b of bufs) {
+    out.set(b, at);
+    at += b.length;
+  }
+  return out.buffer;
+}
+
 export function toBase64(buf: ArrayBuffer): string {
   const b = new Uint8Array(buf);
   let s = '';

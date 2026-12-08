@@ -2,9 +2,12 @@ import { describe, expect, test } from 'vitest';
 import {
   bytesFrom,
   fromBase64,
+  fromParts,
   fromViewer,
   looksLikePdf,
   originOf,
+  PART,
+  partsOf,
   sourceOf,
   toBase64,
   viewerAddress,
@@ -108,5 +111,20 @@ describe('base64 for the hand-off through the background (Safari)', () => {
     const back = new Uint8Array(fromBase64(toBase64(bytes.buffer)));
     expect(back).toEqual(bytes);
     expect(new Uint8Array(fromBase64(toBase64(new ArrayBuffer(0)))).length).toBe(0);
+  });
+});
+
+describe('a large PDF in parts (Safari)', () => {
+  test('parts of PART characters, each whole base64, come back as the bytes that went', () => {
+    expect(PART % 4).toBe(0);
+    // Two and a half parts' worth of bytes, and a size that is no multiple of 3.
+    const bytes = new Uint8Array(Math.floor((PART / 4) * 3 * 2.5) + 1);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 131 + 17) % 256;
+    const parts = partsOf(toBase64(bytes.buffer));
+    expect(parts).toHaveLength(3);
+    expect(parts.slice(0, 2).every((p) => p.length === PART)).toBe(true);
+    expect(new Uint8Array(fromParts(parts))).toEqual(bytes);
+    expect(partsOf('')).toEqual(['']);
+    expect(new Uint8Array(fromParts(partsOf(''))).length).toBe(0);
   });
 });

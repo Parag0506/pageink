@@ -12,7 +12,7 @@ import { type Api, pickApi } from '../api';
 import { NAME, PDF_FRAME_TITLE } from '../brand';
 import type { ToBackground } from '../messages';
 import { type CfgWithPdf, pdfOn } from '../pdf/cfg';
-import { fromViewer, looksLikePdf, type ToViewer, toBase64, viewerAddress } from '../pdf/handoff';
+import { fromViewer, looksLikePdf, partsOf, type ToViewer, toBase64, viewerAddress } from '../pdf/handoff';
 
 /** The viewer must say it is ready within this long, or the built-in viewer comes back. */
 const READY_MS = 15_000;
@@ -73,9 +73,19 @@ async function take(api: Api): Promise<void> {
  * this tab; the viewer asks for them, and loads this address again when they are gone.
  */
 async function open(api: Api, url: string, bytes: ArrayBuffer): Promise<void> {
-  const ok = await api.runtime
-    .sendMessage({ ink: 'pdfKeep', url, data: toBase64(bytes) } satisfies ToBackground)
-    .catch(() => false);
+  // In parts, one after the other: one message of a large PDF never arrived.
+  const parts = partsOf(toBase64(bytes));
+  let ok: unknown = true;
+  for (let part = 0; ok === true && part < parts.length; part++)
+    ok = await api.runtime
+      .sendMessage({
+        ink: 'pdfKeep',
+        url,
+        data: parts[part]!,
+        part,
+        parts: parts.length,
+      } satisfies ToBackground)
+      .catch(() => false);
   if (ok !== true) {
     shown = false;
     offer(`Open in ${NAME}`, () => {

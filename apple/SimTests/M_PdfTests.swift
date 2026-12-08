@@ -326,6 +326,15 @@ final class M_PdfTests: XCTestCase {
     writeZoomReload(URL(string: "https://arxiv.org/pdf/1706.03762")!, line: 1, tag: "arxiv")
   }
 
+  /// What the tab shows when a PDF did not open in the viewer: the viewer with no pages, or
+  /// Safari's own PDF view with or without the button that offers the viewer.
+  func stateNow() -> String {
+    let s = Shot()
+    if Self.viewerShown(s) { return "the viewer with no pages" }
+    let offer = Sim.safari.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open in'")).firstMatch
+    return offer.exists ? "Safari's PDF view with the button \(offer.label)" : "Safari's PDF view, no button"
+  }
+
   /// Opens url and waits until the viewer shows the PDF's text. The seconds it took, or nil.
   func opens(_ url: URL, within t: TimeInterval) -> TimeInterval? {
     let start = Date()
@@ -342,12 +351,14 @@ final class M_PdfTests: XCTestCase {
   /// and the 20 MB one again on a reload. run.sh samples the memory of the simulator's processes
   /// meanwhile (M-mem.txt).
   func test03_LargeMovedAndCookiePdfs() throws {
+    // Each size is tried and said, also after one fails.
+    continueAfterFailure = true
     freshSite()
     var rows: [String] = []
     for mb in [5, 20, 60] {
       let t = opens(Sim.url("big-\(mb).pdf"), within: 120)
       attach(self, "big-\(mb)")
-      rows.append("\(mb) MB \(t.map { String(format: "%.1f s", $0) } ?? "not opened")")
+      rows.append("\(mb) MB \(t.map { String(format: "%.1f s", $0) } ?? "not opened: \(stateNow())")")
       XCTAssertNotNil(t, "The \(mb) MB PDF did not open in \(Sim.name)'s viewer within 120 s")
       if mb == 20, t != nil {
         Toolbar.show()
