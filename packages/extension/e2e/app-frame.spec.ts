@@ -1537,3 +1537,53 @@ test('app frame, the real shape: a shell that removes nodes it did not add keeps
   expect.soft(r.stored).toBe(1);
   await page.close();
 });
+
+/** The text of the note PageInk shows on the page about what to turn on, or null. */
+async function noteText(page: Page): Promise<string | null> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as {
+      root: Node0 & { nodeValue?: string };
+    };
+    let out: string | null = null;
+    const text = (n: Node0 & { nodeValue?: string }): string =>
+      (n.nodeName === '#text' ? (n.nodeValue ?? '') : '') +
+      [...(n.children ?? []), ...(n.shadowRoots ?? [])].map((c) => text(c)).join('');
+    const walk = (n: Node0): void => {
+      if (n.nodeName === 'INK-NOTE') out = text(n);
+      for (const c of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) walk(c);
+    };
+    walk(root);
+    return out;
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
+
+test('app frame no extension gets into: with Draw on the page says what to turn on, and nothing with Draw off', async ({
+  context,
+  ext,
+}) => {
+  const silent = await ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
+  const top = `${A}/shell.html?sandbox=none&src=${encodeURIComponent(silent)}`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  await page.waitForTimeout(800);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  const before = await noteText(page);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await expect
+    .poll(() => noteText(page), { timeout: 10_000 })
+    .toContain('is not allowed in the app on this page');
+  const said = await noteText(page);
+  console.log(`APPFRAME told ${JSON.stringify({ before, said })}`);
+  expect.soft(before, 'nothing with Draw off').toBeNull();
+  expect
+    .soft(said)
+    .toContain(
+      'To write on the app itself, click the puzzle piece by the address bar, then PageInk, and allow',
+    );
+  await page.close();
+});

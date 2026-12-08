@@ -363,6 +363,19 @@ describe('ink a frame draws on its own content', () => {
     await until(() => t.given.length > n && t.given.at(-1)!.d.g.length === 0, 'nothing held');
   });
 
+  test('a picture of the page keeps a note the frame draws', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    const id = await write(t, f, 5, app());
+    t.said()(app());
+    await until(() => t.given.some((x) => x.d.g.length > 0), 'ink given to the frame');
+    t.said()(app({ h: t.given.at(-1)!.d.v }));
+    expect(shown(t.rig, id)).toBe(false);
+    const d = t.rig.notes()[0]!.strokes[0]!.d;
+    const svg = t.rig.v!.layer.toSVG({ x: 0, y: 0, w: 2000, h: 2000 });
+    expect(svg).toContain(d.slice(0, 20));
+  });
+
   test('a note erased: the frame is given no ink for it', async () => {
     const f = await shell();
     const t = await held(memoryKV());

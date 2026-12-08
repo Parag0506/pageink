@@ -11,6 +11,7 @@
  * Nothing loads in a frame that answers: the question is a few lines that read its place.
  */
 import type { Api } from '../api';
+import { tellFrameClosed } from './tell';
 
 /** What a frame says of itself. Null where the stub does not run. */
 export interface Here {
@@ -99,6 +100,8 @@ export async function coverTab(api: Api, tabId: number, on: boolean | 'light'): 
     } catch {
       // The frame went meanwhile.
     }
+    // Draw on, and an app frame PageInk cannot get into: the page says what to turn on.
+    if (on === true) await tellFrameClosed(api, tabId, frameId, places);
   }
   return n;
 }

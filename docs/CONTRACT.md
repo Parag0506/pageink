@@ -502,6 +502,16 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   no bar can take it, and the background sends that frame `{ ink: 'site', on: false }`. The frame's
   PageInk lets go of the stroke it holds and leaves the pen to the page from then on. Before, the
   frame drew the stroke and kept it on its screen for good, saved nowhere and with no bar.
+- Told what to turn on (`background/tell.ts`). When the browser keeps PageInk out of part of a
+  page, a small note on the page says so in plain words, with what to turn on and where in this
+  browser (Safari: Settings, Apps, Safari, Extensions, PageInk). It shows once per document, goes
+  after 12 s or at a tap, takes no other input and changes nothing else. Two cases: the page itself
+  is closed to PageInk while an app frame in it is open, and a pen wrote in the frame (the frame
+  lets go of the stroke, as above, and the note shows where the pen was); and Draw turns on in a
+  page with a frame PageInk cannot get into that covers at least half the window (the note shows by
+  the right edge, where the bar is, and names the frame's host). Ink off for a site, the person's
+  own choice, says nothing. With Draw off nothing shows unless a pen wrote. Where Safari asks each
+  time and nothing of PageInk runs on the page, only the popup can say it.
 - The layer in front (`content/front.ts`, the front chunk, which the top page's viewer asks for when
   it starts). A page that removes nodes it did not add takes the layer's host with it: it goes back
   at once. While a modal dialog or a popover of the page is open in the browser's top layer, the

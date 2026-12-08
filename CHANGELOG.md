@@ -32,6 +32,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   dialog is open. Before, a dialog covered the bar and nothing on it could be tapped.
 - On a page that removes elements it did not add, the bar and the ink come back at once. Before,
   they were gone until a reload.
+- When the browser keeps PageInk out of part of a page, a small note on the page says what to turn
+  on and where. A pen on an app inside a page PageInk is not allowed on is told so where it wrote.
+  With Draw on over a large app PageInk is not allowed in, the note says that ink stays on the page
+  and how to allow the app's site.
 
 ## 0.2.3 (2026-12-07)
 

@@ -9,6 +9,7 @@ import type { BarUp, PlaceReply, StateReply, ToBackground, ToContent, ToPlace, T
 import { type Attention, BADGE } from './attention';
 import { coverTab, healTab, keysIn, offsetOf } from './cover';
 import type { Syncer } from './syncer';
+import { tellPageClosed } from './tell';
 import { watchTab } from './watch';
 
 /**
@@ -74,6 +75,12 @@ async function upOrOff(api: Api, tabId: number, frameId: number, m: BarUp): Prom
   const st = (await toTab(api, tabId, { ink: 'state' }, 0).catch(() => null)) as StateReply | null;
   if (st && !st.off) return undefined;
   await toTab(api, tabId, { ink: 'site', on: false }, frameId).catch(() => {});
+  // No PageInk in the page itself: the browser keeps it out, which a person can change. A pen wrote
+  // in the frame: the frame says so where it wrote. Ink off for the site was the person's choice.
+  if (!st) {
+    const s = m.k === 'ink' ? m.g.samples.at(-1) : undefined;
+    await tellPageClosed(api, tabId, frameId, s);
+  }
   return false;
 }
 
