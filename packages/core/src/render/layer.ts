@@ -113,8 +113,24 @@ const SHADOW_CSS = `
 @media print{.s,.s *{print-color-adjust:exact !important;-webkit-print-color-adjust:exact !important}.ui,.sel,.mks,.dks,.pop{display:none !important}}
 `;
 
-function svgEl<K extends keyof SVGElementTagNameMap>(doc: Document, tag: K): SVGElementTagNameMap[K] {
-  return doc.createElementNS(SVG_NS, tag);
+/** Sets each attribute in the order given, as one setAttribute call each would. */
+function attrs(el: Element, a: Record<string, string>): void {
+  for (const k in a) el.setAttribute(k, a[k] as string);
+}
+
+function svgEl<K extends keyof SVGElementTagNameMap>(
+  doc: Document,
+  tag: K,
+  a?: Record<string, string>,
+): SVGElementTagNameMap[K] {
+  const el = doc.createElementNS(SVG_NS, tag);
+  if (a) attrs(el, a);
+  return el;
+}
+
+/** Sets a rect's place and size, or an svg viewport's. A negative size is drawn as none. */
+function setRect(r: Element, x: number, y: number, w: number, h: number): void {
+  attrs(r, { x: n1(x), y: n1(y), width: n1(Math.max(0, w)), height: n1(Math.max(0, h)) });
 }
 
 /** A host with its own shadow root and surfaces: the page layer, or one in the top layer. */
@@ -210,12 +226,13 @@ export const createLayer: CreateLayer = (doc, opts) => {
     // Rules that follow the page: zoom and transforms on <html>. Kept apart so the base sheet never changes.
     const view = addSheet(r, '');
     const surface = (cls: string): { svg: SVGSVGElement; g: SVGGElement } => {
-      const svg = svgEl(doc, 'svg');
-      svg.setAttribute('class', cls);
-      svg.setAttribute('width', '1');
-      svg.setAttribute('height', '1');
-      svg.setAttribute('overflow', 'visible');
-      svg.setAttribute('aria-hidden', 'true');
+      const svg = svgEl(doc, 'svg', {
+        class: cls,
+        width: '1',
+        height: '1',
+        overflow: 'visible',
+        'aria-hidden': 'true',
+      });
       const g = svgEl(doc, 'g');
       svg.append(g);
       r.append(svg);
@@ -279,8 +296,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
   pop.className = 'pop';
   pop.hidden = true;
   pop.id = 'ink-pop';
-  pop.setAttribute('role', 'img');
-  pop.setAttribute('aria-label', 'Handwritten note');
+  attrs(pop, { role: 'img', 'aria-label': 'Handwritten note' });
   root.append(pop);
 
   doc.documentElement.append(host);
@@ -325,7 +341,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       h.host.dataset.hi = '';
       h.host.style.setProperty('mix-blend-mode', 'var(--hi-blend,multiply)', 'important');
       for (const pl of [h, t]) {
-        pl.host.setAttribute('popover', 'manual');
+        attrs(pl.host, { popover: 'manual' });
         pl.view.set(viewCss);
       }
       applyTheme(current);
@@ -460,12 +476,12 @@ export const createLayer: CreateLayer = (doc, opts) => {
       // position <html> or give it a margin.
       for (const pl of [main, ...tops()]) {
         const t = `translate(${n1(-pl.off.x)} ${n1(-pl.off.y)})`;
-        pl.hiDoc.g.setAttribute('transform', t);
-        pl.penDoc.g.setAttribute('transform', t);
+        attrs(pl.hiDoc.g, { transform: t });
+        attrs(pl.penDoc.g, { transform: t });
         // Pinned surfaces draw in client coordinates from where they really start.
         const f = `translate(${n1(-pl.fix.x)} ${n1(-pl.fix.y)})`;
-        pl.hiFix.g.setAttribute('transform', f);
-        pl.penFix.g.setAttribute('transform', f);
+        attrs(pl.hiFix.g, { transform: f });
+        attrs(pl.penFix.g, { transform: f });
       }
       viewDirty = false;
     }
@@ -497,22 +513,16 @@ export const createLayer: CreateLayer = (doc, opts) => {
   const placeScroller = (sv: ScrollerView, box: Rect, sc: Point): void => {
     sv.box = box;
     sv.scroll = { x: sc.x, y: sc.y };
-    for (const svg of [sv.hiSvg, sv.penSvg]) {
-      svg.setAttribute('x', n1(box.x));
-      svg.setAttribute('y', n1(box.y));
-      svg.setAttribute('width', n1(Math.max(0, box.w)));
-      svg.setAttribute('height', n1(Math.max(0, box.h)));
-    }
+    for (const svg of [sv.hiSvg, sv.penSvg]) setRect(svg, box.x, box.y, box.w, box.h);
     const t = `translate(${n1(-sc.x)} ${n1(-sc.y)})`;
-    sv.hi.setAttribute('transform', t);
-    sv.pen.setAttribute('transform', t);
+    attrs(sv.hi, { transform: t });
+    attrs(sv.pen, { transform: t });
   };
 
   const buildScroller = (pinned: boolean, top: boolean): ScrollerView => {
     const mk = (parent: SVGGElement): { svg: SVGSVGElement; g: SVGGElement } => {
       // A nested svg viewport clips its content to the scroller's box.
-      const svg = svgEl(doc, 'svg');
-      svg.setAttribute('overflow', 'hidden');
+      const svg = svgEl(doc, 'svg', { overflow: 'hidden' });
       const g = svgEl(doc, 'g');
       svg.append(g);
       parent.append(svg);
@@ -622,20 +632,11 @@ export const createLayer: CreateLayer = (doc, opts) => {
   };
 
   const clipRect = (pl: Plane): SVGRectElement => {
-    const cp = svgEl(doc, 'clipPath');
-    const id = `ink-clip-${++clipSeq}`;
-    cp.id = id;
-    cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
+    const cp = svgEl(doc, 'clipPath', { id: `ink-clip-${++clipSeq}`, clipPathUnits: 'userSpaceOnUse' });
     const r = svgEl(doc, 'rect');
     cp.append(r);
     pl.defs.append(cp);
     return r;
-  };
-  const setRect = (r: SVGRectElement, x: number, y: number, w: number, h: number): void => {
-    r.setAttribute('x', n1(x));
-    r.setAttribute('y', n1(y));
-    r.setAttribute('width', n1(Math.max(0, w)));
-    r.setAttribute('height', n1(Math.max(0, h)));
   };
   /** Stop cutting the view and drop its clip paths. */
   const unclip = (v: NoteView): void => {
@@ -675,7 +676,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       [v.penG, local],
       [v.deco, url(v.clipC)],
     ] as const)
-      if (g.getAttribute('clip-path') !== u) g.setAttribute('clip-path', u);
+      if (g.getAttribute('clip-path') !== u) attrs(g, { 'clip-path': u });
   };
 
   const dropView = (v: NoteView): void => {
@@ -706,24 +707,22 @@ export const createLayer: CreateLayer = (doc, opts) => {
       const f = pts[0]!;
       const sx = Math.max(box.x, Math.min(f.x, box.x + box.w));
       const sy = Math.max(box.y, Math.min(f.y, box.y + box.h));
-      const line = svgEl(doc, 'path');
-      line.setAttribute('class', 'lead');
-      line.setAttribute('d', `M${n1(sx)} ${n1(sy)}${pts.map((p) => `L${n1(p.x)} ${n1(p.y)}`).join('')}`);
-      const dot = svgEl(doc, 'circle');
-      dot.setAttribute('class', 'dot');
-      dot.setAttribute('cx', n1(t.x));
-      dot.setAttribute('cy', n1(t.y));
-      dot.setAttribute('r', '2');
+      const line = svgEl(doc, 'path', {
+        class: 'lead',
+        d: `M${n1(sx)} ${n1(sy)}${pts.map((p) => `L${n1(p.x)} ${n1(p.y)}`).join('')}`,
+      });
+      const dot = svgEl(doc, 'circle', { class: 'dot', cx: n1(t.x), cy: n1(t.y), r: '2' });
       v.deco.append(line, dot);
     }
     if (selected.has(v.note.id) && box) {
-      const r = svgEl(doc, 'rect');
-      r.setAttribute('class', 'sel');
-      r.setAttribute('x', n1(box.x - 4));
-      r.setAttribute('y', n1(box.y - 4));
-      r.setAttribute('width', n1(box.w + 8));
-      r.setAttribute('height', n1(box.h + 8));
-      r.setAttribute('rx', '4');
+      const r = svgEl(doc, 'rect', {
+        class: 'sel',
+        x: n1(box.x - 4),
+        y: n1(box.y - 4),
+        width: n1(box.w + 8),
+        height: n1(box.h + 8),
+        rx: '4',
+      });
       v.deco.append(r);
     }
   };
@@ -768,10 +767,11 @@ export const createLayer: CreateLayer = (doc, opts) => {
     // Read at the time of the event, not in a placement pass.
     const vw = doc.documentElement.clientWidth || win.innerWidth;
     const s = Math.min(v.scale || 1, (vw - 40) / (b.w || 1));
-    const svg = svgEl(doc, 'svg');
-    svg.setAttribute('width', n1(b.w * s));
-    svg.setAttribute('height', n1(b.h * s));
-    svg.setAttribute('viewBox', `${n1(b.x)} ${n1(b.y)} ${n1(b.w)} ${n1(b.h)}`);
+    const svg = svgEl(doc, 'svg', {
+      width: n1(b.w * s),
+      height: n1(b.h * s),
+      viewBox: `${n1(b.x)} ${n1(b.y)} ${n1(b.w)} ${n1(b.h)}`,
+    });
     for (const g of [v.hiG, v.penG]) {
       const c = svgEl(doc, 'g');
       for (const p of g.children) {
@@ -846,9 +846,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       b.className = 'dk';
       b.dataset.note = v.note.id;
       b.title = 'Show the note written here';
-      b.setAttribute('aria-label', b.title);
-      b.setAttribute('aria-expanded', 'false');
-      b.setAttribute('aria-controls', pop.id);
+      attrs(b, { 'aria-label': b.title, 'aria-expanded': 'false', 'aria-controls': pop.id });
       b.append(doc.createElement('i'));
       docks.append(b);
     }
@@ -883,16 +881,15 @@ export const createLayer: CreateLayer = (doc, opts) => {
     v.at = toC(c, pose.origin);
     v.scale = pose.scale;
     const tf = transformOf(v.at, v.scale);
-    v.hiG.setAttribute('transform', tf);
-    v.penG.setAttribute('transform', tf);
+    attrs(v.hiG, { transform: tf });
+    attrs(v.penG, { transform: tf });
 
     // Strokes never change once written, so only adds and removes matter.
     const keep = new Set<string>();
     for (const s of note.strokes) {
       keep.add(s.id);
       if (v.paths.has(s.id)) continue;
-      const p = svgEl(doc, 'path');
-      p.setAttribute('d', s.d);
+      const p = svgEl(doc, 'path', { d: s.d });
       p.style.fill = varColor(s.color, s.tool);
       p.dataset.stroke = s.id;
       if (hidden.has(s.id)) p.style.display = 'none';
@@ -955,7 +952,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
         pathOf.set(note.id, p);
         if (hidden.has(note.id)) p.style.display = 'none';
       }
-      p.setAttribute('d', markPath(style, local, seedOf(note.id)));
+      attrs(p, { d: markPath(style, local, seedOf(note.id)) });
       p.style.fill = varColor(color, tool);
       (tool === 'hi' ? v.hiG : v.penG).append(p);
     }
@@ -1017,7 +1014,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
     badge.hidden = count <= 0;
     badge.textContent = String(count);
     const label = count === 1 ? '1 note is not on the page' : `${count} notes are not on the page`;
-    badge.setAttribute('aria-label', label);
+    attrs(badge, { 'aria-label': label });
     badge.title = label;
   };
 
@@ -1029,7 +1026,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
     b.type = 'button';
     // The same spot as the bar's own handle: bottom centre for touch, right edge for a mouse.
     b.className = win.matchMedia?.('(pointer: coarse)').matches ? 'hdl' : 'hdl v';
-    b.setAttribute('aria-label', 'Draw on this page');
+    attrs(b, { 'aria-label': 'Draw on this page' });
     b.title = 'Draw on this page';
     b.append(doc.createElement('i'));
     b.addEventListener('click', () => onOpen());
@@ -1063,7 +1060,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       }
       if (b.title !== it.label) {
         b.title = it.label;
-        b.setAttribute('aria-label', it.label);
+        attrs(b, { 'aria-label': it.label });
       }
       // Kept inside the page, so a marker never makes the page taller.
       const y = Math.min(Math.max(0, it.relY * h - MARK_H / 2), Math.max(0, h - MARK_H));
@@ -1184,8 +1181,8 @@ export const createLayer: CreateLayer = (doc, opts) => {
       if (!sv) return;
       sv.scroll = { x: sc.x, y: sc.y };
       const t = `translate(${n1(-sc.x)} ${n1(-sc.y)})`;
-      sv.hi.setAttribute('transform', t);
-      sv.pen.setAttribute('transform', t);
+      attrs(sv.hi, { transform: t });
+      attrs(sv.pen, { transform: t });
     },
     drawn: () => [...views.keys()],
     hold(on: boolean) {

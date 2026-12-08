@@ -396,7 +396,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // and notes as Markdown (md.js): chunks the tools ask for on first use, never for a stroke with
   // the pen. Measured in Chrome at 5,262 B, 4,174 B and 1,096 B, each with a limit a little
   // above. The eraser and Markdown leaving the tools made room there for the options: the tools
-  // 90,358 B, the viewer, with the new colours, 119,326 B. No other limit changed.
+  // 90,358 B, the viewer, with the new colours, 119,326 B. No other limit changed. The layer sets
+  // its attributes through one helper: the viewer 118,593 B. The limit did not change.
   test('the tools ask for the options, the eraser and Markdown on first use', () => {
     const limits: Record<string, number> = { opts: 5_290, eraser: 4_200, md: 1_120 };
     for (const [n, code] of Object.entries(later)) {

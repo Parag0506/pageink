@@ -109,7 +109,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * of day: view 113,733 B, split view 117,768 B. The limits did not change. Eight pen and six
  * highlighter colours, packed as hex digits, the layer's custom properties made from the palette in a
  * loop, and the settings check of the bar's colours and the eraser's mode and radius: view 113,849 B,
- * split view 117,917 B. The limits did not change.
+ * split view 117,917 B. The limits did not change. The layer sets its attributes through one
+ * helper, with an object of them, and its svg boxes through the one that sets a rect: view
+ * 113,119 B, split view 117,175 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
