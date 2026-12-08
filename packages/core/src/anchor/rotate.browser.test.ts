@@ -81,7 +81,16 @@ const ads = () => {
   const pl = document.createElement('div');
   pl.className = 'pbs__player';
   pl.id = 'exp_15yynruacrf';
-  pl.innerHTML = '<iframe id="vjs1433" srcdoc="<body style=margin:0;background:#202020></body>"></iframe>';
+  // As the real player: its frame, and under it a bar of its own with a timer that ticks.
+  pl.innerHTML =
+    '<iframe id="vjs1433" srcdoc="<body style=margin:0;background:#202020></body>"></iframe><div class="exp-ui__toolbar" style="position:absolute;left:0;right:0;bottom:0;height:30px"><div class="exp-ui__timer"><div class="exp-ui__timer-current">0:11</div></div></div>';
+  pl.style.position = 'relative';
+  let t = 11;
+  const tick = setInterval(() => {
+    const e = pl.querySelector('.exp-ui__timer-current');
+    if (!e) return clearInterval(tick);
+    e.textContent = `0:${String(++t % 60).padStart(2, '0')}`;
+  }, 1000);
   $('#slot').append(pl);
   document.body.insertAdjacentHTML(
     'beforeend',
@@ -127,17 +136,17 @@ const box = (sel: string): Rect => {
  * landscape (its text size for words, its width for a box). Equal in every layout when the note
  * kept its place on it.
  */
-const within = (rig: Rig, id: string, sel: string, unit: (sel: string) => number) => {
+const within = (rig: Rig, id: string, sel: string, unit: (sel: string) => number, bottom?: boolean) => {
   const d = drawn(rig, id);
   if (!d) return null;
   const b = box(sel);
   const u = unit(sel);
-  return { x: (d.x - b.x) / u, y: (d.y - b.y) / u, w: d.w / u };
+  return { x: (d.x - b.x) / u, y: (d.y - b.y - (bottom ? b.h : 0)) / u, w: d.w / u };
 };
 const fontOf = (sel: string): number => Number.parseFloat(getComputedStyle($(sel)).fontSize);
 const widthOf = (sel: string): number => $(sel).getBoundingClientRect().width;
 
-type Loop = { name: string; home: string; unit: (sel: string) => number; at: () => Rect };
+type Loop = { name: string; home: string; unit: (sel: string) => number; bottom?: boolean; at: () => Rect };
 const LOOPS: Loop[] = [
   {
     name: 'round the clock',
@@ -159,9 +168,11 @@ const LOOPS: Loop[] = [
   },
   {
     name: 'in the empty page between the ad and the video',
-    // Tied to the nearest words, the city clock above it.
-    home: '#c-la',
-    unit: fontOf,
+    // Its words are the player's ticking timer, which goes with the player: the page's own block
+    // before it, the row of city clocks, places it, from its left edge and its bottom edge.
+    home: '.cities',
+    unit: () => 1,
+    bottom: true,
     at: () => {
       const a = box('#ad');
       const v = box('.pbs__player');
@@ -219,7 +230,7 @@ describe('the iPad turned: each note stays on what it was written on', () => {
     const at = () =>
       Object.fromEntries(
         LOOPS.map((k, i) => {
-          const w = within(rig, notes[i]!.id, k.home, k.unit);
+          const w = within(rig, notes[i]!.id, k.home, k.unit, k.bottom);
           return [k.name, w && { ...w, u: k.unit(k.home) }];
         }),
       );
@@ -284,8 +295,16 @@ describe('the iPad turned, then the page scrolled down until the player floats',
         },
       );
     }
+    // The notes beside the video, one tied to the player's ticking timer, never go with the player.
+    const nearCopy = [notes[2]!, notes[4]!].filter((m) => {
+      const d = drawn(rig, m.id);
+      const p = box('.pbs__player');
+      return (
+        !!d && d.x < p.x + p.w + 40 && d.x + d.w > p.x - 40 && d.y < p.y + p.h + 40 && d.y + d.h > p.y - 40
+      );
+    }).length;
     const tray = !!rig.v?.placer.unplaced().some((u) => u.id === n.id);
-    console.log(`FLOAT ${JSON.stringify(seen)}`);
-    expect({ seen, tray }).toEqual({ seen: [null, null, null], tray: false });
+    console.log(`FLOAT ${JSON.stringify(seen)} ${JSON.stringify([notes[2]!, notes[4]!].map((m) => [drawn(rig, m.id), rig.placed(m.id)?.method, rig.placed(m.id)?.origin]))} ${JSON.stringify(box('.pbs__player'))}`);
+    expect({ seen, tray, nearCopy }).toEqual({ seen: [null, null, null], tray: false, nearCopy: 0 });
   }, 60_000);
 });

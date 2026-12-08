@@ -768,12 +768,17 @@ export function useRefs(
         method: 'refs',
         score: 0.5,
       };
+    // In another layout an anchor found on content not the page's own stands only for a box (a
+    // frame, a video): words a player or an ad keeps, as a player's ticking timer, go where that
+    // content goes, into a player that floats, and the note with them.
+    const other = !e || !foreign(e) || a.type === 'media' || !!a.box || r?.el === e;
+    const mine = r && (!foreign(r.el) || a.type === 'media' || !!a.box);
     if (
       r &&
       (r.pinned || r.scroller
-        ? held(a, e) || (lay && !pin)
+        ? held(a, e) || (lay && !pin && !!mine && other)
         : lay
-          ? !pin && (!e || foreign(e) || held(a, e))
+          ? !pin && (!e || (foreign(e) && (a.type === 'media' || !!a.box)) || held(a, e))
           : held(a, a.live || r.method === 'live' ? r.el : e) && !foreign(r.el))
     )
       return r;

@@ -249,8 +249,9 @@ anchor is found only by what is round its element, in the layout the note was wr
 window width and text size). The
 anchor found on its own element of the page's own stands. The element the live text step keeps a note
 on stands only when it is the page's own and right inside the column. In another layout an anchor
-found stands, unless its own element is the page's own but not right inside the column: they place
-that note in any layout. Not when that content is there but hidden:
+found stands, unless its own element is the page's own but not right inside the column, or it is on
+words of content that is not the page's own and not a box (a player's ticking timer, an ad's text),
+which go where that content goes, into a player that floats: they place that note in any layout. Not when that content is there but hidden:
 the note hides with it. Content that is not the page's own never hides a note. On a bar or in a scrolling area the same
 holds in the layout written in. In another layout, a note with `k` 6 is placed beside that box when it is found, drawn and in the page's flow, its offsets and its ink at the box's scale, before its anchor; the box is found by `css` alone. In the layout written in `k` 6 places nothing. A note with `k` 4 is placed by its references in any layout, in another layout by `k` 4 alone, unless
 its anchor is found on its own element of the page's own. The layout is the window width and the

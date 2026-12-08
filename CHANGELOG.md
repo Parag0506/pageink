@@ -11,6 +11,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - After a turn, a note written on a video in its slot is not drawn while the video floats in a
   corner. It was drawn off the floating player's corner, at the slot's old offset, and moved with
   the page.
+- After a turn, a note written in the empty page beside a video stays in the page. When the words
+  nearest to it were the player's own, as its ticking timer, it followed them into the floating
+  player and hung off its corner.
+- After a turn, a note written right beside a video or an ad keeps its place beside it, at its size.
 
 - A note written across a floating video player and the ad bar under it by a version before 0.2.3
   stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on

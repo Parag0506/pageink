@@ -154,7 +154,13 @@ because it was found.
    distance from that stable part, and in portrait lay 225 px off the player, on the ad to its left
    on the owner's iPad. In another layout than the one it was written in, a note on a box in its slot
    is not drawn while the box floats: no level left in the page kept its size, so where the slot is
-   is not known, and the floating copy is not what it was written on. Ink
+   is not known, and the floating copy is not what it was written on. In another layout a note whose
+   anchor is on words of content that is not the page's own and not a box, as a player's ticking
+   timer next to the empty page the note is in, is placed by its references, not by those words:
+   they go where the player goes, and on the clock site after a turn such a note followed the timer
+   into the floating player and hung off its corner. A note not on words written right beside a box
+   in the page's flow (within 120 px on its rows) keeps that box as a reference, `k` 6, and in another
+   layout is placed beside it at its scale. Ink
    over a frame is the page's and is found this way over the frame element (FORMAT "Frames"). A note an
    earlier version wrote inside a frame is found the same way; its words are the frame's, so it never
    goes on the top page's words. One ladder: words, then live text, then the box, then the tray.
