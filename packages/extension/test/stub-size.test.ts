@@ -388,7 +388,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // scroll (pageink-core anchor/framed.ts). New and unreleased: the limits were set once to what
     // they measure, plus a little: framed.js 4,436 B, watch.js 1,768 B. The theme painted under a
     // stroke, which the watch script says too, took watch.js to 2,200 B; its limit was set once more.
-    // The ink a frame draws on its own content (content/held.ts) took framed.js to 5,539 B and
+    // The ink a frame draws on its own content (content/held.ts) took framed.js to 5,547 B and
     // watch.js to 3,376 B; both limits were set once more.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
