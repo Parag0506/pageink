@@ -4,16 +4,16 @@ There are many tools for marking up what you read. They do different jobs. This 
 
 ## The tools side by side
 
-| Tool | Cost | Account needed | Where notes are kept | Handwriting with a pen | Highlights on text | Open source |
-| --- | --- | --- | --- | --- | --- | --- |
-| PageInk | Free | No | On your device | Yes | Yes | Yes, AGPL-3.0 |
-| [Page Marker](/page-marker-vs-pageink/) | Free | Not stated | You save your work to your computer | Mouse or touch screen; a pen is not mentioned | A highlighter tool | Not stated |
-| [Web Highlights](/web-highlights-vs-pageink/) | Free, with paid plans for cloud sync | No | In your browser, or its cloud with a paid plan | Not mentioned | Yes, with notes and tags | Not stated |
-| [Weava](/weava-vs-pageink/) | Free plan, Premium from $3.99 a month | Sign up | In its cloud | Not mentioned | Yes, with notes and folders | Not stated |
-| [Readwise Reader](/readwise-reader-vs-pageink/) | Paid, after a 30-day trial | Yes | Synced with the Readwise service | Not mentioned | Yes, with notes and tags | Not stated |
-| [Hypothesis](/hypothesis-vs-pageink/) | Free for personal use; paid plans for schools | Yes, to post | On a Hypothesis server | Not mentioned | Yes, with typed notes you can share | Yes, BSD-2-Clause |
-| [Kami](/kami-vs-pageink/) | Free Basic plan; paid plans for teachers and schools | Yes | In your Google Drive or OneDrive | Yes | Yes, with comments | Not stated |
-| [Safari Markup](/safari-markup-vs-pageink/) | Built into Safari | No | In the PDF file you save | Yes, on a copy of the page | Drawn over the copy | No |
+| Tool                                            | Cost                                                 | Account needed | Where notes are kept                           | Handwriting with a pen                        | Highlights on text                  | Open source       |
+| ----------------------------------------------- | ---------------------------------------------------- | -------------- | ---------------------------------------------- | --------------------------------------------- | ----------------------------------- | ----------------- |
+| PageInk                                         | Free                                                 | No             | On your device                                 | Yes                                           | Yes                                 | Yes, AGPL-3.0     |
+| [Page Marker](/page-marker-vs-pageink/)         | Free                                                 | Not stated     | You save your work to your computer            | Mouse or touch screen; a pen is not mentioned | A highlighter tool                  | Not stated        |
+| [Web Highlights](/web-highlights-vs-pageink/)   | Free, with paid plans for cloud sync                 | No             | In your browser, or its cloud with a paid plan | Not mentioned                                 | Yes, with notes and tags            | Not stated        |
+| [Weava](/weava-vs-pageink/)                     | Free plan, Premium from $3.99 a month                | Sign up        | In its cloud                                   | Not mentioned                                 | Yes, with notes and folders         | Not stated        |
+| [Readwise Reader](/readwise-reader-vs-pageink/) | Paid, after a 30-day trial                           | Yes            | Synced with the Readwise service               | Not mentioned                                 | Yes, with notes and tags            | Not stated        |
+| [Hypothesis](/hypothesis-vs-pageink/)           | Free for personal use; paid plans for schools        | Yes, to post   | On a Hypothesis server                         | Not mentioned                                 | Yes, with typed notes you can share | Yes, BSD-2-Clause |
+| [Kami](/kami-vs-pageink/)                       | Free Basic plan; paid plans for teachers and schools | Yes            | In your Google Drive or OneDrive               | Yes                                           | Yes, with comments                  | Not stated        |
+| [Safari Markup](/safari-markup-vs-pageink/)     | Built into Safari                                    | No             | In the PDF file you save                       | Yes, on a copy of the page                    | Drawn over the copy                 | No                |
 
 ## Which one writes on the live page and brings notes back?
 

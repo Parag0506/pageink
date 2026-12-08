@@ -4,17 +4,17 @@ Readwise Reader's browser extension highlights text on web pages and sends the h
 
 ## Side by side
 
-|                                  | Readwise Reader                                                                          | PageInk                                                              |
-| -------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Cost                             | Paid, after a 30-day free trial. Reader alone is $7.99 a month billed yearly. A student discount is offered | Free, with no paid plan                       |
-| Account needed                   | Yes. Its listing says you must have a Readwise account to use the extension              | No                                                                   |
-| Where notes are kept             | Synced with the Readwise service across your devices                                     | On your device, with an optional copy in your own cloud or folder    |
-| Handwriting with a pen           | Not mentioned. In its app, Apple Pencil highlights text                                  | Yes. Apple Pencil and other pens write with no switch                |
-| Highlights on text               | Yes, of text and pictures, with notes and tags                                           | Yes. A straight line over text becomes a highlight on those words    |
-| Notes back on the same words after the page changes | Its help says highlights typically appear on the open web. When one cannot be matched, it says so and keeps it in the app | Yes, or the note waits in a tray with its words |
-| PDFs                             | Yes, uploaded to the Reader app                                                          | Yes, in its own PDF viewer                                           |
-| Browsers and devices             | Extensions for Chrome, Firefox, Safari and other Chromium browsers such as Edge, and apps for iOS, Android, Mac and Windows | Chrome, Edge, Firefox, and Safari on iPad and Mac |
-| Open source and licence          | Not stated. Its Firefox listing gives the licence as All Rights Reserved                 | Yes, AGPL-3.0                                                        |
+|                                                     | Readwise Reader                                                                                                             | PageInk                                                           |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Cost                                                | Paid, after a 30-day free trial. Reader alone is $7.99 a month billed yearly. A student discount is offered                 | Free, with no paid plan                                           |
+| Account needed                                      | Yes. Its listing says you must have a Readwise account to use the extension                                                 | No                                                                |
+| Where notes are kept                                | Synced with the Readwise service across your devices                                                                        | On your device, with an optional copy in your own cloud or folder |
+| Handwriting with a pen                              | Not mentioned. In its app, Apple Pencil highlights text                                                                     | Yes. Apple Pencil and other pens write with no switch             |
+| Highlights on text                                  | Yes, of text and pictures, with notes and tags                                                                              | Yes. A straight line over text becomes a highlight on those words |
+| Notes back on the same words after the page changes | Its help says highlights typically appear on the open web. When one cannot be matched, it says so and keeps it in the app   | Yes, or the note waits in a tray with its words                   |
+| PDFs                                                | Yes, uploaded to the Reader app                                                                                             | Yes, in its own PDF viewer                                        |
+| Browsers and devices                                | Extensions for Chrome, Firefox, Safari and other Chromium browsers such as Edge, and apps for iOS, Android, Mac and Windows | Chrome, Edge, Firefox, and Safari on iPad and Mac                 |
+| Open source and licence                             | Not stated. Its Firefox listing gives the licence as All Rights Reserved                                                    | Yes, AGPL-3.0                                                     |
 
 ## What does Readwise Reader do well?
 

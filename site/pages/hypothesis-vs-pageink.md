@@ -4,17 +4,17 @@ Hypothesis and PageInk both put notes on live web pages that come back when you 
 
 ## Side by side
 
-|                                  | Hypothesis                                                                                | PageInk                                                              |
-| -------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Cost                             | Free for personal use and collaboration. Paid plans for schools and companies             | Free, with no paid plan                                              |
-| Account needed                   | Yes, to post notes and join groups. Anyone can read public notes without one              | No                                                                   |
-| Where notes are kept             | On a Hypothesis server                                                                    | On your device, with an optional copy in your own cloud or folder    |
-| Handwriting with a pen           | Not mentioned. On PDFs it can mark a rectangle or a pin                                   | Yes. Apple Pencil and other pens write with no switch                |
-| Highlights on text               | Yes, with typed notes, replies and tags. Highlights are private                           | Yes. A straight line over text becomes a highlight on those words    |
-| Notes back on the same words after the page changes | Yes when the same words are found. When they are not, the note goes to an Unanchored list in the sidebar, with its words crossed out | Yes, or the note waits in a tray with its words |
-| PDFs                             | Yes, and EPUB files and YouTube videos                                                    | Yes, in its own PDF viewer                                           |
-| Browsers and devices             | A Chrome extension, which also runs in Edge and other Chromium browsers, and a bookmarklet for other browsers. Phones and tablets are not officially supported | Chrome, Edge, Firefox, and Safari on iPad and Mac |
-| Open source and licence          | Yes, BSD-2-Clause                                                                         | Yes, AGPL-3.0                                                        |
+|                                                     | Hypothesis                                                                                                                                                     | PageInk                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Cost                                                | Free for personal use and collaboration. Paid plans for schools and companies                                                                                  | Free, with no paid plan                                           |
+| Account needed                                      | Yes, to post notes and join groups. Anyone can read public notes without one                                                                                   | No                                                                |
+| Where notes are kept                                | On a Hypothesis server                                                                                                                                         | On your device, with an optional copy in your own cloud or folder |
+| Handwriting with a pen                              | Not mentioned. On PDFs it can mark a rectangle or a pin                                                                                                        | Yes. Apple Pencil and other pens write with no switch             |
+| Highlights on text                                  | Yes, with typed notes, replies and tags. Highlights are private                                                                                                | Yes. A straight line over text becomes a highlight on those words |
+| Notes back on the same words after the page changes | Yes when the same words are found. When they are not, the note goes to an Unanchored list in the sidebar, with its words crossed out                           | Yes, or the note waits in a tray with its words                   |
+| PDFs                                                | Yes, and EPUB files and YouTube videos                                                                                                                         | Yes, in its own PDF viewer                                        |
+| Browsers and devices                                | A Chrome extension, which also runs in Edge and other Chromium browsers, and a bookmarklet for other browsers. Phones and tablets are not officially supported | Chrome, Edge, Firefox, and Safari on iPad and Mac                 |
+| Open source and licence                             | Yes, BSD-2-Clause                                                                                                                                              | Yes, AGPL-3.0                                                     |
 
 ## What does Hypothesis do well?
 

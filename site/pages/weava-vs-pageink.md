@@ -4,17 +4,17 @@ Weava and PageInk both mark web pages and PDFs in the browser. Weava highlights 
 
 ## Side by side
 
-|                                  | Weava                                                                                   | PageInk                                                              |
-| -------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Cost                             | Free plan with 100 MB of storage. Premium from $3.99 a month adds more colours, folders, collaboration and storage | Free, with no paid plan                   |
-| Account needed                   | Its site has Sign Up and Sign In, and its plans come with cloud storage                 | No                                                                   |
-| Where notes are kept             | In its cloud. Its listing says "Your highlights and notes are saved in the cloud"       | On your device, with an optional copy in your own cloud or folder    |
-| Handwriting with a pen           | Not mentioned                                                                           | Yes. Apple Pencil and other pens write with no switch                |
-| Highlights on text               | Yes, in several colours, with notes                                                     | Yes. A straight line over text becomes a highlight on those words    |
-| Notes back on the same words after the page changes | Not stated. Its listing says you revisit highlights with one click | Yes, or the note waits in a tray with its words                      |
-| PDFs                             | Yes: local PDFs, online PDFs, and PDFs you upload to Weava                              | Yes, in its own PDF viewer                                           |
-| Browsers and devices             | A Chrome extension. Other browsers are not stated on the pages we read                  | Chrome, Edge, Firefox, and Safari on iPad and Mac                    |
-| Open source and licence          | Not stated                                                                              | Yes, AGPL-3.0                                                        |
+|                                                     | Weava                                                                                                              | PageInk                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Cost                                                | Free plan with 100 MB of storage. Premium from $3.99 a month adds more colours, folders, collaboration and storage | Free, with no paid plan                                           |
+| Account needed                                      | Its site has Sign Up and Sign In, and its plans come with cloud storage                                            | No                                                                |
+| Where notes are kept                                | In its cloud. Its listing says "Your highlights and notes are saved in the cloud"                                  | On your device, with an optional copy in your own cloud or folder |
+| Handwriting with a pen                              | Not mentioned                                                                                                      | Yes. Apple Pencil and other pens write with no switch             |
+| Highlights on text                                  | Yes, in several colours, with notes                                                                                | Yes. A straight line over text becomes a highlight on those words |
+| Notes back on the same words after the page changes | Not stated. Its listing says you revisit highlights with one click                                                 | Yes, or the note waits in a tray with its words                   |
+| PDFs                                                | Yes: local PDFs, online PDFs, and PDFs you upload to Weava                                                         | Yes, in its own PDF viewer                                        |
+| Browsers and devices                                | A Chrome extension. Other browsers are not stated on the pages we read                                             | Chrome, Edge, Firefox, and Safari on iPad and Mac                 |
+| Open source and licence                             | Not stated                                                                                                         | Yes, AGPL-3.0                                                     |
 
 ## What does Weava do well?
 

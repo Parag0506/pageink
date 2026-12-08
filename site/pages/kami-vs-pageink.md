@@ -4,17 +4,17 @@ Kami and PageInk both let you write by hand with a pen or a mouse. Kami is a cla
 
 ## Side by side
 
-|                                  | Kami                                                                                      | PageInk                                                              |
-| -------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Cost                             | A free Basic plan. A Teacher plan at $149, school plans by quote, and workplace plans from $12 a month | Free, with no paid plan                                 |
-| Account needed                   | Yes, you sign in with a school or personal email                                          | No                                                                   |
-| Where notes are kept             | In your Google Drive or OneDrive, where it saves your files                               | On your device, with an optional copy in your own cloud or folder    |
-| Handwriting with a pen           | Yes, with a mouse, a touch screen or a stylus of any brand                                | Yes. Apple Pencil and other pens write with no switch                |
-| Highlights on text               | Yes, plus typed, voice and video comments                                                 | Yes. A straight line over text becomes a highlight on those words    |
-| Notes back on the same words after the page changes | Does not apply. A web page is opened in Kami as a PDF, and notes stay on that PDF | Yes, or the note waits in a tray with its words                |
-| PDFs                             | Yes, its main format. Word, PowerPoint, Excel and picture files are turned into PDFs      | Yes, in its own PDF viewer                                           |
-| Browsers and devices             | A web app in Chrome, Firefox, Edge and Safari, on Chromebooks, Windows, Mac, iPad and Android. Its extension is for Chrome and Edge. On an iPad you use the web app | Chrome, Edge, Firefox, and Safari on iPad and Mac |
-| Open source and licence          | Not stated                                                                                | Yes, AGPL-3.0                                                        |
+|                                                     | Kami                                                                                                                                                                | PageInk                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Cost                                                | A free Basic plan. A Teacher plan at $149, school plans by quote, and workplace plans from $12 a month                                                              | Free, with no paid plan                                           |
+| Account needed                                      | Yes, you sign in with a school or personal email                                                                                                                    | No                                                                |
+| Where notes are kept                                | In your Google Drive or OneDrive, where it saves your files                                                                                                         | On your device, with an optional copy in your own cloud or folder |
+| Handwriting with a pen                              | Yes, with a mouse, a touch screen or a stylus of any brand                                                                                                          | Yes. Apple Pencil and other pens write with no switch             |
+| Highlights on text                                  | Yes, plus typed, voice and video comments                                                                                                                           | Yes. A straight line over text becomes a highlight on those words |
+| Notes back on the same words after the page changes | Does not apply. A web page is opened in Kami as a PDF, and notes stay on that PDF                                                                                   | Yes, or the note waits in a tray with its words                   |
+| PDFs                                                | Yes, its main format. Word, PowerPoint, Excel and picture files are turned into PDFs                                                                                | Yes, in its own PDF viewer                                        |
+| Browsers and devices                                | A web app in Chrome, Firefox, Edge and Safari, on Chromebooks, Windows, Mac, iPad and Android. Its extension is for Chrome and Edge. On an iPad you use the web app | Chrome, Edge, Firefox, and Safari on iPad and Mac                 |
+| Open source and licence                             | Not stated                                                                                                                                                          | Yes, AGPL-3.0                                                     |
 
 ## What does Kami do well?
 

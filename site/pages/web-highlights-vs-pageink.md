@@ -4,17 +4,17 @@ Web Highlights and PageInk both keep your marks on web pages and bring them back
 
 ## Side by side
 
-|                                  | Web Highlights                                                                         | PageInk                                                              |
-| -------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Cost                             | Most features are free. Paid Premium and Ultimate plans add cloud sync, with a 7-day trial. Its pricing page shows no prices | Free, with no paid plan                 |
-| Account needed                   | No. Its listing says it "works offline and needs no account"                           | No                                                                   |
-| Where notes are kept             | In your browser, unless you turn on its paid cloud sync                                | On your device, with an optional copy in your own cloud or folder    |
-| Handwriting with a pen           | Not mentioned. It highlights text, and images on paid plans                            | Yes. Apple Pencil and other pens write with no switch                |
-| Highlights on text               | Yes, in colours, with notes, tags and folders                                          | Yes. A straight line over text becomes a highlight on those words    |
-| Notes back on the same words after the page changes | Highlights reappear when you revisit. Its FAQ says a redesign, changing content or a new address can keep a highlight from being found | Yes, or the note waits in a tray with its words |
-| PDFs                             | Yes, online and local PDFs, and PDFs download with your highlights inside              | Yes, in its own PDF viewer                                           |
-| Browsers and devices             | Chrome, Edge and Firefox, and apps for iPhone, iPad and Android. Safari is not mentioned | Chrome, Edge, Firefox, and Safari on iPad and Mac                  |
-| Open source and licence          | Not stated. Its Firefox listing gives the licence as All Rights Reserved               | Yes, AGPL-3.0                                                        |
+|                                                     | Web Highlights                                                                                                                         | PageInk                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Cost                                                | Most features are free. Paid Premium and Ultimate plans add cloud sync, with a 7-day trial. Its pricing page shows no prices           | Free, with no paid plan                                           |
+| Account needed                                      | No. Its listing says it "works offline and needs no account"                                                                           | No                                                                |
+| Where notes are kept                                | In your browser, unless you turn on its paid cloud sync                                                                                | On your device, with an optional copy in your own cloud or folder |
+| Handwriting with a pen                              | Not mentioned. It highlights text, and images on paid plans                                                                            | Yes. Apple Pencil and other pens write with no switch             |
+| Highlights on text                                  | Yes, in colours, with notes, tags and folders                                                                                          | Yes. A straight line over text becomes a highlight on those words |
+| Notes back on the same words after the page changes | Highlights reappear when you revisit. Its FAQ says a redesign, changing content or a new address can keep a highlight from being found | Yes, or the note waits in a tray with its words                   |
+| PDFs                                                | Yes, online and local PDFs, and PDFs download with your highlights inside                                                              | Yes, in its own PDF viewer                                        |
+| Browsers and devices                                | Chrome, Edge and Firefox, and apps for iPhone, iPad and Android. Safari is not mentioned                                               | Chrome, Edge, Firefox, and Safari on iPad and Mac                 |
+| Open source and licence                             | Not stated. Its Firefox listing gives the licence as All Rights Reserved                                                               | Yes, AGPL-3.0                                                     |
 
 ## What does Web Highlights do well?
 

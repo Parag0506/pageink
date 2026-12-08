@@ -4,17 +4,17 @@ Page Marker and PageInk both let you draw on a web page in the browser. Page Mar
 
 ## Side by side
 
-|                                  | Page Marker                                                                      | PageInk                                                                          |
-| -------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Cost                             | Free. Its site says "It's Free" and names no paid plan                           | Free, with no paid plan                                                          |
-| Account needed                   | Not stated                                                                       | No                                                                               |
-| Where notes are kept             | You save your work to your computer. Its listing says it does not collect your data | On your device, with an optional copy in your own cloud or folder              |
-| Handwriting with a pen           | Draw with a mouse or a touch screen. A pen is not mentioned                      | Yes. Apple Pencil and other pens write with no switch                            |
-| Highlights on text               | A highlighter tool draws over lines of text                                      | Yes. A straight line over text becomes a highlight on those words                |
-| Notes back on the same words after the page changes | Not stated                                                    | Yes, or the note waits in a tray with its words                                  |
-| PDFs                             | Yes, its listing says you can draw on PDFs                                       | Yes, in its own PDF viewer                                                       |
-| Browsers and devices             | Chrome and Edge listings. Safari and iPad are not mentioned                      | Chrome, Edge, Firefox, and Safari on iPad and Mac                                |
-| Open source and licence          | Not stated                                                                       | Yes, AGPL-3.0                                                                    |
+|                                                     | Page Marker                                                                         | PageInk                                                           |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Cost                                                | Free. Its site says "It's Free" and names no paid plan                              | Free, with no paid plan                                           |
+| Account needed                                      | Not stated                                                                          | No                                                                |
+| Where notes are kept                                | You save your work to your computer. Its listing says it does not collect your data | On your device, with an optional copy in your own cloud or folder |
+| Handwriting with a pen                              | Draw with a mouse or a touch screen. A pen is not mentioned                         | Yes. Apple Pencil and other pens write with no switch             |
+| Highlights on text                                  | A highlighter tool draws over lines of text                                         | Yes. A straight line over text becomes a highlight on those words |
+| Notes back on the same words after the page changes | Not stated                                                                          | Yes, or the note waits in a tray with its words                   |
+| PDFs                                                | Yes, its listing says you can draw on PDFs                                          | Yes, in its own PDF viewer                                        |
+| Browsers and devices                                | Chrome and Edge listings. Safari and iPad are not mentioned                         | Chrome, Edge, Firefox, and Safari on iPad and Mac                 |
+| Open source and licence                             | Not stated                                                                          | Yes, AGPL-3.0                                                     |
 
 ## What does Page Marker do well?
 
