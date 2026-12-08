@@ -159,14 +159,20 @@ export interface AnchorRef {
    * the note's content is the first thing in its column, the page's own block right before the
    * column, y from its bottom edge. 4: the screen edge the fixed bar the note is on is pinned to,
    * which `e` names, css ":root" and h empty. 5: the page's own block right after the note's
-   * content in its column, y from its top edge. Left out: as written before, y from the top edge.
+   * content in its column, y from its top edge. 6: for a note not on words, the box (a frame, a video,
+   * a canvas, an embed or an object) in the page's flow right beside its ink, on the side `e` names,
+   * x from that box's near edge and y from its top edge, both in the box's size when written (`w`).
+   * Left out: as written before, y from the top edge.
    */
-  k?: 1 | 2 | 3 | 4 | 5;
+  k?: 1 | 2 | 3 | 4 | 5 | 6;
   /**
    * For `k` 4, the point of the screen x and y are measured from: "t" or "b", its top or bottom
-   * edge, then "l", "c" or "r", its left edge, its middle or its right edge.
+   * edge, then "l", "c" or "r", its left edge, its middle or its right edge. For `k` 6, "l" or "r":
+   * the box is to the left or to the right of the ink.
    */
   e?: string;
+  /** For `k` 6, the box's width when written, CSS px. */
+  w?: number;
   /**
    * With `k` 4, 1 when what the note is on floats: held off the screen's top and bottom edges, as
    * a player in a corner while its slot is out of view. The note is shown only while it floats.

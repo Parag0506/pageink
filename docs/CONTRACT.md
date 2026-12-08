@@ -162,7 +162,9 @@ element (`Anchor.frame.box`) and never through the ladder: its words are the fra
 tied to it. Two candidates that agree as well are a guess, and a guess is null. The ink scales only with
 a box of the same shape (within 4%), as with the page's width, a turn or a zoom. A box of another shape
 or size, as a slot that serves another ad, keeps the ink at its own size and place, measured from the
-nearest level that kept its width: the box, a wrapper or the stable ancestor above them. A box of no
+nearest level that kept its width: the box, a wrapper or the stable ancestor above them. In another
+layout, a box that grew or shrank evenly places its note at its new scale before the stable ancestor
+does, and a note on a box in its slot is not shown while that box floats. A box of no
 size, or gone while its slot is there, leaves the note shown where it was: a note never goes and comes
 back while ads are swapped. The quick path rung leaves notes on boxes to this step. `frameBoxOf` and
 `frameAt` remain for notes written before.

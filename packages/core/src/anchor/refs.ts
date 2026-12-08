@@ -530,10 +530,26 @@ export function useRefs(
       }
       const el = q(f.css);
       const r = el && docRect(el);
+      if (f.k === 6) {
+        const p = el && beside(el, f);
+        if (p) gs.push([p.x, p.y, el!, f]);
+        continue;
+      }
       const bottom = f.k === 1 || f.k === 3;
       if (r && r.w + r.h && has(el, f)) gs.push([r.x + f.x!, r.y + (bottom ? r.h : 0) + f.y!, el, f]);
     }
     return gs;
+  };
+  /**
+   * The origin a box beside the ink gives (`k` 6): from its near edge and its top, at the box's
+   * size now. Null when the box has no size, or is not in the page's flow (it floats).
+   */
+  const beside = (el: Element, f: AnchorRef): Point | null => {
+    const r = docRect(el);
+    const h = flow(el);
+    if (!r.w || !r.h || !f.w || (h && /fixed|sticky/.test(win.getComputedStyle(h).position))) return null;
+    const s = r.w / f.w;
+    return { x: (f.e === 'r' ? r.x : r.x + r.w) + f.x! * s, y: r.y + f.y! * s };
   };
   /**
    * On each axis the first reference found that tells it. They are kept in the order of the flow:
@@ -553,7 +569,9 @@ export function useRefs(
     const all = locate(a).filter((g) => !screenOnly || g[3].k === 4);
     // The block after (`k` 5) is in the order only when it was kept before the column.
     const c = a.refs!.findIndex((g) => g.k === 2);
-    const gs = all.filter((g) => g[3].k !== 3 && (g[3].k !== 5 || c < 0 || a.refs!.indexOf(g[3]) < c));
+    const gs = all.filter(
+      (g) => g[3].k !== 3 && g[3].k !== 6 && (g[3].k !== 5 || c < 0 || a.refs!.indexOf(g[3]) < c),
+    );
     // By a screen edge, that edge places it: the bar on it changes with its ad (its wrapper grows,
     // shrinks to a close button, is swapped for one of another width or hidden), and the edge does
     // not. Its other references, inside the bar, were the order before the edge was kept.
@@ -733,6 +751,23 @@ export function useRefs(
       return byRefs(a, f, true) ?? r;
     }
     const lay = moved(f, r && !foreign(r.el) ? r.scale : 1);
+    // In another layout, a note not on words that was written right beside a box of the page's
+    // flow, as a loop next to a video in its slot, keeps its place beside that box: sites size
+    // and move their ads and players with the screen, and the blocks round them take another
+    // width, so offsets from those blocks no longer say where the note was.
+    const sb = lay && !pin && r?.method !== 'box' && a.refs.find((g) => g.k === 6);
+    const sel = sb && q(sb.css);
+    const sp = sel && beside(sel, sb);
+    // The ink keeps its size with the box beside it, as it does on a box that grew or shrank.
+    if (sp)
+      return {
+        origin: sp,
+        scale: docRect(sel).w / sb.w!,
+        box: docRect(sel),
+        el: sel,
+        method: 'refs',
+        score: 0.5,
+      };
     if (
       r &&
       (r.pinned || r.scroller
@@ -753,7 +788,17 @@ export function useRefs(
   resolver.hidden = (a) => {
     const e = resolvePath(ctx, a.path).next().value;
     const h = e && a.refs?.some((x) => x.k === 4) && flow(e);
-    return hid?.(a) ?? (afloat(a) ? (e ?? doc.documentElement) : h && fixed(h) && slidOff(h) ? h : null);
+    // A note on a box written in its slot, while that box floats: hidden with the slot, not gone.
+    return (
+      hid?.(a) ??
+      (afloat(a)
+        ? (e ?? doc.documentElement)
+        : h && fixed(h) && slidOff(h)
+          ? h
+          : a.refs && a.box && e && afloatAt(e)
+            ? e
+            : null)
+    );
   };
   // The quick rung too. When it does not decide, a note on content that is not the page's own, or
   // whose element is gone, is placed by its references now; any other goes on to the full ladder.
@@ -916,6 +961,36 @@ export function useRefs(
         });
       }
     if (edge) out.push(edge);
+    // Not on words, in the page's flow: the box right beside the ink, as a video in its slot, on
+    // the nearer side, when the ink reaches it or comes within 120 px of it on its rows and lies
+    // mostly off it (`k` 6).
+    if (!home && (a.type !== 'text' || a.place !== 'on')) {
+      let best: [number, Element, string] | null = null;
+      for (const b of doc.querySelectorAll(BOXES)) {
+        const r = docRect(b);
+        const h = flow(b);
+        if (!r.w || !r.h || (h && /fixed|sticky/.test(win.getComputedStyle(h).position))) continue;
+        if (r.y >= box.y + box.h || r.y + r.h <= box.y) continue;
+        const cx = box.x + box.w / 2;
+        if (cx >= r.x && cx <= r.x + r.w) continue;
+        const side = cx < r.x ? 'r' : 'l';
+        const gap = side === 'r' ? r.x - box.x - box.w : box.x - r.x - r.w;
+        if (gap <= 120 && (!best || gap < best[0])) best = [gap, b, side];
+      }
+      const c = best && pathOf(best[1]).css;
+      if (best && c && c.length <= 8192 && q(c) === best[1]) {
+        const r = docRect(best[1]);
+        out.push({
+          css: c,
+          h: '',
+          x: r1(o.x - (best[2] === 'r' ? r.x : r.x + r.w)),
+          y: r1(o.y - r.y),
+          k: 6,
+          e: best[2],
+          w: r1(r.w),
+        });
+      }
+    }
     return out;
   };
 

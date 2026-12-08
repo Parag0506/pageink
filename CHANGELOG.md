@@ -5,6 +5,13 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- When an iPad turns, a note written on an ad or on a video in its slot keeps its place on it at its
+  new size. Sites size their ads and players with the screen, and such a note was placed at its old
+  distance from the page round the box, so after a turn it could lie on the ad next to it.
+- After a turn, a note written on a video in its slot is not drawn while the video floats in a
+  corner. It was drawn off the floating player's corner, at the slot's old offset, and moved with
+  the page.
+
 - A note written across a floating video player and the ad bar under it by a version before 0.2.3
   stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on
   the player alone and scrolled with the page on every load; it now gets the screen edge new ink

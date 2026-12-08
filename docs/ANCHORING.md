@@ -145,7 +145,16 @@ because it was found.
    from outside the page that is gone for good lets the note climb to the wrapper or the stable section
    that is left, at the same place. The ink scales only with a box of the same shape; a box that
    shows other content, or none, keeps the ink at its own size where it was on the page. A box of no
-   size leaves its note shown where it was: a note never goes and comes back as ads are swapped. Ink
+   size leaves its note shown where it was: a note never goes and comes back as ads are swapped. When
+   the page takes another layout (the device turned, another window width) and the box itself grew
+   or shrank evenly, as a site sizes its ads and its player with the screen, the box places the note
+   at its new scale, wherever the page put it: the stable part round it took another shape, so its
+   place says nothing of where the box went. On the clock site the player in its slot is 400 by 225
+   in landscape and 349 by 197 in portrait; a loop written mostly on it was placed at its landscape
+   distance from that stable part, and in portrait lay 225 px off the player, on the ad to its left
+   on the owner's iPad. In another layout than the one it was written in, a note on a box in its slot
+   is not drawn while the box floats: no level left in the page kept its size, so where the slot is
+   is not known, and the floating copy is not what it was written on. Ink
    over a frame is the page's and is found this way over the frame element (FORMAT "Frames"). A note an
    earlier version wrote inside a frame is found the same way; its words are the frame's, so it never
    goes on the top page's words. One ladder: words, then live text, then the box, then the tray.
