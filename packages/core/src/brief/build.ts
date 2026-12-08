@@ -9,18 +9,26 @@
  */
 import { docSize } from '../anchor/geom';
 import { stripCredentials } from '../hash';
+import { unionRects } from '../render/geom';
 import { realColor } from '../render/theme';
 import { showsInk } from '../store/patch';
 import { decodePts } from '../strokes/codec';
 import { simplify } from '../strokes/simplify';
-import { strokeBBox } from '../strokes/stroke';
-import type { Note, Placed, Point, Rect, Sample, Stroke, StrokeTool, ViewerInternals } from '../types';
+import type { Note, Placed, Point, Rect, Sample, StrokeTool, ViewerInternals } from '../types';
 import { classifyNote } from './classify';
 import { cleanText, KNOWN_ROLES, kindWord } from './hints';
-import { cropImage, rememberParts, viewImage } from './image';
+import { cropImage, docBox, rememberParts, viewImage } from './image';
 import { groupIntents } from './intent';
 import { PATH_MAX } from './selector';
-import { briefBox, findTargets, MAX_ARROW_TARGETS, MAX_TARGETS, nearbyBoxes, viewOf } from './targets';
+import {
+  briefBox,
+  endsOf,
+  findTargets,
+  MAX_ARROW_TARGETS,
+  MAX_TARGETS,
+  nearbyBoxes,
+  viewOf,
+} from './targets';
 import {
   BRIEF_FORMAT,
   BRIEF_INSTRUCTIONS,
@@ -120,31 +128,6 @@ export const groupAlone: GroupIntents = (marks) =>
 
 // ---- small helpers --------------------------------------------------------------
 
-function union(rs: Rect[]): Rect | null {
-  if (!rs.length) return null;
-  let x0 = Number.POSITIVE_INFINITY;
-  let y0 = Number.POSITIVE_INFINITY;
-  let x1 = Number.NEGATIVE_INFINITY;
-  let y1 = Number.NEGATIVE_INFINITY;
-  for (const r of rs) {
-    x0 = Math.min(x0, r.x);
-    y0 = Math.min(y0, r.y);
-    x1 = Math.max(x1, r.x + r.w);
-    y1 = Math.max(y1, r.y + r.h);
-  }
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-}
-
-function docBox(s: Stroke, pl: Pick<Placed, 'origin' | 'scale'>): Rect {
-  const b = strokeBBox(s);
-  return {
-    x: pl.origin.x + b.x * pl.scale,
-    y: pl.origin.y + b.y * pl.scale,
-    w: b.w * pl.scale,
-    h: b.h * pl.scale,
-  };
-}
-
 /** A colour as #rrggbb. */
 export function hex6(c: string): string {
   const m = /^#([0-9a-f]{3,8})$/i.exec(c.trim());
@@ -169,22 +152,6 @@ export function pathOf(samples: Sample[]): Array<[number, number]> {
 }
 
 const roundPoint = (p: Point): Point => ({ x: Math.round(p.x), y: Math.round(p.y) });
-
-/** The ends of the longest stroke: tail first, then tip. */
-function lineEnds(strokes: Sample[][]): [Point, Point] | null {
-  let long: Sample[] | null = null;
-  let len = -1;
-  for (const s of strokes) {
-    let l = 0;
-    for (let i = 1; i < s.length; i++) l += Math.hypot(s[i]!.x - s[i - 1]!.x, s[i]!.y - s[i - 1]!.y);
-    if (l > len) {
-      len = l;
-      long = s;
-    }
-  }
-  if (!long?.length) return null;
-  return [long[0]!, long[long.length - 1]!];
-}
 
 /** Wait for the frame in which the placer follows the last scroll. A hidden page has no frames. */
 function nextFrame(doc: Document): Promise<void> {
@@ -361,7 +328,7 @@ function noteDrafts(
         })),
       );
   const boxes = isMark ? [] : n.strokes.map((s) => docBox(s, pl));
-  const noteBox = (isMark ? pl.bbox : union(boxes)) ?? pl.bbox;
+  const noteBox = (isMark ? pl.bbox : unionRects(boxes)) ?? pl.bbox;
   const tool: StrokeTool = isMark
     ? n.mark?.style === 'highlight'
       ? 'hi'
@@ -390,7 +357,7 @@ function noteDrafts(
 
   return parts.map((part) => {
     const ps = part.strokes.map((i) => strokes[i]!);
-    const box = (isMark ? noteBox : union(part.strokes.map((i) => boxes[i]!))) ?? noteBox;
+    const box = (isMark ? noteBox : unionRects(part.strokes.map((i) => boxes[i]!))) ?? noteBox;
     const gesture: MarkGesture = { ...part.gesture };
     let targets: Target[] = [];
     try {
@@ -426,7 +393,7 @@ function toMark(d: Draft, label: number, theme: 'light' | 'dark', view: ReturnTy
     rule: cleanText(g.rule, 60) || 'unknown',
   };
   if (g.kind === 'arrow') {
-    const ends = lineEnds(d.strokes);
+    const ends = endsOf(d.strokes);
     const tail = g.from?.at ?? ends?.[0];
     const tip = g.to?.at ?? ends?.[1];
     const ref = (at: Point, why: Target['why'], item: Target['why']): TargetRef => {

@@ -460,8 +460,8 @@ function alongLine(
   return best(f, picks).filter((p) => p.score > 0.1);
 }
 
-/** The two ends of a line: tail first, then tip. */
-function endsOf(strokes: Sample[][]): [Point, Point] | null {
+/** The two ends of a line, from its longest stroke: tail first, then tip. */
+export function endsOf(strokes: Sample[][]): [Point, Point] | null {
   let long: Sample[] | null = null;
   let len = -1;
   for (const s of strokes) {
