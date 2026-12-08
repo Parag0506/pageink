@@ -20,6 +20,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { ConsoleMessage, Frame, Page } from '@playwright/test';
 import {
+  barClick,
   expect,
   type InkNote,
   inLayer,
@@ -1466,6 +1467,113 @@ for (const v of HELD_VARIANTS) {
     await page.close();
   });
 }
+
+/** The fill of each path the app frame holds now, as computed in the frame. */
+/** The colour name of each stroke of a stored note. */
+const colours = (n: InkNote | undefined): string[] =>
+  (n?.strokes ?? []).map((x) => (x as { color?: string }).color ?? '');
+
+const heldFills = (f: Frame) =>
+  f.evaluate(() =>
+    (window as unknown as { __held: Element[] }).__held
+      .filter((e) => e.isConnected)
+      .map((e) => getComputedStyle(e).fill),
+  );
+
+test('app frame, the real shape: a colour from the pen options and the eraser that cuts on a note the frame holds, drawn once, and undo', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(150_000);
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
+  // The first pen, pressed again, opens its options: blue.
+  await barClick(page, 'Pen, first colour');
+  await barClick(page, 'Blue');
+  await page.keyboard.press('Escape');
+  // The pen writes over the app with Draw off, as a pen does: the app frame hands the stroke on.
+  await setDraw(ext, tab, false);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(false);
+  const { c } = await ringRow(page, ext, top, f, 'r8');
+  const wrote = (await notesOf(ext, top))[0]!;
+  const r: Record<string, unknown> = {
+    stored: colours(wrote),
+    th: boxOf(wrote)?.th,
+  };
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  // The frame can draw a newer version while it is read: each read exposes the ink it holds now.
+  const heldNow = async (): Promise<string[]> => {
+    await exposeHeld(page, f);
+    return heldFills(f);
+  };
+  await expect.poll(async () => (await heldNow()).length).toBe(1);
+  r.fills = await heldNow();
+  // The eraser, pressed again, opens its options: part of a stroke. One pass down through the ring.
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await barClick(page, 'Eraser');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Eraser');
+  await barClick(page, 'Eraser');
+  await barClick(page, 'Part of a stroke');
+  await page.keyboard.press('Escape');
+  await setDraw(ext, tab, false);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(false);
+  const row = await rowBox(f, 'r8');
+  await stroke(page, line({ x: c.x, y: c.y - row.h - 20 }, { x: c.x, y: c.y + row.h + 20 }, 4));
+  await expect
+    .poll(async () => (await notesOf(ext, top))[0]?.strokes.some((x) => x.id === wrote.strokes[0]!.id))
+    .toBe(false);
+  const cut = (await notesOf(ext, top))[0]!.strokes;
+  r.pieces = cut.length;
+  r.piecesColour = [...new Set(colours((await notesOf(ext, top))[0]))];
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  await expect
+    .poll(async () => (await heldNow()).length)
+    .toBe(cut.length)
+    .catch(() => {});
+  r.cutHeldPaths = (await heldNow()).length;
+  r.cutDrawn = (await exposeHeld(page, f)) + ((await shownTop(page)) ?? 0) + (await drawnInFrames(page));
+  // Undo brings the whole stroke back, held by the frame again and drawn once.
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await barClick(page, 'Undo');
+  await setDraw(ext, tab, false);
+  await expect.poll(async () => (await notesOf(ext, top))[0]?.strokes.length).toBe(1);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  await expect
+    .poll(async () => (await heldNow()).length)
+    .toBe(1)
+    .catch(() => {});
+  r.undoFills = await heldNow();
+  r.undoHeldPaths = (r.undoFills as string[]).length;
+  r.undoDrawn = (await exposeHeld(page, f)) + ((await shownTop(page)) ?? 0) + (await drawnInFrames(page));
+  r.notes = (await notesOf(ext, top)).length;
+  console.log(`APPFRAME options held ${JSON.stringify(r)}`);
+  // Blue (ink-3) in the theme of what is under the ink: the light app takes light colours.
+  const blue = r.th === 'dark' ? 'rgb(127, 176, 255)' : 'rgb(31, 95, 209)';
+  expect.soft(r.stored, 'written in the colour picked').toEqual(['ink-3']);
+  expect.soft(r.th, 'the light app under the ink').toBe('light');
+  expect.soft(r.fills, 'the frame draws it in that colour').toEqual([blue]);
+  expect.soft(r.pieces as number, 'cut into pieces').toBeGreaterThanOrEqual(2);
+  expect.soft(r.piecesColour, 'the pieces keep the colour').toEqual(['ink-3']);
+  expect.soft(r.cutHeldPaths, 'the frame draws every piece').toBe(r.pieces);
+  expect.soft(r.cutDrawn, 'drawn once after the cut').toBe(1);
+  expect.soft(r.undoHeldPaths, 'undo: one stroke again').toBe(1);
+  expect.soft(r.undoFills, 'undo: in the same colour').toEqual([blue]);
+  expect.soft(r.undoDrawn, 'drawn once after undo').toBe(1);
+  expect.soft(r.notes).toBe(1);
+  await page.close();
+});
 
 /** Where the bar's toolbar is, and what a finger reaches there. */
 async function barHit(page: Page): Promise<{ bar: Pt | null; hit: string | null }> {
