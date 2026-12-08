@@ -36,6 +36,8 @@ export interface PlaceEntry {
   box?: [number, number, number, number];
   /** Where the ink went on the box and at what size. */
   why: string;
+  /** The note's origin, document pixels to a tenth: two steps that place it apart show here. */
+  o?: [number, number];
 }
 
 const STEP: Record<ResolveMethod, string> = {
@@ -147,7 +149,7 @@ export function anchorFacts(n: Note | undefined, doc: Document | undefined = glo
     | {
         type?: string;
         box?: BoxLike & { up?: Level[] };
-        refs?: { css: string; k?: number; e?: string }[];
+        refs?: { css: string; k?: number; e?: string; x?: number; y?: number }[];
         path?: { css?: string };
       }
     | undefined;
@@ -163,7 +165,24 @@ export function anchorFacts(n: Note | undefined, doc: Document | undefined = glo
     (L, k) =>
       `${L.tag}${L.id ? `#${L.id.slice(0, 32)}${doc.getElementById(L.id) ? '+' : '-'}` : ''}${k === a.box?.n ? '*' : ''}`,
   );
-  const refs = (a.refs ?? []).map((f) => `k${f.k ?? 0}${f.e ? `:${f.e}` : ''}${f.k === 4 ? '' : has(f.css)}`);
+  // Each reference's stored offset and, when found, its box in the document now: two loads that
+  // place a note apart by its references show which one moved.
+  const at = (css: string): string => {
+    try {
+      const e = doc.querySelector(css);
+      const v = doc.defaultView;
+      if (!e || !v) return '';
+      const r = e.getBoundingClientRect();
+      return ` [${[r.left + v.scrollX, r.top + v.scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(',')}]`;
+    } catch {
+      return '';
+    }
+  };
+  const off = (f: { x?: number; y?: number }) => `@${f.x ?? '-'},${f.y ?? '-'}`;
+  const refs = (a.refs ?? []).map(
+    (f) =>
+      `k${f.k ?? 0}${f.e ? `:${f.e}` : ''}${f.k === 4 ? '' : has(f.css)}${off(f)}${f.k === 4 ? '' : at(f.css)}`,
+  );
   return `anchor ${a.type} path ${has(a.path?.css ?? '')} box ${up.join('<') || '-'} n${a.box?.n ?? '-'} refs ${refs.join(',') || '-'}`;
 }
 
@@ -208,6 +227,7 @@ export function placeLog(
         step: STEP[p.method] ?? p.method,
         box: round(p.anchorBox),
         why: whyOf(p, notes.get(p.id)),
+        o: [Math.round(p.origin.x * 10) / 10, Math.round(p.origin.y * 10) / 10],
       });
     }
     for (const n of hidden)
