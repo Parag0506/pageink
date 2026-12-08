@@ -690,6 +690,38 @@ describe('the eraser mode and size', () => {
     await until(() => rig.notes().length === 0, 'taken whole by the 32 px reach of the eraser end');
     expect(x0).toBeLessThan(end);
   });
+
+  test("the pen's barrel button swaps the pen and the eraser, and held while the tip writes, erases", async () => {
+    const { rig, cmd, y, s1 } = await written();
+    cmd.setTool('pen');
+    cmd.setEraser({ mode: 'whole', size: 32 });
+    await settle();
+    const end = Math.max(...clientXs(rig, rig.notes()[0]!.id, s1));
+    const x = end + 24;
+    // The barrel button is button 2. Pressed with the tip off the page, it comes alone.
+    const barrel = () => {
+      synthMouse('mouseMoved', x, y - 60, 'pen', {});
+      synthMouse('mousePressed', x, y - 60, 'pen', { force: 0, button: 2, buttons: 2 });
+      synthMouse('mouseReleased', x, y - 60, 'pen', { button: 2 });
+    };
+    barrel();
+    await until(() => rig.viewer.state().tool === 'eraser', 'the eraser after one press');
+    barrel();
+    await until(() => rig.viewer.state().tool === 'pen', 'the pen again after a second press');
+    expect(rig.notes()[0]!.strokes).toHaveLength(1);
+    // The tip down with the barrel held erases, with the tool still the pen.
+    await settle();
+    synthMouse('mousePressed', x, y - 60, 'pen', { force: 0.5, button: 0, buttons: 3 });
+    for (const [mx, my] of line([x, y - 60], [x, y + 60], 16).slice(1)) {
+      await frame();
+      synthMouse('mouseMoved', mx, my, 'pen', { down: true, force: 0.6, buttons: 3 });
+    }
+    await frame();
+    synthMouse('mouseReleased', x, y + 60, 'pen', {});
+    await settle();
+    expect(rig.viewer.state().tool).toBe('pen');
+    expect(rig.notes().flatMap((n) => n.strokes)).toHaveLength(0);
+  });
 });
 
 describe('the eraser options in the bar', () => {
