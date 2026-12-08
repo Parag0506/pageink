@@ -583,7 +583,9 @@ final class K_FrameInkTests: XCTestCase {
     let under = shot0.meanLuminance(in: slotBoxes[1])
     note("floattheme", "loop in the player: \(lightIn) px light ink, \(darkIn) px dark ink, the player under it at luminance \(String(format: "%.2f", under)); edge stroke: \(shot0.lightInkCount(in: slotBoxes[0])) px light, \(shot0.inkCount(in: slotBoxes[0])) px dark")
     XCTAssertGreaterThan(lightIn, darkIn, "The loop in the dark player did not take the player's theme")
-    XCTAssertLessThan(under, 0.45, "The player under the light ink is not dark, so the light ink would not show")
+    // The light ink (about 0.92 on this scale) must stand clear of the mean of what is under it.
+    let inkLum = shot0.meanLightInkLuminance(in: slotBoxes[1])
+    XCTAssertGreaterThan(inkLum - under, 0.25, "The light ink does not stand out from the player under it (\(inkLum) against \(under))")
     attach(self, "float written in the slot")
     let tap = { (label: String) in
       let b = Sim.safari.webViews.buttons[label].firstMatch
@@ -737,7 +739,21 @@ extension Shot {
     return n > 0 ? CGPoint(x: sx / n, y: sy / n) : nil
   }
 
-  /// The mean relative luminance of what is in a rectangle, ink of either theme left out.
+  /// The mean luminance, on the same scale, of the light ink in a rectangle; 0 with none.
+  func meanLightInkLuminance(in rect: CGRect) -> CGFloat {
+    var n: CGFloat = 0
+    var sum: CGFloat = 0
+    for y in stride(from: rect.minY, through: rect.maxY, by: 1) {
+      for x in stride(from: rect.minX, through: rect.maxX, by: 1) {
+        guard let (px, py) = pixel(CGPoint(x: x, y: y)), let c = rgb(px, py), Shot.isLightInk(c) else { continue }
+        sum += (0.2126 * CGFloat(c.0) + 0.7152 * CGFloat(c.1) + 0.0722 * CGFloat(c.2)) / 255
+        n += 1
+      }
+    }
+    return n > 0 ? sum / n : 0
+  }
+
+  /// The mean luminance of what is in a rectangle, ink of either theme left out.
   func meanLuminance(in rect: CGRect) -> CGFloat {
     var n: CGFloat = 0
     var sum: CGFloat = 0
