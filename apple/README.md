@@ -263,13 +263,14 @@ What the command does, in `sim/run.sh`:
    screen shows the three choices, and "Not set up in this build." without client ids), then it
    shuts the simulator down, boots it again and runs `C_AfterRebootTests`, then `H_TimingTests`,
    `K_FrameInkTests`, `L_BarScrollTests` (notes on bars that stay on the screen), `M_PdfTests`
-   (a PDF address in the extension's viewer), `I_ToolbarTests`
+   (a PDF address in the extension's viewer), `O_ToolOptionsTests` (the options of a tool on the
+   bar), `I_ToolbarTests`
    and `E_SiteAccessTests`. Then it deletes the simulator.
 
 It builds the bench variant of the extension (`wxt build --mode bench`): the release code plus
 the performance marks the test pages read to see that the stub ran. `INK_SIM_KEEP=1` keeps the
 simulator, `INK_SIM_ID=<udid>` uses one you made, and `INK_SIM_ONLY=B`, `C`, `E`, `G`, `H`, `I`, `K`,
-`L` or `M` runs setup and one phase (`A` runs the setup alone). `INK_SIM_PDF_REAL=1` lets phase M open the
+`L`, `M` or `O` runs setup and one phase (`A` runs the setup alone). `INK_SIM_PDF_REAL=1` lets phase M open the
 real https://arxiv.org/pdf/1706.03762 after the served PDF. `INK_SIM_DIAG=1` instead builds the
 diagnostics variant that the device check uses, with the test server as its one origin, and runs
 `F_DiagnosticsTests`: the check page channel and the website check in Mobile Safari. Pencil
@@ -359,6 +360,10 @@ pages set their text in grey, so dark blue pixels on the words are the first pen
   writes on a line of the PDF, the viewer's plus button zooms in, Reload loads it again, and the
   ink is on the same line of text each time. `INK_SIM_PDF_REAL=1` does the same on
   https://arxiv.org/pdf/1706.03762.
+- The options of a tool on the bar (phase O). The first pen button, pressed again, opens its
+  options. Blue and the thickest size are picked, and one finger writes a line. The eraser, pressed
+  twice, opens its own: **Part of a stroke** and a large size. One pass across the line leaves ink
+  on both sides and none under it. After a reload the line is still blue and still cut.
 - **Clear History and Website Data** (All history) clears the site's data, and the ink stays,
   because notes live in the extension's storage and the app's container. The page shows that
   its cookie is gone. In the simulator its localStorage for `127.0.0.1` stays, and the site is

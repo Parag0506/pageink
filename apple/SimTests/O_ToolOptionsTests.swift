@@ -6,7 +6,7 @@ import XCTest
 /// and a large size. One pass across the middle of the line leaves ink on both sides of the pass
 /// and none under it. After a reload the line is still blue and still cut. The test reads the
 /// screen: the page is light, so the blue of the pen is #1f5fd1.
-final class N_ToolOptionsTests: XCTestCase {
+final class O_ToolOptionsTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
     XCUIDevice.shared.orientation = .portrait
