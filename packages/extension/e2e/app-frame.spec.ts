@@ -1313,7 +1313,8 @@ const trackHeld = (f: Frame, row: string, n: number, step: number) =>
     ([id, k, s]) =>
       new Promise<{ d: number[]; moved: number }>((done) => {
         const w = window as unknown as { __held: Element[] };
-        const p = w.__held[0]!;
+        // The paths of the version the frame shows now: a newer one replaces the boxes.
+        const p = w.__held.find((e) => e.isConnected)!;
         const r = document.getElementById(id as string)!;
         const d: number[] = [];
         const y0 = scrollY;
@@ -1345,6 +1346,8 @@ test('app frame, the real shape: the app frame draws the note on its content, on
   await expect.poll(() => shownTop(page)).toBe(0);
   const r: Record<string, unknown> = { drawnInFrames: await drawnInFrames(page) };
   const base = (await trackHeld(f, 'r8', 1, 0)).d[0]!;
+  // The ring round the row starts a few px above the row's top: the held ink is on its row.
+  r.base = base;
   // 40 frames of 6 px, from the app's own animation frames.
   const sc = await trackHeld(f, 'r8', 40, 6);
   r.scroll = { worst: Math.max(...sc.d.map((v) => Math.abs(v - base))), moved: sc.moved };
@@ -1378,11 +1381,15 @@ test('app frame, the real shape: the app frame draws the note on its content, on
     .toBe(0)
     .catch(() => {});
   r.reloadShownTop = await shownTop(page);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
   r.reloadOnRow = Math.abs((await trackHeld(f, 'r8', 1, 0)).d[0]! - base);
   // The shell makes the frame again.
   await page.evaluate(() => (window as unknown as { rerender: () => void }).rerender());
   f = await appFrame(page);
   await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
   r.rerenderOnRow = Math.abs((await trackHeld(f, 'r8', 1, 0)).d[0]! - base);
   // The frame says it shows the ink a moment after it draws it.
   await expect
@@ -1394,6 +1401,7 @@ test('app frame, the real shape: the app frame draws the note on its content, on
   console.log(`APPFRAME held ${JSON.stringify(r)}`);
   test.info().annotations.push({ type: 'held per frame', description: JSON.stringify(r) });
   expect.soft(r.drawnInFrames, 'no guest layer draws it').toBe(0);
+  expect.soft(Math.abs(base), 'held on its row: top of the ring less top of the row').toBeLessThan(12);
   expect.soft((r.scroll as { worst: number }).worst, 'scroll, worst px').toBeLessThanOrEqual(1);
   expect.soft((r.fling as { worst: number }).worst, 'fling, worst px').toBeLessThanOrEqual(1);
   expect.soft((r.fling as { moved: number }).moved, 'the fling scrolled the app').toBeGreaterThan(300);
@@ -1435,7 +1443,7 @@ for (const v of HELD_VARIANTS) {
       guest: await drawnInFrames(page),
       onRow: await f.evaluate(() => {
         const p = (window as unknown as { __held: Element[] }).__held;
-        const a = p.map((e) => e.getBoundingClientRect());
+        const a = p.filter((e) => e.isConnected).map((e) => e.getBoundingClientRect());
         const r4 = document.getElementById('r4')!.getBoundingClientRect();
         const r7 = document.getElementById('r7')!.getBoundingClientRect();
         return a.map((b) =>
