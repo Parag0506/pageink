@@ -250,8 +250,10 @@ export const SHARE_BUDGET = 3_590;
  * to 90,890 B, with the names, tips and open states of the bar's buttons set by one helper each.
  * The view went to 113,874 B and the split view to 117,924 B for the chunk's place in the first
  * pass and the box part's `s` and `th` in the store's checks. The limits did not change.
+ * Giving each frame the ink of its notes to draw on its own content, so the browser moves it with
+ * that content, took the chunk to 5,502 B; still unreleased, the limit was set once more.
  */
-export const FRAMED_BUDGET = 4_450;
+export const FRAMED_BUDGET = 5_530;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

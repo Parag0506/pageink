@@ -302,6 +302,7 @@ describe('Safari and older browsers', () => {
       'fuzzy',
       'inframe',
       'framed',
+      'front',
       'bar',
       'reach',
       'off',

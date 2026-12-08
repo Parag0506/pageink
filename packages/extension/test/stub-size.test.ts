@@ -64,6 +64,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
   const share = read(b.dir, 'content/share.js');
+  const front = read(b.dir, 'content/front.js');
 
   // Every build has the PDF chunk: Safari hands a PDF address to the bundled viewer too.
   const want = [
@@ -73,6 +74,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     'brief.js',
     'cover.js',
     'framed.js',
+    'front.js',
     'fuzzy.js',
     'inframe.js',
     'live.js',
@@ -386,13 +388,23 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // scroll (pageink-core anchor/framed.ts). New and unreleased: the limits were set once to what
     // they measure, plus a little: framed.js 4,436 B, watch.js 1,768 B. The theme painted under a
     // stroke, which the watch script says too, took watch.js to 2,200 B; its limit was set once more.
+    // The ink a frame draws on its own content (content/held.ts) took framed.js to 5,539 B and
+    // watch.js to 3,376 B; both limits were set once more.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(framed)).toBeLessThan(4_470);
+    expect(Buffer.byteLength(framed)).toBeLessThan(5_570);
     // A plain script that needs nothing of PageInk in the frame it goes into.
     expect(watch).not.toContain('globalThis.__ink.loader');
-    expect(Buffer.byteLength(watch)).toBeLessThan(2_260);
+    expect(Buffer.byteLength(watch)).toBeLessThan(3_400);
+  });
+
+  test('the viewer asks for the front chunk through the stub, and it fits its budget', () => {
+    // The top page's layer kept over a modal dialog or a popover of the page, and put back when the
+    // page removes it (src/content/front.ts). New and unreleased: measured at 1,406 B in Chrome.
+    expect(loader.match(/globalThis\.__ink\.need\(`front`\)/g)).toHaveLength(1);
+    expect(front).toMatch(/=globalThis\.__ink\.loader;/);
+    expect(Buffer.byteLength(front)).toBeLessThan(1_430);
   });
 
   test('the tools ask for the share chunk on first use, and it fits its budget', () => {

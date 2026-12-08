@@ -326,6 +326,20 @@ export interface FrameContent {
   t: Theme;
   /** 1 when its document can scroll. */
   s?: 1;
+  /** The version of the drawing it holds on its content for the top page (Held), once it shows it. */
+  h?: number;
+}
+
+/**
+ * The ink a frame draws on its own content for the top page (anchor/framed.ts), so the browser
+ * moves it with that content in every frame of a scroll. In the frame document's space. `v`: its
+ * version. `g`: groups, each `[1 for the highlighter's surface, transform, [fill, path]...]`. `b`:
+ * the highlighter's blend.
+ */
+export interface Held {
+  v: number;
+  b: string;
+  g: [number, string, ...[string, string][]][];
 }
 
 /**
@@ -1189,6 +1203,11 @@ export interface HostHooks {
    * path `q` from now on, each time its content scrolls.
    */
   onFrames?(said: (c: FrameContent) => void): ((q: number[]) => void) | undefined;
+  /**
+   * In the top page: gives the frame at path `q` the ink to draw on its own content (Held), which
+   * it then says it shows (FrameContent `h`). The host also asks it to say what it shows.
+   */
+  onHold?(q: number[], d: Held): void;
 }
 
 export interface ViewerOptions {

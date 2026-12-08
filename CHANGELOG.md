@@ -25,6 +25,13 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   saved nowhere, with no bar. PageInk in the frame lets go and the app gets the pen as without it.
 - After a load, such a note waits hidden until the frame says where its content is, and goes to the
   tray when the frame says nothing, as a frame PageInk cannot get into. It is never shown at a guess.
+- Where PageInk can run in the app's frame, the frame draws the note on its own content, so the note
+  moves with the app in every frame of a scroll or a fling, with no trail. The page still owns the
+  note: one note, one bar, and the bar's tools act on it as before.
+- The bar stays in front of a dialog or a popover the page opens, and a tap on it works while the
+  dialog is open. Before, a dialog covered the bar and nothing on it could be tapped.
+- On a page that removes elements it did not add, the bar and the ink come back at once. Before,
+  they were gone until a reload.
 
 ## 0.2.3 (2026-12-07)
 

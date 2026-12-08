@@ -7,6 +7,7 @@ import { pageIdentity } from 'pageink-core/anchor';
 import { acceptRecord, showsInk } from 'pageink-core/store';
 import type {
   FrameContent,
+  Held,
   HostHooks,
   InkState,
   KV,
@@ -56,6 +57,7 @@ export function hooksFor(api: Api): HostHooks {
 
 /** The bar chunk: one bar for the page and its frames (./bar.ts). */
 const barChunk = (): Promise<typeof import('./bar')> => import('./bar');
+const frontChunk = (): Promise<typeof import('./front')> => import('./front');
 
 /** True in a private (incognito) window. Content scripts can read this in every browser that has it. */
 export const inPrivate = (api: Api): boolean =>
@@ -189,7 +191,16 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
     else if (told.push(c) > 9) told.shift();
   };
   const want = new Set<string>();
+  /** The ink each frame draws on its own content, by its place. */
+  const holds: Record<string, Held> = {};
   let asking = 0;
+  const ask = (q: number[]): void => {
+    want.add(q.join('.'));
+    clearTimeout(asking);
+    asking = setTimeout(
+      () => void send(api, { ink: 'watch', w: [...want], d: holds }).catch(() => {}),
+    ) as unknown as number;
+  };
   const hooks: HostHooks = {
     ...hooksFor(api),
     onArrive: (k, t) => void send(api, { ink: 'here', k, t }).catch(() => {}),
@@ -216,13 +227,11 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
           onFrames(s) {
             said = s;
             for (const c of told.splice(0)) s(c);
-            return (q) => {
-              want.add(q.join('.'));
-              clearTimeout(asking);
-              asking = setTimeout(
-                () => void send(api, { ink: 'watch', w: [...want] }).catch(() => {}),
-              ) as unknown as number;
-            };
+            return ask;
+          },
+          onHold(q, d) {
+            holds[q.join('.')] = d;
+            ask(q);
           },
         }
       : {}),
@@ -267,8 +276,10 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   const v = __INK_AGENT__ ? await agentViewer(api, opts, top, createInkViewer) : await createInkViewer(opts);
   viewer = v;
   const stops: (() => void)[] = [];
+  let ended = false;
 
   const end = (): void => {
+    ended = true;
     if (away) api.runtime.onMessage.removeListener(away);
     api.runtime.onMessage.removeListener(fc);
     for (const f of stops.splice(0)) f();
@@ -286,6 +297,11 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   }
 
   badge(total(v, v.state()));
+  // The layer, its bar and its ink stay where a person can see and reach them (./front.ts).
+  void frontChunk().then(
+    (f) => !ended && stops.push(f.keepFront(document)),
+    () => {},
+  );
   stops.push(
     watchNavigation(window, () => {
       void v.reload().then(() => badge(total(v, v.state())));

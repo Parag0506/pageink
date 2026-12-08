@@ -117,8 +117,37 @@ function make() {
 make();
 window.rerender = make;
 window.widen = () => { document.getElementById('main').style.left = '60px'; };
+${q.get('modal') === '1' ? MODAL : ''}${q.get('sweep') === '1' ? SWEEP : ''}
 </script></body></html>`;
 }
+
+/**
+ * modal=1: the shell opens a modal dialog over the whole window (the browser's top layer), or an
+ * open popover with popover=1; `openModal()` and `closeModal()`.
+ */
+const MODAL = `
+const dlg = document.createElement('dialog');
+dlg.id = 'dlg';
+dlg.style.cssText = 'width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(0,0,0,.4)';
+dlg.innerHTML = '<p style="background:#fff;color:#000;margin:80px auto;width:300px;padding:20px">Shell dialog</p>';
+document.body.append(dlg);
+const pop = document.createElement('div');
+pop.id = 'pop';
+pop.setAttribute('popover', 'manual');
+pop.style.cssText = 'inset:0;width:100vw;height:100vh;margin:0;border:0;background:rgba(0,0,0,.3)';
+document.body.append(pop);
+window.openModal = (p) => (p ? pop.showPopover() : dlg.showModal());
+window.closeModal = () => { if (dlg.open) dlg.close(); if (pop.matches(':popover-open')) pop.hidePopover(); };
+`;
+
+/** sweep=1: the shell keeps only its own nodes in html and body, as some app shells do on each render. */
+const SWEEP = `
+window.sweep = () => {
+  for (const n of [...document.documentElement.children]) if (n !== document.head && n !== document.body) n.remove();
+  for (const n of [...document.body.children]) if (!['bar', 'main', 'aux', 'dlg', 'pop'].includes(n.id) && n.localName !== 'script') n.remove();
+};
+setInterval(window.sweep, 1000);
+`;
 
 /** The shell page. `bare` is the shared form: a thin header and the frame at full size. */
 function shellPage(b: string, q: URLSearchParams): string {
@@ -1204,5 +1233,307 @@ test('app frame: with ink off for the shell page, a pen over the app leaves no i
   expect.soft(r.downs, 'the app hears the pen').toBe(1);
   expect.soft(again.layer ?? false, 'no PageInk layer in the frame').toBe(false);
   expect.soft(again.downs, 'the app hears the second pen').toBe(2);
+  await page.close();
+});
+
+type Node0 = {
+  nodeName: string;
+  backendNodeId: number;
+  children?: Node0[];
+  shadowRoots?: Node0[];
+  contentDocument?: Node0;
+};
+
+/**
+ * The paths of the ink an app frame holds on its own content (content/held.ts), put on the frame's
+ * window as `__held` so a script there can read them in each animation frame. Returns how many
+ * groups of ink (notes) the frame holds. Its boxes have closed shadow roots, read through the
+ * browser's tools as the layer is.
+ */
+async function exposeHeld(page: Page, f: Frame): Promise<number> {
+  await f.evaluate(() => {
+    (window as unknown as { __held: Element[] }).__held = [];
+  });
+  // The target that has the frame: its own, or that of the nearest frame above it in another process.
+  let cdp = null;
+  for (let t: Frame | null = f; t && !cdp; t = t.parentFrame())
+    cdp = await page
+      .context()
+      .newCDPSession(t)
+      .catch(() => null);
+  cdp ??= await page.context().newCDPSession(page);
+  try {
+    const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: Node0 };
+    const roots: Node0[] = [];
+    const walk = (n: Node0): void => {
+      if (n.nodeName === 'INK-HELD' && n.shadowRoots?.length) roots.push(n.shadowRoots[0]!);
+      for (const c of [
+        ...(n.children ?? []),
+        ...(n.shadowRoots ?? []),
+        ...(n.contentDocument ? [n.contentDocument] : []),
+      ])
+        walk(c);
+    };
+    walk(root);
+    let groups = 0;
+    for (const sr of roots) {
+      const { object } = (await cdp.send('DOM.resolveNode', { backendNodeId: sr.backendNodeId })) as {
+        object: { objectId: string };
+      };
+      const r = (await cdp.send('Runtime.callFunctionOn', {
+        objectId: object.objectId,
+        functionDeclaration:
+          'function(){ const w = this.ownerDocument.defaultView; if (!w.__held) return 0; w.__held.push(...this.querySelectorAll("path")); return this.querySelectorAll("g").length; }',
+        returnByValue: true,
+      })) as { result: { value: number } };
+      groups += r.result.value ?? 0;
+    }
+    return groups;
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
+
+/** Notes the top page shows with its own drawing (not hidden because a frame holds them). */
+const shownTop = (page: Page) =>
+  inLayer(
+    page,
+    (root) =>
+      [...root.querySelectorAll('g[data-note]')].filter(
+        (g) => g.querySelector('path') && getComputedStyle(g).visibility !== 'hidden',
+      ).length,
+  );
+
+/**
+ * In each of n animation frames of the app, the held ink's top less its row's top; `fling` scrolls
+ * the app as a finger does, by the browser's own touch scroll, while it samples.
+ */
+const trackHeld = (f: Frame, row: string, n: number, step: number) =>
+  f.evaluate(
+    ([id, k, s]) =>
+      new Promise<{ d: number[]; moved: number }>((done) => {
+        const w = window as unknown as { __held: Element[] };
+        const p = w.__held[0]!;
+        const r = document.getElementById(id as string)!;
+        const d: number[] = [];
+        const y0 = scrollY;
+        let i = 0;
+        const tick = () => {
+          if (s) scrollTo(0, y0 + (i + 1) * (s as number));
+          d.push(Math.round((p.getBoundingClientRect().top - r.getBoundingClientRect().top) * 10) / 10);
+          if (++i < (k as number)) requestAnimationFrame(tick);
+          else done({ d, moved: scrollY - y0 });
+        };
+        requestAnimationFrame(tick);
+      }),
+    [row, n, step] as const,
+  );
+
+test('app frame, the real shape: the app frame draws the note on its content, on its row in every frame of a scroll and a fling, drawn once', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(150_000);
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  let f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await ringRow(page, ext, top, f, 'r8');
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  const r: Record<string, unknown> = { drawnInFrames: await drawnInFrames(page) };
+  const base = (await trackHeld(f, 'r8', 1, 0)).d[0]!;
+  // 40 frames of 6 px, from the app's own animation frames.
+  const sc = await trackHeld(f, 'r8', 40, 6);
+  r.scroll = { worst: Math.max(...sc.d.map((v) => Math.abs(v - base))), moved: sc.moved };
+  await f.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  // A fling: the browser's own touch scroll, fast, over the app.
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const sampling = trackHeld(f, 'r8', 90, 0);
+  await cdp.send('Input.synthesizeScrollGesture', {
+    x: Math.round(fb.x + fb.width / 2),
+    y: Math.round(fb.y + fb.height * 0.8),
+    yDistance: -1200,
+    speed: 4000,
+    gestureSourceType: 'touch',
+  });
+  const fl = await sampling;
+  await cdp.detach();
+  r.fling = {
+    worst: Math.max(...fl.d.map((v) => Math.abs(v - base))),
+    moved: await f.evaluate(() => scrollY),
+  };
+  r.afterScrollShownTop = await shownTop(page);
+  // Reload: the frame has a new address; the note is held again once it says where its content is.
+  await page.reload();
+  await stubDone(page);
+  f = await appFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect
+    .poll(() => shownTop(page), { timeout: 5000 })
+    .toBe(0)
+    .catch(() => {});
+  r.reloadShownTop = await shownTop(page);
+  r.reloadOnRow = Math.abs((await trackHeld(f, 'r8', 1, 0)).d[0]! - base);
+  // The shell makes the frame again.
+  await page.evaluate(() => (window as unknown as { rerender: () => void }).rerender());
+  f = await appFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  r.rerenderOnRow = Math.abs((await trackHeld(f, 'r8', 1, 0)).d[0]! - base);
+  // The frame says it shows the ink a moment after it draws it.
+  await expect
+    .poll(() => shownTop(page), { timeout: 5000 })
+    .toBe(0)
+    .catch(() => {});
+  r.rerenderShownTop = await shownTop(page);
+  r.stored = (await notesOf(ext, top)).length;
+  console.log(`APPFRAME held ${JSON.stringify(r)}`);
+  test.info().annotations.push({ type: 'held per frame', description: JSON.stringify(r) });
+  expect.soft(r.drawnInFrames, 'no guest layer draws it').toBe(0);
+  expect.soft((r.scroll as { worst: number }).worst, 'scroll, worst px').toBeLessThanOrEqual(1);
+  expect.soft((r.fling as { worst: number }).worst, 'fling, worst px').toBeLessThanOrEqual(1);
+  expect.soft((r.fling as { moved: number }).moved, 'the fling scrolled the app').toBeGreaterThan(300);
+  expect.soft(r.afterScrollShownTop, 'the page does not draw it too').toBe(0);
+  expect.soft(r.reloadShownTop, 'after reload, drawn once').toBe(0);
+  expect.soft(r.reloadOnRow as number, 'after reload, on its row').toBeLessThanOrEqual(1);
+  expect.soft(r.rerenderOnRow as number, 'after re-render, on its row').toBeLessThanOrEqual(1);
+  expect.soft(r.rerenderShownTop, 'after re-render, drawn once').toBe(0);
+  expect.soft(r.stored).toBe(1);
+  await page.close();
+});
+
+const HELD_VARIANTS = [
+  { name: 'opaque origin', q: 'sandbox=allow-scripts%20allow-forms' },
+  { name: 'a frame in a frame, blob', q: 'sandbox=allow-scripts%20allow-same-origin&inner=blob' },
+  { name: 'a blank inner frame a script wrote', q: 'sandbox=allow-scripts%20allow-same-origin&inner=write' },
+];
+for (const v of HELD_VARIANTS) {
+  test(`app frame held: ${v.name}, each note drawn once across the page and its frames`, async ({
+    context,
+    ext,
+  }) => {
+    test.setTimeout(120_000);
+    const top = `${A}/shell.html?${v.q}`;
+    const page = await context.newPage();
+    await page.goto(top);
+    await stubDone(page);
+    const f = await appFrame(page);
+    await page.waitForTimeout(800);
+    await ringRow(page, ext, top, f, 'r4');
+    await ringRow(page, ext, top, f, 'r7');
+    await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(2);
+    await expect.poll(() => shownTop(page)).toBe(0);
+    await f.evaluate(() => scrollTo(0, 120));
+    await page.waitForTimeout(400);
+    const r = {
+      held: await exposeHeld(page, f),
+      shownTop: await shownTop(page),
+      guest: await drawnInFrames(page),
+      onRow: await f.evaluate(() => {
+        const p = (window as unknown as { __held: Element[] }).__held;
+        const a = p.map((e) => e.getBoundingClientRect());
+        const r4 = document.getElementById('r4')!.getBoundingClientRect();
+        const r7 = document.getElementById('r7')!.getBoundingClientRect();
+        return a.map((b) =>
+          Math.round(
+            Math.min(
+              Math.abs(b.top + b.height / 2 - (r4.top + r4.height / 2)),
+              Math.abs(b.top + b.height / 2 - (r7.top + r7.height / 2)),
+            ),
+          ),
+        );
+      }),
+    };
+    console.log(`APPFRAME held ${v.name} ${JSON.stringify(r)}`);
+    expect.soft(r.held + (r.shownTop ?? 0) + r.guest, 'each note drawn once').toBe(2);
+    expect.soft(r.held, 'held by the frame').toBe(2);
+    for (const d of r.onRow) expect.soft(d, 'on its row').toBeLessThan(8);
+    await page.close();
+  });
+}
+
+/** Where the bar's toolbar is, and what a finger reaches there. */
+async function barHit(page: Page): Promise<{ bar: Pt | null; hit: string | null }> {
+  const bar = await inLayer(page, (root) => {
+    const b = root.querySelector<HTMLElement>('.iu [role="toolbar"]');
+    const r = b?.getBoundingClientRect();
+    return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  }).catch(() => null);
+  const hit = bar
+    ? await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x as number, y as number)?.localName ?? null,
+        [bar.x, bar.y] as const,
+      )
+    : null;
+  return { bar, hit };
+}
+
+for (const p of [
+  { name: 'a modal dialog', arg: 0 },
+  { name: 'an open popover', arg: 1 },
+]) {
+  test(`app frame, the real shape: the bar shows over ${p.name} of the shell, and a tap on it works`, async ({
+    context,
+    ext,
+  }) => {
+    const top = `${A}/shell.html?shape=real&modal=1`;
+    const page = await context.newPage();
+    await page.goto(top);
+    await stubDone(page);
+    const f = await appFrame(page);
+    await page.waitForTimeout(800);
+    await ringRow(page, ext, top, f, 'r6');
+    await expect.poll(async () => (await barHit(page)).hit).toBe('ink-layer');
+    await page.evaluate((a) => (window as unknown as { openModal: (p: number) => void }).openModal(a), p.arg);
+    await page.waitForTimeout(800);
+    const over = await barHit(page);
+    // A tap on the bar's Draw button turns Draw on.
+    const draw0 = (await layerInfo(page))?.bar?.draw;
+    const btn = await inLayer(page, (root) => {
+      const b = root.querySelector<HTMLElement>('.iu [role="toolbar"] button[aria-label="Draw"]');
+      const r = b?.getBoundingClientRect();
+      return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    });
+    if (btn) await page.mouse.click(btn.x, btn.y);
+    await page.waitForTimeout(500);
+    const draw1 = (await layerInfo(page))?.bar?.draw;
+    await page.evaluate(() => (window as unknown as { closeModal: () => void }).closeModal());
+    await page.waitForTimeout(500);
+    const after = await barHit(page);
+    const r = { over, draw0, draw1, after };
+    console.log(`APPFRAME bar over ${p.name} ${JSON.stringify(r)}`);
+    expect.soft(over.hit, 'the bar is what a finger reaches over it').toBe('ink-layer');
+    expect.soft(draw1, 'a tap on the bar acts').not.toBe(draw0);
+    expect.soft(after.hit, 'still there once it closes').toBe('ink-layer');
+    await page.close();
+  });
+}
+
+test('app frame, the real shape: a shell that removes nodes it did not add keeps the bar and the note', async ({
+  context,
+  ext,
+}) => {
+  const top = `${A}/shell.html?shape=real&sweep=1`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await ringRow(page, ext, top, f, 'r6');
+  await page.waitForTimeout(2500);
+  const r = {
+    ...(await barHit(page)),
+    hosts: await page.evaluate(() => document.querySelectorAll('ink-layer').length),
+    notes: (await drawnTop(page)).length,
+    stored: (await notesOf(ext, top)).length,
+  };
+  console.log(`APPFRAME swept ${JSON.stringify(r)}`);
+  expect.soft(r.hit, 'the bar is what a finger reaches').toBe('ink-layer');
+  expect.soft(r.notes, 'the note is drawn').toBe(1);
+  expect.soft(r.stored).toBe(1);
   await page.close();
 });

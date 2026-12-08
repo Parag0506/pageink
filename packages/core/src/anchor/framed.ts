@@ -24,6 +24,7 @@ import type {
   AnchorContext,
   Described,
   FrameContent,
+  Held,
   HostHooks,
   InkPart,
   Layer,
@@ -57,6 +58,11 @@ type Part = InkPart & {
   /** In a fixed box of the page; shown. */
   fx?: boolean;
   on?: boolean;
+  /** Its frame's place, joined by dots; the drawing that frame was given, its version, and whether it holds ink. */
+  q?: string;
+  hs?: string;
+  hv?: number;
+  hk?: boolean;
 };
 
 export function useFramed(
@@ -75,9 +81,13 @@ export function useFramed(
   const asked = new WeakMap<Window, number>();
   /** Parts: one per frame document holding notes on its content, one per theme for the others. */
   const parts = new Map<unknown, Part>();
+  /** Layers whose end lets the frames go. */
+  const gone = new WeakSet<Layer>();
   /** Areas of the page that scroll frames with notes on their content, followed. */
   const areas = new WeakSet<Element>();
   let settle = 0;
+  /** The last version of a drawing given to a frame: from the clock, so a viewer made again on the page counts on. */
+  let ver = Date.now();
   /** The notes are placed again once the scroll stops, for the tools. */
   const later = (): void => {
     win.clearTimeout(settle);
@@ -110,6 +120,51 @@ export function useFramed(
     for (const s of p.svgs) s.style.setProperty('transform', `translate(${-c.x}px,${-c.y}px)`);
     paint(p, c.t);
   };
+  /** Shows or hides the page's own drawing of a content part's notes; a selection's marks stay. */
+  const own = (p: Part, on: boolean): void => {
+    for (const g of [p.hi, p.pen])
+      for (const n of g.children)
+        if ((n as SVGElement).dataset.note) (n as SVGElement).style.visibility = on ? '' : 'hidden';
+  };
+  /**
+   * Gives a content part's ink to its frame, which draws it on its own content (Held), so the
+   * browser moves it with that content in every frame of a scroll. The page shows its own drawing
+   * until the frame says it shows this version. While a note is selected or marked, the page draws
+   * it and the frame none, so a lasso move is never shown twice.
+   */
+  const hold = (p: Part): void => {
+    if (!p.q) return;
+    const vars = themeVars(p.t ?? 'light') as Record<string, string>;
+    let g: Held['g'] = [];
+    let sel = false;
+    if (p.on && p.el?.isConnected)
+      for (const [k, s] of [
+        [1, p.hi],
+        [0, p.pen],
+      ] as const)
+        for (const n of s.children) {
+          if (!(n as SVGElement).dataset.note) {
+            sel ||= n.childElementCount > 0;
+            continue;
+          }
+          const one: Held['g'][number] = [k, n.getAttribute('transform') ?? ''];
+          for (const e of n.querySelectorAll('path'))
+            if (e.style.display !== 'none')
+              one.push([
+                e.style.fill.replace(/var\((--[\w-]+)\)/, (_, v: string) => vars[v] ?? ''),
+                e.getAttribute('d')!,
+              ]);
+          if (one.length > 2) g.push(one);
+        }
+    if (sel) g = [];
+    const s = JSON.stringify(g);
+    if (s === p.hs) return;
+    p.hs = s;
+    p.hk = g.length > 0;
+    p.hv = ++ver;
+    own(p, true);
+    hooks?.onHold?.(p.q.split('.').map(Number), { v: p.hv, b: vars['--hi-blend']!, g });
+  };
 
   const watch = hooks?.onFrames?.((c) => {
     // Only numbers and a theme: anything else is no word from a frame.
@@ -122,7 +177,11 @@ export function useFramed(
     latest.set(c.q[0]!, c);
     mix(c.t);
     const p = parts.get(w);
-    if (p) shift(p, c);
+    if (p) {
+      shift(p, c);
+      // The frame draws this note on its own content now: the page's drawing of it stays hidden.
+      own(p, !(p.hk && c.h === p.hv));
+    }
     if (was) later();
     else refresh();
   });
@@ -134,6 +193,12 @@ export function useFramed(
       if (w) {
         heard.delete(w);
         asked.delete(w);
+        const p = parts.get(w);
+        // Its new document holds no ink yet.
+        if (p) {
+          p.hs = undefined;
+          own(p, true);
+        }
       }
     },
     true,
@@ -197,6 +262,32 @@ export function useFramed(
       p = { kind: 'prt', hi: hg, pen: pg, o: { x: 0, y: 0 }, els, svgs, off: { x: 0, y: 0 }, el };
       p.off = lay.part!(p, ho, po);
       parts.set(key, p);
+      if (!gone.has(lay)) {
+        gone.add(lay);
+        // The layer goes (ink off, the viewer stopped): every frame lets go of the ink it holds.
+        const d0 = lay.destroy;
+        lay.destroy = () => {
+          for (const q of parts.values()) {
+            q.on = false;
+            hold(q);
+          }
+          d0.call(lay);
+        };
+      }
+      if (el) {
+        const q = p;
+        let due = false;
+        // Each change of its drawing is given to its frame, once per animation frame.
+        const mo = new MutationObserver(() => {
+          if (due) return;
+          due = true;
+          win.requestAnimationFrame(() => {
+            due = false;
+            hold(q);
+          });
+        });
+        for (const o of [hg, pg]) mo.observe(o, { subtree: true, childList: true, attributes: true });
+      }
     }
     return p;
   };
@@ -306,7 +397,9 @@ export function useFramed(
     p.fx = fixed;
     p.on = !!c;
     p.sc = m.scroller(el);
+    p.q = [i, ...s.q].join('.');
     seat(p);
+    win.requestAnimationFrame(() => hold(p));
     // Where the frame's document starts on the page now: its content box less its scroll.
     p.o = { x: q.left + el.clientLeft + win.scrollX - at.x, y: q.top + el.clientTop + win.scrollY - at.y };
     const out: Resolved = {

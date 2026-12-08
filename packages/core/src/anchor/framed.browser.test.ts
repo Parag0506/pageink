@@ -11,7 +11,7 @@ import { page } from 'vitest/browser';
 import { closeAll, drawn, openViewer, type Rig, setPage, settle, until, wait } from '../app/testkit';
 import { PALETTES } from '../render/theme';
 import { memoryKV } from '../store/memory';
-import type { FrameContent, Gesture, HostHooks, KV } from '../types';
+import type { FrameContent, Gesture, Held, HostHooks, KV } from '../types';
 
 beforeAll(async () => {
   await page.viewport(1000, 800);
@@ -283,5 +283,95 @@ describe('ink on a frame content', () => {
     await until(() => fill(t.rig, id) === rgb(PALETTES.light['ink-1']), 'dark ink on the light app');
     // Not cut to the frame: ink over a frame that does not scroll may reach past it, as before.
     expect(cut(t.rig, id)?.overflow ?? 'visible').toBe('visible');
+  });
+});
+
+/** A viewer whose host also takes the ink the frame chunk gives a frame to draw (HostHooks.onHold). */
+async function held(kv: KV) {
+  let said: ((c: FrameContent) => void) | undefined;
+  const given: { q: number[]; d: Held }[] = [];
+  const hooks: HostHooks = {
+    onFrames(s) {
+      said = s;
+      return () => {};
+    },
+    onHold: (q, d) => void given.push({ q, d }),
+  };
+  const rig = await openViewer(kv, { hooks });
+  return { rig, said: () => said!, asked: [] as number[][], given };
+}
+
+/** Whether the top page shows its own drawing of a note. */
+const shown = (rig: Rig, id: string): boolean =>
+  [...rig.v!.layer.root.querySelectorAll<SVGGElement>(`g[data-note="${id}"]`)].some(
+    (g) => getComputedStyle(g).visibility !== 'hidden' && g.querySelector('path'),
+  );
+
+describe('ink a frame draws on its own content', () => {
+  test('the frame gets the ink in its document space; the page hides its own once the frame shows it', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    // Written with the app scrolled 80 px, over row 5 of the frame's screen.
+    const id = await write(t, f, 5, app({ y: 80 }));
+    t.said()(app({ y: 80 }));
+    await until(() => t.given.some((x) => x.d.g.length > 0), 'ink given to the frame');
+    const last = t.given.at(-1)!;
+    expect(last.q).toEqual([0]);
+    const [k, tf, ...ps] = last.d.g[0]!;
+    expect(k).toBe(0);
+    expect(ps[0]![0]).toBe(PALETTES.light['ink-1']);
+    // Its place in the frame's document: the page's drawing less the frame's content box, plus the scroll.
+    const m = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(tf)!;
+    const fr = f.getBoundingClientRect();
+    const p = t.rig.placed(id)!.origin;
+    expect(Math.abs(Number(m[1]) - (p.x - fr.left - scrollX))).toBeLessThan(1);
+    expect(Math.abs(Number(m[2]) - (p.y - fr.top - scrollY + 80))).toBeLessThan(1);
+    expect(shown(t.rig, id)).toBe(true);
+    // The frame says it shows that version: drawn once, by the frame.
+    t.said()(app({ y: 80, h: last.d.v }));
+    expect(shown(t.rig, id)).toBe(false);
+    // An older version, or a new document that holds none: the page draws it again.
+    t.said()(app({ y: 80 }));
+    expect(shown(t.rig, id)).toBe(true);
+  });
+
+  test('while a note is selected the page draws it and the frame holds nothing', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    const id = await write(t, f, 5, app());
+    t.said()(app());
+    await until(() => t.given.some((x) => x.d.g.length > 0), 'ink given to the frame');
+    t.said()(app({ h: t.given.at(-1)!.d.v }));
+    expect(shown(t.rig, id)).toBe(false);
+    t.rig.v!.layer.setSelected([id]);
+    await until(() => t.given.at(-1)!.d.g.length === 0, 'nothing held while selected');
+    expect(shown(t.rig, id)).toBe(true);
+    t.said()(app({ h: t.given.at(-1)!.d.v }));
+    expect(shown(t.rig, id)).toBe(true);
+    t.rig.v!.layer.setSelected([]);
+    await until(() => t.given.at(-1)!.d.g.length > 0, 'held again');
+  });
+
+  test('the viewer stops (ink off for the site): the frame lets go of the ink', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    await write(t, f, 5, app());
+    t.said()(app());
+    await until(() => t.given.some((x) => x.d.g.length > 0), 'ink given to the frame');
+    const n = t.given.length;
+    closeAll();
+    await until(() => t.given.length > n && t.given.at(-1)!.d.g.length === 0, 'nothing held');
+  });
+
+  test('a note erased: the frame is given no ink for it', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    const id = await write(t, f, 5, app());
+    t.said()(app());
+    await until(() => t.given.some((x) => x.d.g.length > 0), 'ink given to the frame');
+    const cmd = await t.rig.cmd();
+    cmd.gesture!(across(f, 5, 0, 'eraser'));
+    await until(() => !t.rig.notes().some((n) => n.id === id), 'erased');
+    await until(() => t.given.at(-1)!.d.g.length === 0, 'no ink held');
   });
 });

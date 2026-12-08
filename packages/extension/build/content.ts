@@ -250,7 +250,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     .sort();
   if (
     chunks.join() !==
-    'bar.js,box.js,brief.js,framed.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,share.js,tools.js'
+    'bar.js,box.js,brief.js,framed.js,front.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,share.js,tools.js'
   )
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
@@ -270,6 +270,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
         { spec: /^\.\/chunks\/fuzzy\.js$/, name: 'fuzzy' },
         { spec: /^\.\/chunks\/inframe\.js$/, name: 'inframe' },
         { spec: /^\.\/chunks\/framed\.js$/, name: 'framed' },
+        { spec: /^\.\/chunks\/front\.js$/, name: 'front' },
         { spec: /^\.\/chunks\/bar\.js$/, name: 'bar' },
         { spec: /^\.\/chunks\/off\.js$/, name: 'off' },
       ],
@@ -284,6 +285,9 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     }),
     // Ink over a frame in the colours under it, and notes on a frame's content, which come with live text.
     framed: toScript(read('chunks/framed.js'), 'framed', { from: { spec: '../loader.js', name: 'loader' } }),
+    // The top page's layer kept where a person can see and reach it: over a modal dialog or a
+    // popover of the page, and back when the page removes it. The top page's viewer asks for it.
+    front: toScript(read('chunks/front.js'), 'front', { from: { spec: '../loader.js', name: 'loader' } }),
     // Notes on embedded boxes, which come with live text, and the top page's frame boxes.
     box: toScript(read('chunks/box.js'), 'box', { from: { spec: '../loader.js', name: 'loader' } }),
     // One bar for the page: the top page's bar and its frames.

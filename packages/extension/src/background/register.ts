@@ -35,7 +35,7 @@ export const VIEW_FILES = [
  * viewer and to a top page with frame notes. The live text chunk comes when notes are missing, when
  * one sits on live text, or with the tools, and the box, refs, fuzzy, inframe and framed chunks with it. The bar chunk comes to a
  * subframe with a viewer and to a top page whose tools are in, and the reach chunk with it, for
- * selections and keys in frames. The off chunk comes where ink is off for the site. The share chunk comes the first time the tools save a picture or a file, copy for chat or take a note's thumbnail. The PDF chunk comes to a PDF address in the browser's own viewer, Safari's included.
+ * selections and keys in frames. The front chunk comes to every top page with a viewer. The off chunk comes where ink is off for the site. The share chunk comes the first time the tools save a picture or a file, copy for chat or take a note's thumbnail. The PDF chunk comes to a PDF address in the browser's own viewer, Safari's included.
  */
 export const modulesFor = (_target: string): string[] => [
   'loader',
@@ -48,6 +48,7 @@ export const modulesFor = (_target: string): string[] => [
   'fuzzy',
   'inframe',
   'framed',
+  'front',
   'bar',
   'reach',
   'off',

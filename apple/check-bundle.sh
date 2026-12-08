@@ -252,7 +252,7 @@ for (const f of ['LICENSE', 'NOTICE', 'pdf.html', 'pdf/worker.js', 'pdf/LICENSE-
 }
 // The page scripts: a small stub on every page, and the viewer, the tools, the ink brief, the share
 // chunk, the frame notes, the live text, box, references, approximate search, frame words and
-// frame content chunks, the one bar, its reach into frames, the covers
+// frame content chunks, the layer kept in front, the one bar, its reach into frames, the covers
 // over frames the extension is not in, the watch of a frame's scroll, and the viewer for a site
 // where ink is off,
 // that the background registers or injects. A stub with the viewer
@@ -268,6 +268,7 @@ const PAGE_SCRIPTS = [
   'content/fuzzy.js',
   'content/inframe.js',
   'content/framed.js',
+  'content/front.js',
   'content/bar.js',
   'content/reach.js',
   'content/cover.js',

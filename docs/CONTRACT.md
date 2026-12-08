@@ -468,6 +468,27 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
     of the change. An area of the page that scrolls the frame moves the parts at once too. A pass
     places the note from the frame's box, never by the page's parts round it. The quick rung leaves
     such a note to the full ladder, so a drawn one stays where its part puts it.
+  - Drawn by the frame (`content/held.ts`): where `content/watch.js` runs in the frame, the top frame
+    also gives it the ink of its notes on that frame's content (`Held`, `HostHooks.onHold`, with
+    `{ ink: 'watch', w, d }`): paths, colours of the note's theme and places in the frame
+    document's space. The frame draws them in two boxes of its own at the start of its document
+    (the highlighter's under the pen's, z-index at the top, no pointer events, closed shadow roots,
+    rules set one by one so a policy on inline styles does not stop them), so the browser moves the
+    ink with the content in every frame of a scroll or a fling. It says the version it shows in each
+    `fc` word (`FrameContent.h`); the top frame then hides its own drawing of those notes and keeps
+    placing them for the tools, and shows it again whenever the frame shows another version or
+    none, so each note is drawn once. Each change of the drawing (a new stroke, the eraser, a move)
+    goes to the frame in the next animation frame, with a newer version; a frame takes only a newer
+    one. While a note is selected the top frame draws it and the frame holds nothing, so a lasso
+    move is never shown twice; for the two frames a change takes to reach the frame, the old and the
+    new drawing may both show. The boxes go back when the app removes them or a script writes a new
+    document. The viewer that stops (ink off) gives the frame nothing to hold. Ink on the frame's
+    content goes over the app's own sticky header, as ink on a page goes over the page's sticky
+    bar. Export, Markdown and print take the notes from the top frame as before. Measured in each
+    animation frame in Chromium (the extension, the real shape, `e2e/app-frame.spec.ts`): 0 px
+    from its row in a scripted scroll of 240 px and in a touch fling of 1,214 px; and in Chromium,
+    WebKit and Firefox (`src/content/held.browser.test.ts`): 0 px in a scripted and a smooth scroll
+    of 1,500 px. A frame PageInk cannot script keeps the path above, through the background.
   - After a load, the note is not shown until its frame says where its content is. A frame that
     says nothing for 2 s, as one PageInk cannot get into now, sends it to the tray; it comes back
     when the frame speaks. A frame that loads another page is asked again.
@@ -481,6 +502,15 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   no bar can take it, and the background sends that frame `{ ink: 'site', on: false }`. The frame's
   PageInk lets go of the stroke it holds and leaves the pen to the page from then on. Before, the
   frame drew the stroke and kept it on its screen for good, saved nowhere and with no bar.
+- The layer in front (`content/front.ts`, the front chunk, which the top page's viewer asks for when
+  it starts). A page that removes nodes it did not add takes the layer's host with it: it goes back
+  at once. While a modal dialog or a popover of the page is open in the browser's top layer, the
+  host is shown in the top layer too, after the page's own, as a manual popover, a box of no size at
+  the start of the document so its surfaces keep their places; for a modal dialog it is put inside
+  the dialog, so the dialog does not make the bar inert. Once they close, the host is as before.
+  Tested in Chromium, WebKit and Firefox (`src/content/front.browser.test.ts`) and with the
+  extension on the real shape (`e2e/app-frame.spec.ts`): a tap on the bar's Draw button works over
+  the shell's modal dialog and over its popover.
 - A stroke that crosses the edge of a frame (`capture/capture.ts`). Measured with synthetic pen,
   mouse and touch input: in Chrome (the full browser) a pen or a mouse held down goes to whichever
   document is under it, a frame of another process or the page round it, and the document it left
@@ -725,8 +755,9 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Frame content (`content/framed.js`)          | under 4,470 B (`test/stub-size.test.ts`)                                                                                          | 4,436 B in Chrome                                                       |
-| Frame watch (`content/watch.js`), minified   | under 2,260 B (`test/stub-size.test.ts`)                                                                                          | 2,200 B in Chrome                                                       |
+| Frame content (`content/framed.js`)          | under 5,570 B (`test/stub-size.test.ts`)                                                                                          | 5,539 B in Chrome                                                       |
+| Frame watch (`content/watch.js`), minified   | under 3,400 B (`test/stub-size.test.ts`)                                                                                          | 3,376 B in Chrome                                                       |
+| Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Site off viewer (`content/off.js`), minified | under 900 B (`test/stub-size.test.ts`)                                                                                            | 780 B (482 B gzip) in Chrome                                            |
 | Ink visible after its anchor content exists  | within 50 ms, when the page's first layout allows                                                                                 | `docs/RESULTS.md`, with the page's own time to first paint it           |

@@ -248,7 +248,7 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
     case 'watch':
       // The top frame asks to hear from the frames its notes are on.
       if (tabId === undefined || s.frameId || !Array.isArray(m.w)) return Promise.resolve(undefined);
-      return watchTab(api, tabId, m.w.map(String));
+      return watchTab(api, tabId, m.w.map(String), m.d && typeof m.d === 'object' ? m.d : undefined);
     case 'fc':
       // A frame says what it shows, for the top frame only.
       if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
