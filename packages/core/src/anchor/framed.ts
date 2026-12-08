@@ -429,7 +429,10 @@ export function useFramed(
     let key: unknown = w;
     if (s.e) {
       let m = keys.get(w);
-      if (!m) keys.set(w, (m = new Map()));
+      if (!m) {
+        m = new Map();
+        keys.set(w, m);
+      }
       if (!m.has(s.e)) m.set(s.e, {});
       key = m.get(s.e);
     }
