@@ -66,7 +66,7 @@ describe('tray', () => {
 
   test('the tray button and openTray show the panel with every item', () => {
     const { q, ui, mount } = setup(items());
-    const panel = q<HTMLElement>('.tray[role=dialog]');
+    const panel = q<HTMLElement>('[role=dialog]');
     expect(panel.hidden).toBe(true);
     expect(panel.getAttribute('aria-label')).toBe('Moved notes');
     q('button[aria-label="Moved notes, 2"]').click();
@@ -133,7 +133,7 @@ describe('tray', () => {
     expect(ban.hidden).toBe(true);
     (mount.querySelectorAll('button[aria-label="Place this note"]')[1] as HTMLElement).click();
     expect(host.cmd.place).toHaveBeenCalledWith('b');
-    expect(q<HTMLElement>('.tray[role=dialog]').hidden).toBe(true);
+    expect(q<HTMLElement>('[role=dialog]').hidden).toBe(true);
     expect(ban.hidden).toBe(false);
     expect(ban.getAttribute('role')).toBe('status');
     expect(ban.textContent).toContain('Tap where this note belongs');
@@ -151,7 +151,7 @@ describe('tray', () => {
     const place = mount.querySelectorAll<HTMLButtonElement>('button[aria-label="Place this note"]')[1]!;
     place.focus();
     place.click();
-    expect(q<HTMLElement>('.tray[role=dialog]').hidden).toBe(true);
+    expect(q<HTMLElement>('[role=dialog]').hidden).toBe(true);
     expect(document.activeElement).toBe(q('button[aria-label="Moved notes, 2"]'));
   });
 
@@ -164,7 +164,7 @@ describe('tray', () => {
     host.items = host.items.slice(0, 1);
     host.set({ tray: 1 });
     expect(mount.querySelectorAll('li').length).toBe(1);
-    expect(document.activeElement).toBe(q('.tray[role=dialog] button[aria-label="Close"]'));
+    expect(document.activeElement).toBe(q('[role=dialog] button[aria-label="Close"]'));
   });
 
   test('Escape cancels placing', () => {
@@ -200,7 +200,7 @@ describe('tray', () => {
     (document.activeElement as HTMLElement).dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
     );
-    expect((mount.querySelector('.tray[role=dialog]') as HTMLElement).hidden).toBe(true);
+    expect((mount.querySelector('[role=dialog]') as HTMLElement).hidden).toBe(true);
     expect(document.activeElement).toBe(tb);
   });
 

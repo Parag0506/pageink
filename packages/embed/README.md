@@ -68,9 +68,9 @@ One mount at a time. Call `destroy()` before mounting again.
 ```ts
 ink.ready                      // Promise: ink is on screen (and the bar, with eager tools)
 ink.draw(on?)                  // draw toggle, default on
-ink.tool('pen' | 'hi' | 'eraser' | 'lasso')   // 'hi' is the marker
-ink.width('hi', 20)            // width of the pen or the marker, saved
-ink.eraser({ mode: 'whole', size: 22 })   // 'partial' (default) or 'whole'; radius in px, 2 to 64, saved
+ink.tool('pen' | 'hi' | 'eraser' | 'lasso')   // 'hi' is the highlighter
+ink.width('hi', 20)            // width of the pen or the highlighter, saved
+ink.eraser({ mode: 'partial', size: 22 })   // 'whole' (default) or 'partial'; radius in px, 2 to 64, saved
 ink.undo(); ink.redo()
 ink.state()                    // { draw, tool, color, notes, tray, canUndo, canRedo, ... }
 ink.on('state', (s) => {})     // tool state changed; returns an unsubscribe

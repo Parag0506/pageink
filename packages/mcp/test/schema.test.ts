@@ -44,3 +44,18 @@ test('a brief made to the contract passes, and a broken one does not', () => {
   delete noScope.scope;
   expect(inkBrief.safeParse(noScope).success).toBe(false);
 });
+
+test('marks in the new colours, eight for the pen and six for the highlighter, pass with their name and value', () => {
+  for (const [name, hex] of [
+    ['ink-5', '#6b3fb5'],
+    ['ink-8', '#b0207a'],
+    ['hi-3', '#ff9ecf'],
+    ['hi-6', '#d4b8ff'],
+  ] as const) {
+    const b = sampleBrief();
+    b.marks[0]!.color = { name, hex };
+    const r = inkBrief.safeParse(b);
+    expect(r.success, name).toBe(true);
+    expect(r.data?.marks[0]?.color).toEqual({ name, hex });
+  }
+});

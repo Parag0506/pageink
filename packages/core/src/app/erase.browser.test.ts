@@ -1,5 +1,6 @@
-// The eraser cuts ink: only the part of a stroke it passes over goes. Driven through real pointer
-// input (CDP in Chromium, built events elsewhere), capture and the tools, as a reader erases.
+// The eraser that cuts: in that mode only the part of a stroke it passes over goes. Driven through
+// real pointer input (CDP in Chromium, built events elsewhere), capture and the tools, as a reader
+// erases. The eraser takes whole strokes until the reader picks the other mode.
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { describe as describeBox } from '../anchor/describe';
@@ -15,6 +16,7 @@ import { decodePts } from '../strokes/codec';
 import { makeStroke } from '../strokes/stroke';
 import { withinBudget } from '../testkit';
 import type { Note, PageRecord, Rect, Sample, Stroke } from '../types';
+import { cutter } from './cut';
 import {
   articleHtml,
   closeAll,
@@ -29,7 +31,9 @@ import {
   tap,
   until,
 } from './testkit';
-import { ERASER_R } from './tools';
+
+/** The eraser's radius until the reader picks another, CSS px. */
+const ERASER_R = 8;
 
 beforeAll(async () => {
   await page.viewport(900, 800);
@@ -99,6 +103,7 @@ describe('the eraser cuts strokes', () => {
     const kv = memoryKV();
     const rig = await openViewer(kv);
     const cmd = await rig.cmd();
+    cmd.setEraser({ mode: 'partial' });
     const p = el('p1').getBoundingClientRect();
     const x0 = p.left + 20;
     const y = p.top + p.height / 2;
@@ -201,6 +206,7 @@ describe('the eraser cuts strokes', () => {
     setPage(articleHtml());
     const rig = await openViewer();
     const cmd = await rig.cmd();
+    cmd.setEraser({ mode: 'partial' });
     const p = el('p2').getBoundingClientRect();
     const x0 = p.left + 40;
     const y = p.top + 10;
@@ -245,17 +251,18 @@ describe('the eraser cuts strokes', () => {
     expect(dropped).toEqual([]);
   });
 
-  test('a marker stroke is cut too, into marker pieces of its colour and width', async () => {
+  test('a highlighter stroke is cut too, into highlighter pieces of its colour and width', async () => {
     setPage(articleHtml());
     const rig = await openViewer();
     const cmd = await rig.cmd();
+    cmd.setEraser({ mode: 'partial' });
     cmd.setTool('hi');
     cmd.setColor('hi-3');
     const p = el('p2').getBoundingClientRect();
     const x0 = p.left + 20;
     const y = p.top + 20;
     await stroke(wave(x0, y, 300));
-    await until(() => rig.notes().length === 1, 'marker');
+    await until(() => rig.notes().length === 1, 'highlighter');
     const h = rig.notes()[0]!.strokes[0]!;
     expect(h).toMatchObject({ tool: 'hi', color: 'hi-3' });
     await until(() => !!rig.placed(rig.notes()[0]!.id), 'placed');
@@ -270,7 +277,7 @@ describe('the eraser cuts strokes', () => {
   });
 });
 
-describe('the eraser preview in the layer', () => {
+describe('the eraser preview', () => {
   const box: Stroke = { id: 's1', t: 1, tool: 'pen', color: 'ink-1', w: 2, pts: [], d: 'M10,10h80v20h-80Z' };
   const note = (strokes: Stroke[]): Note => ({
     id: 'n1',
@@ -290,43 +297,52 @@ describe('the eraser preview in the layer', () => {
     strokes,
   });
 
-  test('pieces stand in a stroke’s place with its fill, and go when it shows again or is drawn away', () => {
+  test('pieces stand in a stroke’s place with its fill, the stroke is hidden, and both go back when the pass ends', () => {
     const l = createLayer(document);
+    // The cutter asks the placer only for the pose of a note it cut.
+    const placer = { get: () => ({ origin: { x: 0, y: 0 }, scale: 1 }) } as never;
     try {
-      const other = { ...box, id: 's2', color: 'ink-4', d: 'M10,40h80v20h-80Z' };
-      l.drawNote(note([box, other]), { origin: { x: 0, y: 0 }, scale: 1 });
+      // A straight pen line of 40 points, from x 10 to x 90.
+      const pts = Array.from({ length: 41 }, (_, i) => ({ x: 10 + i * 2, y: 50, p: 0.5, t: i }));
+      const line = makeStroke(pts, { x: 0, y: 0 }, { tool: 'pen', color: 'ink-4', w: 2 });
+      l.drawNote(note([box, line]), { origin: { x: 0, y: 0 }, scale: 1 });
       const path = (id: string) => l.root.querySelector<SVGPathElement>(`path[data-stroke="${id}"]`)!;
       const pieces = (id: string) => [...l.root.querySelectorAll<SVGPathElement>(`path[data-piece="${id}"]`)];
-      l.setPieces('s2', ['M10,40h20v20h-20Z', 'M70,40h20v20h-20Z']);
-      expect(path('s2').style.display).toBe('none');
-      expect(pieces('s2')).toHaveLength(2);
+      const hit = new Set<string>();
+      const c = cutter({ layer: l, placer }, hit, newId);
+      c.add('n1', line, { x: 50, y: 50 }, 4);
+      c.show();
+      expect(path(line.id).style.display).toBe('none');
+      expect(pieces(line.id)).toHaveLength(2);
       // Right after the stroke, in its turn, with its fill.
-      expect(path('s2').nextElementSibling).toBe(pieces('s2')[0]!);
-      for (const q of pieces('s2')) {
-        expect(q.style.fill).toBe(path('s2').style.fill);
+      expect(path(line.id).nextElementSibling).toBe(pieces(line.id)[0]!);
+      for (const q of pieces(line.id)) {
+        expect(q.style.fill).toBe(path(line.id).style.fill);
         expect(q.style.display).toBe('');
       }
-      // Drawn again with new pieces, then shown whole again.
-      l.setPieces('s2', ['M10,40h20v20h-20Z']);
-      expect(pieces('s2')).toHaveLength(1);
-      l.setPieces('s2', null);
-      expect(pieces('s2')).toHaveLength(0);
-      expect(path('s2').style.display).toBe('');
-      // Nothing left: the stroke stays hidden with no pieces.
-      l.setPieces('s1', []);
-      expect(path('s1').style.display).toBe('none');
-      // The note drawn without the stroke takes its pieces with it.
-      l.setPieces('s1', ['M10,10h20v20h-20Z']);
-      l.drawNote(note([other]), { origin: { x: 0, y: 0 }, scale: 1 });
-      expect(pieces('s1')).toHaveLength(0);
-      // And a note taken away takes them too.
-      l.setPieces('s2', ['M10,40h20v20h-20Z']);
-      l.removeNote('n1');
-      expect(l.root.querySelectorAll('path[data-piece]')).toHaveLength(0);
+      // A centre that misses the other stroke leaves it alone.
+      expect(path(box.id).style.display).toBe('');
+      // A second centre cuts it again, from the stroke as written: three pieces.
+      c.add('n1', line, { x: 30, y: 50 }, 4);
+      c.show();
+      expect(pieces(line.id)).toHaveLength(3);
+      const [patch] = c.end();
+      expect(patch.del).toEqual([line.id]);
+      expect(patch.addStrokes?.[0]?.strokes).toHaveLength(3);
+      for (const s of patch.addStrokes![0]!.strokes)
+        expect(s).toMatchObject({ tool: 'pen', color: 'ink-4', w: line.w, t: line.t });
+      c.done();
+      expect(pieces(line.id)).toHaveLength(0);
       // The export draws what the record holds, never the preview.
-      l.drawNote(note([box]), { origin: { x: 0, y: 0 }, scale: 1 });
-      l.setPieces('s1', ['M10,10h20v20h-20Z']);
-      expect(l.toSVG({ x: 0, y: 0, w: 200, h: 200 })).not.toContain('h20v20');
+      c.add('n1', line, { x: 50, y: 50 }, 4);
+      c.show();
+      const svg = l.toSVG({ x: 0, y: 0, w: 200, h: 200 });
+      expect(svg).toContain(box.d);
+      expect(pieces(line.id).length).toBeGreaterThan(0);
+      for (const q of pieces(line.id)) expect(svg).not.toContain(q.getAttribute('d')!);
+      c.done();
+      l.setHidden([]);
+      expect(path(line.id).style.display).toBe('');
     } finally {
       l.destroy();
     }
@@ -374,6 +390,7 @@ describe('the eraser keeps to the frame', () => {
         hooks: { onTiming: (name, ms) => name === 'erase.move' && moves.push(ms) },
       });
       const cmd = await rig.cmd();
+      cmd.setEraser({ mode: 'partial' });
       await until(() => rig.v!.placer.all().length === 1, 'placed');
       await settle();
       const b = rig.v!.placer.all()[0]!.bbox;
@@ -387,6 +404,88 @@ describe('the eraser keeps to the frame', () => {
       return { 'erase move': moves[moves.length - 2]! };
     });
   });
+});
+
+describe('the eraser that cuts on a page full of ink', () => {
+  /**
+   * Notes of ten short wavy strokes each, in a grid down the page, `count` strokes in all. Each note
+   * is described on the page as a reader's would be.
+   */
+  async function seedGrid(count: number): Promise<{ kv: ReturnType<typeof memoryKV>; notes: number }> {
+    const r = el('p1').getBoundingClientRect();
+    const isOurs = (e: Element) => e.localName === 'ink-layer';
+    const notes: Note[] = [];
+    for (let k = 0; k < count / 10; k++) {
+      const box: Rect = {
+        x: r.left + scrollX + (k % 20) * 38,
+        y: r.top + scrollY + Math.floor(k / 20) * 38,
+        w: 36,
+        h: 36,
+      };
+      const d = describeBox({ doc: document, isOurs }, box);
+      const strokes = Array.from({ length: 10 }, (_, j) => {
+        const samples: Sample[] = Array.from({ length: 40 }, (_, i) => ({
+          x: box.x + i * 0.9,
+          y: box.y + 2 + j * 3.4 + 1.5 * Math.sin(i / 3 + j),
+          p: 0.5,
+          t: i,
+        }));
+        return makeStroke(samples, d.origin, { tool: 'pen', color: 'ink-1', w: 2 }, { t: 1000 + j });
+      });
+      notes.push({
+        id: newId(),
+        createdAt: 1,
+        updatedAt: 1,
+        device: 't',
+        kind: 'ink',
+        anchor: d.anchor,
+        frame: d.frame,
+        strokes,
+      });
+    }
+    const kv = memoryKV();
+    const id = pageIdentity(location.href, document);
+    await createStore(kv).save({ ...emptyRecord(id, 'seed'), notes, updatedAt: 1 }, id);
+    return { kv, notes: notes.length };
+  }
+
+  /** The eraser's work per move, worst but one and median, for a diagonal pass over the grid. */
+  async function pass(count: number, mode: 'whole' | 'partial'): Promise<{ worst: number; median: number }> {
+    closeAll();
+    const { kv, notes } = await seedGrid(count);
+    const moves: number[] = [];
+    const rig = await openViewer(kv, {
+      hooks: { onTiming: (name, ms) => name === 'erase.move' && moves.push(ms) },
+    });
+    const cmd = await rig.cmd();
+    cmd.setEraser({ mode });
+    await until(() => rig.v!.placer.all().length === notes, 'placed', 60_000);
+    await settle();
+    cmd.setTool('eraser');
+    const p = el('p1').getBoundingClientRect();
+    const before = rig.notes().reduce((n, x) => n + x.strokes.length, 0);
+    await stroke(line([p.left + 4, p.top + 4], [p.left + 20 * 38, p.top + 700], 80));
+    await until(() => rig.notes().reduce((n, x) => n + x.strokes.length, 0) !== before, 'erased', 30_000);
+    expect(moves.length).toBeGreaterThan(10);
+    moves.sort((a, b) => a - b);
+    return { worst: moves[moves.length - 2]!, median: moves[Math.floor(moves.length / 2)]! };
+  }
+
+  test('budget: with 500 and 5,000 strokes on the page, the eraser that cuts takes at most one frame more per move than the eraser that takes whole strokes', async () => {
+    setPage(articleHtml());
+    await withinBudget({ 'cut more at 500': 16.7, 'cut more at 5000': 16.7 }, async () => {
+      const out: Record<string, number> = {};
+      for (const count of [500, 5000]) {
+        const whole = await pass(count, 'whole');
+        const cut = await pass(count, 'partial');
+        console.info(
+          `eraser at ${count} strokes, ms per move (median, worst but one): whole ${whole.median.toFixed(2)}, ${whole.worst.toFixed(2)}; cut ${cut.median.toFixed(2)}, ${cut.worst.toFixed(2)}`,
+        );
+        out[`cut more at ${count}`] = cut.worst - whole.worst;
+      }
+      return out as Record<'cut more at 500' | 'cut more at 5000', number>;
+    });
+  }, 600_000);
 });
 
 describe('the eraser mode and size', () => {
@@ -403,6 +502,7 @@ describe('the eraser mode and size', () => {
     const n0 = rig.notes()[0]!;
     const s1 = n0.strokes[0]!;
     await until(() => !!rig.placed(n0.id) && !!pathOf(rig, s1.id), 'drawn');
+    cmd.setEraser({ mode: 'partial' });
     cmd.setTool('eraser');
     return { rig, cmd, kv, x0, y, n0, s1 };
   }
@@ -545,6 +645,8 @@ describe('the eraser mode and size', () => {
     const x = end + 24;
     // CDP has no eraser button, so the events are built by the test kit, which the viewer accepts.
     const eraserEnd = { button: 5, buttons: 32 };
+    // The wave's wet ink goes first: the ring of the eraser end is ink on the same canvas.
+    await settle();
     synthMouse('mouseMoved', x, y - 60, 'pen', {});
     synthMouse('mousePressed', x, y - 60, 'pen', { force: 0.5, ...eraserEnd });
     for (const [mx, my] of line([x, y - 60], [x, y + 60], 16).slice(1)) {
@@ -565,7 +667,9 @@ describe('the eraser options in the bar', () => {
     const r = barBtn(rig, label).getBoundingClientRect();
     await tap(r.left + r.width / 2, r.top + r.height / 2);
   };
+  /** The options dialog. It is built the first time it opens. */
   const dialog = (rig: Rig) => rig.v!.layer.ui.querySelector('.opt') as HTMLElement;
+  const shut = (rig: Rig) => dialog(rig)?.hidden !== false;
   const radio = (rig: Rig, label: string) =>
     dialog(rig).querySelector(`[role=radio][aria-label="${label}"]`) as HTMLElement;
   const checkedNames = (rig: Rig) =>
@@ -588,37 +692,30 @@ describe('the eraser options in the bar', () => {
     // The first press picks the eraser, the second opens its options.
     await press(rig, 'Eraser');
     await until(() => rig.v!.state().tool === 'eraser', 'eraser picked');
-    expect(dialog(rig).hidden).toBe(true);
+    expect(shut(rig)).toBe(true);
     await press(rig, 'Eraser');
-    await until(() => !dialog(rig).hidden, 'dialog open');
+    await until(() => !shut(rig), 'dialog open');
     expect(dialog(rig).getAttribute('role')).toBe('dialog');
     expect(dialog(rig).getAttribute('aria-label')).toBe('Eraser options');
     const groups = [...dialog(rig).querySelectorAll('[role=radiogroup]')];
-    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Mode', 'Size']);
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Erase', 'Size']);
     expect(
       [...dialog(rig).querySelectorAll('[role=radio]')].map((r) => r.getAttribute('aria-label')),
-    ).toEqual([
-      'Partial',
-      'Whole stroke',
-      'Size 1 of 5',
-      'Size 2 of 5',
-      'Size 3 of 5',
-      'Size 4 of 5',
-      'Size 5 of 5',
-    ]);
-    expect(checkedNames(rig)).toEqual([['Partial'], ['Size 2 of 5']]);
+    ).toEqual(['Whole stroke', 'Part of a stroke', 'Extra small', 'Small', 'Medium', 'Large', 'Extra large']);
+    // The eraser takes whole strokes until the reader picks the other mode, at 8 px.
+    expect(checkedNames(rig)).toEqual([['Whole stroke'], ['Small']]);
 
     await press(rig, 'Eraser');
-    await until(() => dialog(rig).hidden === true, 'closed by the button');
+    await until(() => shut(rig), 'closed by the button');
     await press(rig, 'Eraser');
-    await until(() => !dialog(rig).hidden, 'open again');
-    const whole = radio(rig, 'Whole stroke').getBoundingClientRect();
-    await tap(whole.left + whole.width / 2, whole.top + whole.height / 2);
-    const big = radio(rig, 'Size 4 of 5').getBoundingClientRect();
+    await until(() => !shut(rig), 'open again');
+    const part = radio(rig, 'Part of a stroke').getBoundingClientRect();
+    await tap(part.left + part.width / 2, part.top + part.height / 2);
+    const big = radio(rig, 'Large').getBoundingClientRect();
     await tap(big.left + big.width / 2, big.top + big.height / 2);
-    await until(() => rig.v!.state().eraserMode === 'whole' && rig.v!.state().eraserSize === 22, 'chosen');
-    expect(checkedNames(rig)).toEqual([['Whole stroke'], ['Size 4 of 5']]);
-    await saved(kv, { eraserMode: 'whole', eraserR: 22 });
+    await until(() => rig.v!.state().eraserMode === 'partial' && rig.v!.state().eraserSize === 22, 'chosen');
+    expect(checkedNames(rig)).toEqual([['Part of a stroke'], ['Large']]);
+    await saved(kv, { eraserMode: 'partial', eraserR: 22 });
 
     // A reload: a new viewer on the same storage has the choice.
     rig.viewer.destroy();
@@ -628,16 +725,16 @@ describe('the eraser options in the bar', () => {
     cmd2.setDraw(true);
     cmd2.setTool('eraser');
     await settle();
-    expect(again.v!.state()).toMatchObject({ eraserMode: 'whole', eraserSize: 22 });
+    expect(again.v!.state()).toMatchObject({ eraserMode: 'partial', eraserSize: 22 });
     // From the keyboard: Enter on the button opens it with focus inside; Escape closes it and gives focus back.
     barBtn(again, 'Eraser').focus();
     await userEvent.keyboard('{Enter}');
-    await until(() => !dialog(again).hidden, 'opened by key');
-    expect(checkedNames(again)).toEqual([['Whole stroke'], ['Size 4 of 5']]);
+    await until(() => !shut(again), 'opened by key');
+    expect(checkedNames(again)).toEqual([['Part of a stroke'], ['Large']]);
     const inRoot = barBtn(again, 'Eraser').getRootNode() as ShadowRoot;
     expect(dialog(again).contains(inRoot.activeElement)).toBe(true);
     await userEvent.keyboard('{Escape}');
-    await until(() => dialog(again).hidden === true, 'closed by Escape');
+    await until(() => shut(again), 'closed by Escape');
     expect(inRoot.activeElement).toBe(barBtn(again, 'Eraser'));
     expect(again.v!.state().draw).toBe(true);
   });
@@ -654,15 +751,16 @@ describe('the eraser options in the bar', () => {
     const n0 = rig.notes()[0]!;
     const s1 = n0.strokes[0]!;
     await until(() => !!rig.placed(n0.id) && !!pathOf(rig, s1.id), 'drawn');
+    cmd.setEraser({ mode: 'partial' });
     cmd.setTool('eraser');
     await press(rig, 'Eraser');
-    await until(() => !dialog(rig).hidden, 'dialog open');
-    const z = radio(rig, 'Size 5 of 5').getBoundingClientRect();
+    await until(() => !shut(rig), 'dialog open');
+    const z = radio(rig, 'Extra large').getBoundingClientRect();
     await tap(z.left + z.width / 2, z.top + z.height / 2);
     await until(() => rig.v!.state().eraserSize === 32, 'size chosen');
     const cutX = x0 + 150;
     await stroke(line([cutX, y - 60], [cutX, y + 60], 16));
-    await until(() => dialog(rig).hidden === true, 'dialog closed by the stroke');
+    await until(() => shut(rig), 'dialog closed by the stroke');
     await until(() => !rig.notes()[0]?.strokes.some((s) => s.id === s1.id), 'cut');
     expect(gapBetween(rig, n0.id)).toBeGreaterThan(2 * 32);
   });

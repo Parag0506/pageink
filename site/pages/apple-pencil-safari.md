@@ -49,8 +49,8 @@ When you scroll, Safari can shrink its toolbar and hide the button. Tap the thin
 
 ## What can I do with the Pencil?
 
-- Write and draw with a pen or a marker. Tap the tool you are using again to choose its colour and size.
-- Highlight words. A straight marker or pen line over text becomes a mark on those words, and it is redrawn on them at any width.
+- Write and draw in two pen colours.
+- Highlight words. A straight highlighter or pen line over text becomes a mark on those words, and it is redrawn on them at any width.
 - Erase, undo and redo.
 - Use the lasso to move, split or join notes.
 - Write anywhere on a long page. The ink scrolls with the page.

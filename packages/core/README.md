@@ -69,7 +69,7 @@ Import only what you use. The package has no side effects, so bundlers drop the 
 | Import                 | What it holds                                                          |
 | ---------------------- | ---------------------------------------------------------------------- |
 | `pageink-core/view`    | `createViewer`: loads a record and paints it. Small, for every page.   |
-| `pageink-core/tools`   | `attachTools`: pen, marker, eraser, lasso, bar. Loaded lazily.         |
+| `pageink-core/tools`   | `attachTools`: pen, highlighter, eraser, lasso, bar. Loaded lazily.    |
 | `pageink-core/types`   | Every type: records, notes, the `KV` interface, options.               |
 | `pageink-core/hash`    | Storage keys for pages and sites.                                      |
 | `pageink-core/brand`   | The product name and the layer element's tag.                          |

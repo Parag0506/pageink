@@ -7,7 +7,6 @@
  * store to write back. A record whose own fields are bad is refused whole.
  * The checks are small combinators because this code is in the view chunk on every page with ink.
  */
-import { clampEraser } from '../eraser';
 import type { InkConfig, Note, PageRecord, Tombstone } from '../types';
 
 /** Generous caps. Real records stay far below them. */
@@ -341,9 +340,6 @@ export const safeParse = (text: string): unknown =>
 /** A storage slot name: the hash of a key, with `.<n>` for an overflow slot. */
 export const isSlot = (s: unknown): s is string => typeof s === 'string' && SLOT.test(s);
 
-// A radius out of range is pulled to the nearest end. A value that is not a number is left out.
-const eraserR: Check<number> = (v, at) =>
-  typeof v === 'number' && !Number.isNaN(v) ? clampEraser(v) : no(at);
 const bool = is<boolean>((v) => typeof v === 'boolean');
 const hosts = list(str(253), 10_000);
 const CONFIG: Record<string, Check> = {
@@ -355,8 +351,10 @@ const CONFIG: Record<string, Check> = {
   barHideMs: num(0, 36e5),
   penW: num(0.1, 100),
   hiW: num(0.1, 200),
-  eraserMode: oneOf('partial', 'whole'),
-  eraserR,
+  // The colours of the two pen buttons and the highlighter's, the eraser's mode and its radius.
+  inks: list(color, 3),
+  eraserMode: oneOf('whole', 'partial'),
+  eraserR: num(2, 64),
   theme: oneOf('auto', 'light', 'dark'),
   folder: str(256),
   lastSync: time,

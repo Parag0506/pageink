@@ -98,7 +98,7 @@ describe('options', () => {
 });
 
 describe('the width of a tool', () => {
-  test('width() sets the width of the marker, which a stroke carries, and the state shows it', async () => {
+  test('width() sets the width of the highlighter, which a stroke carries, and the state shows it', async () => {
     const { h, tools } = mounted({ store: recordingKV() });
     await h.ready;
     await h.tool('hi');
@@ -106,7 +106,7 @@ describe('the width of a tool', () => {
     expect(h.state()).toMatchObject({ tool: 'hi', width: 20 });
     await h.draw(true);
     await writeBeside('p1');
-    await until(() => h.state().notes === 1, 'marker note');
+    await until(() => h.state().notes === 1, 'highlighter note');
     expect(tools()!.record().notes[0]!.strokes[0]).toMatchObject({ tool: 'hi', w: 20 });
   });
 
@@ -125,14 +125,15 @@ describe('the eraser of the handle', () => {
   test('eraser() sets what the eraser takes and its radius, and the state shows both', async () => {
     const { h } = mounted({ store: recordingKV() });
     await h.ready;
-    expect(h.state().eraserMode ?? 'partial').toBe('partial');
-    await h.eraser({ mode: 'whole', size: 22 });
-    expect(h.state()).toMatchObject({ eraserMode: 'whole', eraserSize: 22 });
+    // Whole strokes at 8 px until something else is chosen.
+    expect(h.state()).toMatchObject({ eraserMode: 'whole', eraserSize: 8 });
+    await h.eraser({ mode: 'partial', size: 22 });
+    expect(h.state()).toMatchObject({ eraserMode: 'partial', eraserSize: 22 });
     // One field at a time: the other is kept.
     await h.eraser({ size: 4 });
-    expect(h.state()).toMatchObject({ eraserMode: 'whole', eraserSize: 4 });
-    await h.eraser({ mode: 'partial' });
     expect(h.state()).toMatchObject({ eraserMode: 'partial', eraserSize: 4 });
+    await h.eraser({ mode: 'whole' });
+    expect(h.state()).toMatchObject({ eraserMode: 'whole', eraserSize: 4 });
   });
 
   test('a mode that is not one of the two and a size out of range are ignored', async () => {

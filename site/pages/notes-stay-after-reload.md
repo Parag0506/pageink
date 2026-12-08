@@ -38,7 +38,7 @@ PageInk places each note at its anchor again whenever the layout changes: after 
 
 A margin note stays where you wrote it while that spot is free. If the window gets so narrow that the note would cover text, it moves into free space near its block. With no free space, it folds into a small marker. Tap the marker, or hover over it with a pen or a mouse, to see the ink. The note unfolds by itself when the layout has room again.
 
-A straight marker or pen line over text is saved as a mark on those words, not as a drawing. It is redrawn on the same words at any width.
+A straight highlighter or pen line over text is saved as a mark on those words, not as a drawing. It is redrawn on the same words at any width.
 
 ## What happens when the page changes?
 

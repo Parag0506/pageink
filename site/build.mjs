@@ -1153,8 +1153,7 @@ ${others.length ? `<section>\n<h2>Compared with other tools</h2>\n${compare ? `<
 <ul>
 <li>Write and draw by hand on any web page. On an iPad, Apple Pencil writes and a finger still scrolls. A pen on a Windows touch screen writes the same way.</li>
 <li>With a mouse or a trackpad, switch on Draw and write. On a touch screen with no pen, tap the finger on the bar to write with one finger.</li>
-<li>Write with a pen or a marker. Press the tool again to choose its colour and size.</li>
-<li>Highlight and underline words. A straight marker or pen line over text becomes a mark on those words, and it is redrawn on them at any width.</li>
+<li>Highlight and underline words. A straight highlighter or pen line over text becomes a mark on those words, and it is redrawn on them at any width.</li>
 <li>Annotate PDFs in the extension's own viewer. In Chrome, Edge and Safari a PDF opens there by itself.</li>
 <li>Come back later and your notes are on the same words. If a passage is gone, its note waits in a tray with its words.</li>
 <li>Save a page with its ink as a picture, save your notes as a Markdown file, or print the page with its ink.</li>

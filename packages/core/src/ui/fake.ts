@@ -62,7 +62,12 @@ export function fakeHost(
   const cmd = {
     setDraw: vi.fn((on: boolean) => set({ draw: on })),
     setTool: vi.fn((tool: InkState['tool']) => set({ tool })),
-    setColor: vi.fn((color: InkColor) => set({ color })),
+    // With a slot, the bar button keeps the colour, as the tools do (InkConfig.inks).
+    setColor: vi.fn((color: InkColor, slot?: number) => {
+      const inks = [...(s.inks ?? ['ink-1', 'ink-2', 'hi-1'])];
+      if (slot !== undefined) inks[slot] = color;
+      set(slot === undefined ? { color } : { color, inks });
+    }),
     setWidth: vi.fn((_tool: StrokeTool, width: number) => set({ width })),
     setEraser: vi.fn((o: { mode?: EraserMode; size?: number }) =>
       set({

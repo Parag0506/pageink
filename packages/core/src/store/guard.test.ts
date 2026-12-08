@@ -204,18 +204,21 @@ describe('deep checks', () => {
     expect(cleanConfig(null)).toEqual({});
   });
 
-  it('keeps the eraser mode and size, pulls a size out of range to the nearest end, and drops the rest', () => {
-    expect(cleanConfig({ eraserMode: 'whole', eraserR: 14 })).toEqual({ eraserMode: 'whole', eraserR: 14 });
-    expect(cleanConfig({ eraserMode: 'partial', eraserR: 1e6 })).toEqual({
+  it('keeps the eraser mode and size and the colours of the bar buttons, and drops a value that fails', () => {
+    expect(cleanConfig({ eraserMode: 'partial', eraserR: 14 })).toEqual({
       eraserMode: 'partial',
-      eraserR: 64,
+      eraserR: 14,
     });
-    expect(cleanConfig({ eraserR: -3 })).toEqual({ eraserR: 2 });
-    // A mode that is not one of the two, and a size that is not a number, are left out: the defaults apply.
+    expect(cleanConfig({ inks: ['ink-3', 'ink-8', 'hi-6'] })).toEqual({ inks: ['ink-3', 'ink-8', 'hi-6'] });
+    // A mode that is not one of the two, and a size out of 2 to 64 px or not a number, are left out:
+    // the defaults apply, whole strokes and 8 px.
     for (const bad of ['', 'Partial', 'all', 3, null, {}])
       expect(cleanConfig({ eraserMode: bad })).toEqual({});
-    for (const bad of ['8', Number.NaN, null, undefined, [], true])
+    for (const bad of ['8', Number.NaN, null, [], true, 1, 65, 1e6, -3])
       expect(cleanConfig({ eraserR: bad })).toEqual({});
+    // Colours are names or hex values, as in a stroke, three at most. Anything else drops the field.
+    for (const bad of [['url(x)'], ['ink-1', 'ink-2', 'hi-1', 'hi-2'], 'ink-1', [3], null])
+      expect(cleanConfig({ inks: bad })).toEqual({});
   });
 
   it('keeps every settings field the code writes', () => {
@@ -228,8 +231,9 @@ describe('deep checks', () => {
       barHideMs: 0,
       penW: 3,
       hiW: 12,
+      inks: ['ink-1', 'ink-5', 'hi-3'],
       eraserR: 22,
-      eraserMode: 'whole',
+      eraserMode: 'partial',
       theme: 'light',
       folder: 'Ink',
       lastSync: 1,

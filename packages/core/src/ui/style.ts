@@ -19,12 +19,8 @@
 // people draw with is not here: it lives in render/theme.ts.
 //
 // In forced colours the browser paints every background in one system colour, so a pressed
-// button or a checked option gets a border there to show it. The swatches keep their colours,
+// button gets a border there to show it is pressed. The pen swatches keep their ink colours,
 // since the colour is what they show.
-//
-// The options dialog (.opt) of a tool sits beside the bar, above it or below it. Its radios are
-// at least the size of a bar button, 44 px on a coarse pointer. Their samples are drawn in the
-// text colour, so they follow the theme and forced colours. Only transform and opacity move.
 export const CSS = `
 .iu{all:initial;position:fixed;top:0;left:0;width:0;height:0;overflow:visible;z-index:2147483647;display:block;
 font:400 13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--fg);
@@ -61,7 +57,8 @@ transition:opacity var(--t) ease,visibility 0s linear 0s}
 .iu .grip .ic{stroke-width:2.6}
 .iu .sep{flex:none;width:1px;height:18px;margin:0 3px;background:var(--line)}
 .iu .sw{display:block;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
-.iu [aria-checked=true]>.sw{box-shadow:0 0 0 2px var(--solid),0 0 0 4px var(--acc)}
+.iu .swb[aria-pressed=true]{background:transparent}
+.iu [aria-pressed=true]>.sw{box-shadow:0 0 0 2px var(--solid),0 0 0 4px var(--acc)}
 .iu .hib{position:absolute;left:50%;bottom:5px;width:14px;height:3px;margin-left:-7px;border-radius:2px}
 .iu .wn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;margin:auto 4px;border-radius:9px;background:#a46a14;color:#fff;font:700 12px/1 system-ui,sans-serif;cursor:help}
 .iu .cnt{position:absolute;top:2px;right:1px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;
@@ -104,24 +101,6 @@ white-space:normal;pointer-events:none}
 .iu .menu [aria-checked=true]{font-weight:600}.iu .menu [aria-checked=true]::after{content:"\\2713";margin-left:auto;padding-left:8px}
 .iu .ag .dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#2e7d32}
 .iu .ag[data-off] .dot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mut)}
-.iu .opt{flex-direction:column;gap:0;padding:6px;width:max-content;max-width:calc(100vw - 16px);
-max-height:calc(100vh - 16px);overflow:auto;overscroll-behavior:contain}
-.iu[data-edge=left] .opt,.iu[data-edge=right] .opt{top:50%;transform:translateY(-50%)}
-.iu .grp{display:flex;flex-wrap:wrap;gap:2px;padding:4px 0}
-.iu .grp+.grp{border-top:1px solid var(--line)}
-.iu .grp.cs{display:grid;grid-template-columns:repeat(4,minmax(var(--b),1fr));gap:0}
-.iu .grp.cs.h{grid-template-columns:repeat(3,minmax(var(--b),1fr))}
-.iu .opt button{min-width:var(--b);transition:background-color var(--t),color var(--t),transform var(--t)}
-.iu .opt button:not(.c):active{transform:scale(.94)}
-.iu .opt button[aria-checked=true]{background:var(--act);color:var(--acc)}
-.iu .opt button.c{width:100%}
-.iu .opt button.c[aria-checked=true]{background:transparent}
-.iu .opt .sw{width:20px;height:20px;transition:transform var(--t)}
-@media (hover:hover){.iu .opt .c:hover .sw{transform:scale(1.14)}}
-.iu .opt .c:active .sw{transform:scale(.9)}
-.iu .opt .z{width:var(--b)}
-.iu .opt .m{padding:0 12px;white-space:nowrap}
-.iu .sm{display:block;flex:none;pointer-events:none;overflow:visible;fill:none}
 .iu .sel{white-space:nowrap;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px)}
 .iu .sel button{padding:0 10px}
 .iu[data-edge=bottom] .pop{bottom:calc(100% + 8px)}
@@ -130,7 +109,7 @@ max-height:calc(100vh - 16px);overflow:auto;overscroll-behavior:contain}
 .iu[data-edge=left] .pop{left:calc(100% + 8px)}
 .iu[data-edge=right] .pop{right:calc(100% + 8px)}
 .iu[data-edge=left] .menu,.iu[data-edge=right] .menu{bottom:0}
-.iu[data-edge=bottom] :is(.sel,.opt),.iu[data-edge=top] :is(.sel,.opt){left:50%;transform:translateX(-50%)}
+.iu[data-edge=bottom] .sel,.iu[data-edge=top] .sel{left:50%;transform:translateX(-50%)}
 .iu[data-edge=left] .sel,.iu[data-edge=right] .sel{top:0;flex-direction:column;align-items:stretch}
 .iu .tray{display:flex;flex-direction:column;width:min(360px,calc(100vw - 24px));max-height:min(72vh,560px);
 background:var(--solid);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);overflow:hidden}
@@ -169,7 +148,7 @@ gap:10px;padding:4px 4px 4px 16px;max-width:calc(100vw - 24px);background:var(--
 border-radius:999px;box-shadow:var(--sh);font-weight:500}
 .iu[data-edge=top] .ban{top:auto;bottom:max(var(--g),env(safe-area-inset-bottom))}
 .iu .ban button{border-radius:999px;padding:0 14px}
-@media (forced-colors:active){.iu [aria-pressed=true],.iu .opt [aria-checked=true]{border:2px solid}.iu .sw,.iu .hib{forced-color-adjust:none}}
+@media (forced-colors:active){.iu [aria-pressed=true]{border:2px solid}.iu .sw,.iu .hib{forced-color-adjust:none}}
 @media (prefers-reduced-motion:reduce){.iu,.iu *{--t:0s;transition:none!important;animation:none!important}}
 .iu-room{all:initial;display:block;position:absolute;left:0;width:1px;visibility:hidden;pointer-events:none}
 .iu-room[hidden]{display:none}

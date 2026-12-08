@@ -1,9 +1,7 @@
-import { newId } from '../hash';
 import type { Point, Sample, Stroke } from '../types';
 import { decodePts, encodePts } from './codec';
-import { outlineSegs } from './outline';
+import { outlineSegs, reach } from './outline';
 import { writePath } from './path';
-import { reach } from './stroke';
 
 const lerp = (a: Sample, b: Sample, f: number): Sample => ({
   x: a.x + (b.x - a.x) * f,
@@ -107,7 +105,7 @@ const read = new WeakMap<Stroke, Sample[]>();
  * stroke's look and time; a piece shorter than the radius is dropped. A stroke the eraser did not
  * reach comes back as itself, one it covered as nothing.
  */
-export function splitStroke(s: Stroke, centres: Point[], radius: number): Stroke[] {
+export function splitStroke(s: Stroke, centres: Point[], radius: number, id: () => string): Stroke[] {
   // A drag cuts the same stroke again on every frame. Strokes never change, so its points are
   // decoded once.
   let pts = read.get(s);
@@ -118,5 +116,5 @@ export function splitStroke(s: Stroke, centres: Point[], radius: number): Stroke
   const runs = keptRuns(pts, centres, radius + reach(s));
   if (!runs) return [s];
   const kept = runs.filter((r) => runLength(r) >= radius);
-  return kept.map((r) => ({ ...s, id: newId(), pts: encodePts(r), d: writePath(outlineSegs(r, s)) }));
+  return kept.map((r) => ({ ...s, id: id(), pts: encodePts(r), d: writePath(outlineSegs(r, s)) }));
 }

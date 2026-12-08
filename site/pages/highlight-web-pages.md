@@ -1,6 +1,6 @@
 # How to highlight text on any web page
 
-To highlight text on a web page or website, add the free PageInk extension, pick the marker and draw a straight line over the words. The line becomes a highlight on those words. It comes back when you open the page again, and it is redrawn on the same words at any window width.
+To highlight text on a web page or website, add the free PageInk extension, pick the highlighter and draw a straight line over the words. The line becomes a highlight on those words. It comes back when you open the page again, and it is redrawn on the same words at any window width.
 
 PageInk is free and open source, for Chrome, Edge, Firefox and Safari on iPad and Mac. It works with the mouse, the trackpad, Apple Pencil, another pen or a finger. There is no account to make.
 
@@ -10,7 +10,7 @@ This guide is about web pages in a browser. To highlight words in a document in 
 
 - Add PageInk from the [Chrome Web Store](https://chromewebstore.google.com/detail/pageink/okegfngejejaddeaobgpamojcdddlmgf), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/pageink/nocfjhikfelnnjakadlpchhppdihamdo) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pageink/). For Safari on iPad or Mac, install the app from the [App Store](https://apps.apple.com/app/id6837846057).
 - Open a page and turn on Draw: click the PageInk button, then **Draw on this page**, or press Alt+Shift+D. With a pen you can skip this step.
-- Pick the marker on the bar, or press H. Press its button on the bar again to choose one of six colours and a size.
+- Pick the highlighter on the bar, or press H.
 - Draw a straight line across the words you want to mark.
 - Press Esc to stop.
 

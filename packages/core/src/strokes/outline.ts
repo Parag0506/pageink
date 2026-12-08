@@ -98,6 +98,11 @@ function chain(P: [number, number][], segs: Seg[]): void {
  */
 export const penRadius = (w: number, p: number): number => Math.max(0.5, (w / 2) * (0.35 + 0.95 * p));
 
+/** Largest distance from the centre line to the outline edge. */
+export function reach(s: { tool: string; w: number }): number {
+  return s.tool === 'hi' ? s.w / 2 : penRadius(s.w, 1);
+}
+
 /**
  * Variable width pen outline. Ported from a version proven on iPad with a Pencil:
  * a light three tap smoothing, offset edges along the normal, short tapers and

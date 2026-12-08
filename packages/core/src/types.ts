@@ -41,8 +41,8 @@ export interface Sample {
 export type StrokeTool = 'pen' | 'hi';
 export type Tool = StrokeTool | 'eraser' | 'lasso';
 /**
- * What the eraser takes. partial, the default: only the part of a stroke it passes over. whole: every
- * stroke it touches, all of it.
+ * What the eraser takes. whole, the default: every stroke it touches, all of it. partial: only the
+ * part of a stroke it passes over.
  */
 export type EraserMode = 'partial' | 'whole';
 
@@ -702,11 +702,6 @@ export interface Layer {
   setSelected(noteIds: string[]): void;
   /** Hide or show single strokes while a gesture is in progress (eraser preview). */
   setHidden(strokeIds: string[]): void;
-  /**
-   * Eraser preview: hide a stroke and draw these outlines in its place, in its turn and with its
-   * colour. null shows the stroke again. They go with the stroke when its note is drawn without it.
-   */
-  setPieces(strokeId: string, d: string[] | null): void;
   /** Small badge for notes that are not attached. count 0 hides it. */
   setBadge(count: number, onOpen?: () => void): void;
   /** Hide the ink until hold(false), so notes found later show in the same paint. Writes only. */
@@ -891,7 +886,12 @@ export interface InkConfig {
   barHideMs: number;
   penW: number;
   hiW: number;
-  /** What the eraser takes. Default partial. */
+  /**
+   * The colours of the bar's first and second pen buttons and of the highlighter, as the reader
+   * chose them in the tool's options. Default `['ink-1', 'ink-2', 'hi-1']`.
+   */
+  inks?: InkColor[];
+  /** What the eraser takes. Default whole. */
   eraserMode?: EraserMode;
   /** Radius of the eraser, CSS px, 2 to 64. Default 8. */
   eraserR?: number;
@@ -1041,10 +1041,15 @@ export interface InkState {
    * the tools are loaded.
    */
   width?: number;
-  /** What the eraser takes. Absent until the tools are loaded: partial. */
+  /** What the eraser takes. Absent until the tools are loaded: whole. */
   eraserMode?: EraserMode;
   /** Radius of the eraser, CSS px. Absent until the tools are loaded: 8. */
   eraserSize?: number;
+  /**
+   * The colours of the first and second pen buttons and of the highlighter (`InkConfig.inks`).
+   * Absent until the tools are loaded: `['ink-1', 'ink-2', 'hi-1']`.
+   */
+  inks?: InkColor[];
 }
 
 /**
@@ -1075,14 +1080,16 @@ export interface InkCommands {
   setTool(tool: Tool): void;
   /**
    * Colour of the tool in use. A colour of another family changes the tool: a highlighter colour
-   * picks the highlighter, an ink colour the pen.
+   * picks the highlighter, an ink colour the pen. With `slot`, the bar button that keeps the colour
+   * takes it too, and it is saved for every site (`InkConfig.inks`): 0 and 1 are the first and
+   * second pen buttons and 2 the highlighter. A slot that does not fit the colour's family is ignored.
    */
-  setColor(color: InkColor): void;
+  setColor(color: InkColor, slot?: number): void;
   /** Width of the pen or the highlighter, saved for every site. A width out of range is ignored. */
   setWidth(tool: StrokeTool, w: number): void;
   /**
    * What the eraser takes and how far it reaches, saved for every site. A mode that is not one of
-   * the two is ignored, and so is a size outside 2 to 64 px. Only the stored setting is pulled into that range.
+   * the two is ignored, and so is a size outside 2 to 64 px.
    */
   setEraser(opts: { mode?: EraserMode; size?: number }): void;
   undo(): void;

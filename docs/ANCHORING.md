@@ -317,7 +317,7 @@ the pen, and ink written on a menu or panel open over the page anchors to it, no
 One limit remains: `clip-path` is followed only as a box. A simple shape cuts to its own box, a
 circle or ellipse to the box around it, and any other shape to the element's box. Ink on an open
 popover or a modal dialog is drawn in hosts of its own in the top layer, above it: one for the
-marker (the highlighter), which blends with the dialog under it, and one for the pen. In a browser without
+highlighter, which blends with the dialog under it, and one for the pen. In a browser without
 the popover top layer, ink on a modal dialog is drawn under it.
 
 **When placement runs again:** window resizes, a `ResizeObserver` on anchor elements, web fonts
@@ -333,10 +333,10 @@ area through one passive scroll listener. Nothing runs on scroll for normal page
 ## 6. Text marks
 
 Highlights, underlines and strike-throughs follow the words, not the pixels (`anchor/mark.ts`). A
-marker or pen stroke becomes a text mark when it is close to straight (at least 12 px wide, slope
+highlighter or pen stroke becomes a text mark when it is close to straight (at least 12 px wide, slope
 under 0.3, path no longer than 1.35 times its chord, little deviation), its height is under 1.5 times
 the line height, and at least 60% of probe points along it land on one line of text. A pen line under
-the middle of the line is an underline, through the middle a strike-through. The marker always
+the middle of the line is an underline, through the middle a strike-through. The highlighter always
 makes a highlight. A circle or bracket around words stays as ink, anchored `text`.
 
 The mark covers whole words. A word at either end of the stroke is part of the mark only when the

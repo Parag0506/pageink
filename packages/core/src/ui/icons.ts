@@ -1,13 +1,8 @@
 // Inline icons on a 24 unit grid, drawn with the current text colour.
 // Dots are zero length lines with round caps, which keeps the paths short.
-const PENCIL = 'M4 20l1.2-4.6L15.6 5a2.1 2.1 0 0 1 3 0l.4.4a2.1 2.1 0 0 1 0 3L8.6 18.8zM13.5 7l3.5 3.5';
 const P: Record<string, string> = {
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
-  draw: PENCIL,
-  // The pen is the pencil too: the three drawing tools (pen, marker, eraser) all lie with the tip at
-  // the lower left and the body rising to the upper right, like tools in a pencil case. The bar
-  // tells the pen from Draw by the colour bar under it.
-  pen: PENCIL,
+  draw: 'M4 20l1.2-4.6L15.6 5a2.1 2.1 0 0 1 3 0l.4.4a2.1 2.1 0 0 1 0 3L8.6 18.8zM13.5 7l3.5 3.5',
   hi: 'M15.5 3.5l5 5-8.5 8.5-5-5zM7 12l-2.5 5 2.5 2.5 5-2.5',
   eraser: 'M8 20h12M4.6 15.4l9.8-9.8a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8.2zM9 11l5 5',
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',

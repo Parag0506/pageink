@@ -1,14 +1,17 @@
 import { describe, expect, test } from 'vitest';
+import { newId } from '../hash';
 import { note, record } from '../store/testkit';
 import { cleanRecord } from '../store/validate';
 import type { Point, Sample, Stroke } from '../types';
 import { decodePts } from './codec';
-import { splitStroke } from './erase';
+import { splitStroke as split } from './erase';
 import { cursive } from './fixtures';
 import { penRadius } from './outline';
 import { readPath } from './path';
 import { makeStroke, strokeBBox } from './stroke';
 
+/** The tools give the cut the ids of the pieces. */
+const splitStroke = (s: Stroke, centres: Point[], r: number): Stroke[] => split(s, centres, r, newId);
 const S = (x: number, y: number, p = 0.5): Sample => ({ x, y, p, t: 0 });
 const origin = { x: 0, y: 0 };
 const PEN = { tool: 'pen', color: 'ink-3', w: 2 } as const;

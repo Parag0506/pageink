@@ -79,10 +79,10 @@ export interface InkHandle {
   /** Turn the draw toggle on or off. */
   draw(on?: boolean): Promise<void>;
   tool(name: Tool): Promise<void>;
-  /** Width of the pen or the marker ('hi'). Saved. A width out of range is ignored. */
+  /** Width of the pen or the highlighter ('hi'). Saved. A width out of range is ignored. */
   width(tool: StrokeTool, w: number): Promise<void>;
   /**
-   * What the eraser takes (mode: 'partial', the default, or 'whole') and its radius in CSS px
+   * What the eraser takes (mode: 'whole', the default, or 'partial') and its radius in CSS px
    * (2 to 64, default 8). Saved. A mode that is not one of the two and a size out of range are ignored.
    */
   eraser(opts: { mode?: EraserMode; size?: number }): Promise<void>;
