@@ -866,7 +866,7 @@ describe('the options of a tool', () => {
     expect(d.getAttribute('aria-label')).toBe('Pen options');
     expect(groups(d).map((g) => g.getAttribute('aria-label'))).toEqual(['Colour', 'Size']);
     expect(names(radios(groups(d)[0]!))).toEqual([
-      'Ink',
+      'Navy',
       'Red',
       'Blue',
       'Green',
@@ -888,7 +888,7 @@ describe('the options of a tool', () => {
     const sw = (l: string) => getComputedStyle(b(l).querySelector('.sw')!).backgroundColor;
     b('Pen, first colour').click();
     await until(() => open(mount), 'open');
-    expect(checked(dlg(mount)!)).toEqual([['Ink'], ['Medium']]);
+    expect(checked(dlg(mount)!)).toEqual([['Navy'], ['Medium']]);
     opt(mount, 'Blue').click();
     expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-3', 0);
     opt(mount, 'Thick').click();
@@ -957,7 +957,7 @@ describe('the options of a tool', () => {
     await until(() => open(mount), 'open');
     const d = dlg(mount)!;
     // Focus lands on the checked colour; each group has one tab stop.
-    expect(document.activeElement).toBe(opt(mount, 'Ink'));
+    expect(document.activeElement).toBe(opt(mount, 'Navy'));
     for (const g of groups(d)) expect(radios(g).filter((r) => r.tabIndex === 0)).toHaveLength(1);
     key(document.activeElement!, 'ArrowRight');
     expect(document.activeElement).toBe(opt(mount, 'Red'));

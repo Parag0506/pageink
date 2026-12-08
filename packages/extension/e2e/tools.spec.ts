@@ -184,7 +184,7 @@ test('the options of a pen button set its colour and the pen size for the next s
   await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
   await barClick(page, 'Pen, first colour');
   await expect.poll(() => optsOpen(page)).toBe(true);
-  expect(await checkedOpts(page)).toEqual(['Ink', 'Medium']);
+  expect(await checkedOpts(page)).toEqual(['Navy', 'Medium']);
   for (const label of ['Blue', 'Thick']) await barClick(page, label);
   await expect.poll(() => checkedOpts(page)).toEqual(['Blue', 'Thick']);
   // Escape closes them and leaves Draw on.

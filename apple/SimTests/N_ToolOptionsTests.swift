@@ -162,10 +162,10 @@ final class N_ToolOptionsTests: XCTestCase {
       Self.tap("Small")
       _ = Self.close("Eraser", "Whole stroke")
     }
-    if Self.options(of: "Pen, first colour", first: "Ink") {
-      Self.tap("Ink")
+    if Self.options(of: "Pen, first colour", first: "Navy") {
+      Self.tap("Navy")
       Self.tap("Medium")
-      _ = Self.close("Pen, first colour", "Ink")
+      _ = Self.close("Pen, first colour", "Navy")
     }
     _ = Fingers.set(false)
     _ = Popup.setDraw(false)

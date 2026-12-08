@@ -24,7 +24,7 @@ compares the two.
 
 | Name    | Colour  | Light     | Dark      |
 | ------- | ------- | --------- | --------- |
-| `ink-1` | Ink     | `#1f2a44` | `#e8ecf4` |
+| `ink-1` | Navy    | `#1f2a44` | `#e8ecf4` |
 | `ink-2` | Red     | `#d03a2f` | `#ff8a7a` |
 | `ink-3` | Blue    | `#1f5fd1` | `#7fb0ff` |
 | `ink-4` | Green   | `#1d7a3a` | `#6fd38c` |

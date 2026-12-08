@@ -42,7 +42,7 @@ export interface Opts {
 }
 
 /** Pen colours, by name, in the order of their names: ink-1 to ink-8. */
-const INK = ['Ink', 'Red', 'Blue', 'Green', 'Purple', 'Orange', 'Brown', 'Magenta'];
+const INK = ['Navy', 'Red', 'Blue', 'Green', 'Purple', 'Orange', 'Brown', 'Magenta'];
 /** Highlighter colours: hi-1 to hi-6. */
 const HI = ['Yellow', 'Green', 'Pink', 'Blue', 'Orange', 'Purple'];
 /** Widths, as the settings keep them. The middle one is the default. */
