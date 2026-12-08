@@ -193,6 +193,8 @@ One test per row. The id starts the test's title.
 | V21 | the same, more on the bar: it goes with the bar and keeps showing                                               | float  |
 | V22 | V20's stroke saved with no references, as before 0.2.3: it gets the screen edge and goes with the player        | float  |
 | V23 | a note on the floating video frame, the frame swapped for a video element while it floats: it stays             | float  |
+| V24 | a blue note on the floating player, cut by the eraser that takes part of a stroke: one note, kept as V09        | float  |
+| V25 | the same on the sticky bar's ad: one note, kept showing as V19                                                  | float  |
 
 ### Players that float
 
@@ -214,7 +216,10 @@ player and is measured as V09 is; V21 has more on the bar and is measured as V19
 note, takes its references off as versions before 0.2.3 saved it, loads the page again and is
 measured as V20 is, and its note must then have a screen edge. V23 writes on the floating video
 frame (`d`); 600 ms after the player floats the lab swaps that frame for a video element
-(`float.swap`), and the note must stay shown at its place while the player floats. The probe keeps a sample when what it
+(`float.swap`), and the note must stay shown at its place while the player floats. V24 and V25
+pick blue in the first pen's options, write as V09 and V19 do, then cut the note once with the
+eraser set to **Part of a stroke** while the player floats: the pieces stay one note, in blue, with
+the same anchor, and are measured as V09 and V19 are. The probe keeps a sample when what it
 reads changed, so a state holds until the next sample; the 300 ms after each switch are left out.
 
 ### Landmarks the rules name

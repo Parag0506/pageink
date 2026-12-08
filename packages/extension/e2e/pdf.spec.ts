@@ -762,6 +762,64 @@ test('a red pen ring and a wide highlighter ring on a PDF stay through a reload 
   expect(yellow?.n ?? 0).toBeGreaterThan(30);
 });
 
+test('in the PDF viewer, a blue pen ring is cut by the eraser set to part of a stroke, drawn once, kept through a reload, and undo brings it back', async ({
+  context,
+  ext,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`${srv.url}/doc.pdf`);
+  const v = await viewerOf(page);
+  await ready(v);
+  await showPage(v, 2);
+  await frameBarClick(page, v, 'Draw');
+  await expect.poll(async () => (await layerInfo(v))?.bar?.draw).toBe(true);
+  const open = () => inLayer(v, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
+  const pick = async (tool: string, option: string) => {
+    if ((await layerInfo(v))?.bar?.tool !== tool) {
+      await frameBarClick(page, v, tool);
+      await expect.poll(async () => (await layerInfo(v))?.bar?.tool).toBe(tool);
+    }
+    await frameBarClick(page, v, tool);
+    await expect.poll(open).toBe(true);
+    await frameBarClick(page, v, option);
+    await page.keyboard.press('Escape');
+    await expect.poll(open).toBe(false);
+  };
+  const p = await pageBox(v, 2);
+  const c: Pt = { x: p.x + p.w * 0.5, y: p.y + p.w * 0.2 };
+  await pick('Pen, first colour', 'Blue');
+  await stroke(page, ring(c, p.w * 0.15, 14));
+  await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
+  const strokes = async () => (await allNotes(ext))[0]?.strokes as unknown as Stored[] | undefined;
+  const wrote = (await strokes())!;
+  expect(wrote).toHaveLength(1);
+  expect(wrote[0]).toMatchObject({ tool: 'pen', color: 'ink-3' });
+  // The eraser that cuts: one pass down through the middle of the ring.
+  await pick('Eraser', 'Part of a stroke');
+  await stroke(page, line({ x: c.x, y: c.y - 40 }, { x: c.x, y: c.y + 40 }, 4));
+  await expect.poll(async () => (await strokes())?.length ?? 0).toBeGreaterThanOrEqual(2);
+  const cut = (await strokes())!;
+  for (const s of cut) expect(s).toMatchObject({ tool: 'pen', color: 'ink-3' });
+  expect(cut.some((s) => s.d === wrote[0]!.d)).toBe(false);
+  // Drawn once: one note in the viewer's layer, with as many paths as pieces.
+  await expect.poll(async () => (await inkCount(v)).notes).toBe(1);
+  await expect.poll(async () => (await layerInfo(v))?.notes[0]?.strokes).toBe(cut.length);
+  // Undo brings the whole ring back, in blue.
+  await frameBarClick(page, v, 'Undo');
+  await expect.poll(async () => (await strokes())?.length).toBe(1);
+  expect((await strokes())![0]).toMatchObject({ tool: 'pen', color: 'ink-3', d: wrote[0]!.d });
+  await expect.poll(async () => (await layerInfo(v))?.notes[0]?.strokes).toBe(1);
+  // Redo cuts it again, and the pieces stay through a reload.
+  await frameBarClick(page, v, 'Redo');
+  await expect.poll(async () => (await strokes())?.length).toBe(cut.length);
+  await page.reload();
+  const v2 = await viewerOf(page);
+  await ready(v2);
+  await showPage(v2, 2);
+  await expect.poll(async () => (await inkCount(v2)).notes).toBe(1);
+  await expect.poll(async () => (await layerInfo(v2))?.notes[0]?.strokes).toBe(cut.length);
+});
+
 test('on a browser that cannot run PDF.js, the built-in viewer stays with no offer to retry', async ({
   context,
 }) => {

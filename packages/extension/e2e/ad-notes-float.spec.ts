@@ -15,12 +15,15 @@
  * player keeps its place on the screen while it floats, is hidden while the player is in its slot,
  * and never goes to the tray. V19: a note written on the sticky bar while the player floats keeps
  * showing throughout. V20 and V21: one stroke from the floating player over the gap into the
- * sticky bar under it goes with the one that holds more of it. Cases: e2e/ad-notes/README.md.
+ * sticky bar under it goes with the one that holds more of it. V24 and V25: a blue note on the
+ * floating player and on the sticky bar, cut by the eraser that takes part of a stroke, is still
+ * one note with the same owner, kept as V09 and V19. Cases: e2e/ad-notes/README.md.
  */
 import type { Page } from '@playwright/test';
 import { pageKeyOf } from 'pageink-core/hash';
 import {
   type Action,
+  barClick,
   boxOf,
   budget,
   cycle,
@@ -38,12 +41,13 @@ import {
   scribble,
   scrollNear,
   seededLab,
+  setDraw,
   TOL_PX,
   test,
   trayShown,
   writeProbes,
 } from './ad-notes-kit';
-import { type InkNote, readStorage, seedStorage, stroke } from './fixtures';
+import { type InkNote, layerInfo, line, readStorage, seedStorage, stroke } from './fixtures';
 
 /** The slot the lab floats a player from, for each kind. */
 const slotOf = (k: FloatKind) => (k[0] === 'd' ? '#vidfig' : '#sp');
@@ -195,7 +199,14 @@ async function ownRow(
   row: string,
   kind: FloatKind,
   f: { context: Parameters<typeof extPage>[0]; origin: Parameters<typeof openLab>[1] },
-  o: { bar?: boolean; cold?: boolean; across?: [number, number]; before?: boolean; swap?: number } = {},
+  o: {
+    bar?: boolean;
+    cold?: boolean;
+    across?: [number, number];
+    before?: boolean;
+    swap?: number;
+    cut?: boolean;
+  } = {},
 ) {
   const cfg = { float: { kind, ...(o.swap !== undefined && { swap: o.swap }) } };
   const ext = await extPage(f.context);
@@ -226,6 +237,22 @@ async function ownRow(
     }
     return [scribble({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, 60, 30)];
   };
+  /** Opens a tool's options from the bar and picks one of them, with Draw on. */
+  const pick = async (tool: string, option: string) => {
+    if ((await layerInfo(page))?.bar?.tool !== tool) {
+      await barClick(page, tool);
+      await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe(tool);
+    }
+    await barClick(page, tool);
+    await barClick(page, option);
+    await page.keyboard.press('Escape');
+  };
+  if (o.cut) {
+    // The first pen writes in blue, a colour of the tool options.
+    await setDraw(ext, page, f.origin, true);
+    await pick('Pen, first colour', 'Blue');
+    await setDraw(ext, page, f.origin, false);
+  }
   let id: string;
   if (o.cold) {
     // Past the slot, then a reload there: the player floats at once, before PageInk is in.
@@ -246,6 +273,35 @@ async function ownRow(
       { name: 'floating', lm: 'corner', near: pastOf(kind), strokes: pts },
     ]);
     id = ids.floating!;
+    await scrollNear(page, pastOf(kind));
+    await page.waitForTimeout(800);
+  }
+  if (o.cut) {
+    // The eraser set to part of a stroke cuts the note once, down through its middle, while the
+    // player floats. The pieces stay one note, in blue, with the same owner.
+    const was = (await notesOf(ext, url)).find((n) => n.id === id)!;
+    const count = (await notesOf(ext, url)).length;
+    await setDraw(ext, page, f.origin, true);
+    await pick('Eraser', 'Part of a stroke');
+    const v = await boxOf(page, target);
+    const c = o.across
+      ? { x: v.x + v.w / 2, y: v.y + v.h - o.across[0] }
+      : { x: v.x + v.w / 2, y: v.y + v.h / 2 };
+    await stroke(page, line({ x: c.x, y: c.y - 30 }, { x: c.x, y: c.y + 30 }, 4));
+    await expect
+      .poll(async () => (await notesOf(ext, url)).find((n) => n.id === id)?.strokes.length ?? 0)
+      .toBeGreaterThan(was.strokes.length);
+    const now = await notesOf(ext, url);
+    const cut = now.find((n) => n.id === id)!;
+    const colours = [...new Set(cut.strokes.map((x) => (x as { color?: string }).color))];
+    console.log(
+      `ADNOTES ${JSON.stringify({ row, cut: { pieces: cut.strokes.length, colours, notes: now.length } })}`,
+    );
+    expect(colours, 'the pieces keep the colour').toEqual(['ink-3']);
+    expect(now.length, 'still one note, no new one').toBe(count);
+    expect(JSON.stringify(cut.anchor), 'the same owner').toBe(JSON.stringify(was.anchor));
+    await pick('Pen, first colour', 'Navy');
+    await setDraw(ext, page, f.origin, false);
     await scrollNear(page, pastOf(kind));
     await page.waitForTimeout(800);
   }
@@ -365,6 +421,28 @@ test('V21 a stroke more over the sticky bar than over the floating player above 
 }) => {
   test.setTimeout(budget(150_000));
   await ownRow('V21', 'a', { context, origin }, { across: [22, 28], bar: true });
+});
+
+/**
+ * A note in a colour of the tool options on the floating player, cut by the eraser that takes part
+ * of a stroke while the player floats: the pieces are one note, in that colour, with the same
+ * owner, and they keep the note's place on the screen as V09 does.
+ */
+test('V24 a blue note written on the floating player and cut by the eraser that takes part of a stroke keeps its place on the screen while it floats, is hidden while the player is in its slot, never in the tray', async ({
+  context,
+  origin,
+}) => {
+  test.setTimeout(budget(180_000));
+  await ownRow('V24', 'a', { context, origin }, { cut: true });
+});
+
+/** The same on the sticky bar's ad, as V19: the cut note keeps showing at its place. */
+test("V25 a blue note on the sticky bar's ad cut by the eraser that takes part of a stroke keeps showing at its place, with the player floating or in its slot", async ({
+  context,
+  origin,
+}) => {
+  test.setTimeout(budget(180_000));
+  await ownRow('V25', 'e-bare', { context, origin }, { bar: true, cut: true });
 });
 
 /**
