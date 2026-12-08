@@ -5,6 +5,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- The note that says what to allow no longer shows for ads, video players or other small or
+  floating frames. It shows only for an app frame that fills at least half of the window.
 - A note written across a floating video player and the ad bar under it by a version before 0.2.3
   stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on
   the player alone and scrolled with the page on every load; it now gets the screen edge new ink

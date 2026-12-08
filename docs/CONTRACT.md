@@ -554,6 +554,8 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
   - After a load, the note is not shown until its frame says where its content is. A frame that
     says nothing for 2 s, as one PageInk cannot get into now, sends it to the tray; it comes back
     when the frame speaks. A frame that loads another page is asked again.
+  - A frame in a fixed or sticky box (a floating player, a bar, an ad that stays on the screen) is
+    never an app frame: ink over it never goes on its content, and its owner rules decide.
   - Content that scrolls in an element of the frame (`box.s.e`, `FrameContent.e`). With a gesture
     the frame names the innermost element under the middle of the stroke that scrolls (not the
     document) and holds at least half of its points: where its content starts in the document, its
@@ -586,7 +588,9 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
   after 12 s or at a tap, takes no other input and changes nothing else. Two cases: the page itself
   is closed to PageInk while an app frame in it is open, and a pen wrote in the frame (the frame
   lets go of the stroke, as above, and the note shows where the pen was); and Draw turns on in a
-  page with a frame PageInk cannot get into that covers at least half the window (the note shows by
+  page with an app frame PageInk cannot get into: seen (not hidden, not see through), not in a
+  fixed or sticky box (never a floating player, a bar or an ad that stays on the screen), and showing
+  over at least half the window (the note shows by
   the right edge, where the bar is, and names the frame's host). Ink off for a site, the person's
   own choice, says nothing. With Draw off nothing shows unless a pen wrote. Where Safari asks each
   time and nothing of PageInk runs on the page, only the popup can say it.

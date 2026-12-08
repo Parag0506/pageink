@@ -268,7 +268,12 @@ export function useFramed(
     const ow = Math.min(box.x + box.w, r.right + v) - Math.max(box.x, r.left + v);
     const oh = Math.min(box.y + box.h, r.bottom + u) - Math.max(box.y, r.top + u);
     // In an element of the frame that scrolls, the frame finds it again and draws the note in it.
-    if ((c?.s || c?.e) && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h)
+    // Never for a frame in a box that stays on the screen (a floating player, a bar): the owner
+    // rules of such boxes decide where its ink goes, as for any ad or player.
+    let pin = false;
+    for (let x: Element | null = el; x && !pin; x = x.parentElement)
+      pin = /fixed|sticky/.test(win.getComputedStyle(x).position);
+    if ((c?.s || c?.e) && !pin && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h)
       nb.s = { q: c.q.slice(1), x: c.x, y: c.y, ...(c.e ? { e: c.e } : {}) };
     return { ...d, anchor: { ...d.anchor, box: nb } };
   };

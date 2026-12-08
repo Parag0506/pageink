@@ -97,14 +97,31 @@ export async function tellPageClosed(
 
 /**
  * Runs in a page with frames PageInk could not get into, at these places among its frames: the
- * host of the first one that covers at least half its window, or null.
+ * host of the first app frame among them, or null. An app frame is seen (not hidden, not see
+ * through), not in a fixed or sticky box (a floating player, a bar, an ad that stays on the
+ * screen), and shows over at least half of the window.
  */
 export function bigFrame(places: number[]): string | null {
   const els = [...document.querySelectorAll<HTMLIFrameElement>('iframe,frame')];
+  const pinned = (e: Element): boolean => {
+    for (let x: Element | null = e; x; x = x.parentElement)
+      if (/fixed|sticky/.test(getComputedStyle(x).position)) return true;
+    return false;
+  };
+  const seen = (e: Element): boolean => {
+    for (let x: Element | null = e; x; x = x.parentElement) {
+      const cs = getComputedStyle(x);
+      if (Number(cs.opacity) < 0.1 || cs.visibility !== 'visible') return false;
+    }
+    return true;
+  };
   for (const i of places) {
     const el = els.find((e) => e.contentWindow === window.frames[i]);
-    const r = el?.getBoundingClientRect();
-    if (el && r && r.width * r.height * 2 >= innerWidth * innerHeight) {
+    if (!el || pinned(el) || !seen(el)) continue;
+    const r = el.getBoundingClientRect();
+    const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
+    const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+    if (w > 0 && h > 0 && w * h * 2 >= innerWidth * innerHeight) {
       try {
         return new URL(el.src, location.href).host;
       } catch {

@@ -27,3 +27,22 @@ test('a frame that covers at least half the window is found, a small one is not'
   expect(bigFrame([0])).toBeNull();
   expect(bigFrame([1])).toBe('');
 });
+
+test('never for a frame in a fixed or sticky box, a hidden one, or one mostly off the screen', () => {
+  // A floating player or a bar: fixed, as large as the window.
+  document.body.innerHTML =
+    '<div style="position:fixed;inset:0"><iframe style="width:100vw;height:100vh;border:0"></iframe></div>';
+  expect(bigFrame([0])).toBeNull();
+  // A frame as large as the window that is not seen.
+  document.body.innerHTML = '<iframe style="width:100vw;height:100vh;border:0;opacity:0"></iframe>';
+  expect(bigFrame([0])).toBeNull();
+  document.body.innerHTML = '<iframe style="width:100vw;height:100vh;border:0;visibility:hidden"></iframe>';
+  expect(bigFrame([0])).toBeNull();
+  // Large, but below the fold: less than half of the window shows it.
+  document.body.innerHTML =
+    '<div style="height:150vh"></div><iframe style="width:100vw;height:100vh;border:0;display:block"></iframe>';
+  expect(bigFrame([0])).toBeNull();
+  // An app frame the page shows in the window: found.
+  document.body.innerHTML = '<iframe style="width:100vw;height:90vh;border:0;display:block"></iframe>';
+  expect(bigFrame([0])).not.toBeNull();
+});

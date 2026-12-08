@@ -489,3 +489,18 @@ describe('ink in an element that scrolls inside a frame', () => {
     expect(n.anchor.box?.s).toBeUndefined();
   });
 });
+
+describe('ads and players are not app frames', () => {
+  test('a frame in a fixed box (a floating player, a bar): its ink is never put on its content', async () => {
+    const f = await shell();
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;right:0;bottom:0;width:500px;height:400px';
+    f.style.marginLeft = '0';
+    box.append(f);
+    document.body.append(box);
+    await new Promise((r) => f.addEventListener('load', r, { once: true }));
+    const t = await top(memoryKV());
+    const n = await writeG(t, from(f, -40), app());
+    expect(n.anchor.box?.s).toBeUndefined();
+  });
+});
