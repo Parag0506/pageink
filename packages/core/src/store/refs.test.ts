@@ -35,6 +35,7 @@ describe('references', () => {
       { css: '#pair', h: 'a1', x: 0, y: 0, k: 2 },
       { css: '#pairsec > p:nth-of-type(2)', h: 'b2', x: 0, y: 12, k: 3 },
       { css: '#side > p', h: 'c3', x: 0, y: 6, k: 1 },
+      { css: '#slot > div > iframe', h: '', x: -120, y: 40, k: 6, e: 'r', w: 400 },
     ];
     const rec = {
       ...emptyRecord(id, 't'),

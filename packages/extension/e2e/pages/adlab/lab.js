@@ -441,6 +441,14 @@
   //   swap: ms after the first float, the floating video frame is swapped for a video element
   // a, b and c float the player the page's script builds (sp), d the video frame. A mark of the
   // page's own at the screen's bottom right corner (corner) measures a note on the floating player.
+  // turn: the page as on a tablet that turns: the video frame sits at the right of its column, and
+  // below 900 px wide it is 0.8 times as big, as sites size their players with the screen.
+  if (cfg.turn) {
+    const t = document.createElement('style');
+    t.textContent =
+      '#video { margin-left: auto; } @media (max-width: 900px) { #video { width: 384px; height: 216px; } }';
+    document.head.append(t);
+  }
   if (cfg.float) {
     const kind = cfg.float.kind || 'a';
     const frame = kind[0] === 'd';

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clock that turns</title>
+<style>
+  /* Test only: the clock site as the iPad simulator read it, in landscape (1,366 px wide) and in
+     portrait (1,024 px). A centred clock, a right-aligned row of city clocks, under it an ad
+     frame flush left and a video player in a slot at the right, both 0.873 times as big in
+     portrait, empty page between them, and an ad bar fixed to the bottom of the screen. The player
+     floats in the bottom right corner when its slot scrolls out of view, at 400 by 225. No colour
+     here is near the pen's dark blue. */
+  body { margin: 0; font: 17px/1.35 Arial, sans-serif; color: #333; background: #fff; }
+  #mainwrapper { padding: 0 68px; }
+  h1 { font-size: 44px; margin: 20px 0 6px; }
+  #clock { font: 700 160px/1 Arial, sans-serif; text-align: center; margin: 30px 0; }
+  .date { text-align: right; font-size: 40px; margin: 0; }
+  .sun { text-align: right; margin: 6px 0 20px; }
+  .cities { display: flex; justify-content: flex-end; gap: 10px; }
+  .cities a { display: block; width: 132px; height: 67px; background: #eee; text-align: right; padding: 0 10px; box-sizing: border-box; font-size: 17px; color: #333; text-decoration: none; }
+  .row { position: relative; height: 300px; margin: 20px -68px 0; }
+  #ad { position: absolute; left: 0; top: 0; width: 300px; height: 250px; border: 0; display: block; }
+  #slot { position: absolute; right: 68px; top: 0; }
+  .pbs__player { width: 400px; height: 225px; }
+  .pbs__player iframe { border: 0; display: block; width: 100%; height: 100%; }
+  .pbs__player.float { position: fixed !important; right: 15px; bottom: 105px; width: 400px; height: 225px; z-index: 90000; }
+  .zones p { font-size: 22px; margin: 0 0 18px; }
+  #fs-sticky-footer { position: fixed; left: 0; right: 0; bottom: 0; height: 90px; }
+  #fs-slot-footer-wrapper { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 766px; height: 90px; z-index: 900; display: flex; background: #fff; }
+  @media (max-width: 1100px) {
+    #mainwrapper { padding: 0 50px; }
+    #clock { font-size: 120px; }
+    .cities a { width: 117px; height: 59px; font-size: 15px; }
+    .row { margin: 20px -50px 0; }
+    #ad { width: 262px; height: 219px; }
+    #slot { right: 0; }
+    .pbs__player { width: 349px; height: 197px; }
+  }
+</style>
+</head>
+<body>
+<div id="mainwrapper"><div id="time_section">
+<h1>Your time is exact!</h1>
+<p>The difference from Time.is was +0.019 seconds.</p>
+<div id="clock"><span>0</span><span>1</span><span>:</span><span>4</span><span>4</span><span>:</span><span>5</span><span>7</span>pm</div>
+<p class="date">Tuesday, December 8, 2026</p>
+<p class="sun">Sun: 07:01AM 04:12PM (9h 11m) - More info - Make Boston time default</p>
+<div class="cities"><a href="#la" id="c-la"><b>Los Angeles</b><br>10:44am</a><a href="#lo"><b>London</b><br>06:44pm</a><a href="#pa"><b>Paris</b><br>07:44pm</a><a href="#be"><b>Beijing</b><br>02:44am</a><a href="#to"><b>Tokyo</b><br>03:44am</a></div>
+<div class="row"><div id="slot"></div></div>
+<div class="zones" id="zones"></div>
+</div></div>
+<script src="report.js"></script>
+<script>
+  // Test only. The ads and the player come from this page's origin, as the real site's frames do,
+  // after the page.
+  const zones = document.getElementById('zones');
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('p');
+    p.textContent = `Zone ${i + 1}: the time there now`;
+    zones.append(p);
+  }
+  let pl = null;
+  const check = () => {
+    if (!pl) return;
+    const r = document.getElementById('slot').getBoundingClientRect();
+    pl.classList.toggle('float', r.top + 200 < 0);
+  };
+  setTimeout(() => {
+    const ad = document.createElement('iframe');
+    ad.id = 'ad';
+    ad.title = 'Advertisement';
+    ad.src = 'clockad.html?kind=box';
+    document.querySelector('.row').prepend(ad);
+    pl = document.createElement('div');
+    pl.className = 'pbs__player';
+    pl.id = 'exp_15yynruacrf';
+    pl.innerHTML = '<iframe id="vjs1433" title="Video Player" src="clockvideo.html"></iframe>';
+    document.getElementById('slot').append(pl);
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="fs-sticky-footer"><div id="fs-slot-footer-wrapper"><iframe title="Advertisement" src="clockad.html?kind=wide" style="border:0;width:728px;height:90px"></iframe><div style="width:38px"></div></div></div>',
+    );
+    check();
+  }, 700);
+  addEventListener('scroll', check, { passive: true });
+  const rect = (sel) => {
+    const e = document.querySelector(sel);
+    if (!e) return '-';
+    const r = e.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)).join(',');
+  };
+  window.reportMore = () => [
+    `la=${rect('#c-la')}`,
+    `ad=${rect('#ad')}`,
+    `vid=${rect('.pbs__player')}`,
+    `float=${pl?.classList.contains('float') ? 1 : 0}`,
+  ];
+</script>
+</body>
+</html>
