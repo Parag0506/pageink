@@ -262,6 +262,7 @@ const PAGE_SCRIPTS = [
   'content/brief.js',
   'content/share.js',
   'content/opts.js',
+  'content/eraser.js',
   'content/md.js',
   'content/live.js',
   'content/box.js',
