@@ -14,6 +14,17 @@ Firefox or Safari.
 
 Website: https://parag0506.github.io/pageink/
 
+## Questions people ask
+
+- [How do I write on a web page with Apple Pencil in Safari?](https://parag0506.github.io/pageink/apple-pencil-safari/)
+  Install the app, turn on its Safari extension, and write. Chrome, Edge and Firefox on an iPad cannot
+  run extensions, so use Safari there.
+- [Do notes stay after a reload? Can I write on PDFs? Is there an account?](https://parag0506.github.io/pageink/faq/)
+  Yes, yes (also in Safari since 0.2.3), and no. The questions page has the rest.
+- [How does PageInk compare with other tools?](https://parag0506.github.io/pageink/compare/)
+  A table, and one page each for Page Marker, Web Highlights, Weava, Readwise Reader, Hypothesis,
+  Kami and Safari Markup.
+
 PageInk is free and open source under the GNU Affero General Public License version 3 (AGPL-3.0). There is no account with us and no server of ours. Apart from
 reading an open PDF once more for its viewer, the extension talks to nobody unless you connect your own
 cloud, and then only to that cloud. [PRIVACY.md](PRIVACY.md) lists each privacy fact and the test or
@@ -214,6 +225,11 @@ nobody until you connect a cloud, and then only to that provider.
   turn Draw on.
 - **Clear page is permanent.** The **More** menu removes all ink on the page for good, after you
   confirm. It cannot be undone, and synced copies on other devices lose that ink too.
+- **Words that change by themselves.** A note on a clock, a counter, a price or a score stays on
+  those words while they change, and comes back there after a reload (new in 0.2.3).
+- **Ads, videos and bars.** A note over an ad, a video player or a frame belongs to that box and the
+  page round it, and comes back in the same place whichever ad is served. A note on a bar or banner
+  pinned to the screen stays on it while the page scrolls (0.2.3).
 - **Dialogs and popovers.** Ink written on a modal dialog or an open popover is drawn above it.
 - **Translated pages.** While the browser shows a translation, notes whose words changed wait in the
   tray under their own heading and come back when you show the original.
@@ -222,8 +238,8 @@ nobody until you connect a cloud, and then only to that provider.
 - **Turn it off for a site** from the toolbar button or the **More** menu. Your notes are kept.
 - **PDFs.** A PDF opens in the extension's bundled viewer, where you write on it like any page. Ink is
   anchored to the PDF page and stays in place at any zoom, highlights become text marks on the PDF's
-  words, and printing prints the PDF with its ink. In Chrome, Edge and Safari, a PDF address opens in the
-  viewer by itself, and a setting keeps PDFs in the browser's own viewer with a button to switch. When a
+  words, and printing prints the PDF with its ink. In Chrome, Edge and Safari (Safari since 0.2.3), a PDF address opens in
+  the viewer by itself, and a setting keeps PDFs in the browser's own viewer with a button to switch. When a
   PDF shows in the browser's own viewer, the toolbar button says so and opens it in the viewer with one
   tap. On Firefox, choose **Open a PDF** in the extension's settings and pick the file there. Local files
   work the same way: pick the file, and the notes come back when you open the same file again, under
@@ -297,8 +313,10 @@ Start with [docs/DESIGN.md](docs/DESIGN.md) for what the product does and why,
 architecture and module contract.
 
 `site/` is the project's web site: a start page, short guides written in `site/pages/`, the privacy
-policy and a page for addresses that do not exist. Each page is one entry in the `PAGES` list in
-`site/build.mjs`, and the nav, `sitemap.xml` and the canonical and share tags follow from that list.
+policy, questions and answers, pages that compare PageInk with other tools, and a page for addresses
+that do not exist. Each page is one entry in the `PAGES` list in
+`site/build.mjs`, and the nav, `sitemap.xml`, `llms.txt` and the canonical and share tags follow from
+that list.
 The privacy page is made from `PRIVACY.md` at build time, so the two cannot differ. The pages have
 one script, `site/ads.js`. It does nothing for an ordinary visitor, and loads the Google Ads tag
 only for a visitor from one of our ads (the privacy policy, "This website and our ads").
