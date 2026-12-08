@@ -76,11 +76,16 @@ final class N_AppFrameTests: XCTestCase {
   func test02_FirstStrokeOverAppFramesWritesAndFollowsTheAppScroll() throws {
     Page.currentPath = "appframe.html"
     Page.open("appframe.html#reset")
-    guard let r0 = Page.report(within: 25, where: { rr in ["f1", "f2", "f4"].allSatisfy { rr.values[$0] != "-" } }),
-      let a1 = onScreen(r0, "r1"), let a2 = onScreen(r0, "r2"), let a4 = onScreen(r0, "r4")
+    // The frames' places are read off the report line's place on the screen, so the wait is for a
+    // report whose line has one: right after the page is opened again, Safari can give that line
+    // no place yet (inf, inf).
+    let r00 = Page.report(within: 25, where: { rr in
+      ["f1", "f2", "f4"].allSatisfy { rr.values[$0] != "-" } && ["r1", "r2", "r4"].allSatisfy { self.onScreen(rr, $0) != nil }
+    })
+    guard let r0 = r00, let a1 = onScreen(r0, "r1"), let a2 = onScreen(r0, "r2"), let a4 = onScreen(r0, "r4")
     else {
-      let r = Page.report()
-      return XCTFail("appframe.html did not load its app frames: report \(r == nil ? "not read" : "read"), its line on screen at \(r.map { "\($0.frame)" } ?? "-"), me=\(r?.values["me"] ?? "-"), f1=\(r?.values["f1"] ?? "-") r1=\(r?.values["r1"] ?? "-")")
+      let d = r00.map { r in ["r1", "r2", "r4"].map { "\($0)=\(r.values[$0] ?? "nil")->\(onScreen(r, $0).map { "\($0)" } ?? "nil")" }.joined(separator: " ") + " frame \(r.frame) me \(r.values["me"] ?? "nil")" } ?? "no report met the wait"
+      return XCTFail("appframe.html did not load its app frames: \(d)")
     }
     XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
     XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
@@ -142,7 +147,7 @@ final class N_AppFrameTests: XCTestCase {
   func test03_RealShapeBarAndFling() throws {
     Page.currentPath = "appframe-real.html"
     Page.open("appframe-real.html")
-    guard let r0 = Page.report(within: 25, where: { $0.values["mk"] != "-" && $0.values["sy"] != "-" }),
+    guard let r0 = Page.report(within: 25, where: { $0.values["mk"] != "-" && $0.values["sy"] != "-" && $0.screen(.zero).x.isFinite }),
       let rf = r0.rect("rf"), let mk = r0.rect("mk")
     else { return XCTFail("appframe-real.html did not load its app") }
     note("realstub", "stub in the shell \(r0.values["stub"] ?? "?"), in the app \(r0.values["astub"] ?? "?")")
@@ -170,7 +175,7 @@ final class N_AppFrameTests: XCTestCase {
     bars.append(bar("portrait again"))
 
     // A stroke across the marked row, right of its mark.
-    guard let r1 = Page.report(within: 5, where: { $0.rect("mk") != nil }), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
+    guard let r1 = Page.report(within: 5, where: { $0.rect("mk") != nil && $0.screen(.zero).x.isFinite }), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
     else { return XCTFail("no marked row") }
     let rowY = r1.screen(CGPoint(x: 0, y: f1.minY + m1.midY)).y
     let x0 = r1.screen(CGPoint(x: f1.minX + 60, y: 0)).x
@@ -230,7 +235,7 @@ final class N_AppFrameTests: XCTestCase {
   func test04_RealShapeListFling() throws {
     Page.currentPath = "appframe-real.html?list=1"
     Page.open("appframe-real.html?list=1")
-    guard let r1 = Page.report(within: 25, where: { $0.rect("mk") != nil && $0.rect("rf") != nil }), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
+    guard let r1 = Page.report(within: 25, where: { $0.rect("mk") != nil && $0.screen(.zero).x.isFinite && $0.rect("rf") != nil }), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
     else { return XCTFail("appframe-real.html?list=1 did not load its app") }
     XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
     XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
