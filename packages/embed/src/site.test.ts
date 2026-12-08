@@ -55,6 +55,8 @@ const withoutLd = (html: string) => html.replace(LD, '');
 const SITE = /const SITE = '([^']+)'/.exec(read(repo, 'site/build.mjs'))?.[1] as string;
 const indexed = [
   'index.html',
+  'faq/index.html',
+  'compare/index.html',
   'write-on-web-pages/index.html',
   'draw-on-web-pages/index.html',
   'highlight-web-pages/index.html',
@@ -63,6 +65,12 @@ const indexed = [
   'edge-web-notes-alternative/index.html',
   'draw-for-coding-agents/index.html',
   'safari-markup-vs-pageink/index.html',
+  'page-marker-vs-pageink/index.html',
+  'web-highlights-vs-pageink/index.html',
+  'weava-vs-pageink/index.html',
+  'readwise-reader-vs-pageink/index.html',
+  'hypothesis-vs-pageink/index.html',
+  'kami-vs-pageink/index.html',
   'no-account-web-annotation/index.html',
   'privacy/index.html',
 ];
@@ -91,6 +99,7 @@ test('the build writes the pages, the sitemap, the stylesheet, the script and th
     'privacy/index.html',
     '404.html',
     'sitemap.xml',
+    'llms.txt',
     'site.css',
     'ads.js',
     'assets/og.png',
@@ -224,7 +233,7 @@ describe('the privacy page says what PRIVACY.md says', () => {
   test('links to files go to the repository, and nothing points at a file the site lacks', () => {
     const hrefs = [...page().matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1] as string);
     expect(hrefs.length).toBeGreaterThan(5);
-    for (const h of hrefs) expect(h).toMatch(/^(https:\/\/|\.\.\/(privacy\/)?$|#)/);
+    for (const h of hrefs) expect(h).toMatch(/^(https:\/\/|\.\.\/([\w-]+\/|llms\.txt)?$|#)/);
     expect(hrefs.some((h) => h.endsWith('/blob/main/SECURITY.md'))).toBe(true);
   });
 });
@@ -268,10 +277,13 @@ describe('what search engines and shared links read', () => {
       expect(html, tag).toMatch(new RegExp(`(property|name)="${tag}" content="[^"]+"`));
   });
 
-  test('the sitemap lists the indexed pages, each with a date, and nothing else', () => {
+  test('the sitemap lists the indexed pages and llms.txt, each with a date, and nothing else', () => {
     const xml = read(out, 'sitemap.xml');
     const locs = [...xml.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod><\/url>/g)];
-    expect(locs.map((m) => m[1])).toEqual(indexed.map((f) => SITE + f.replace(/index\.html$/, '')));
+    expect(locs.map((m) => m[1])).toEqual([
+      ...indexed.map((f) => SITE + f.replace(/index\.html$/, '')),
+      `${SITE}llms.txt`,
+    ]);
     expect(xml.match(/<url>/g)).toHaveLength(locs.length);
   });
 
@@ -284,7 +296,15 @@ describe('what search engines and shared links read', () => {
   test('the structured data parses and says only what is so', () => {
     const [home] = ld(read(out, 'index.html'));
     const types = home['@graph'].map((o: { '@type': string }) => o['@type']);
-    expect(types).toEqual(['WebSite', 'Organization', 'VideoObject', 'SoftwareApplication']);
+    expect(types).toEqual(['WebSite', 'Organization', 'VideoObject', 'SoftwareApplication', 'FAQPage']);
+    // The home page's questions are on the page, each as a heading, with the answer under it.
+    const faq = home['@graph'][4];
+    expect(faq.mainEntity.length).toBeGreaterThan(4);
+    const text = seen(read(out, 'index.html'));
+    for (const q of faq.mainEntity) {
+      expect(text).toContain(q.name);
+      expect(text).toContain(q.acceptedAnswer.text.slice(0, 40));
+    }
     const app = home['@graph'][3];
     expect(app).toMatchObject({ name: NAME, applicationCategory: 'BrowserApplication' });
     expect(app.offers).toMatchObject({ price: '0', priceCurrency: 'USD' });
@@ -318,6 +338,24 @@ describe('what search engines and shared links read', () => {
       expect(text).toContain(q.acceptedAnswer.text.slice(0, 40));
     }
   });
+});
+
+test('llms.txt names the stores, and every address of this site in it is a page the build wrote', () => {
+  const text = read(out, 'llms.txt');
+  expect(text).toMatch(new RegExp(`^# ${NAME}\n\n> `));
+  for (const store of [
+    'chromewebstore.google.com',
+    'microsoftedge.microsoft.com',
+    'addons.mozilla.org',
+    'apps.apple.com',
+  ])
+    expect(text).toContain(store);
+  const own = [...text.matchAll(new RegExp(`\\]\\((${SITE}[^)]*)\\)`, 'g'))].map((m) => m[1] as string);
+  expect(own.length).toBeGreaterThan(10);
+  for (const u of own) expect(existsSync(join(out, u.slice(SITE.length), 'index.html')), u).toBe(true);
+  for (const f of indexed.filter((f) => f !== 'index.html'))
+    expect(text, f).toContain(`(${SITE}${f.replace(/index\.html$/, '')})`);
+  expect(text).not.toContain(String.fromCharCode(0x2014));
 });
 
 test('the home page plays the short film from the site itself, with captions and a poster', () => {

@@ -1,6 +1,6 @@
 # How to write on any web page
 
-To write on a web page, add the free PageInk extension to your browser, turn on **Draw**, and write with the mouse, the trackpad, a pen or a finger. Your writing sits on the live page, not on a screenshot. Open the page again later, and your notes are back on the same words.
+To write on a web page or any website, add the free PageInk extension to your browser, turn on **Draw**, and write with the mouse, the trackpad, a pen or a finger. Your writing sits on the live page, not on a screenshot. Open the page again later, and your notes are back on the same words.
 
 PageInk is free and open source. It runs in Chrome, Edge and Firefox, and an app brings it to Safari on iPad and Mac. There is no account to make.
 
@@ -57,3 +57,5 @@ Your notes are kept in the browser's storage for the extension, on your device. 
 - It does not turn handwriting into typed text.
 - It does not change the web page for anyone else. Your ink shows only in your own browser.
 - It does not share notes with other people. You can save them as a picture or a file and send that.
+
+More answers are on the [questions page](/faq/). The [comparison page](/compare/) puts PageInk next to other tools for marking up pages.

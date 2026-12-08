@@ -1,6 +1,6 @@
 # Safari Markup compared with PageInk
 
-Safari's built in Markup lets you annotate a web page and save the result as a PDF file. PageInk writes on the live page, and your notes come back the next time you open it. They do different jobs, and you can use both. The Markup steps below are from [Apple's iPad guide](https://support.apple.com/guide/ipad/annotate-and-save-a-webpage-as-a-pdf-ipad1696a4e7/ipados), checked on 26 November 2026.
+Safari's built in Markup lets you annotate a web page and save the result as a PDF file. PageInk writes on the live page, and your notes come back the next time you open it. They do different jobs, and you can use both. The Markup steps below are from [Apple's iPad guide](https://support.apple.com/guide/ipad/annotate-and-save-a-webpage-as-a-pdf-ipad1696a4e7/ipados), checked on 7 December 2026. PageInk is not made by Apple.
 
 ## What does Safari Markup do?
 
@@ -22,15 +22,19 @@ PageInk adds a pen to Safari itself. You write on the page you are reading, and 
 
 ## Side by side
 
-|                      | Safari Markup                                       | PageInk                                     |
-| -------------------- | --------------------------------------------------- | ------------------------------------------- |
-| Where you write      | On a copy of the page, which you then save as a PDF | On the live web page                        |
-| Steps before writing | Share, then Markup                                  | None with Apple Pencil once set up          |
-| Coming back later    | You open the saved file                             | The ink loads with the page                 |
-| If the page changes  | The file stays as it was                            | Notes follow their words, or wait in a tray |
-| A file to send       | Yes, a PDF                                          | An image or Markdown, or Print              |
-| Setup                | Built in                                            | Install the app and turn on the extension   |
-| Cost                 | No separate app                                     | Free, open source, no account               |
+|                                  | Safari Markup                                          | PageInk                                                              |
+| -------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| Cost                             | Built into Safari, no separate app                     | Free, with no paid plan                                              |
+| Account needed                   | No                                                     | No                                                                   |
+| Where notes are kept             | In the PDF file you save                               | On your device, with an optional copy in your own cloud or folder    |
+| Handwriting with a pen           | Yes, with the Markup tools, on a copy of the page      | Yes, on the live page. Apple Pencil writes with no switch            |
+| Highlights on text               | You draw over the copy with the Markup tools           | Yes. A straight line over text becomes a highlight on those words    |
+| Notes back on the same words after the page changes | The file stays as it was. You open the saved file | Yes, or the note waits in a tray with its words  |
+| PDFs                             | It makes a PDF of the page                             | Yes, written on in its own PDF viewer                                |
+| Browsers and devices             | Safari on iPad, as Apple's iPad guide describes it     | Chrome, Edge, Firefox, and Safari on iPad and Mac                    |
+| Open source and licence          | No, it is part of Safari                               | Yes, AGPL-3.0                                                        |
+| Steps before writing             | Share, then Markup                                     | None with Apple Pencil once set up                                   |
+| A file to send                   | Yes, a PDF                                             | An image or Markdown, or Print                                       |
 
 ## Which one should I use?
 
@@ -40,14 +44,16 @@ PageInk adds a pen to Safari itself. You write on the page you are reading, and 
 
 ## How do I set up PageInk?
 
-Install the free app from the [App Store](https://apps.apple.com/app/id6837846057), then turn on its extension and allow it on every website. The full steps, for iPadOS 17 and later, are in [how to write on a web page in Safari with Apple Pencil](/apple-pencil-safari/).
+Install the free app from the [App Store](https://apps.apple.com/app/id6837846057), then turn on its extension and allow it on every website. The full steps, for iPadOS 17 and later, are in [how to write on a website with Apple Pencil](/apple-pencil-safari/).
 
 ## What PageInk cannot do
 
 - It does not have a Save as PDF button. Use **Save as image** or **Save notes as Markdown** from the **More** menu, or **Print**, or use Markup. Printing from PageInk on an iPad has not been checked on a real device.
 - It does not turn handwriting into text.
-- It writes on a PDF only in its own PDF viewer, not in Safari's. A PDF you open in Safari goes to that viewer by itself.
+- It writes on a PDF only in its own PDF viewer, not in Safari's. Since version 0.2.3, a PDF you open in Safari goes to that viewer by itself, in the same tab. This has been checked on the iPad simulator, not yet on a real iPad.
 
 ## Where are PageInk notes kept?
 
 On your iPad, in the app's own storage, and **Notes** in the app lists every page. There is no account. The app talks to no one until you connect a cloud. [The Apple Pencil guide](/apple-pencil-safari/) says how to keep a copy.
+
+The [comparison page](/compare/) puts PageInk next to other tools too.

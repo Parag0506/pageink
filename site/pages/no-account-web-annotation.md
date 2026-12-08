@@ -45,3 +45,5 @@ The code is on [GitHub](https://github.com/Parag0506/pageink), and its README ha
 No. PageInk is for your own notes. It does not do shared comments or shared highlights. You can export a page as an image or your notes as Markdown and send that.
 
 To see how notes find their words again, read [why notes stay on the page after a reload](/notes-stay-after-reload/).
+
+For shared notes with a group, see [Hypothesis compared](/hypothesis-vs-pageink/).

@@ -412,7 +412,11 @@ function markdown(text, file, link) {
  * jsonld       (f, page) => [objects] for the page's structured data. Without it, an indexed page
  *              that is not home gets a WebPage and a BreadcrumbList.
  * guide        The words of the link to this page in the home page's "Guides" list. A guide ends
- *              with one line that links the stores, and with the applies line below.
+ *              with one line that links the stores, and with the applies line below. Its question
+ *              headings become its FAQPage data.
+ * group        'compare' lists a guide under "Compared with other tools" on the home page instead
+ *              of "Guides". 'faq' marks the questions page: the home page shows the questions
+ *              named in HOME_FAQ from it, so the two never differ.
  * applies      true ends a page that is not a guide with the line "Applies to <name> <version>.
  *              Last checked <lastmod>." The version is the extension's. Set lastmod to the day
  *              someone checked the page against the product, not only the day its words changed.
@@ -429,17 +433,39 @@ const PAGES = (n) => [
     description: `Free, open source extension to write, draw and highlight on any web page with Apple Pencil, a finger or a mouse. Chrome, Edge, Firefox and Safari.`,
     h1: `${n} lets you write, draw and highlight on any web page, with Apple Pencil, a finger or a mouse.`,
     body: { html: home },
-    lastmod: '2026-11-29',
+    lastmod: '2026-12-07',
     applies: true,
     jsonld: homeData,
   },
   {
+    path: 'faq/',
+    name: 'Questions',
+    nav: true,
+    group: 'faq',
+    title: `${n} questions: Apple Pencil, Safari, PDFs, privacy`,
+    description: `Answers about ${n}: writing on web pages with Apple Pencil in Safari, Chrome on iPad, PDFs, notes after a reload, cost, accounts and where notes live.`,
+    body: { md: 'site/pages/faq.md' },
+    lastmod: '2026-12-07',
+    guide: 'Questions and answers',
+  },
+  {
+    path: 'compare/',
+    name: 'Compare',
+    nav: true,
+    group: 'faq',
+    title: `${n} compared with other web annotation tools`,
+    description: `${n} next to Page Marker, Web Highlights, Weava, Readwise Reader, Hypothesis, Kami and Safari Markup: cost, account, pen, highlights, PDFs, licence.`,
+    body: { md: 'site/pages/compare.md' },
+    lastmod: '2026-12-07',
+    guide: 'Compared with other tools',
+  },
+  {
     path: 'write-on-web-pages/',
     name: 'Write on any web page',
-    title: 'How to write on any web page (Chrome, Edge, Firefox, Safari)',
-    description: `Write and annotate by hand on any web page in Chrome, Edge, Firefox or Safari, with a mouse, a pen or a finger. Free steps, and your notes come back.`,
+    title: 'How to write on a web page in Chrome, Edge or Safari',
+    description: `Write by hand on any website in Chrome, Edge, Firefox or Safari, with a mouse, a pen or a finger. Free steps, and your notes come back on the page.`,
     body: { md: 'site/pages/write-on-web-pages.md' },
-    lastmod: '2026-11-29',
+    lastmod: '2026-12-07',
     guide: 'How to write on any web page in Chrome, Edge, Firefox or Safari',
     figures: [
       {
@@ -456,7 +482,7 @@ const PAGES = (n) => [
     title: 'How to draw on a web page in Chrome, Edge, Firefox or Safari',
     description: `Draw on any web page with the mouse, a pen or a finger: circles, arrows and sketches that stay on the page. The tools, the keys, and how to save it.`,
     body: { md: 'site/pages/draw-on-web-pages.md' },
-    lastmod: '2026-11-29',
+    lastmod: '2026-12-07',
     guide: 'How to draw on a web page, and which tools there are',
     figures: [
       {
@@ -470,10 +496,10 @@ const PAGES = (n) => [
   {
     path: 'highlight-web-pages/',
     name: 'Highlight web pages',
-    title: 'How to highlight text on any web page and keep it',
-    description: `Highlight or underline text on any web page with a free extension. Highlights stay on the same words when you come back, and you can export them.`,
+    title: 'How to highlight text on a website and keep it',
+    description: `Highlight or underline text on any website in Chrome, Edge, Firefox or Safari. Highlights stay on the same words when you come back to the page.`,
     body: { md: 'site/pages/highlight-web-pages.md' },
-    lastmod: '2026-11-29',
+    lastmod: '2026-12-07',
     guide: 'How to highlight text on any web page and keep the highlights',
     figures: [
       {
@@ -505,11 +531,11 @@ const PAGES = (n) => [
   {
     path: 'apple-pencil-safari/',
     name: 'Apple Pencil in Safari',
-    title: 'Write on web pages in Safari on iPad with Apple Pencil',
-    description: `Write on a live web page in Safari on iPad with Apple Pencil or a finger. How to turn on the extension, fixes when the page scrolls, and limits.`,
+    title: 'Write on a website with Apple Pencil in Safari on iPad',
+    description: `Write on any website in Safari on iPad with Apple Pencil or a finger. How to turn on the extension, why Chrome on iPad cannot, and fixes.`,
     body: { md: 'site/pages/apple-pencil-safari.md' },
-    lastmod: '2026-11-28',
-    guide: 'How to write on a web page in Safari on iPad with Apple Pencil',
+    lastmod: '2026-12-07',
+    guide: 'How to write on a website with Apple Pencil in Safari on iPad',
   },
   {
     path: 'edge-web-notes-alternative/',
@@ -535,8 +561,69 @@ const PAGES = (n) => [
     title: `Safari Markup vs ${n} on iPad`,
     description: `Safari Markup saves a marked up PDF of a web page. ${n} writes on the live page, and your notes come back. Which fits, and when to use both.`,
     body: { md: 'site/pages/safari-markup-vs-pageink.md' },
-    lastmod: '2026-11-26',
-    guide: 'Safari Markup compared with writing on the live page on iPad',
+    lastmod: '2026-12-07',
+    group: 'compare',
+    guide: `Safari Markup and ${n} on iPad`,
+  },
+  {
+    path: 'page-marker-vs-pageink/',
+    name: 'Page Marker compared',
+    group: 'compare',
+    title: `Page Marker vs ${n}: draw on web pages compared`,
+    description: `Page Marker and ${n} both let you draw on web pages. What each one does, where notes are kept, PDFs, iPad and licence, and when to pick which.`,
+    body: { md: 'site/pages/page-marker-vs-pageink.md' },
+    lastmod: '2026-12-07',
+    guide: `Page Marker and ${n}`,
+  },
+  {
+    path: 'web-highlights-vs-pageink/',
+    name: 'Web Highlights compared',
+    group: 'compare',
+    title: `Web Highlights vs ${n}: highlighting compared`,
+    description: `Web Highlights and ${n} both keep marks on web pages. Text highlights and tags, or handwriting with a pen: cost, account, devices, and which to pick.`,
+    body: { md: 'site/pages/web-highlights-vs-pageink.md' },
+    lastmod: '2026-12-07',
+    guide: `Web Highlights and ${n}`,
+  },
+  {
+    path: 'weava-vs-pageink/',
+    name: 'Weava compared',
+    group: 'compare',
+    title: `Weava vs ${n}: web and PDF marking compared`,
+    description: `Weava highlights web pages and PDFs into folders in its cloud. ${n} writes by hand on the live page. Cost, account, storage and when to pick which.`,
+    body: { md: 'site/pages/weava-vs-pageink.md' },
+    lastmod: '2026-12-07',
+    guide: `Weava and ${n}`,
+  },
+  {
+    path: 'readwise-reader-vs-pageink/',
+    name: 'Readwise Reader compared',
+    group: 'compare',
+    title: `Readwise Reader vs ${n}: web highlighting compared`,
+    description: `Readwise Reader's highlighter syncs to its reading app and note apps. ${n} writes by hand on the live page. Cost, account, and when to pick which.`,
+    body: { md: 'site/pages/readwise-reader-vs-pageink.md' },
+    lastmod: '2026-12-07',
+    guide: `Readwise Reader and ${n}`,
+  },
+  {
+    path: 'hypothesis-vs-pageink/',
+    name: 'Hypothesis compared',
+    group: 'compare',
+    title: `Hypothesis vs ${n}: web annotation compared`,
+    description: `Hypothesis is for shared comments on web pages and PDFs. ${n} is for your own handwriting on the page. Account, storage, groups and when to pick which.`,
+    body: { md: 'site/pages/hypothesis-vs-pageink.md' },
+    lastmod: '2026-12-07',
+    guide: `Hypothesis and ${n}`,
+  },
+  {
+    path: 'kami-vs-pageink/',
+    name: 'Kami compared',
+    group: 'compare',
+    title: `Kami vs ${n}: marking up PDFs and pages compared`,
+    description: `Kami is a classroom tool for marking up documents and PDFs. ${n} writes by hand on live web pages. Cost, account, devices and when to pick which.`,
+    body: { md: 'site/pages/kami-vs-pageink.md' },
+    lastmod: '2026-12-07',
+    guide: `Kami and ${n}`,
   },
   {
     path: 'no-account-web-annotation/',
@@ -544,7 +631,7 @@ const PAGES = (n) => [
     title: `Web annotation with no account: ${n}`,
     description: `${n} is a free, open source web annotation extension. No account, no server, and notes stay on your device. Read the code and check each claim.`,
     body: { md: 'site/pages/no-account-web-annotation.md' },
-    lastmod: '2026-11-26',
+    lastmod: '2026-12-07',
     guide: 'Do you need an account to annotate a web page?',
   },
   {
@@ -651,20 +738,29 @@ const plain = (html) =>
  */
 function faqData(p, main) {
   if (!p.guide) return [];
-  const parts = main.split(/(?=<h2 )/).slice(1);
+  return faqPage(p.url, questions(main, 'h2'));
+}
+
+/** Each heading of the given level that asks a question, and the HTML under it up to the next one. */
+function questions(html, tag) {
   const qa = [];
-  for (const part of parts) {
-    const m = /^<h2 [^>]*>([\s\S]*?)<\/h2>([\s\S]*)$/.exec(part);
+  for (const part of html.split(new RegExp(`(?=<${tag}[ >])`)).slice(1)) {
+    const m = new RegExp(`^<${tag}[^>]*>([\\s\\S]*?)</${tag}>([\\s\\S]*)$`).exec(part);
     const q = plain(m?.[1] ?? '');
-    const a = plain(m?.[2] ?? '');
-    if (q.endsWith('?') && a) qa.push({ q, a });
+    if (q.endsWith('?') && plain(m?.[2] ?? ''))
+      qa.push({ q, qHtml: m[1], aHtml: m[2].trim(), a: plain(m[2]) });
   }
+  return qa;
+}
+
+/** A FAQPage for questions that are on the page at `url`. Fewer than two give none. */
+function faqPage(url, qa) {
   if (qa.length < 2) return [];
   return [
     {
       '@type': 'FAQPage',
-      '@id': `${p.url}#faq`,
-      url: p.url,
+      '@id': `${url}#faq`,
+      url,
       inLanguage: 'en',
       mainEntity: qa.map(({ q, a }) => ({
         '@type': 'Question',
@@ -701,7 +797,8 @@ function pageData(f, p, main) {
 }
 
 /** The site and the product. Only stores where it is published are named. */
-function homeData(f, p) {
+function homeData(f, p, main) {
+  const faq = /<section class="faq">([\s\S]*?)<p>More answers/.exec(main)?.[1] ?? '';
   return [
     {
       '@type': 'WebSite',
@@ -764,7 +861,25 @@ function homeData(f, p) {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       sameAs: [f.repoUrl, ...STORES.map((s) => s.url)],
     },
+    ...faqPage(SITE, questions(faq, 'h3')),
   ];
+}
+
+/**
+ * How a Markdown page's links become addresses from the page at `href`: a page of this site, or
+ * a file in the repository on GitHub.
+ */
+function linker(f, all, href) {
+  return (to, line, fail) => {
+    if (to.startsWith('/')) {
+      if (!all.some((q) => q.index && `/${q.path}` === to))
+        fail(line, `a link to "${to}", which is not a page here`);
+      return href(to.slice(1));
+    }
+    if (!existsSync(join(repo, to.split('#')[0])))
+      fail(line, `a link to "${to}", which is not a file in the repository`);
+    return `${f.repoUrl}/blob/main/${to}`;
+  };
 }
 
 /** One whole page. */
@@ -781,6 +896,7 @@ function render(f, p, all, meta) {
     ...repoLinks,
     [`${f.repoUrl}/blob/main/CHANGELOG.md`, 'Changelog'],
     [`${f.repoUrl}/blob/main/LICENSE`, 'AGPL-3.0 licence'],
+    [href('llms.txt'), 'llms.txt'],
   ];
   const list = (links) =>
     links
@@ -790,18 +906,7 @@ function render(f, p, all, meta) {
       )
       .join('\n');
 
-  const main = p.body.md
-    ? markdown(p.source, p.mdName, (to, line, fail) => {
-        if (to.startsWith('/')) {
-          if (!all.some((q) => q.index && `/${q.path}` === to))
-            fail(line, `a link to "${to}", which is not a page here`);
-          return href(to.slice(1));
-        }
-        if (!existsSync(join(repo, to.split('#')[0])))
-          fail(line, `a link to "${to}", which is not a file in the repository`);
-        return `${f.repoUrl}/blob/main/${to}`;
-      })
-    : p.body.html(f, p, href, all);
+  const main = p.body.md ? markdown(p.source, p.mdName, linker(f, all, href)) : p.body.html(f, p, href, all);
   // The Markdown converter already holds a file to one "# " heading.
   const h1s = [...main.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)];
   if (!p.body.md && (h1s.length !== 1 || h1s[0][1] !== esc(p.h1)))
@@ -871,15 +976,74 @@ ${list(foot)}
 `;
 }
 
-/** The sitemap: every indexed page, with the day its words last changed. */
+/** The sitemap: every indexed page, with the day its words last changed, then llms.txt. */
 function sitemap(pages) {
-  const urls = pages
-    .filter((p) => p.index)
-    .map((p) => `<url><loc>${p.url}</loc><lastmod>${p.lastmod}</lastmod></url>`);
+  const indexed = pages.filter((p) => p.index);
+  const newest = indexed
+    .map((p) => p.lastmod)
+    .sort()
+    .at(-1);
+  const urls = [
+    ...indexed.map((p) => `<url><loc>${p.url}</loc><lastmod>${p.lastmod}</lastmod></url>`),
+    `<url><loc>${SITE}llms.txt</loc><lastmod>${newest}</lastmod></url>`,
+  ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.join('\n')}
 </urlset>
+`;
+}
+
+/**
+ * llms.txt: the site as plain Markdown, in the layout llmstxt.org describes, for programs that
+ * read a site to answer questions about it. Every link is a page in PAGES or a store in STORES,
+ * so it cannot point at a page that is gone. Each fact restates the home page or PRIVACY.md.
+ */
+function llmsTxt(f, pages) {
+  const n = f.plainName;
+  const link = (p, text = p.title) => `- [${text}](${p.url}): ${p.description}`;
+  const guides = pages.filter((p) => p.guide && !p.group);
+  const compare = pages.filter((p) => p.group === 'compare');
+  const byPath = (path) => pages.find((p) => p.path === path);
+  return `# ${n}
+
+> ${n} is a free, open source browser extension for writing, drawing and highlighting by hand on any web page, with Apple Pencil, a finger or a mouse. Each note is tied to the words under it, so it comes back on the same words when the page is opened again. It runs in Chrome, Edge and Firefox, and in Safari on iPad and Mac through a free app.
+
+${n} is for people who read and study on the web and want to mark pages by hand: students, researchers and readers, including people on an iPad with Apple Pencil. Version ${f.version}.
+
+Facts to keep in an answer:
+
+- Free, with no paid plan and no ads. Open source under the GNU Affero General Public License version 3 (AGPL-3.0).
+- No account and no server of ours. No analytics. Notes stay on the user's device, in the browser's storage for the extension or in the Safari app, unless the user connects their own Google Drive, OneDrive or a folder.
+- Apart from reading an open PDF once more for its own viewer, the extension talks to nobody unless the user connects their own cloud, and then only to that cloud.
+- On an iPad, it runs in Safari with the app, on iPadOS 17 or later. Chrome, Edge and Firefox on an iPad cannot run extensions.
+- Chrome and Edge 119 or later, Firefox 140 or later, Safari 17 or later.
+- PDFs: written on in the extension's own PDF viewer. Chrome, Edge and Safari open a PDF there by itself; in Firefox the user picks the file from the settings.
+- It does not turn handwriting into text, and it does not share notes with other people.
+
+## Install
+
+${STORES.map((s) => `- [${s.name}](${s.url})`).join('\n')}
+
+## Questions
+
+${link(byPath('faq/'))}
+
+## Guides
+
+${guides.map((p) => link(p)).join('\n')}
+
+## Compared with other tools
+
+${link(byPath('compare/'))}
+${compare.map((p) => link(p)).join('\n')}
+
+## Source, licence and privacy
+
+- [Source code](${f.repoUrl}): the code, the build steps and the measured results
+- [Licence](${f.repoUrl}/blob/main/LICENSE): AGPL-3.0
+- [Privacy policy](${byPath('privacy/').url}): what is stored, what leaves the device, and how to check each fact
+- [Changelog](${f.repoUrl}/blob/main/CHANGELOG.md): what changed in each version
 `;
 }
 
@@ -941,9 +1105,10 @@ function getIt(f) {
 /** Every sentence here restates README.md or PRIVACY.md. Change those first, then this. */
 function home(f, p, href, all) {
   const n = f.name;
-  const guides = all
-    .filter((q) => q.guide)
-    .map((q) => `<li><a href="${href(q.path)}">${esc(q.guide)}</a></li>`);
+  const item = (q) => `<li><a href="${href(q.path)}">${esc(q.guide)}</a></li>`;
+  const guides = all.filter((q) => q.guide && !q.group).map(item);
+  const compare = all.find((q) => q.path === 'compare/');
+  const others = all.filter((q) => q.group === 'compare').map(item);
   const reload = all.find((q) => q.path === 'notes-stay-after-reload/');
   const agents = all.find((q) => q.path === 'draw-for-coding-agents/');
   const sameWords = 'stays on the same words when the page changes or reflows';
@@ -980,7 +1145,9 @@ ${film(f, href)}
 </div>
 ${FILM ? `<p>A longer, one-minute film is <a href="${esc(FILM)}">on YouTube</a>. The link opens YouTube.</p>` : ''}
 <p>${n} is free and open source under the GNU Affero General Public License version 3 (AGPL-3.0). There is no account with us and no server of ours. Apart from reading an open PDF once more for its viewer, the extension talks to nobody unless you connect your own cloud, and then only to that cloud.</p>
+${homeFaq(f, all, href)}
 ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>\n</section>` : ''}
+${others.length ? `<section>\n<h2>Compared with other tools</h2>\n${compare ? `<p>The <a href="${href(compare.path)}">comparison table</a> puts ${n} next to each tool below: cost, account, where notes are kept, pen, highlights, PDFs, devices and licence.</p>\n` : ''}<ul>\n${others.join('\n')}\n</ul>\n</section>` : ''}
 <section>
 <h2>What you can do with it</h2>
 <ul>
@@ -1042,6 +1209,41 @@ ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>
 </section>`;
 }
 
+/** The questions of the questions page that the home page shows too, by their heading ids. */
+const HOME_FAQ = (slug) => [
+  'how-do-i-write-on-a-web-page-with-apple-pencil-in-safari',
+  `can-i-use-${slug}-in-chrome-on-an-ipad`,
+  'how-do-i-draw-or-highlight-on-any-website-in-chrome-edge-or-firefox',
+  'do-my-notes-stay-after-i-reload-or-close-the-page',
+  'can-i-annotate-a-pdf-in-the-browser',
+  `is-${slug}-free`,
+  'do-i-need-an-account',
+  'where-are-my-notes-stored',
+];
+
+/**
+ * A few questions from the questions page, with their answers word for word. The page's own
+ * Markdown is converted again with links from the home page. The home page's FAQPage data is
+ * read back from this section.
+ */
+function homeFaq(f, all, href) {
+  const page = all.find((q) => q.group === 'faq' && q.path === 'faq/');
+  if (!page) return '';
+  const html = markdown(page.source, page.mdName, linker(f, all, href));
+  const parts = html.split(/(?=<h2 )/);
+  const picked = HOME_FAQ(f.plainName.toLowerCase()).map((id) => {
+    const part = parts.find((s) => s.startsWith(`<h2 id="${id}">`));
+    if (!part) throw new Error(`${page.mdName} has no question with the id "${id}" for the home page`);
+    const [, q, a] = /^<h2 [^>]*>([\s\S]*?)<\/h2>([\s\S]*)$/.exec(part);
+    return `<h3>${q}</h3>\n${a.trim()}`;
+  });
+  return `<section class="faq">
+<h2>Questions people ask</h2>
+${picked.join('\n')}
+<p>More answers are on the <a href="${href(page.path)}">questions page</a>.</p>
+</section>`;
+}
+
 /**
  * The short film, with its words beside it for anyone who cannot play it. It plays only when the
  * reader presses play. Until then the page loads only the poster and the first bytes of the file.
@@ -1100,6 +1302,7 @@ try {
   const files = {
     ...Object.fromEntries(pages.map((p) => [p.file, render(f, p, pages, meta)])),
     'sitemap.xml': sitemap(pages),
+    'llms.txt': llmsTxt(f, pages),
     'site.css': readFileSync(join(here, 'site.css'), 'utf8'),
     'ads.js': readFileSync(join(here, 'ads.js'), 'utf8'),
   };

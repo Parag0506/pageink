@@ -56,3 +56,5 @@ Yes, in the extension's own PDF viewer. The ink stays on the PDF page at any zoo
 - [How to write on any web page](/write-on-web-pages/), with the steps for each browser.
 - [How to highlight text on any web page](/highlight-web-pages/).
 - [How to write on a web page in Safari on iPad with Apple Pencil](/apple-pencil-safari/).
+
+To see how PageInk differs from a drawing tool such as Page Marker, read [Page Marker compared](/page-marker-vs-pageink/).

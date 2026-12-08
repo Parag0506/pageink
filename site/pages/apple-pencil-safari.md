@@ -1,6 +1,8 @@
-# How to write on a live web page in Safari with Apple Pencil
+# How to write on a website with Apple Pencil on iPad
 
-To write on a web page in Safari on iPad, install the free PageInk app and turn on its Safari extension. Then touch the page with Apple Pencil and write. The ink sits on the live page, not on a screenshot, and it comes back when you reload.
+To write on a website with Apple Pencil, open it in Safari on your iPad with the free PageInk app installed and its Safari extension turned on. Then touch the web page with Apple Pencil and write. The ink sits on the live page, not on a screenshot, and it comes back when you reload.
+
+Looking for Apple's Pages app instead? This guide is about web pages in Safari. PageInk does not work inside the Pages app. To highlight words in a Pages document on iPad, [Apple's Pages guide](https://support.apple.com/guide/pages-ipad/tanccc10941c/ipados) says to select the text, then tap **Highlight**.
 
 ## How do I set it up on my iPad?
 
@@ -20,6 +22,10 @@ You do this once. The app needs iPadOS 17 or later. First install PageInk from t
 Then open any web page in Safari and write on it with Apple Pencil. Safari's wording can differ a little between iPadOS versions.
 
 The app shows these steps under **Set Up Safari**, with a button that opens Settings.
+
+## Can I write on a website in Chrome on iPad?
+
+No. Chrome on iPad cannot run browser extensions, and neither can Edge or Firefox on iPad. Open the page in Safari to write on it with PageInk. Your notes then live in the PageInk app on that iPad. On a computer, PageInk runs in Chrome, Edge and Firefox.
 
 ## Do I need to switch anything on for the Pencil?
 
@@ -69,5 +75,7 @@ On your iPad, in the app's own storage and not in Safari's website data. There i
 
 - It does not turn handwriting into typed text.
 - Ink written in a private window is not saved unless you allow it in the settings.
-- A PDF you open in Safari shows in PageInk's own PDF viewer, where you write on it. If Safari's own viewer stays, tap the PageInk button, then **Open in PageInk**. For a file in Files, tap the PageInk button, then **Settings**, then **Open a PDF**, and pick the file. A PDF address opening in the viewer has been checked on the iPad simulator. Neither has been checked on a real iPad yet.
+- Since version 0.2.3, a PDF you open in Safari opens in PageInk's own PDF viewer by itself, in the same tab, where you write on it. If Safari's own viewer stays, tap the PageInk button, then **Open in PageInk**. For a file in Files, tap the PageInk button, then **Settings**, then **Open a PDF**, and pick the file. A PDF address opening in the viewer has been checked on the iPad simulator. Neither has been checked on a real iPad yet.
 - PageInk is built to ignore a palm that lands while the Pencil writes.
+
+More answers are on the [questions page](/faq/). To see how PageInk differs from Safari's own Markup, read [Safari Markup compared](/safari-markup-vs-pageink/).
