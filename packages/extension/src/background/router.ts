@@ -9,7 +9,7 @@ import type { BarUp, PlaceReply, StateReply, ToBackground, ToContent, ToPlace, T
 import { type Attention, BADGE } from './attention';
 import { coverTab, healTab, keysIn, offsetOf } from './cover';
 import type { Syncer } from './syncer';
-import { tellPageClosed } from './tell';
+import { tellFrameClosed, tellPageClosed } from './tell';
 import { watchTab } from './watch';
 
 /**
@@ -247,7 +247,13 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
       if (tabId === undefined || s.frameId) return Promise.resolve(0);
       // The focus may be in a frame already, by Tab before Draw turned on, so no blur comes: one look.
       if (m.on === true) void keysIn(api, tabId, true, 1);
-      return coverTab(api, tabId, m.on);
+      // Draw on, and an app frame PageInk cannot get into: the page says what to turn on.
+      return coverTab(
+        api,
+        tabId,
+        m.on,
+        m.on === true ? (f, p) => tellFrameClosed(api, tabId, f, p) : undefined,
+      );
     case 'keys':
       // The focus went into a frame, from the top page or from another frame: the bar's keys work there too.
       if (tabId === undefined) return Promise.resolve(0);

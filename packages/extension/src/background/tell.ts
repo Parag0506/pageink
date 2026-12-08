@@ -29,7 +29,7 @@ export const pageClosed = (t: string): string =>
 
 /** An app frame is closed to PageInk: said in the page round it. */
 export const frameClosed = (t: string, host: string): string =>
-  `${NAME} is not allowed in the app on this page. Ink on the app stays on the page and does not move with it. To write on the app itself, ${allowWhere(t)} ${host || 'its website'}.`;
+  `${NAME} is not allowed in the app on this page. What you write on the app stays on the page and does not move with it. To write on the app itself, ${allowWhere(t)} ${host || 'its website'}.`;
 
 /**
  * Shows the note in this document, once. At (x, y) on its screen when given, else by the right
