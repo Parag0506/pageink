@@ -1002,6 +1002,7 @@ export const attachTools: AttachTools = (v) => {
     if (held?.f) win.cancelAnimationFrame(held.f);
     if (held) {
       win.removeEventListener('scroll', soon, true);
+      win.removeEventListener('touchmove', noPan, quiet);
     }
     held = null;
   };
@@ -1014,7 +1015,8 @@ export const attachTools: AttachTools = (v) => {
     held = { id: p.pointerId, x: p.clientX, y: p.clientY, f: 0 };
     // The page may scroll under it: the ink stays under the pointer. Only while it is held.
     win.addEventListener('scroll', soon, true);
-      if (e.cancelable) e.preventDefault();
+    win.addEventListener('touchmove', noPan, quiet);
+    if (e.cancelable) e.preventDefault();
     e.stopPropagation();
   };
   const onHeld = (e: Event): void => {
@@ -1059,7 +1061,6 @@ export const attachTools: AttachTools = (v) => {
   win.addEventListener('pointerdown', onGrab, true);
   layer.root.addEventListener('touchstart', noPan, quiet);
   for (const t of HELD) win.addEventListener(t, onHeld, true);
-  win.addEventListener('touchmove', noPan, quiet);
   win.addEventListener('keydown', onKey, true);
   // The same handlers through the front, for pages that stop events at the window.
   // Each one acts once per tap, so seeing an event twice changes nothing.
@@ -1101,7 +1102,6 @@ export const attachTools: AttachTools = (v) => {
       win.removeEventListener('pointerdown', onGrab, true);
       layer.root.removeEventListener('touchstart', noPan, quiet);
       for (const t of HELD) win.removeEventListener(t, onHeld, true);
-      win.removeEventListener('touchmove', noPan, quiet);
       win.removeEventListener('keydown', onKey, true);
       for (const f of offFront) f();
       capture.destroy();
