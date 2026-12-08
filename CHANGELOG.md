@@ -86,6 +86,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - A note round a clock that is set to the centre or the right of the page stays round it when the
   clock's digits take another width. It moved with the clock's start, by half or all of the change.
 
+- In Safari, a web font that loads after the page shows its notes places them again, as in other
+  browsers. Safari forgot the listener once it had cleaned up unused objects, so notes on words in
+  that font could stay where the fallback font had put them.
+
 ## 0.2.3 (2026-12-07)
 
 - A stroke across a video player that floats in a corner and the ad bar right under it stays on the

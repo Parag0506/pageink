@@ -654,7 +654,10 @@ export const createPlacer: CreatePlacer = (host) => {
   const onFonts = (): void => schedule('fonts');
   const onLoad = (): void => schedule('load');
   const onViewport = (): void => schedule('viewport');
-  doc.fonts?.addEventListener?.('loadingdone', onFonts, { signal });
+  // WebKit drops the listeners of document.fonts with its script object once nothing holds that
+  // object, so a web font that loads later went unheard. The placer holds it until it is destroyed.
+  let fonts: FontFaceSet | null = doc.fonts ?? null;
+  fonts?.addEventListener?.('loadingdone', onFonts, { signal });
   doc.addEventListener('load', onLoad, { capture: true, signal });
   win.addEventListener('orientationchange', onViewport, { signal });
   win.addEventListener('resize', onViewport, { signal });
@@ -1841,6 +1844,7 @@ export const createPlacer: CreatePlacer = (host) => {
       mo.disconnect();
       attrMo.disconnect();
       gone.abort();
+      fonts = null;
       for (const rec of scrollers.values()) if (rec.raf) win.cancelAnimationFrame(rec.raf);
       scrollers.clear();
       pinnedOn = false;
