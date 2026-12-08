@@ -250,7 +250,16 @@ export function useRefs(
    */
   const screen = (): Rect => {
     const d = doc.documentElement;
-    return { x: win.scrollX, y: win.scrollY, w: d.clientWidth, h: d.clientHeight };
+    // Pinched, Safari's scroll is where the zoomed view is, inside the box fixed elements are laid
+    // out in: that box starts the view's offset in it before. Chrome's scroll is that box's own.
+    // The view's place on the page less its offset is the box's place in every engine.
+    const v = win.visualViewport;
+    return {
+      x: v ? v.pageLeft - v.offsetLeft : win.scrollX,
+      y: v ? v.pageTop - v.offsetTop : win.scrollY,
+      w: d.clientWidth,
+      h: d.clientHeight,
+    };
   };
   /**
    * The point of the screen an edge reference (`k` 4) is measured from: its edges in `e`. With a
@@ -658,8 +667,34 @@ export function useRefs(
       while (!shows(h) && !own(h) && flatParent(h)) h = flatParent(h)!;
       return shows(h) ? { ...r, el: h } : r;
     }
-    // Written on content that floats: shown only while it floats, found by its own path.
-    if (afloat(a) && !floats(e)) return null;
+    // Written on content that floats: shown only while it floats. Found by its own path, else, as
+    // a player's frame swapped for a video or for a frame with another id, by what floats where
+    // its screen edge puts it. On a box of the size written, the box places it: it goes where the
+    // box floats, also when the page moves it into another fixed wrapper.
+    if (afloat(a)) {
+      let fe = floats(e) ? e : null;
+      const g = !fe && byRefs(a, f, true);
+      if (g) {
+        for (let x = at(g.origin.x + f.w / 2, g.origin.y + f.h / 2) ?? null; x && !fe; x = flatParent(x))
+          if (floats(x) && fixed(x)) fe = x;
+          else if (floats(x)) {
+            const t = docRect(x);
+            if (Math.abs(t.w - f.w) <= NEAR && Math.abs(t.h - f.h) <= NEAR) fe = x;
+          }
+      }
+      if (!fe) return null;
+      const t = docRect(fe);
+      if (a.type === 'media' && Math.abs(t.w - f.w) <= NEAR && Math.abs(t.h - f.h) <= NEAR)
+        return {
+          origin: { x: t.x, y: t.y },
+          scale: 1,
+          box: t,
+          el: fe,
+          method: 'refs',
+          score: 0.5,
+          pinned: true,
+        };
+    }
     // On content that is itself sticky, saved before references were measured where that content
     // sits in the flow (`s`, 034891d): they were measured where it stuck when written. The note's
     // own place on that content holds it: the box part's level on it, else the anchor found in it.

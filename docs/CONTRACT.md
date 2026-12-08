@@ -146,7 +146,10 @@ scrolls (ANCHORING 8, "Bars that stay"). The placer draws such a note in it with
 page scrolls, and reads it again once a scroll stops.
 In `ctx.placed` it also gives a note saved before references, on a box that floats now and saved
 away from that box's slot, the references new ink would get on that box, when boxes that stay on
-the screen hold half of its ink there (ANCHORING 8, "Notes saved before references").
+the screen hold half of its ink there (ANCHORING 8, "Notes saved before references"). A note on a
+box that floats is placed by that box, found by its path or where its screen edge puts it, and the
+screen is read through `visualViewport`, so a pinched page keeps the right edge (ANCHORING 8,
+"Players that float").
 `box.ts` (`pageink-core/anchor/box`: `boxed`, `boxStep`, `useBox`, `frameBoxOf`, `frameAt`; not
 exported from the folder's index, so it stays a chunk of its own) is the step for embedded boxes
 (FORMAT "Boxes"), a chunk of its own that comes with the live

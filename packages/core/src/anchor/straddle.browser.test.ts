@@ -241,3 +241,199 @@ const SAVED_BEFORE: Note = {
     },
   ],
 };
+
+// ---- Round 2: loops drawn by hand, and what the site does to the boxes afterwards -----------
+
+/** The player as the site's script builds it, after the page and after PageInk came in. */
+const addPlayer = (inner: 'iframe' | 'video' = 'iframe') => {
+  const pl = document.createElement('div');
+  pl.className = 'pbs__player';
+  pl.id = 'pl';
+  pl.style.cssText = 'width:400px;height:225px';
+  pl.innerHTML =
+    inner === 'iframe'
+      ? '<iframe id="vjs" srcdoc="<body style=margin:0;background:#3a5a7a></body>" style="border:0;display:block;width:400px;height:225px"></iframe>'
+      : '<video id="vid" style="display:block;width:400px;height:225px;background:#3a5a7a"></video>';
+  $('#slot').append(pl);
+};
+const lateSite = () => {
+  site();
+  $('#pl').remove();
+};
+
+type Loop = { name: string; p: number; b: number; x?: number; w?: number };
+/** `p` px of the loop's height on the player, the 15 px strip, `b` px on the ad. */
+const LOOPS: Loop[] = [
+  { name: 'player 60 / ad 25', p: 60, b: 25 },
+  { name: 'player 30 / ad 55', p: 30, b: 55 },
+  { name: 'player 75 / strip 15 / ad 10', p: 75, b: 10 },
+  { name: 'mostly player, its bottom edge on the ad', p: 120, b: 10 },
+  { name: 'mostly ad, reaching up into the player', p: 10, b: 80 },
+  { name: 'with page text left of the player', p: 60, b: 25, x: 330, w: 150 },
+];
+
+/** The box a note belongs to, from its references: the player, the bar or the page. */
+const ownerOf = (n: Note): 'player' | 'bar' | 'page' => {
+  const e = n.anchor.refs?.find((f) => f.k === 4);
+  return !e ? 'page' : e.f ? 'player' : 'bar';
+};
+const boxRect = (who: 'player' | 'bar' | 'page') =>
+  who === 'page'
+    ? { left: -scrollX, top: -scrollY }
+    : ($(who === 'player' ? '#pl' : '#fs-slot-footer-wrapper')?.getBoundingClientRect() ?? null);
+
+/** Where the note is against the box it belongs to, or null while it is not drawn. */
+const rel = (rig: Rig, id: string, who: 'player' | 'bar' | 'page') => {
+  const d = drawn(rig, id);
+  const r = boxRect(who);
+  if (!d || !r) return null;
+  return { x: d.x - scrollX - r.left, y: d.y - scrollY - r.top };
+};
+
+/** Written with the player floating, loaded again as the site loads: the player comes late. */
+async function writeLoop(k: Loop) {
+  closeAll();
+  lateSite();
+  const c = ctx();
+  chunks(c);
+  await wait(20);
+  addPlayer();
+  float();
+  await wait(50);
+  const p = $('#pl').getBoundingClientRect();
+  const r = { x: (k.x ?? 600) + scrollX, y: p.bottom - k.p + scrollY, w: k.w ?? 100, h: k.p + 15 + k.b };
+  const n = written(r, c);
+  closeAll();
+  lateSite();
+  const rig = await openViewer(await seed([n]));
+  await rig.cmd();
+  addPlayer();
+  float();
+  await until(() => !!drawn(rig, n.id), `${k.name}: drawn`);
+  await wait(300);
+  return { n, rig };
+}
+
+/** Worst distance from its box in every frame of a slow scroll, a fling and a scroll back up. */
+async function worstFrames(rig: Rig, id: string, who: 'player' | 'bar' | 'page') {
+  const at0 = rel(rig, id, who)!;
+  let worst = 0;
+  let hiddenFloating = 0;
+  const look = () => {
+    const floating = $('#pl')?.classList.contains('float');
+    const a = rel(rig, id, who);
+    if (!a) {
+      if (who !== 'player' || floating) hiddenFloating++;
+      return;
+    }
+    if (who === 'player' && !floating) {
+      worst = Math.max(worst, 999);
+      return;
+    }
+    worst = Math.max(worst, Math.abs(a.x - at0.x), Math.abs(a.y - at0.y));
+  };
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  // Slow: 4 px a frame. Fling: 60 px a frame, slowing. Each read before any script runs, and
+  // again after the frame.
+  for (let i = 0; i < 40; i++) {
+    scrollBy(0, 4);
+    look();
+    await frame();
+    look();
+  }
+  for (const dy of [60, 55, 48, 40, 30, 22, 14, 8, 4, 2]) {
+    scrollBy(0, dy);
+    look();
+    await frame();
+    look();
+  }
+  // Back to the top: the slot shows, the player goes back into it.
+  for (let i = 0; i < 30 && scrollY > 0; i++) {
+    scrollBy(0, -80);
+    if (scrollY < 700 && $('#pl').classList.contains('float')) {
+      // The page puts the player back in its slot: the note hides at the pass that follows.
+      $('#pl').classList.remove('float');
+      await wait(100);
+    }
+    look();
+    await frame();
+    look();
+  }
+  await wait(300);
+  look();
+  return { worst: Math.round(worst * 10) / 10, hiddenFloating };
+}
+
+describe('round 2: loops drawn by hand across the floating player, the strip and the bottom ad', () => {
+  test('each stays with the box it belongs to in every frame, a player note hidden only while the player is in its slot', async () => {
+    const rows: Record<string, string> = {};
+    for (const k of LOOPS) {
+      const { n, rig } = await writeLoop(k);
+      const who = ownerOf(n);
+      const refs = n.anchor.refs
+        ?.map((f) => `k${f.k ?? 0}${f.e ? `:${f.e}` : ''}${f.f ? 'f' : ''}`)
+        .join(',');
+      const w = await worstFrames(rig, n.id, who);
+      rows[k.name] = `${who} ${refs} worst ${w.worst} hidden ${w.hiddenFloating}`;
+    }
+    console.log(`ROUND2 ${JSON.stringify(rows)}`);
+    for (const [k, v] of Object.entries(rows))
+      expect(`${k}: ${v}`).toMatch(/worst 0 hidden 0$|worst [01](\.\d)? hidden 0$/);
+  }, 120_000);
+});
+
+/** What the site may do to the floating player after a note on it was written. */
+const PLAYER_CHANGES: [string, () => void | Promise<void>][] = [
+  [
+    'its frame swapped for a video, as an ad break ends',
+    () => {
+      $('#vjs').replaceWith(Object.assign(document.createElement('video'), { id: 'v2' }));
+      ($('#v2') as HTMLElement).style.cssText = 'display:block;width:400px;height:225px';
+    },
+  ],
+  [
+    'its frame swapped for a new frame with another id, as the next video',
+    () => {
+      const f = document.createElement('iframe');
+      f.id = 'vjs2';
+      f.style.cssText = 'border:0;display:block;width:400px;height:225px';
+      $('#vjs').replaceWith(f);
+    },
+  ],
+  [
+    'the player box removed and made again',
+    async () => {
+      $('#pl').remove();
+      await wait(200);
+      addPlayer();
+      $('#pl').classList.add('float');
+    },
+  ],
+  [
+    'moved into another fixed wrapper higher on the screen',
+    () => {
+      const w = document.createElement('div');
+      w.style.cssText = 'position:fixed;right:15px;bottom:300px;width:400px;height:225px;z-index:90000';
+      const pl = $('#pl');
+      pl.classList.remove('float');
+      w.append(pl);
+      document.body.append(w);
+    },
+  ],
+];
+
+describe('round 2: a note that belongs to the floating player, when the site changes the player', () => {
+  for (const [what, change] of PLAYER_CHANGES)
+    test(`${what}: on the player within 2 px, or hidden while the player is not shown, never on the page or the slot`, async () => {
+      const { n, rig } = await writeLoop(LOOPS[2]!);
+      expect(ownerOf(n)).toBe('player');
+      const at0 = rel(rig, n.id, 'player')!;
+      await change();
+      await wait(600);
+      const at1 = rel(rig, n.id, 'player');
+      const off = at1 ? Math.max(Math.abs(at1.x - at0.x), Math.abs(at1.y - at0.y)) : null;
+      expect(
+        off === null ? 'hidden' : off <= 2 ? 'on the player' : `${Math.round(off)} px off the player`,
+      ).toBe('on the player');
+    }, 30_000);
+});

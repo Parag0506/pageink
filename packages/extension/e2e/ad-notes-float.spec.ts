@@ -195,9 +195,9 @@ async function ownRow(
   row: string,
   kind: FloatKind,
   f: { context: Parameters<typeof extPage>[0]; origin: Parameters<typeof openLab>[1] },
-  o: { bar?: boolean; cold?: boolean; across?: [number, number]; before?: boolean } = {},
+  o: { bar?: boolean; cold?: boolean; across?: [number, number]; before?: boolean; swap?: number } = {},
 ) {
-  const cfg = { float: { kind } };
+  const cfg = { float: { kind, ...(o.swap !== undefined && { swap: o.swap }) } };
   const ext = await extPage(f.context);
   const page = await openLab(f.context, f.origin, cfg);
   await page
@@ -377,4 +377,17 @@ test('V22 a stroke over the floating player and the sticky bar under it, saved w
 }) => {
   test.setTimeout(budget(150_000));
   await ownRow('V22', 'd', { context, origin }, { across: [36, 14], before: true });
+});
+
+/**
+ * A note on the floating video frame, whose frame the page swaps for a video element while it
+ * floats, as a player swaps an ad break for the video: it stays on the player, never hidden
+ * while the player floats.
+ */
+test('V23 a note written on the floating video frame stays at its place on the screen when the page swaps that frame for a video element while it floats, hidden while the player is in its slot, never in the tray', async ({
+  context,
+  origin,
+}) => {
+  test.setTimeout(budget(150_000));
+  await ownRow('V23', 'd', { context, origin }, { swap: 600 });
 });

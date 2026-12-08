@@ -688,6 +688,38 @@ final class K_FrameInkTests: XCTestCase {
     return best
   }
 
+  /// The served player's green and the served ad's warm colours (clockvideo.html, clockad.html).
+  static func green(_ c: (Int, Int, Int)) -> Bool { c.1 > 105 && c.1 < 145 && c.1 - c.0 > 20 && c.1 - c.2 > 45 }
+  static func warm(_ c: (Int, Int, Int)) -> Bool { c.0 > 150 && c.2 < 110 && c.0 - c.2 > 90 }
+  /// The top of the lowest wide run of a colour: the first row from `from` down with 40 or more
+  /// of its pixels, read every point.
+  func wideTop(_ s: Shot, _ m: ((Int, Int, Int)) -> Bool, from: CGFloat = 0) -> CGFloat? {
+    for y in stride(from: from, to: s.ph, by: 1) {
+      var n = 0
+      for x in stride(from: CGFloat(0), to: s.pw, by: 2) {
+        if let (px, py) = s.pixel(CGPoint(x: x, y: y)), let c = s.rgb(px, py), m(c) { n += 1 }
+        if n >= 40 { return y }
+      }
+    }
+    return nil
+  }
+  static func lime(_ c: (Int, Int, Int)) -> Bool { c.1 > 220 && c.0 < 60 && c.2 < 60 }
+  static func cyan(_ c: (Int, Int, Int)) -> Bool { c.1 > 220 && c.2 > 220 && c.0 < 60 }
+  static func magenta(_ c: (Int, Int, Int)) -> Bool { c.0 > 220 && c.2 > 220 && c.1 < 60 }
+  static func yellow(_ c: (Int, Int, Int)) -> Bool { c.0 > 220 && c.1 > 220 && c.2 < 60 }
+
+  /// The highest row with three or more pixels of a colour, read every point down the screen.
+  func colorTop(_ s: Shot, _ m: ((Int, Int, Int)) -> Bool) -> CGFloat? {
+    for y in stride(from: CGFloat(0), to: s.ph, by: 1) {
+      var n = 0
+      for x in stride(from: CGFloat(0), to: s.pw, by: 2) {
+        if let (px, py) = s.pixel(CGPoint(x: x, y: y)), let c = s.rgb(px, py), m(c) { n += 1 }
+        if n >= 3 { return y }
+      }
+    }
+    return nil
+  }
+
   /// One loop across the bottom edge of the player that floats in the bottom right corner, the
   /// strip of page under it and the sticky ad at the bottom of the screen, as the owner wrote on the
   /// real time.is. The page is first scrolled past the player's slot, so the player floats. Then a
@@ -747,6 +779,14 @@ final class K_FrameInkTests: XCTestCase {
       note("straddle", "not both on the screen: player \(s(b.video)), sticky ad \(s(b.sticky))")
       throw XCTSkip("The floating player and the sticky ad were not both on the screen")
     }
+    // Pinched in first (INK_K_ZOOM, the spread of the pinch in points), about a point of the page
+    // just above the player, as a reader who reads zoomed in.
+    if let z = env["INK_K_ZOOM"], let spread = Double(z) {
+      try Touch.pinch(at: CGPoint(x: v0.midX, y: v0.minY - 40), spread: CGFloat(spread))
+      Thread.sleep(forTimeInterval: 2)
+      let r = Page.report()
+      note("straddlezoom", "pinched by \(z) pt: zoom \(r?.values["zoom"] ?? "?")%, visual viewport at \(r?.values["vvx"] ?? "?"),\(r?.values["vvy"] ?? "?"), scrolled to \(r?.values["sy"] ?? "?")")
+    }
     guard Popup.setDraw(true), Fingers.write() else {
       note("straddle", "not run: Draw or One finger writes could not be turned on")
       throw XCTSkip("Draw could not be turned on")
@@ -763,8 +803,11 @@ final class K_FrameInkTests: XCTestCase {
     let hi = min(v.maxX, st.maxX) - 4
     let cx = hi > lo ? (lo + hi) / 2 : v.midX
     let rx = max(min((hi - lo) / 2, 45), 20)
-    let top = v.maxY - 35
-    let bottom = st.minY + 35
+    // As drawn by hand, more on one box (INK_K_SHARE=player: 70 pt on the player and 15 on the ad;
+    // ad: 15 and 70), else 35 and 35.
+    let share = env["INK_K_SHARE"] ?? ""
+    let top = v.maxY - (share == "player" ? 70 : share == "ad" ? 15 : 35)
+    let bottom = st.minY + (share == "player" ? 15 : share == "ad" ? 70 : 35)
     let c = CGPoint(x: cx, y: (top + bottom) / 2)
     // From the player's bottom edge (INK_K_START=player, as a Pencil put down on the player), else
     // from the strip of page at the loop's right.
@@ -805,6 +848,16 @@ final class K_FrameInkTests: XCTestCase {
     let plXs = stride(from: v.minX + 8, to: v.maxX - 8, by: 8).filter { abs($0 - c.x) > rx + 20 }
     let plYs = stride(from: v.maxY - 8, to: min(v.maxY + 10, st.minY - 1), by: 2).map { $0 }
     var rows: [String] = []
+    let controls = page.contains("controls")
+    let local = !page.isEmpty
+    var boxRows: [String] = []
+    var boxLines: [String] = []
+    var boxWorst: CGFloat = 0
+    var boxN = 0
+    let loopTop0 = pts.map(\.y).min() ?? 0
+    let boxTops0: (CGFloat, CGFloat?)? = local ? written.flatMapTop(self) : nil
+    var ctl: [String] = []
+    var ctlRows: [String] = []
     var worst = 0.0
     var measured = 0
     var total = 0
@@ -840,6 +893,23 @@ final class K_FrameInkTests: XCTestCase {
         let pl = self.bestShift(written, shot, xs: plXs, ys: plYs, range: -160...160)
         let ink = self.inkShift(shot, pts, around: around, range: -700...700)
         total += 1
+        // On the served copy, against the boxes read from the same shot: the loop's top less the
+        // player's top and less the ad's top, each against the same in the written shot. Pinched,
+        // the boxes move on the screen, and the loop must move with them.
+        if local, let p0 = boxTops0, let pt = self.wideTop(shot, Self.green) {
+          let at = self.wideTop(shot, Self.warm, from: pt + 20)
+          let lt = loopTop0 + ink.dy
+          let dp = (lt - pt) - (loopTop0 - p0.0)
+          let da = at.flatMap { a in p0.1.map { (lt - a) - (loopTop0 - $0) } }
+          boxRows.append(String(format: "%+.0f/%@", dp, da.map { String(format: "%+.0f", $0) } ?? "?"))
+          if ink.kept > 0.5 { boxWorst = max(boxWorst, abs(dp), abs(da ?? 0)); boxN += 1 }
+        }
+        // The page's control strips (clockstraddle.html?controls): each one's top less the lime one's.
+        if controls {
+          let l = self.colorTop(shot, Self.lime)
+          let tops = [Self.cyan, Self.magenta, Self.yellow].map { m in self.colorTop(shot, m).flatMap { a in l.map { a - $0 } } }
+          ctl.append(tops.map { $0.map { String(format: "%+.0f", $0) } ?? "?" }.joined(separator: ","))
+        }
         let fmt = { (r: (dy: CGFloat, d: Double)?) in r.map { String(format: "%+.0f(%.0f)", $0.dy, $0.d) } ?? "?" }
         parts.append("\(fmt(pg))/\(fmt(ad))/\(fmt(pl))/\(String(format: "%+.0f:%.0f%%", ink.dy, ink.kept * 100))")
         // Measured against the ad when the ad was found and most of the loop is drawn.
@@ -855,6 +925,8 @@ final class K_FrameInkTests: XCTestCase {
         }
       }
       rows.append("\(name): " + parts.joined(separator: " "))
+      if controls { ctlRows.append("\(name): " + ctl.joined(separator: " ")); ctl = [] }
+      if local { boxLines.append("\(name): " + boxRows.joined(separator: " ")); boxRows = [] }
     }
     let x: CGFloat = 160
     motion("slow scroll", { try? self.path(self.line(CGPoint(x: x, y: 760), CGPoint(x: x, y: 360))) }, 1.2)
@@ -868,6 +940,8 @@ final class K_FrameInkTests: XCTestCase {
       _ = SynthTouches([self.line(CGPoint(x: x, y: 300), CGPoint(x: x, y: 600)).map { NSValue(cgPoint: $0) }], 0.15, Touch.orientation, &error)
     }, 2.5)
     note("straddleshots", "per shot, page moved (median difference) / sticky ad moved (median difference) / player edge moved (median difference) / loop drawn at a shift: its written pixels that are ink less those round it, pt: " + rows.joined(separator: "; "))
+    if local { note("straddleboxes", String(format: "the loop against the player's top / the ad's top, read from each shot, less the same when written, pt (worst %.0f in %d shots): ", boxWorst, boxN) + boxLines.joined(separator: "; ")) }
+    if controls { note("straddlecontrols", "per shot, the top of the cyan (hung), magenta (hung in a shadow root) and yellow (an overflowing SVG there) strips less the lime one's, pt: " + ctlRows.joined(separator: "; ")) }
     note("straddle", String(format: "loop against the sticky ad: worst %.0f pt in %d of %d shots", worst, measured, total))
     attach(self, "straddle after")
     if env["INK_DIAG"] == "1" {
@@ -883,8 +957,15 @@ final class K_FrameInkTests: XCTestCase {
     XCTAssertTrue(Popup.setDraw(true))
     XCTAssertTrue(clearPage(), "Clear page was not found on the bar")
     XCTAssertTrue(Popup.setDraw(false))
-    XCTAssertGreaterThan(measured, 0, "The loop was not measured in any shot")
-    XCTAssertLessThanOrEqual(worst, 2, "The loop moved \(worst) pt against the sticky ad in a shot")
+    if local {
+      // On the served copy the boxes are read from each shot, also when pinched, where the rows the
+      // real site is read from are no longer the boxes'.
+      XCTAssertGreaterThan(boxN, 0, "The loop was not measured against the boxes in any shot")
+      XCTAssertLessThanOrEqual(boxWorst, 2, "The loop moved \(boxWorst) pt against its boxes in a shot")
+    } else {
+      XCTAssertGreaterThan(measured, 0, "The loop was not measured in any shot")
+      XCTAssertLessThanOrEqual(worst, 2, "The loop moved \(worst) pt against the sticky ad in a shot")
+    }
   }
 
   /// What the page does with its video player when its slot scrolls out of view, from Safari's
@@ -942,5 +1023,13 @@ final class K_FrameInkTests: XCTestCase {
     Thread.sleep(forTimeInterval: 5)
     note("floatreload", players())
     attach(self, "float reload")
+  }
+}
+
+private extension Shot {
+  /// The served player's top and the served ad's top below it, in this shot.
+  func flatMapTop(_ t: K_FrameInkTests) -> (CGFloat, CGFloat?)? {
+    guard let p = t.wideTop(self, K_FrameInkTests.green) else { return nil }
+    return (p, t.wideTop(self, K_FrameInkTests.warm, from: p + 20))
   }
 }

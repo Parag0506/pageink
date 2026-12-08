@@ -166,7 +166,7 @@ export type LabCfg = {
   doc2?: { change?: number };
   rail?: { at?: number; drop?: boolean };
   silent?: string;
-  float?: { kind?: FloatKind };
+  float?: { kind?: FloatKind; swap?: number };
   band?: boolean;
 };
 /** How the lab floats a player when its slot scrolls out of view (lab.js). */

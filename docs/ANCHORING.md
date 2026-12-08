@@ -553,6 +553,18 @@ before the player floats. A screen edge always places its note, but only once th
 so a hidden note stays hidden in every pass, also the one after a scroll. While it shows, it is drawn
 in the part fixed to its corner, as a note on a bar is, so the browser keeps it on the player in every
 frame of a scroll and no script runs for it.
+The player's own element may change while it floats: a player swaps the frame of an ad break for a
+video element, or the next video comes in a frame with another id, and the real clock site gives its
+frame a new id on every load. So the content the note's path finds, else what floats where its screen
+edge puts the box it was written on, counts as that box. A note on a box (a frame, a video) of the
+size written is then placed by that box, from its corner: it goes where the box floats, also when the
+page moves the player into another fixed wrapper. The screen edge places it only when no such box is
+there. Pinched, the box fixed elements are laid out in is not where the page is scrolled to in Safari:
+Safari's scroll is where the zoomed view is, inside that box. The box is read as the view's place on
+the page less its offset in the box (`visualViewport`), so the screen edge a bar or a player is pinned
+to is the right one at any zoom. Before, at about 2.2 times, a player 105 px above the bottom edge was
+taken for one nearer the top edge, its note was held at the top edge, and it jumped off the player by
+up to 616 pt when the view moved.
 
 **One stroke, one owner.** A bar and a player that floats are both boxes that stay on the screen.
 A stroke that lies partly on such boxes and partly on the page goes with what most of it is on,
