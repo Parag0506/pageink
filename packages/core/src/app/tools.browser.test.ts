@@ -16,6 +16,7 @@ import {
   setPage,
   settle,
   stroke,
+  tap,
   textRect,
   toDocRect,
   until,
@@ -621,5 +622,49 @@ describe('copy for agent', () => {
     fakeClipboard({ none: true });
     await cmd.copyForAgent();
     expect(rig.viewer.state().tip).toBe(AGENT_SAY.failed);
+  });
+});
+
+describe('the options of a tool with the real tools', () => {
+  const barBtn = (rig: Rig, label: string) =>
+    rig.v!.layer.ui.querySelector(`button[aria-label="${label}"]`) as HTMLElement;
+  const press = async (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    await tap(r.left + r.width / 2, r.top + r.height / 2);
+  };
+  const dialog = (rig: Rig) => rig.v!.layer.ui.querySelector<HTMLElement>('.opt');
+
+  test('a colour and a size chosen for the first pen keep the options open and the button pressed, and the next stroke has them', async () => {
+    setPage(articleHtml());
+    const kv = memoryKV();
+    const rig = await openViewer(kv);
+    const cmd = await rig.cmd();
+    cmd.setDraw(true);
+    await settle();
+    const pen = barBtn(rig, 'Pen, first colour');
+    expect(pen.getAttribute('aria-pressed')).toBe('true');
+    await press(pen);
+    await until(() => dialog(rig)?.hidden === false, 'options open');
+    await press(dialog(rig)!.querySelector('[aria-label="Blue"]') as HTMLElement);
+    await press(dialog(rig)!.querySelector('[aria-label="Thick"]') as HTMLElement);
+    await settle();
+    expect(dialog(rig)?.hidden).toBe(false);
+    expect(pen.getAttribute('aria-pressed')).toBe('true');
+    expect(rig.v!.state()).toMatchObject({
+      tool: 'pen',
+      color: 'ink-3',
+      width: 3,
+      inks: ['ink-3', 'ink-2', 'hi-1'],
+    });
+    // The second pen keeps its red.
+    await press(barBtn(rig, 'Pen, second colour'));
+    await until(() => rig.v!.state().color === 'ink-2', 'second pen');
+    expect(dialog(rig)?.hidden).toBe(true);
+    await press(pen);
+    await until(() => rig.v!.state().color === 'ink-3', 'first pen again');
+    const r = textRect(document.getElementById('p1')!, 'Paragraph 1');
+    await stroke(loop(r));
+    await until(() => rig.notes().length === 1, 'written');
+    expect(rig.notes()[0]!.strokes[0]).toMatchObject({ tool: 'pen', color: 'ink-3', w: 3 });
   });
 });

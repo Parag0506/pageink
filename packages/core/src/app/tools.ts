@@ -876,7 +876,7 @@ export const attachTools: AttachTools = (v) => {
       session.tool = tool;
       clearSelectionIfLeaving(tool);
       if (tool === 'eraser') void eraser().catch(() => {});
-      v.setState({ tool, color: colorFor(tool), width: widthOf(tool) });
+      v.setState({ tool, color: colorFor(tool), ...optState(tool) });
     },
     setColor(color, slot) {
       const hi = isHiColor(color);
@@ -886,13 +886,15 @@ export const attachTools: AttachTools = (v) => {
       if (hi ? slot === 2 : slot === 0 || slot === 1) {
         const inks = [0, 1, 2].map(ink);
         inks[slot as number] = color;
-        keep({ inks });
+        config.inks = inks;
+        void saveConfig({ inks }).catch(() => {});
       }
       // A colour of the other family switches to its tool, like picking up that pen.
       const t = v.state().tool;
       if (hi && t !== 'hi') cmd.setTool('hi');
       else if (!hi && t !== 'pen') cmd.setTool('pen');
-      else v.setState({ color });
+      // The colour and the button that keeps it change together, so the button stays pressed.
+      else v.setState({ color, ...optState(t) });
     },
     setWidth(tool, w) {
       // The range the settings check.

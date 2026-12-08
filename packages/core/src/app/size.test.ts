@@ -159,7 +159,7 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * once per page load, never on a site with ink or once a choice of who writes is saved, gone after
  * 4 s or at the first tap, scroll or stroke: 90,923 B. The limit did not change. A tool button
  * pressed again opens its options from a chunk of their own, the bar's colours kept in the settings,
- * the eraser's radius and mode: 90,505 B. To make room, the eraser and notes as Markdown went to
+ * the eraser's radius and mode: 90,533 B. To make room, the eraser and notes as Markdown went to
  * chunks of their own, which the tools load on first use. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
@@ -252,7 +252,7 @@ export const SHARE_BUDGET = 3_590;
 /**
  * The options of a tool on the bar (ui/opts.ts): colours and sizes for a pen button and the
  * highlighter, what the eraser takes and its size. A chunk of its own, which the bar loads the first
- * time a tool button is pressed again while its tool is in use. Measured at 5,183 B.
+ * time a tool button is pressed again while its tool is in use. Measured at 5,184 B.
  */
 export const OPTS_BUDGET = 5_200;
 /**
