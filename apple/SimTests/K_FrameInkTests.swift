@@ -584,11 +584,19 @@ final class K_FrameInkTests: XCTestCase {
     // The taps on the popup and the bar end as touches of their own: the stroke is the first item
     // with many events.
     Thread.sleep(forTimeInterval: 1)
+    // The line already holds the touches of the pointer log above, as stroke items of their own.
+    // The ink stroke's item comes 450 ms after its lift, when the line closes the gesture: the
+    // first item must be a new one, not one of those.
+    let firstItem = { (l: String) -> String in
+      guard let r = l.range(of: "strokes: 1\\) [^|]*", options: .regularExpression) else { return "" }
+      return String(l[r])
+    }
+    let before = firstItem(diagLine.label)
     try path(circle(CGPoint(x: c1.midX, y: c1.midY), c1.width / 2 + 20, c1.height / 2 + 14))
     var label = ""
     let said = waitFor(10) {
       label = diagLine.label
-      return label.range(of: "strokes: 1\\) touch ev[0-9]{2,}/", options: .regularExpression) != nil
+      return firstItem(label) != before && label.range(of: "strokes: 1\\) touch ev[0-9]{2,}/", options: .regularExpression) != nil
     }
     note("pointerline", label)
     attach(self, "pointer log ink")
