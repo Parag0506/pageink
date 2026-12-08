@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { Frame } from '@playwright/test';
 import { jbig2 } from './jbig2';
 
 export interface PdfSpec {
@@ -134,6 +135,25 @@ export const DATA_PARTS = {
   /** Japanese text in a font that is not embedded, through the predefined CMap UniJIS-UCS2-H. */
   cjk: [312, 380, 240, 60],
 } as const;
+
+/** Share of a part's box, on the canvas of the 612 by 792 data page, that is blue or dark. */
+export const partShare = (v: Frame, part: readonly number[], kind: 'blue' | 'dark') =>
+  v.evaluate(
+    ([[x, y, w, h], k]) => {
+      const c = document.querySelector<HTMLCanvasElement>('.page canvas')!;
+      const sx = c.width / 612;
+      const sy = c.height / 792;
+      const box = [x! * sx, (792 - y! - h!) * sy, w! * sx, h! * sy].map(Math.round) as number[];
+      const d = c.getContext('2d')!.getImageData(box[0]!, box[1]!, box[2]!, box[3]!).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
+        if (k === 'blue' ? b > 200 && r < 60 && g < 60 : r < 100 && g < 100 && b < 100) n++;
+      }
+      return n / (d.length / 4);
+    },
+    [part, kind] as const,
+  );
 
 /** The Japanese words on the data test page. */
 export const CJK_TEXT = '日本語';
