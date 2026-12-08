@@ -6,6 +6,7 @@
 // element under the point, in the order Chromium sends them. Tests that need the browser's
 // default actions for pen or touch run in Chromium only, with NEEDS_CDP as the reason.
 import { cdp, commands, server } from 'vitest/browser';
+import { frame } from '../testkit';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
@@ -279,6 +280,132 @@ export function ipadPen(
   t += step;
   stamped(at0 + t, () => fire(under ?? targetAt(end.x, end.y), 'pointerup', { ...base(end, 0), button: 0 }));
   lastInput = at0 + t;
+  return run;
+}
+
+/** What a step of a live Pencil stroke may add to what WebKit sends (ipadPenLive). */
+export interface PenExtras {
+  /** Points the move's getPredictedEvents returns. */
+  predicted?: PenPoint[];
+  /** Events sent just before the move, at the element under its point. */
+  before?: ('pointerleave' | 'pointerout' | 'pointerdown' | 'touchstart' | 'touchmove' | 'hover')[];
+}
+
+/**
+ * The stroke of ipadPen spread over real frames: a frame passes after every move, so a test can
+ * look at the screen while the pen writes. A hover comes first, as a Pencil near the glass sends.
+ * `extra` may add what Safari was suspected to send beside the moves: predicted samples, a
+ * pointerleave, a pointerout with buttons 0, a second pointerdown of the same pointer, touch
+ * events of the same contact, a hover move with nothing held. `each` runs before every move and
+ * may wait. Times are the real clock's.
+ */
+export async function ipadPenLive(
+  pts: PenPoint[],
+  o: {
+    per?: number;
+    id?: number;
+    each?: (i: number) => unknown;
+    extra?: (i: number) => PenExtras | undefined;
+    /** Sent after the lift: the same pointer's lost capture, cancel or leave, or the window's blur or pagehide. */
+    after?: ('lostpointercapture' | 'pointercancel' | 'pointerleave' | 'blur' | 'pagehide')[];
+  } = {},
+): Promise<PenRun> {
+  const per = Math.max(1, o.per ?? 2);
+  const id = o.id ?? 2;
+  const now = () => Math.max(lastInput + 1, Date.now());
+  const base = (q: PenPoint, buttons: number): PointerEventInit => ({
+    pointerType: 'pen',
+    pointerId: id,
+    isPrimary: true,
+    clientX: q.x,
+    clientY: q.y,
+    pressure: q.p,
+    button: -1,
+    buttons,
+    view: window,
+  });
+  const run: PenRun = { sent: [], outs: 0 };
+  let under: Element | null = null;
+  const reach = (q: PenPoint, at: number): Element => {
+    const el = targetAt(q.x, q.y);
+    if (under && under !== el && under.isConnected) {
+      stamped(at, () => fire(under!, 'pointerout', { ...base(q, 0), relatedTarget: null }));
+      run.outs++;
+    }
+    if (under !== el) stamped(at, () => fire(el, 'pointerover', base(q, 1)));
+    under = el;
+    return el;
+  };
+  const touch = (el: Element, type: string, q: PenPoint): void => {
+    if (typeof Touch !== 'function') return;
+    try {
+      const t = new Touch({ identifier: id, target: el, clientX: q.x, clientY: q.y });
+      Object.defineProperty(t, 'touchType', { value: 'stylus' });
+      send(el, new TouchEvent(type, { touches: [t], changedTouches: [t], bubbles: true, cancelable: true }));
+    } catch {
+      // An engine with no Touch constructor sends no touch events here.
+    }
+  };
+  const first = pts[0]!;
+  const hover = { ...first, x: first.x - 3, y: first.y - 3, p: 0 };
+  stamped(now(), () => fire(targetAt(hover.x, hover.y), 'pointermove', base(hover, 0)));
+  await frame();
+  const t0 = now();
+  stamped(t0, () => fire(reach(first, t0), 'pointerdown', { ...base(first, 1), button: 0 }));
+  run.sent.push(first);
+  await frame();
+  for (let i = 1; i < pts.length; i += per) {
+    await o.each?.(i);
+    const batch = pts.slice(i, i + per);
+    const last = batch[batch.length - 1]!;
+    const at = now();
+    const el = reach(last, at);
+    const x = o.extra?.(i);
+    for (const b of x?.before ?? [])
+      stamped(at, () => {
+        if (b === 'touchstart' || b === 'touchmove') touch(el, b, last);
+        else if (b === 'hover') fire(el, 'pointermove', base(last, 0));
+        else if (b === 'pointerdown') fire(el, 'pointerdown', { ...base(last, 1), button: 0 });
+        else fire(el, b, { ...base(last, 0), relatedTarget: null });
+      });
+    const step = 1000 / 240;
+    const list = batch.map((q, k) => {
+      const c = new PointerEvent('pointermove', base(q, 1));
+      Object.defineProperty(c, 'timeStamp', {
+        value: at - step * (batch.length - 1 - k) - performance.timeOrigin,
+      });
+      return c;
+    });
+    stamped(at, () => {
+      const e = new PointerEvent('pointermove', {
+        ...base(last, 1),
+        coalescedEvents: list,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      } as PointerEventInit);
+      if (x?.predicted) {
+        const pred = x.predicted.map((q) => new PointerEvent('pointermove', base(q, 1)));
+        Object.defineProperty(e, 'getPredictedEvents', { value: () => pred });
+      }
+      send(el, e);
+    });
+    run.sent.push(...batch);
+    await frame();
+  }
+  const end = pts[pts.length - 1]!;
+  const t1 = now();
+  // An element the page took out hears nothing: the lift goes to what is under the tip now.
+  const u = under as Element | null;
+  const last = u?.isConnected ? u : targetAt(end.x, end.y);
+  stamped(t1, () => fire(last, 'pointerup', { ...base(end, 0), button: 0 }));
+  for (const a of o.after ?? [])
+    stamped(t1, () => {
+      if (a === 'blur') send(window, new FocusEvent('blur'));
+      else if (a === 'pagehide') send(window, new PageTransitionEvent('pagehide', { persisted: true }));
+      else fire(last, a, base(end, 0));
+    });
+  lastInput = t1;
   return run;
 }
 
