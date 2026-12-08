@@ -1000,7 +1000,9 @@ export const attachTools: AttachTools = (v) => {
   };
   const letGo = (): void => {
     if (held?.f) win.cancelAnimationFrame(held.f);
-    if (held) win.removeEventListener('scroll', soon, true);
+    if (held) {
+      win.removeEventListener('scroll', soon, true);
+    }
     held = null;
   };
   const onGrab = (e: Event): void => {
@@ -1012,7 +1014,7 @@ export const attachTools: AttachTools = (v) => {
     held = { id: p.pointerId, x: p.clientX, y: p.clientY, f: 0 };
     // The page may scroll under it: the ink stays under the pointer. Only while it is held.
     win.addEventListener('scroll', soon, true);
-    if (e.cancelable) e.preventDefault();
+      if (e.cancelable) e.preventDefault();
     e.stopPropagation();
   };
   const onHeld = (e: Event): void => {
