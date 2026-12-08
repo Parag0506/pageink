@@ -136,18 +136,9 @@ test('settings: written to cfg, sites off listed, and shown in screenshots', asy
   await opt.selectOption('#theme', 'dark');
   await opt.fill('#pen-w', '3');
   await opt.locator('#pen-w').dispatchEvent('change');
-  await opt.fill('#hi-w', '20');
-  await opt.locator('#hi-w').dispatchEvent('change');
-  await expect(opt.locator('label[for=hi-w]')).toHaveText('Marker width');
   await expect
     .poll(async () => (await readStorage(ext, ['cfg'])).cfg)
-    .toMatchObject({
-      modifier: 'Meta',
-      barHideMs: 7000,
-      theme: 'dark',
-      penW: 3,
-      hiW: 20,
-    });
+    .toMatchObject({ modifier: 'Meta', barHideMs: 7000, theme: 'dark', penW: 3 });
   await opt.fill('#site-add', 'https://news.test/front');
   await opt.click('#site-add-button');
   await expect(opt.locator('#sites li')).toHaveText([/news\.test/]);

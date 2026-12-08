@@ -80,10 +80,10 @@ test('a blue pen stroke of the largest size is in the saved image', async ({ con
   await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }), tab);
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
   const open = () => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
-  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen');
-  await barClick(page, 'Pen');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
+  await barClick(page, 'Pen, first colour');
   await expect.poll(open).toBe(true);
-  for (const label of ['Blue', 'Size 5 of 5']) await barClick(page, label);
+  for (const label of ['Blue', 'Extra thick']) await barClick(page, label);
   const w = (await textBox(page, 'pomegranate'))!;
   await stroke(page, ring(centre(w), w.w / 2 + 8, w.h / 2 + 6));
   await expect.poll(async () => (await allNotes(ext)).length).toBe(1);

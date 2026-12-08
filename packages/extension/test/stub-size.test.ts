@@ -62,6 +62,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
   const share = read(b.dir, 'content/share.js');
+  const later = Object.fromEntries(['opts', 'eraser', 'md'].map((n) => [n, read(b.dir, `content/${n}.js`)]));
 
   // Every build has the PDF chunk: Safari hands a PDF address to the bundled viewer too.
   const want = [
@@ -70,11 +71,14 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     'box.js',
     'brief.js',
     'cover.js',
+    'eraser.js',
     'fuzzy.js',
     'inframe.js',
     'live.js',
     'loader.js',
+    'md.js',
     'off.js',
+    'opts.js',
     'pdf.js',
     'reach.js',
     'refs.js',
@@ -277,15 +281,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // not change. The refs chunk's watch stopped with the viewer: the viewer 119,283 B. A drawn note
   // read whatever the pass's clock says: the viewer 119,278 B. A pointerout that ends no stroke and
   // a pen sample with no pressure that keeps the one before: the tools 90,731 B.
-  // Eight pen and six highlighter colours, the layer drawing the eraser's pieces in a stroke's place,
-  // and the eraser's mode and radius read from the settings took the viewer to 122,810 B, and its
-  // limit rose by the growth, 995 B. The pen and the marker with an options dialog of colour and
-  // size, a width and a colour kept for each tool, and an eraser that cuts a stroke where it passes,
-  // with its options dialog (mode and size), took the tools to 99,151 B, and their limit rose by the
-  // growth, 8,075 B.
   test('the viewer, the tools and the brief fit their budgets', () => {
-    expect(Buffer.byteLength(loader)).toBeLessThan(122_964);
-    expect(Buffer.byteLength(tools)).toBeLessThan(99_402);
+    expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
+    expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
     expect(Buffer.byteLength(live)).toBeLessThan(8_206);
   });
@@ -388,6 +386,21 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(loader).not.toContain('need(`share`)');
     expect(share.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).share)return;')).toBe(true);
     expect(Buffer.byteLength(share)).toBeLessThan(3_660);
+  });
+
+  // The options of a tool on the bar (opts.js), the eraser with the eraser that cuts (eraser.js)
+  // and notes as Markdown (md.js): chunks the tools ask for on first use, never for a stroke with
+  // the pen. Measured in Chrome at 5,261 B, 4,174 B and 1,096 B, each with a limit a little
+  // above. The eraser and Markdown leaving the tools made room there for the options: the tools
+  // 90,279 B, the viewer, with the new colours, 119,326 B. No other limit changed.
+  test('the tools ask for the options, the eraser and Markdown on first use', () => {
+    const limits: Record<string, number> = { opts: 5_290, eraser: 4_200, md: 1_120 };
+    for (const [n, code] of Object.entries(later)) {
+      expect(tools.match(new RegExp(`globalThis\\.__ink\\.need\\(\`${n}\`\\)`, 'g')), n).toHaveLength(1);
+      expect(loader, n).not.toContain(`need(\`${n}\`)`);
+      expect(code.startsWith(`(()=>{"use strict";if((globalThis.__ink??={}).${n})return;`), n).toBe(true);
+      expect(Buffer.byteLength(code), n).toBeLessThan(limits[n]!);
+    }
   });
 });
 

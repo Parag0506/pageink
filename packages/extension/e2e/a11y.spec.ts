@@ -3,7 +3,7 @@
  * reader with low vision needs from each control.
  */
 import type { Frame, Page } from '@playwright/test';
-import { barClick, expect, inLayer, layerInfo, ring, stroke, tabId, test } from './fixtures';
+import { barClick, expect, inLayer, layerInfo, ring, shotPath, stroke, tabId, test } from './fixtures';
 import { pdfServer, ready, viewerOf } from './pdf-kit';
 
 /**
@@ -67,7 +67,7 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('in forced colours the pressed tools and the checked options show a border and the swatches keep their colours', async ({
+test('in forced colours the pressed tools show a border and the pen swatches keep their colours', async ({
   context,
   origin,
   ext,
@@ -84,74 +84,66 @@ test('in forced colours the pressed tools and the checked options show a border 
       const s = getComputedStyle(el);
       return `${s.borderTopStyle} ${s.borderTopWidth}`;
     };
-    const sw = (label: string) => getComputedStyle(b(label).querySelector('.hib')!).backgroundColor;
+    const sw = (label: string) => getComputedStyle(b(label).querySelector('.sw')!).backgroundColor;
     return {
       draw: edge(b('Draw')),
-      pen: edge(b('Pen')),
+      pen: edge(b('Pen, first colour')),
       eraser: edge(b('Eraser')),
-      swatches: new Set([sw('Pen'), sw('Marker')]).size,
+      swatches: new Set([sw('Pen, first colour'), sw('Pen, second colour')]).size,
     };
   });
-  // Draw and the pen are pressed; the eraser is not.
+  // Draw and the first pen are pressed; the eraser is not.
   expect(look).toEqual({ draw: 'solid 2px', pen: 'solid 2px', eraser: 'none 0px', swatches: 2 });
+});
 
-  // Pressing the pen again opens its options. The checked ones are boxed, the swatches keep their colours.
-  await barClick(page, 'Pen');
-  await expect
-    .poll(() => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')!.hidden))
-    .toBe(false);
-  const opts = await inLayer(page, (root) => {
-    const radios = [...root.querySelectorAll<HTMLElement>('.iu .opt [role=radio]')];
-    const edge = (el: Element) => {
-      const s = getComputedStyle(el);
-      return `${s.borderTopStyle} ${s.borderTopWidth}`;
-    };
-    return {
-      checked: radios.filter((r) => r.getAttribute('aria-checked') === 'true').map(edge),
-      unchecked: [...new Set(radios.filter((r) => r.getAttribute('aria-checked') !== 'true').map(edge))],
-      colours: new Set(
-        [...root.querySelectorAll('.iu .opt .sw')].map((e) => getComputedStyle(e).backgroundColor),
-      ).size,
-    };
-  });
-  expect(opts?.checked).toEqual(['solid 2px', 'solid 2px']);
-  expect(opts?.unchecked).toEqual(['none 0px']);
-  expect(opts?.colours).toBe(8);
-
-  // The eraser's options: its checked mode and size are boxed too, and the other options are not.
+test('in forced colours the checked options of a tool show a border and their swatches keep their colours', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const page = await context.newPage();
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto(`${origin.a}/article.html`);
+  const tab = await tabId(ext, `${origin.a}/*`);
+  await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }), tab);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const read = () =>
+    inLayer(page, (root) => {
+      const radios = [...root.querySelectorAll<HTMLElement>('.iu .opt [role=radio]')];
+      const edge = (el: Element) => {
+        const s = getComputedStyle(el);
+        return `${s.borderTopStyle} ${s.borderTopWidth}`;
+      };
+      return {
+        checked: radios.filter((r) => r.getAttribute('aria-checked') === 'true').map(edge),
+        unchecked: [...new Set(radios.filter((r) => r.getAttribute('aria-checked') !== 'true').map(edge))],
+        colours: new Set(
+          [...root.querySelectorAll('.iu .opt .sw')].map((e) => getComputedStyle(e).backgroundColor),
+        ).size,
+      };
+    });
+  const open = () => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
+  // The first pen is in use: pressed again, it opens its options.
+  await barClick(page, 'Pen, first colour');
+  await expect.poll(open).toBe(true);
+  expect(await read()).toEqual({ checked: ['solid 2px', 'solid 2px'], unchecked: ['none 0px'], colours: 8 });
+  await page.keyboard.press('Escape');
   await barClick(page, 'Eraser');
   await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Eraser');
   await barClick(page, 'Eraser');
-  await expect
-    .poll(() =>
-      inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')!.getAttribute('aria-label')),
-    )
-    .toBe('Eraser options');
-  const eraser = await inLayer(page, (root) => {
-    const radios = [...root.querySelectorAll<HTMLElement>('.iu .opt [role=radio]')];
-    const edge = (el: Element) => {
-      const s = getComputedStyle(el);
-      return `${s.borderTopStyle} ${s.borderTopWidth}`;
-    };
-    return {
-      checked: radios.filter((r) => r.getAttribute('aria-checked') === 'true').map(edge),
-      unchecked: [...new Set(radios.filter((r) => r.getAttribute('aria-checked') !== 'true').map(edge))],
-    };
-  });
-  expect(eraser?.checked).toEqual(['solid 2px', 'solid 2px']);
-  expect(eraser?.unchecked).toEqual(['none 0px']);
+  await expect.poll(open).toBe(true);
+  expect(await read()).toEqual({ checked: ['solid 2px', 'solid 2px'], unchecked: ['none 0px'], colours: 0 });
 });
 
 /**
- * The options of each tool, open, in a light and a dark page. There is no axe in the repository and
- * none may be added, so this checks what axe would on this dialog: every radio has a name, every
- * group has a name and one checked radio, and the checked option stands out at 3:1.
+ * The options of each tool, open, on a light and a dark page: every option has a name, every group a
+ * name and one checked option, the checked one stands out at 3:1, and none is smaller than 24 px.
  */
 for (const [scheme, file] of [
   ['light', 'article.html'],
   ['dark', 'dark.html'],
 ] as const) {
-  test(`${scheme}: the options of the pen, the marker and the eraser have names, one checked option in each group and enough contrast`, async ({
+  test(`${scheme}: the options of the pens, the highlighter and the eraser have names, one checked option in each group and enough contrast`, async ({
     context,
     origin,
     ext,
@@ -165,8 +157,13 @@ for (const [scheme, file] of [
     await stroke(page, ring({ x: 300, y: 300 }, 40, 30));
     await expect.poll(async () => (await layerInfo(page))?.theme).toBe(scheme);
     const open = () => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
-    for (const tool of ['Pen', 'Marker', 'Eraser']) {
-      // A tool in use opens its options when pressed. Another tool is chosen by a press, then opened by a second.
+    for (const [tool, name] of [
+      ['Pen, first colour', 'Pen'],
+      ['Pen, second colour', 'Pen'],
+      ['Highlighter', 'Highlighter'],
+      ['Eraser', 'Eraser'],
+    ] as const) {
+      // A tool in use opens its options when pressed. Another tool is picked by a press, then opened by a second.
       if ((await layerInfo(page))?.bar?.tool !== tool) {
         await barClick(page, tool);
         await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe(tool);
@@ -187,7 +184,7 @@ for (const [scheme, file] of [
           const a = top[3] ?? 1;
           return [0, 1, 2].map((i) => (top[i] ?? 0) * a + (under[i] ?? 0) * (1 - a));
         };
-        /** What is behind an element, up to the dialog's own (opaque) surface. */
+        /** What is behind an element, up to the dialog's own opaque surface. */
         const behind = (el: Element): number[] => {
           const stack: number[][] = [];
           for (let e: Element | null = el; e; e = e.parentElement) {
@@ -205,14 +202,13 @@ for (const [scheme, file] of [
           radios: g.querySelectorAll('[role=radio]').length,
           checked: g.querySelectorAll('[role=radio][aria-checked=true]').length,
         }));
-        // The checked option's mark: the swatch ring or the box colour.
+        // The checked option's mark: the swatch ring or the colour of the pressed look.
         const marks = [...opt.querySelectorAll<HTMLElement>('[role=radio][aria-checked=true]')].map((el) => {
-          const s = getComputedStyle(el);
           const mark = el.classList.contains('c')
             ? getComputedStyle(el.querySelector('.sw')!)
                 .boxShadow.match(/rgba?\([^)]*\)/g)
                 ?.pop()
-            : s.color;
+            : getComputedStyle(el).color;
           return ratio(over(rgb(mark ?? ''), behind(opt)), behind(opt));
         });
         const small = [...opt.querySelectorAll('[role=radio]')].filter((el) => {
@@ -224,14 +220,22 @@ for (const [scheme, file] of [
         ).length;
         return { name: opt.getAttribute('aria-label'), groups, marks, unnamed, small };
       });
-      expect(dialog?.name).toBe(`${tool} options`);
-      expect(dialog?.groups.map((g) => g.name)).toEqual([tool === 'Eraser' ? 'Mode' : 'Colour', 'Size']);
+      expect(dialog?.name).toBe(`${name} options`);
+      expect(dialog?.groups.map((g) => g.name)).toEqual([name === 'Eraser' ? 'Erase' : 'Colour', 'Size']);
       for (const g of dialog?.groups ?? []) expect(g, g.name).toMatchObject({ checked: 1 });
-      expect(dialog?.groups.map((g) => g.radios)).toEqual([{ Marker: 6, Eraser: 2 }[tool] ?? 8, 5]);
+      expect(dialog?.groups.map((g) => g.radios)).toEqual([
+        { Highlighter: 6, Eraser: 2 }[name as string] ?? 8,
+        5,
+      ]);
       expect(dialog?.marks.length).toBe(2);
       for (const r of dialog?.marks ?? []) expect(r).toBeGreaterThanOrEqual(3);
       expect(dialog?.unnamed).toBe(0);
       expect(dialog?.small).toBe(0);
+      // For review, when asked for: the bar with these options open.
+      const shot = shotPath(`options-${scheme}-${tool.replace(/\W+/g, '-').toLowerCase()}`);
+      if (shot) await page.screenshot({ path: shot });
+      await page.keyboard.press('Escape');
+      await expect.poll(open).toBe(false);
     }
   });
 }
@@ -298,25 +302,6 @@ test('every control on the bar, its menu and the extension pages has a name, and
   await expect
     .poll(() => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .menu')!.hidden))
     .toBe(false);
-  expect(await unnamed(page)).toEqual([]);
-  // The options of the pen: every radio in them has a name too.
-  await page.keyboard.press('Escape');
-  await inLayer(page, (root) => root.querySelector<HTMLElement>('.iu button[aria-label="Pen"]')!.focus());
-  await page.keyboard.press('Enter');
-  await expect
-    .poll(() => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')!.hidden))
-    .toBe(false);
-  expect(await unnamed(page)).toEqual([]);
-  // And the eraser's: the first Enter on its button picks it, the second opens the dialog.
-  await page.keyboard.press('Escape');
-  await inLayer(page, (root) => root.querySelector<HTMLElement>('.iu button[aria-label="Eraser"]')!.focus());
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
-  await expect
-    .poll(() =>
-      inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')!.getAttribute('aria-label')),
-    )
-    .toBe('Eraser options');
   expect(await unnamed(page)).toEqual([]);
 
   const p = await context.newPage();

@@ -607,7 +607,7 @@ test('a local file keeps its notes under another name; Markdown names the page; 
   await expect(page.locator('html')).not.toHaveClass(/printing/);
 });
 
-test('a marker line over PDF text becomes a text mark that stays on its words at any zoom and after reload', async ({
+test('a highlighter line over PDF text becomes a text mark that stays on its words at any zoom and after reload', async ({
   context,
   ext,
 }) => {
@@ -616,7 +616,7 @@ test('a marker line over PDF text becomes a text mark that stays on its words at
   const v = await viewerOf(page);
   await ready(v);
   await showPage(v, 2);
-  await frameBarClick(page, v, 'Marker');
+  await frameBarClick(page, v, 'Highlighter');
   const a = await wordBox(v, 2, 'quick');
   const b = await wordBox(v, 2, 'jumps');
   const y = a.y + a.h / 2;
@@ -670,11 +670,11 @@ test('in the PDF viewer, Escape closes the tool options after a click and after 
   const open = () => inLayer(v, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
   const focused = () =>
     inLayer(v, (root) => (root.activeElement as HTMLElement | null)?.getAttribute('aria-label') ?? '');
-  await frameBarClick(page, v, 'Marker');
-  await expect.poll(async () => (await layerInfo(v))?.bar?.tool).toBe('Marker');
+  await frameBarClick(page, v, 'Highlighter');
+  await expect.poll(async () => (await layerInfo(v))?.bar?.tool).toBe('Highlighter');
 
   // A click on the tool in use opens the dialog, and an option is chosen with a click.
-  await frameBarClick(page, v, 'Marker');
+  await frameBarClick(page, v, 'Highlighter');
   await expect.poll(open).toBe(true);
   await frameBarClick(page, v, 'Pink');
   await page.keyboard.press('Escape');
@@ -682,20 +682,22 @@ test('in the PDF viewer, Escape closes the tool options after a click and after 
   expect((await layerInfo(v))?.bar?.draw).toBe(true);
 
   // From the keyboard, focus goes into the dialog, and Escape puts it back on the tool's button.
-  await inLayer(v, (root) => root.querySelector<HTMLElement>('.iu button[aria-label="Marker"]')?.focus());
+  await inLayer(v, (root) =>
+    root.querySelector<HTMLElement>('.iu button[aria-label="Highlighter"]')?.focus(),
+  );
   await page.keyboard.press('Enter');
   await expect.poll(open).toBe(true);
-  await expect.poll(async () => (await focused()) !== 'Marker' && (await focused()) !== '').toBe(true);
+  await expect.poll(async () => (await focused()) !== 'Highlighter' && (await focused()) !== '').toBe(true);
   await page.keyboard.press('Escape');
   await expect.poll(open).toBe(false);
-  await expect.poll(focused).toBe('Marker');
+  await expect.poll(focused).toBe('Highlighter');
   expect((await layerInfo(v))?.bar?.draw).toBe(true);
 });
 
 /** What the test reads of a stored stroke. */
 type Stored = { tool: string; color: string; w: number; d: string };
 
-test('a red pen ring and a wide marker ring on a PDF stay through a reload and come out in the image', async ({
+test('a red pen ring and a wide highlighter ring on a PDF stay through a reload and come out in the image', async ({
   context,
   ext,
 }) => {
@@ -724,9 +726,9 @@ test('a red pen ring and a wide marker ring on a PDF stay through a reload and c
   // Near the top of the page, so both rings are inside the window. A ring stays ink.
   const at = (f: number): Pt => ({ x: p.x + p.w * 0.5, y: p.y + p.w * f });
 
-  await pick('Pen', 'Red');
+  await pick('Pen, first colour', 'Red');
   await stroke(page, ring(at(0.15), p.w * 0.15, 12));
-  await pick('Marker', 'Size 5 of 5');
+  await pick('Highlighter', 'Extra thick');
   await stroke(page, ring(at(0.3), p.w * 0.15, 12));
   await expect.poll(async () => (await allNotes(ext)).length).toBe(2);
 
