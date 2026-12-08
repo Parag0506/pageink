@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { Fake, msError } from '../../test/cloud-fake';
 import { memorySecrets } from '../background/secrets';
 import { clean } from '../connect/explain';
+import { memoryArea } from '../testing/area';
 import { DRIVE_SCOPE } from './google';
 import { fakeHosts } from './hosts';
 import { CloudError } from './http';
@@ -15,25 +16,6 @@ import { createCloud } from './index';
 import { MS_SCOPES } from './onedrive';
 
 const REDIRECT = 'https://abcdefgh.chromiumapp.org/';
-
-function area() {
-  const data = new Map<string, unknown>();
-  return {
-    data,
-    async get(keys?: string | string[] | null) {
-      const ks = keys == null ? [...data.keys()] : Array.isArray(keys) ? keys : [keys];
-      const out: Record<string, unknown> = {};
-      for (const k of ks) if (data.has(k)) out[k] = structuredClone(data.get(k));
-      return out;
-    },
-    async set(items: Record<string, unknown>) {
-      for (const [k, v] of Object.entries(items)) data.set(k, structuredClone(v));
-    },
-    async remove(keys: string | string[]) {
-      for (const k of Array.isArray(keys) ? keys : [keys]) data.delete(k);
-    },
-  };
-}
 
 let fake: Fake;
 /** Everything secret that went through the flow: returned addresses and request bodies. */
@@ -45,7 +27,7 @@ beforeEach(async () => {
 afterEach(() => fake.stop());
 
 function cloud() {
-  const storage = area();
+  const storage = memoryArea();
   const secrets = memorySecrets();
   const flow = async (url: string, interactive: boolean) => {
     const r = await fetch(url, { redirect: 'manual' });

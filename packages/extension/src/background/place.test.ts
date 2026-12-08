@@ -12,6 +12,7 @@ import { CloudError } from '../cloud/http';
 import { envelopeOf } from '../lock/crypto';
 import { LOCK_FILE } from '../lock/lock';
 import { readStatus } from '../sync-status';
+import { memoryArea } from '../testing/area';
 import { identity, note, record } from '../testing/records';
 import { createPlace, LOCK_KEY, type Place, problemOf } from './place';
 import { memorySecrets } from './secrets';
@@ -20,25 +21,6 @@ import { createSyncer, type Syncer } from './syncer';
 const URL_A = 'https://a.test/one';
 const URL_B = 'https://a.test/two';
 
-function area() {
-  const data = new Map<string, unknown>();
-  return {
-    data,
-    async get(keys?: string | string[] | null) {
-      const ks = keys == null ? [...data.keys()] : Array.isArray(keys) ? keys : [keys];
-      const out: Record<string, unknown> = {};
-      for (const k of ks) if (data.has(k)) out[k] = structuredClone(data.get(k));
-      return out;
-    },
-    async set(items: Record<string, unknown>) {
-      for (const [k, v] of Object.entries(items)) data.set(k, structuredClone(v));
-    },
-    async remove(keys: string | string[]) {
-      for (const k of Array.isArray(keys) ? keys : [keys]) data.delete(k);
-    },
-  };
-}
-
 let fake: Fake;
 beforeEach(async () => {
   fake = await new Fake().start();
@@ -46,7 +28,7 @@ beforeEach(async () => {
 afterEach(() => fake.stop());
 
 interface Dev {
-  a: ReturnType<typeof area>;
+  a: ReturnType<typeof memoryArea>;
   secrets: ReturnType<typeof memorySecrets>;
   store: Store;
   folder: FolderIO;
@@ -56,7 +38,7 @@ interface Dev {
 
 /** One device: storage, store, a folder that is "chosen" once `folderOn` is set, and the cloud. */
 function dev(folderOn = { on: false }): Dev {
-  const a = area();
+  const a = memoryArea();
   const secrets = memorySecrets();
   const store = createStore(memoryKV());
   const folder = memoryFolder();
