@@ -580,7 +580,16 @@ final class K_FrameInkTests: XCTestCase {
     XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
     let diagLine = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "\(Sim.name) ")).firstMatch
     XCTAssertTrue(diagLine.waitForExistence(timeout: 15), "No diagnostics line on the page")
-    guard let r1 = Page.report(), let c1 = onScreen(r1, "clk") else { return XCTFail("The clock is not on the screen") }
+    // Right after the popup and the bar, the report line can be off the accessibility tree's screen
+    // for a moment (2 of 5 runs read no frame for it at once): it is read again, 10 s at most, with
+    // Safari's full toolbar brought back when it shrank.
+    var seen = Page.report()
+    if seen.flatMap({ onScreen($0, "clk") }) == nil {
+      note("pointerbars", "no clock on the screen after the popup: toolbar shrunk \(Toolbar.shrunk), report frame \(seen?.frame ?? .null)")
+      Toolbar.show()
+      seen = Page.report(within: 10) { self.onScreen($0, "clk") != nil }
+    }
+    guard let r1 = seen, let c1 = onScreen(r1, "clk") else { return XCTFail("The clock is not on the screen") }
     // The taps on the popup and the bar end as touches of their own: the stroke is the first item
     // with many events.
     Thread.sleep(forTimeInterval: 1)
