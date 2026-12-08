@@ -13,6 +13,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   for a frame with another id, while it floats. It used to hide until the next load, and on a site
   that gives its player a new id on each load it stayed hidden. When the page moves the player to
   another place on the screen, the note goes with it.
+- A note on an ad bar the page slides off the screen hides while the bar is off, and comes back
+  with it. It used to stay on the screen over nothing.
 - On a page pinched to about twice its size, a note on a floating player or an ad bar fixed to the
   bottom of the screen is held by the bottom edge, as the player and the bar are. It was taken for
   one on the top edge and jumped off the player while the view moved.

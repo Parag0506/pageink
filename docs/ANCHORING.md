@@ -527,7 +527,10 @@ and a note in the top layer (a modal dialog, an open popover) are drawn as befor
 
 **Bars that go.** A screen edge is never gone, so a note by one never goes to the tray: closed with
 its X, emptied, hidden, swapped for another ad, grown or shrunk, its bar may come back, and on the
-next load it comes late. The note stays by its edge and is on the bar again when it comes back. On
+next load it comes late. A bar the page slides off the screen with a transform, still there and
+shown, hides its note while it lies wholly off the screen, and the note comes back with it. The
+browser does not move the note while the bar slides: it is hidden or shown at the pass that follows.
+A bar the page makes sticky keeps its note on it, in a part sticky as the bar is. The note stays by its edge and is on the bar again when it comes back. On
 the real clock site the note across the bottom ad went to the tray on each load until the footer
 came, 0.3 to 0.5 s in (its first reference, the footer, was not there yet, which said its part of
 the page was gone), then sat by the footer's empty close column, away from its place, until the ad
@@ -565,6 +568,10 @@ the page less its offset in the box (`visualViewport`), so the screen edge a bar
 to is the right one at any zoom. Before, at about 2.2 times, a player 105 px above the bottom edge was
 taken for one nearer the top edge, its note was held at the top edge, and it jumped off the player by
 up to 616 pt when the view moved.
+A second player the page makes in another corner does not take the note: its path and its corner
+find the first. When the first is gone and another box floats where the note's screen edge puts the
+box it was written on, of the size written, the note shows on that one, whatever its id or wrapper.
+A player closed, removed or put back in its slot hides its note; nothing is left floating.
 
 **One stroke, one owner.** A bar and a player that floats are both boxes that stay on the screen.
 A stroke that lies partly on such boxes and partly on the page goes with what most of it is on,

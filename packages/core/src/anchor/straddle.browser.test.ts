@@ -475,3 +475,152 @@ describe('round 2: a note that belongs to the bottom ad, when the site changes t
       expect(off === null ? 'hidden' : off <= 2 ? 'in place' : `${Math.round(off)} px off`).toBe('in place');
     }, 30_000);
 });
+
+// ---- Round 3: the cases left open ----------------------------------------------------------
+
+/** A fresh player of another id, in a wrapper of its own, floating in the same corner. */
+const otherPlayer = (inner: 'iframe' | 'video' = 'iframe') => {
+  const w = document.createElement('div');
+  w.id = 'pw2';
+  w.className = 'pbs__player float';
+  w.style.cssText = 'width:400px;height:225px';
+  w.innerHTML =
+    inner === 'iframe'
+      ? '<div><iframe id="vjs9" style="border:0;display:block;width:400px;height:225px"></iframe></div>'
+      : '<div><video id="v9" style="display:block;width:400px;height:225px"></video></div>';
+  document.body.append(w);
+  return w;
+};
+
+describe('round 3: the floating player closed, a second player, the bar slid or sticky, zoom', () => {
+  test('the player closed: a note on it hides, nothing is left floating; a note on the bar is not touched', async () => {
+    const p = await writeLoop(LOOPS[2]!);
+    const b0 = drawn(p.rig, p.n.id);
+    $('#pl').remove();
+    await wait(600);
+    const playerNote = drawn(p.rig, p.n.id);
+    expect({ before: !!b0, after: playerNote }).toEqual({ before: true, after: null });
+    const q = await writeLoop(LOOPS[1]!);
+    const d0 = drawn(q.rig, q.n.id)!;
+    $('#pl').remove();
+    await wait(600);
+    const d1 = drawn(q.rig, q.n.id);
+    expect(d1 && Math.max(Math.abs(d1.x - d0.x), Math.abs(d1.y - d0.y))).toBe(0);
+  }, 30_000);
+
+  test('the player docked for good: a note written on it while it floated hides, as in the slot always', async () => {
+    const { n, rig } = await writeLoop(LOOPS[2]!);
+    $('#pl').classList.remove('float');
+    scrollTo(0, 0);
+    await wait(600);
+    expect(drawn(rig, n.id)).toBeNull();
+  }, 30_000);
+
+  test('a second player in another corner while the first floats: the note stays on the first', async () => {
+    const { n, rig } = await writeLoop(LOOPS[2]!);
+    const at0 = rel(rig, n.id, 'player')!;
+    const w = otherPlayer();
+    w.style.setProperty('right', 'auto');
+    w.style.setProperty('left', '15px');
+    w.style.setProperty('bottom', '400px');
+    await wait(600);
+    const at1 = rel(rig, n.id, 'player');
+    expect(at1 && Math.max(Math.abs(at1.x - at0.x), Math.abs(at1.y - at0.y))).toBeLessThanOrEqual(2);
+  }, 30_000);
+
+  test('the first player replaced by a second one in the same corner: the note goes to what floats where it was', async () => {
+    const { n, rig } = await writeLoop(LOOPS[2]!);
+    const s0 = drawn(rig, n.id)!;
+    $('#pl').remove();
+    otherPlayer();
+    await wait(600);
+    const s1 = drawn(rig, n.id);
+    expect(s1 && Math.max(Math.abs(s1.x - s0.x), Math.abs(s1.y - s0.y))).toBeLessThanOrEqual(2);
+  }, 30_000);
+
+  test('the player made again with another id in another wrapper: on it, at its place', async () => {
+    const { n, rig } = await writeLoop(LOOPS[2]!);
+    const s0 = drawn(rig, n.id)!;
+    $('#pl').remove();
+    await wait(200);
+    otherPlayer('video');
+    await wait(600);
+    const s1 = drawn(rig, n.id);
+    expect(s1 && Math.max(Math.abs(s1.x - s0.x), Math.abs(s1.y - s0.y))).toBeLessThanOrEqual(2);
+  }, 30_000);
+
+  test('its frame swapped for a frame with another id in a wrapper of its own: on the player', async () => {
+    const { n, rig } = await writeLoop(LOOPS[2]!);
+    const at0 = rel(rig, n.id, 'player')!;
+    const d = document.createElement('div');
+    d.innerHTML = '<iframe id="vjs7" style="border:0;display:block;width:400px;height:225px"></iframe>';
+    $('#vjs').replaceWith(d);
+    await wait(600);
+    const at1 = rel(rig, n.id, 'player');
+    expect(at1 && Math.max(Math.abs(at1.x - at0.x), Math.abs(at1.y - at0.y))).toBeLessThanOrEqual(2);
+  }, 30_000);
+
+  test('the footer made sticky at the bottom: a note on the bar stays on it in every frame of a scroll', async () => {
+    const { n, rig } = await writeLoop(LOOPS[1]!);
+    // The footer sticky at the bottom of the page's flow, its wrapper laid out in it.
+    $('#fs-sticky-footer').style.setProperty('position', 'sticky');
+    $('#fs-slot-footer-wrapper').style.setProperty('position', 'relative');
+    await wait(600);
+    const at0 = rel(rig, n.id, 'bar');
+    let worst = at0 ? 0 : Infinity;
+    for (const dy of [-120, 60, -200, 90]) {
+      scrollBy(0, dy);
+      const a = rel(rig, n.id, 'bar');
+      worst = Math.max(worst, a && at0 ? Math.max(Math.abs(a.x - at0.x), Math.abs(a.y - at0.y)) : Infinity);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    expect(worst).toBeLessThanOrEqual(1);
+  }, 30_000);
+
+  test('the footer slid off the screen by a transform: the note on the bar hides with it, and comes back with it', async () => {
+    const { n, rig } = await writeLoop(LOOPS[1]!);
+    const f = $('#fs-sticky-footer');
+    const w = $('#fs-slot-footer-wrapper');
+    for (const e of [f, w]) e.style.setProperty('transform', 'translateY(200px)');
+    await wait(600);
+    const off = drawn(rig, n.id);
+    for (const e of [f, w]) e.style.removeProperty('transform');
+    await wait(600);
+    const back = rel(rig, n.id, 'bar');
+    expect({ off, back: !!back }).toEqual({ off: null, back: true });
+  }, 30_000);
+
+  test('page zoom 1.2 and text at 115% and 125%: the loop stays on its box within 1 px', async () => {
+    const seen: Record<string, number | string> = {};
+    for (const [name, k] of [
+      ['player', LOOPS[2]!],
+      ['bar', LOOPS[1]!],
+    ] as const) {
+      const { n, rig } = await writeLoop(k);
+      const who = ownerOf(n);
+      const at0 = rel(rig, n.id, who)!;
+      for (const step of ['text 115%', 'text 125%', 'zoom 1.2'] as const) {
+        if (step === 'zoom 1.2') {
+          document.documentElement.style.removeProperty('font-size');
+          await page.viewport(Math.round(820 / 1.2), Math.round(1048 / 1.2));
+        } else
+          document.documentElement.style.setProperty('font-size', step === 'text 115%' ? '115%' : '125%');
+        await wait(700);
+        const a = rel(rig, n.id, who);
+        seen[`${name} ${step}`] = a
+          ? Math.round(Math.max(Math.abs(a.x - at0.x), Math.abs(a.y - at0.y)))
+          : 'hidden';
+      }
+      await page.viewport(820, 1048);
+      await wait(300);
+    }
+    expect(seen).toEqual({
+      'player text 115%': 0,
+      'player text 125%': 0,
+      'player zoom 1.2': 0,
+      'bar text 115%': 0,
+      'bar text 125%': 0,
+      'bar zoom 1.2': 0,
+    });
+  }, 60_000);
+});

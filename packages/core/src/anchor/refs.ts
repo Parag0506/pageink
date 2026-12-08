@@ -605,6 +605,8 @@ export function useRefs(
   /** Drawn and not hidden. */
   const shows = (e: Element): boolean =>
     win.getComputedStyle(e).visibility !== 'hidden' && !!e.getClientRects().length;
+  /** A fixed box drawn wholly off the screen, as a bar a transform slid away. */
+  const slidOff = (h: Element): boolean => shows(h) && !meets(docRect(h), screen());
   /** Shown and held in a fixed flow: content that floats now. */
   const floats = (e?: Element | null): boolean => {
     const h = e && shows(e) && flow(e);
@@ -724,7 +726,12 @@ export function useRefs(
     const pin = a.refs.some((g) => g.k === 4);
     // A note by a screen edge is on a bar that stays on the screen, as the ink mostly was when it
     // was written: that edge places it in every layout, whatever its anchor finds on the page.
-    if (pin) return byRefs(a, f, true) ?? r;
+    if (pin) {
+      // Slid off the screen by a transform, or so placed: the note hides with its bar.
+      const h = e && flow(e);
+      if (h && fixed(h) && slidOff(h)) return null;
+      return byRefs(a, f, true) ?? r;
+    }
     const lay = moved(f, r && !foreign(r.el) ? r.scale : 1);
     if (
       r &&
@@ -743,8 +750,11 @@ export function useRefs(
   resolver.use?.(() => (a, f, ladder) => pin(a, place(a, f, ladder())));
   // A note on content that floats is hidden while that content does not float, never in the tray.
   const hid = resolver.hidden;
-  resolver.hidden = (a) =>
-    hid?.(a) ?? (afloat(a) ? (resolvePath(ctx, a.path).next().value ?? doc.documentElement) : null);
+  resolver.hidden = (a) => {
+    const e = resolvePath(ctx, a.path).next().value;
+    const h = e && a.refs?.some((x) => x.k === 4) && flow(e);
+    return hid?.(a) ?? (afloat(a) ? (e ?? doc.documentElement) : h && fixed(h) && slidOff(h) ? h : null);
+  };
   // The quick rung too. When it does not decide, a note on content that is not the page's own, or
   // whose element is gone, is placed by its references now; any other goes on to the full ladder.
   const quick = resolver.quick;

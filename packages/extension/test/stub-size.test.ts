@@ -347,13 +347,14 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // note whose words say a time of day: the viewer 119,210 B. With a note saved before references
   // on a player while it floated given the references of new ink there: 13,909 B. With a note on a
   // floating player placed by the player and the screen read through the visual viewport: 14,335 B.
+  // With a note on a bar hidden while a transform slides the bar off the screen: 14,466 B.
   // The chunk is new and unreleased, so its limit was set once more to what the finished mechanism
   // measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(14_345);
+    expect(Buffer.byteLength(refs)).toBeLessThan(14_476);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it
