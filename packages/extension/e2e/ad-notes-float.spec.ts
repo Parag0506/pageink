@@ -199,7 +199,8 @@ async function ownRow(
 ) {
   const cfg = { float: { kind, ...(o.swap !== undefined && { swap: o.swap }) } };
   const ext = await extPage(f.context);
-  const page = await openLab(f.context, f.origin, cfg);
+  // The load the note is written in has no swap: a frame swapped under the pen would end the stroke.
+  const page = await openLab(f.context, f.origin, { float: { kind } });
   await page
     .locator(`${slotOf(kind)} ${kind[0] === 'd' ? 'iframe' : '> *'}`)
     .first()
