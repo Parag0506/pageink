@@ -25,7 +25,8 @@ g.__inkWatch ??= (() => {
   const rt = (g.browser ?? g.chrome)!.runtime;
   let on = false;
   let h: number | undefined;
-  let hold: ((d: Held) => number) | undefined;
+  /** One for the frame's document and one for each of its scrollers, by the top page's key. */
+  const holds = new Map<string, (d: Held) => number>();
   const say = (): void => {
     const m: ToBackground = { ink: 'fc', c: { ...hereNow(), h } };
     void Promise.resolve(rt.sendMessage(m)).catch(() => {});
@@ -33,10 +34,10 @@ g.__inkWatch ??= (() => {
   return (want, all) => {
     const me = hereNow().q.join('.');
     if (!want.includes(me)) return;
-    const d = all?.[me];
-    if (d) {
-      hold ??= holder(document);
-      h = hold(d);
+    for (const [k, d] of Object.entries(all ?? {})) {
+      if (k.split('|')[0] !== me) continue;
+      if (!holds.has(k)) holds.set(k, holder(document));
+      h = Math.max(h ?? 0, holds.get(k)!(d));
     }
     say();
     if (on) return;

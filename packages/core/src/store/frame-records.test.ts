@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Note } from '../types';
 import fixture from './frame-notes.fixture.json';
+import inList from './frame-scroller-note.fixture.json';
 import { memoryKV } from './memory';
 import { emptyRecord } from './patch';
 import { createStore, slotKeys } from './store';
@@ -33,5 +34,20 @@ describe('notes over app frames', () => {
     const back = cleanRecord((await kv.get([main]))[main]);
     expect(back).toMatchObject({ problem: undefined, dropped: [], fixed: [] });
     expect(back.rec?.notes.find((n) => n.id === 'frame1')?.anchor.box).toEqual(notes[0]!.anchor.box);
+  });
+
+  it('this build reads a note in a scroller of an app frame with its scroller, and writes it back whole', async () => {
+    const kv = memoryKV();
+    const one = Object.values(inList) as unknown as Note[];
+    await kv.set({
+      [main]: JSON.parse(JSON.stringify({ ...emptyRecord(id, 'Shell'), updatedAt: 5, notes: one })),
+    });
+    const store = createStore(kv);
+    const rec = await store.load(id);
+    expect(rec!.notes[0]!.anchor.box?.s).toEqual({ q: [], x: 0, y: 0, e: '0,50,0,80,#list' });
+    await store.save({ ...rec!, notes: [...rec!.notes, note({ id: 'new2' })] }, id);
+    const back = cleanRecord((await kv.get([main]))[main]);
+    expect(back).toMatchObject({ problem: undefined, dropped: [], fixed: [] });
+    expect(back.rec?.notes.find((n) => n.id === 'frame3')?.anchor.box).toEqual(one[0]!.anchor.box);
   });
 });

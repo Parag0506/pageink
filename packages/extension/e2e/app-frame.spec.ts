@@ -47,15 +47,18 @@ const ROWS = Array.from(
 ).join('');
 
 /**
- * The app itself: a button, a field and a list taller than its frame. Its document scrolls. `wrap`:
+ * The app itself: a button, a field and a list taller than its frame. Its document scrolls; with
+ * `escroll` only the list scrolls, inside the document, which does not. `wrap`:
  * an app that follows the system's light or dark setting (color-scheme "light dark") with no
  * background of its own, its content on a white box, as generated apps often are.
  */
 const app = (tone: string) => `<!doctype html><html><head><meta charset="utf-8"><style>
 ${
-  tone === 'wrap'
-    ? 'html{color-scheme:light dark}body{margin:0;font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;min-height:100vh}'
-    : `html{color-scheme:${tone === '1' ? 'dark' : 'light'}}body{margin:0;font:16px/1.4 sans-serif;background:${tone === '1' ? '#16181d;color:#ddd' : '#f4f6fb'}}`
+  tone === 'escroll'
+    ? 'html,body{margin:0;height:100%;overflow:hidden}html{color-scheme:light dark}body{font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;height:100vh}#rows{height:calc(100vh - 60px);overflow:auto}'
+    : tone === 'wrap'
+      ? 'html{color-scheme:light dark}body{margin:0;font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;min-height:100vh}'
+      : `html{color-scheme:${tone === '1' ? 'dark' : 'light'}}body{margin:0;font:16px/1.4 sans-serif;background:${tone === '1' ? '#16181d;color:#ddd' : '#f4f6fb'}}`
 }
 .top{padding:10px;display:flex;gap:8px;align-items:center}
 .row{height:40px;line-height:40px;padding:0 12px;border-bottom:1px solid #ddd}
@@ -1631,5 +1634,98 @@ test('app frame pen colour: a loop that starts on a dark app and runs mostly ove
   console.log(`APPFRAME loop over page ${JSON.stringify(r)}`);
   for (const l of r.lum) expect.soft(l!, 'dark ink on the white page').toBeLessThan(0.3);
   expect.soft(r.th.includes('dark'), 'no note took the dark app theme').toBe(false);
+  await page.close();
+});
+
+/** As trackHeld, with the app's list (#rows) scrolling instead of its document. */
+const trackList = (f: Frame, row: string, n: number, step: number) =>
+  f.evaluate(
+    ([id, k, s]) =>
+      new Promise<{ d: number[]; moved: number }>((done) => {
+        const p = (window as unknown as { __held: Element[] }).__held.find((e) => e.isConnected)!;
+        const r = document.getElementById(id as string)!;
+        const list = document.getElementById('rows')!;
+        const d: number[] = [];
+        const y0 = list.scrollTop;
+        let i = 0;
+        const tick = () => {
+          if (s) list.scrollTop = y0 + (i + 1) * (s as number);
+          d.push(Math.round((p.getBoundingClientRect().top - r.getBoundingClientRect().top) * 10) / 10);
+          if (++i < (k as number)) requestAnimationFrame(tick);
+          else done({ d, moved: list.scrollTop - y0 });
+        };
+        requestAnimationFrame(tick);
+      }),
+    [row, n, step] as const,
+  );
+
+test('app frame, the real shape, a list that scrolls inside the app: the frame draws the note in the list, on its row in every frame of a scroll and a fling, and after a reload', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(150_000);
+  const top = `${A}/shell.html?shape=real&app=escroll`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  let f = await appFrame(page);
+  await page.waitForTimeout(800);
+  expect(await f.evaluate(() => document.scrollingElement!.scrollHeight <= innerHeight + 1)).toBe(true);
+  await f.evaluate(() => (document.getElementById('rows')!.scrollTop = 80));
+  await page.waitForTimeout(300);
+  await ringRow(page, ext, top, f, 'r8');
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  const r: Record<string, unknown> = { box: boxOf((await notesOf(ext, top))[0]) };
+  const base = (await trackList(f, 'r8', 1, 0)).d[0]!;
+  r.base = base;
+  r.inList = await f.evaluate(() =>
+    (window as unknown as { __held: Element[] }).__held.some(
+      (e) =>
+        !!e.isConnected &&
+        !!document
+          .getElementById('rows')!
+          .querySelector(':scope > *:last-child')
+          ?.localName.endsWith('-held'),
+    ),
+  );
+  const sc = await trackList(f, 'r8', 40, 6);
+  r.scroll = { worst: Math.max(...sc.d.map((v) => Math.abs(v - base))), moved: sc.moved };
+  await f.evaluate(() => (document.getElementById('rows')!.scrollTop = 0));
+  await page.waitForTimeout(300);
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const sampling = trackList(f, 'r8', 90, 0);
+  await cdp.send('Input.synthesizeScrollGesture', {
+    x: Math.round(fb.x + fb.width / 2),
+    y: Math.round(fb.y + fb.height * 0.8),
+    yDistance: -900,
+    speed: 4000,
+    gestureSourceType: 'touch',
+  });
+  const fl = await sampling;
+  await cdp.detach();
+  r.fling = {
+    worst: Math.max(...fl.d.map((v) => Math.abs(v - base))),
+    moved: await f.evaluate(() => document.getElementById('rows')!.scrollTop),
+  };
+  r.shownTop = await shownTop(page);
+  await page.reload();
+  await stubDone(page);
+  f = await appFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  r.reloadOnRow = Math.abs((await trackList(f, 'r8', 1, 0)).d[0]! - base);
+  console.log(`APPFRAME held in a list ${JSON.stringify(r)}`);
+  expect.soft((r.box as { s?: { e?: string } })?.s?.e, 'the note keeps its list').toMatch(/#rows$/);
+  expect.soft(Math.abs(base), 'held on its row').toBeLessThan(12);
+  expect.soft(r.inList, 'drawn in the list').toBe(true);
+  expect.soft((r.scroll as { worst: number }).worst, 'scroll, worst px').toBeLessThanOrEqual(1);
+  expect.soft((r.fling as { worst: number }).worst, 'fling, worst px').toBeLessThanOrEqual(1);
+  expect.soft((r.fling as { moved: number }).moved, 'the fling scrolled the list').toBeGreaterThan(200);
+  expect.soft(r.shownTop, 'the page does not draw it').toBe(0);
+  expect.soft(r.reloadOnRow as number, 'after reload, on its row').toBeLessThanOrEqual(1);
   await page.close();
 });

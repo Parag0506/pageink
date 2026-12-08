@@ -34,7 +34,7 @@
       f.title = 'app frame';
       f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups');
       const token = Math.random().toString(36).slice(2);
-      f.src = other + '/appframe-real-app.html?t=' + token;
+      f.src = other + '/appframe-real-app.html?t=' + token + (location.search.includes('list=1') ? '&list=1' : '');
       document.getElementById('box').append(f);
       let app = null;
       addEventListener('message', (e) => {

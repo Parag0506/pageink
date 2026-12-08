@@ -22,7 +22,49 @@ export function paintedTheme(at?: Point): Theme {
   return detectTheme(document);
 }
 
-export function hereNow(at?: Point): FrameContent {
+/** Whether an element scrolls its content on either axis. */
+export const scrolls = (e: Element): boolean => {
+  const cs = getComputedStyle(e);
+  const o = (v: string) => /auto|scroll/.test(v);
+  return (
+    (o(cs.overflowY) && e.scrollHeight > e.clientHeight + 1) ||
+    (o(cs.overflowX) && e.scrollWidth > e.clientWidth + 1)
+  );
+};
+
+/** How to find an element again: its id when only it has it, else its child places from the root. */
+export const keyOf = (e: Element): string => {
+  if (e.id && document.querySelectorAll(`#${CSS.escape(e.id)}`).length === 1) return `#${CSS.escape(e.id)}`;
+  const p: string[] = [];
+  for (let x: Element | null = e; x?.parentElement; x = x.parentElement)
+    p.unshift(`${x.localName}:nth-child(${[...x.parentElement.children].indexOf(x) + 1})`);
+  return `:root>${p.join('>')}`;
+};
+
+/**
+ * The innermost element under `at` that scrolls (not the document) and holds at least half of
+ * the stroke's points, as FrameContent `e`, or undefined.
+ */
+export function scrollerAt(at: Point, pts: Point[]): string | undefined {
+  for (
+    let e = document.elementFromPoint(at.x, at.y);
+    e && e !== document.scrollingElement;
+    e = e.parentElement
+  ) {
+    if (!scrolls(e)) continue;
+    const r = e.getBoundingClientRect();
+    let n = 0;
+    for (const p of pts) if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) n++;
+    if (2 * n < pts.length) continue;
+    const k = keyOf(e);
+    if (k.length > 400) return undefined;
+    const f = (v: number) => Math.round(v * 10) / 10;
+    return `${f(r.left + e.clientLeft + scrollX)},${f(r.top + e.clientTop + scrollY)},${f(e.scrollLeft)},${f(e.scrollTop)},${k}`;
+  }
+  return undefined;
+}
+
+export function hereNow(at?: Point, pts?: Point[]): FrameContent {
   const q: number[] = [];
   for (let w: Window = window; w !== w.parent; w = w.parent) {
     // A parent's frames can be read across origins.
@@ -47,5 +89,7 @@ export function hereNow(at?: Point): FrameContent {
         (e.scrollWidth > e.clientWidth + 1 && open(v.overflowX))))
   )
     c.s = 1;
+  const sc = at && pts && scrollerAt(at, pts);
+  if (sc) c.e = sc;
   return c;
 }

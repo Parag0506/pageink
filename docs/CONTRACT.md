@@ -505,8 +505,24 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   - After a load, the note is not shown until its frame says where its content is. A frame that
     says nothing for 2 s, as one PageInk cannot get into now, sends it to the tray; it comes back
     when the frame speaks. A frame that loads another page is asked again.
-  - Not followed: content that scrolls in an element inside the frame rather than its document, and
-    a note over a frame PageInk was not in when it was written (no `box.s`): such a note stays on the
+  - Content that scrolls in an element of the frame (`box.s.e`, `FrameContent.e`). With a gesture
+    the frame names the innermost element under the middle of the stroke that scrolls (not the
+    document) and holds at least half of its points: where its content starts in the document, its
+    scroll, and a key to find it again (`#id` when only it has that id, else its child places from
+    the root, checked to still scroll). At least half the ink over the frame, as for the document,
+    and the note keeps it as `s.e`, one string the store checks as text. The top page keeps a part
+    for each scroller and gives the frame that part's ink with its key; it never shows its own
+    drawing of such a note, as it cannot follow the element's scroll. The frame draws it inside the
+    element, in a box of no size the browser scrolls with the content (at the start of the content
+    of a positioned element, else after its last child), so it moves in every frame of a scroll,
+    across or down, a fling included. When the app makes the element again, the ink goes into the
+    new one; when no element is found by the key, or it no longer scrolls, the ink is drawn on the
+    document as for content of the document itself. 0.2.3 reads such a note as one on the frame's
+    box. Measured in each animation frame: 0 px off its row in a scripted scroll and a touch fling
+    of 916 px of a list in the app (Chromium, the extension, the real shape); 0 px in a scripted
+    and a smooth scroll of a static and a positioned list and across a row (Chromium, WebKit and
+    Firefox). Nested scrollers: the innermost under at least half of the stroke.
+  - Not followed: a note over a frame PageInk was not in when it was written (no `box.s`): such a note stays on the
     frame's box as before. A note over a frame in a fixed bar keeps the page's colours unless it is
     on the frame's content.
 - A frame's word for the bar (`up`) that the top frame does not take: the background asks the top
@@ -778,8 +794,8 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Frame content (`content/framed.js`)          | under 5,870 B (`test/stub-size.test.ts`)                                                                                          | 5,842 B in Chrome                                                       |
-| Frame watch (`content/watch.js`), minified   | under 3,400 B (`test/stub-size.test.ts`)                                                                                          | 3,376 B in Chrome                                                       |
+| Frame content (`content/framed.js`)          | under 6,140 B (`test/stub-size.test.ts`)                                                                                          | 6,107 B in Chrome                                                       |
+| Frame watch (`content/watch.js`), minified   | under 5,450 B (`test/stub-size.test.ts`)                                                                                          | 5,419 B in Chrome                                                       |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Site off viewer (`content/off.js`), minified | under 900 B (`test/stub-size.test.ts`)                                                                                            | 780 B (482 B gzip) in Chrome                                            |

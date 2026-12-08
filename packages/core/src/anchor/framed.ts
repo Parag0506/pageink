@@ -60,6 +60,10 @@ type Part = InkPart & {
   on?: boolean;
   /** Its frame's place, joined by dots; the drawing that frame was given, its version, and whether it holds ink. */
   q?: string;
+  /** The element scroller of the frame its notes are in (FrameContent `e`): only the frame draws them. */
+  e?: string;
+  /** The window of the frame document it is for. */
+  w?: Window;
   hs?: string;
   hv?: number;
   hk?: boolean;
@@ -85,6 +89,8 @@ export function useFramed(
   const asked = new WeakMap<Window, number>();
   /** Parts: one per frame document holding notes on its content, one per theme for the others. */
   const parts = new Map<unknown, Part>();
+  /** A key for each scroller's part, by frame window and scroller. */
+  const keys = new WeakMap<Window, Map<string, object>>();
   /** Layers whose end lets the frames go. */
   const gone = new WeakSet<Layer>();
   /** Areas of the page that scroll frames with notes on their content, followed. */
@@ -128,7 +134,7 @@ export function useFramed(
   const own = (p: Part, on: boolean): void => {
     for (const g of [p.hi, p.pen])
       for (const n of g.children)
-        if ((n as SVGElement).dataset.note) (n as SVGElement).style.visibility = on ? '' : 'hidden';
+        if ((n as SVGElement).dataset.note) (n as SVGElement).style.visibility = on && !p.e ? '' : 'hidden';
   };
   /**
    * Gives a content part's ink to its frame, which draws it on its own content (Held), so the
@@ -167,25 +173,31 @@ export function useFramed(
     p.hk = g.length > 0;
     p.hv = ++ver;
     own(p, true);
-    hooks?.onHold?.(p.q.split('.').map(Number), { v: p.hv, b: vars['--hi-blend']!, g });
+    hooks?.onHold?.(p.q.split('.').map(Number), {
+      v: p.hv,
+      b: vars['--hi-blend']!,
+      g,
+      ...(p.e ? { e: p.e } : {}),
+    });
   };
 
   const watch = hooks?.onFrames?.((c) => {
     // Only numbers and a theme: anything else is no word from a frame.
     if (!Array.isArray(c?.q) || !Number.isFinite(c.x) || !Number.isFinite(c.y) || !/^(light|dark)$/.test(c.t))
       return;
+    if (c.e !== undefined && (typeof c.e !== 'string' || c.e.length > 500)) c.e = undefined;
     const w = winAt(c.q);
     if (!w) return;
     const was = heard.get(w);
     heard.set(w, c);
     latest.set(c.q[0]!, c);
     mix(c.t);
-    const p = parts.get(w);
-    if (p) {
-      shift(p, c);
-      // The frame draws this note on its own content now: the page's drawing of it stays hidden.
-      own(p, !(p.hk && c.h === p.hv));
-    }
+    for (const p of parts.values())
+      if (p.w === w) {
+        shift(p, c);
+        // The frame draws these notes on its own content now: the page's drawing stays hidden.
+        own(p, !(p.hk && c.h! >= p.hv!));
+      }
     if (was) later();
     else refresh();
   });
@@ -197,12 +209,12 @@ export function useFramed(
       if (w) {
         heard.delete(w);
         asked.delete(w);
-        const p = parts.get(w);
         // Its new document holds no ink yet.
-        if (p) {
-          p.hs = undefined;
-          own(p, true);
-        }
+        for (const p of parts.values())
+          if (p.w === w) {
+            p.hs = undefined;
+            own(p, true);
+          }
       }
     },
     true,
@@ -255,7 +267,9 @@ export function useFramed(
     const r = el.getBoundingClientRect();
     const ow = Math.min(box.x + box.w, r.right + v) - Math.max(box.x, r.left + v);
     const oh = Math.min(box.y + box.h, r.bottom + u) - Math.max(box.y, r.top + u);
-    if (c?.s && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h) nb.s = { q: c.q.slice(1), x: c.x, y: c.y };
+    // In an element of the frame that scrolls, the frame finds it again and draws the note in it.
+    if ((c?.s || c?.e) && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h)
+      nb.s = { q: c.q.slice(1), x: c.x, y: c.y, ...(c.e ? { e: c.e } : {}) };
     return { ...d, anchor: { ...d.anchor, box: nb } };
   };
 
@@ -411,7 +425,17 @@ export function useFramed(
     const q = el.getBoundingClientRect();
     const at = c ?? { x: s.x, y: s.y };
     const L = b.up[0]!;
-    const p = partOf(lay, w, el);
+    // A part for the frame's document, and one for each of its scrollers.
+    let key: unknown = w;
+    if (s.e) {
+      let m = keys.get(w);
+      if (!m) keys.set(w, (m = new Map()));
+      if (!m.has(s.e)) m.set(s.e, {});
+      key = m.get(s.e);
+    }
+    const p = partOf(lay, key, el);
+    p.e = s.e;
+    p.w = w;
     if (!p.k) sizes.observe(el);
     if (c) shift(p, c);
     paint(p, c?.t ?? b.th ?? lay.theme());

@@ -467,3 +467,25 @@ describe('one theme for a note, by vote of what is painted under it', () => {
     await until(() => fill(t.rig, n.id) === rgb(PALETTES.light['ink-1']), 'dark ink on the white app');
   });
 });
+
+describe('ink in an element that scrolls inside a frame', () => {
+  test('the note keeps the scroller with its content place, only the frame draws it, and it is given to the frame by scroller', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    const e = '0,50,0,80,#list';
+    // The frame's document does not scroll; a list in it does, under the stroke.
+    const id = await write(t, f, 5, app({ s: undefined, e }));
+    expect(t.rig.notes()[0]!.anchor.box?.s).toEqual({ q: [], x: 0, y: 0, e });
+    t.said()(app({ s: undefined }));
+    await until(() => t.given.some((x) => x.d.e === e && x.d.g.length > 0), 'ink given for the list');
+    // The page cannot follow the list's scroll: it never shows its own drawing of the note.
+    expect(shown(t.rig, id)).toBe(false);
+  });
+
+  test('a stroke less than half over the frame stays with the page, scroller or not', async () => {
+    const f = await shell();
+    const t = await top(memoryKV());
+    const n = await writeG(t, from(f, 132), app({ s: undefined, e: '0,50,0,80,#list' }));
+    expect(n.anchor.box?.s).toBeUndefined();
+  });
+});

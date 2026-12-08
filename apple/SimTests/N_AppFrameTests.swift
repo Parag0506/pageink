@@ -78,7 +78,10 @@ final class N_AppFrameTests: XCTestCase {
     Page.open("appframe.html#reset")
     guard let r0 = Page.report(within: 25, where: { rr in ["f1", "f2", "f4"].allSatisfy { rr.values[$0] != "-" } }),
       let a1 = onScreen(r0, "r1"), let a2 = onScreen(r0, "r2"), let a4 = onScreen(r0, "r4")
-    else { return XCTFail("appframe.html did not load its app frames") }
+    else {
+      let r = Page.report()
+      return XCTFail("appframe.html did not load its app frames: report \(r == nil ? "not read" : "read"), its line on screen at \(r.map { "\($0.frame)" } ?? "-"), me=\(r?.values["me"] ?? "-"), f1=\(r?.values["f1"] ?? "-") r1=\(r?.values["r1"] ?? "-")")
+    }
     XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
     XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
     var drawn: [String] = []
@@ -219,6 +222,49 @@ final class N_AppFrameTests: XCTestCase {
     XCTAssertLessThanOrEqual(worst, 1.5, "The note left the marked row during the fling: \(worst) pt")
     _ = rf
     _ = mk
+  }
+
+  /// The same shape with a list that scrolls inside the app, whose document does not scroll
+  /// (appframe-real.html?list=1). A note across the marked row must stay level with the mark in
+  /// every screenshot taken while the list flings.
+  func test04_RealShapeListFling() throws {
+    Page.currentPath = "appframe-real.html?list=1"
+    Page.open("appframe-real.html?list=1")
+    guard let r1 = Page.report(within: 25, where: { $0.rect("mk") != nil && $0.rect("rf") != nil }), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
+    else { return XCTFail("appframe-real.html?list=1 did not load its app") }
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    let rowY = r1.screen(CGPoint(x: 0, y: f1.minY + m1.midY)).y
+    let x0 = r1.screen(CGPoint(x: f1.minX + 60, y: 0)).x
+    Touch.drag(CGPoint(x: x0, y: rowY), CGPoint(x: x0 + 180, y: rowY + 2))
+    let band = CGRect(x: x0 - 10, y: rowY - 30, width: 200, height: 60)
+    XCTAssertTrue(waitFor(5) { Shot().anyInkCount(in: band) > 10 }, "The stroke over the list was not drawn")
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertTrue(Popup.setDraw(false))
+    Thread.sleep(forTimeInterval: 1)
+    let markX = r1.screen(CGPoint(x: f1.minX, y: 0)).x
+    let view = r1.screen(CGPoint(x: f1.minX, y: f1.minY))
+    let column = { (x: CGFloat, w: CGFloat) in CGRect(x: x, y: view.y + 60, width: w, height: f1.height - 62) }
+    func gap(_ s: Shot) -> CGFloat? {
+      guard let i = s.anyInkCenter(in: column(x0 + 20, 140)), let m = s.redCenter(in: column(markX, 14)) else { return nil }
+      return i.y - m.y
+    }
+    guard let g0 = gap(Shot()) else { return XCTFail("The ink or the mark is not in sight before the fling") }
+    let sy0 = Page.report()?.values["sy"] ?? "?"
+    Touch.drag(CGPoint(x: x0 + 100, y: view.y + f1.height - 80), CGPoint(x: x0 + 100, y: view.y + f1.height - 260), velocity: .fast)
+    var gaps: [CGFloat] = []
+    var shots = 0
+    let t0 = Date()
+    while Date().timeIntervalSince(t0) < 2 {
+      let s = Shot()
+      shots += 1
+      if let g = gap(s) { gaps.append(abs(g - g0)) }
+    }
+    let worst = gaps.max() ?? -1
+    note("reallist", "list fling: \(shots) shots, \(gaps.count) with ink and mark in sight, worst \(String(format: "%.1f", worst)) pt off the mark, list scroll \(sy0) to \(Page.report()?.values["sy"] ?? "?")")
+    attach(self, "real shape list after the fling")
+    XCTAssertGreaterThan(gaps.count, 0, "No screenshot of the fling had the ink and the mark in sight")
+    XCTAssertLessThanOrEqual(worst, 1.5, "The note left the marked row during the list's fling: \(worst) pt")
   }
 }
 

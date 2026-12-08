@@ -220,7 +220,10 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
     ...guest?.hooks,
     // A gesture made in a frame says what the frame showed then, under the middle of the stroke.
     ...(guest
-      ? { onGesture: (g) => guest.hooks.onGesture!({ ...g, c: hereNow(g.samples[g.samples.length >> 1]) }) }
+      ? {
+          onGesture: (g) =>
+            guest.hooks.onGesture!({ ...g, c: hereNow(g.samples[g.samples.length >> 1], g.samples) }),
+        }
       : {}),
     ...(top
       ? {
@@ -230,7 +233,8 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
             return ask;
           },
           onHold(q, d) {
-            holds[q.join('.')] = d;
+            // One drawing for the frame's document, one for each scroller in it.
+            holds[q.join('.') + (d.e ? `|${d.e}` : '')] = d;
             ask(q);
           },
         }

@@ -182,7 +182,7 @@ export interface BoxAnchor {
    * frame down, empty for that frame's own document) and its scroll then, CSS px. The note is on
    * that content: it follows its scroll and is cut to the frame's box (anchor/framed.ts).
    */
-  s?: { q: number[]; x: number; y: number };
+  s?: { q: number[]; x: number; y: number; e?: string };
   /**
    * For a frame: the theme of what was under the ink when it was written. The frame's own, as its
    * PageInk said, or for a frame PageInk was not in, its element's own background. Left out when
@@ -328,6 +328,12 @@ export interface FrameContent {
   s?: 1;
   /** The version of the drawing it holds on its content for the top page (Held), once it shows it. */
   h?: number;
+  /**
+   * With a gesture: the element of its document that scrolls under at least half of the stroke
+   * (not the document itself), as `left,top,scrollLeft,scrollTop,key`: where its content starts
+   * in the document, its scroll, and how to find it again (`#id`, else a path of child places).
+   */
+  e?: string;
 }
 
 /**
@@ -338,6 +344,8 @@ export interface FrameContent {
  */
 export interface Held {
   v: number;
+  /** The element scroller it is drawn in (FrameContent `e`), else the document. */
+  e?: string;
   b: string;
   g: [number, string, ...[string, string][]][];
 }
