@@ -364,9 +364,22 @@ final class K_FrameInkTests: XCTestCase {
     }
     let layout = { local ? self.localLayout() ?? Layout() : self.siteLayout() }
     Page.currentPath = nil
-    // The served page starts its round of loads again, so the first load serves every ad.
+    // Each run starts from a page load of its own, at the top of the page. With the tab already on
+    // the served page, as after a run before, opening it with #reset only moved to that fragment:
+    // the page kept its scroll, its round of ads and its state, and the notes were written on a
+    // page scrolled 132 pt that later loads show at the top. A page of another kind comes first.
+    Page.open("off.html")
     Sim.safari.open(local ? Sim.url("\(page)#reset") : url)
     guard waitFor(30, { shown(nil) }) else { throw XCTSkip("\(url) did not load in the simulator") }
+    if local {
+      if (Page.report()?.int("sy") ?? 0) != 0 { Sim.safari.webViews.buttons["Scroll to top"].firstMatch.tap() }
+      let top = Page.report(within: 5) { $0.int("sy") == 0 }
+      XCTAssertNotNil(top, "The served page did not start at its top: sy=\(Page.report()?.values["sy"] ?? "?")")
+      XCTAssertEqual(top?.values["plan"], "0", "The served page did not start its round of ads again")
+      // No notes of a run before: no ink anywhere on the screen.
+      let left = Shot().inkPoints(in: CGRect(x: 0, y: 0, width: Sim.safari.frame.width, height: Sim.safari.frame.height)).count
+      XCTAssertEqual(left, 0, "The page shows marks of a run before, before anything is written")
+    }
     // The sticky ad comes 3 s after the page.
     var l = Layout()
     _ = waitFor(12, poll: 1) {
@@ -385,9 +398,21 @@ final class K_FrameInkTests: XCTestCase {
       note("ownerstrokes", "not run: One finger writes could not be chosen on the bar")
       throw XCTSkip("not run: One finger writes could not be chosen")
     }
-    // Where things are once the popup is gone.
+    // Where things are once the popup is gone. The page's report line must be on the screen to
+    // read them: with Safari's toolbar shrunk it may not be, and the full toolbar is brought back.
+    if local && !waitFor(5, { self.localLayout()?.clock != nil }) {
+      note("ownerbars", "no report on the screen after the popup: toolbar shrunk \(Toolbar.shrunk), report frame \(Page.report()?.frame ?? .null)")
+      Toolbar.show()
+      _ = waitFor(10) { self.localLayout()?.clock != nil }
+    }
     l = layout()
-    note("ownerlayout", "at \(at()): screen \(Sim.safari.frame.size) \(l.text)")
+    // Where the page's viewport sits on the screen: the shots of every load are read against it.
+    let offset = { () -> CGFloat? in
+      guard let r = Page.report(), let me = r.rect("me"), r.frame.minY.isFinite else { return nil }
+      return r.frame.minY - me.minY
+    }
+    let off0 = offset()
+    note("ownerlayout", "at \(at()): screen \(Sim.safari.frame.size) viewport at y \(off0.map { String(format: "%.1f", $0) } ?? "?") \(l.text)")
     var strokes: [Stroke] = []
     let write = { (name: String, pts: [CGPoint]) in
       do { try self.path(pts) } catch { XCTFail("\(name): \(error)"); return }
@@ -430,6 +455,11 @@ final class K_FrameInkTests: XCTestCase {
       }
       let from = Date()
       lastLoad = local ? Page.report()?.values["load"] : nil
+      // The same viewport on the screen as when written, or every note seems to move with it.
+      let offL = local ? offset() : off0
+      if local, let a = off0, let b = offL {
+        XCTAssertLessThanOrEqual(abs(b - a), 0.5, "load \(load): the page's viewport is at y \(b) on the screen, \(a) when written")
+      }
       // Shots for 8 s, and where the pictures are now and then. A query of the tree takes seconds
       // on the real site, so there it is made only after the 8 s, and the shots come about every
       // 0.3 s.
@@ -447,16 +477,38 @@ final class K_FrameInkTests: XCTestCase {
       }
       pictures += layout().pictures
       pictures0 += pictures
-      rows.append(String(format: "load %d: clocks shown %.2f s after the address was opened, %d shots in 8 s, the first at %.2f s", load, from.timeIntervalSince(opened), samples.count, samples.first?.t ?? -1))
+      rows.append(String(format: "load %d: clocks shown %.2f s after the address was opened, %d shots in 8 s, the first at %.2f s, viewport at y %.1f", load, from.timeIntervalSince(opened), samples.count, samples.first?.t ?? -1, offL ?? -1))
       for (i, s) in strokes.enumerated() {
         let counts = samples.map { outside($0.pts[i], pictures).count }
         let first = counts.firstIndex { $0 > 10 }
         let out = first.map { f in counts[f...].filter { $0 <= 10 }.count } ?? counts.count
+        // How far the note moved: its ink's edges against the edges written, the most in any shot
+        // that shows it. Not the centre of the ink pixels: a ring round the big clock crosses its
+        // digits, and the pixels read as ink where the ring lies over a digit change with the time
+        // the clock shows. The centre moved 2.3 pt from the written one on every load while the
+        // ring's box and its origin in the placing log stayed the same to the pixel.
+        let edges = { (p: [CGPoint]) -> CGRect? in
+          guard let x0 = p.map(\.x).min(), let x1 = p.map(\.x).max(), let y0 = p.map(\.y).min(), let y1 = p.map(\.y).max() else { return nil }
+          return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+        }
+        let apart = { (a: CGRect, b: CGRect) -> CGFloat in
+          max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.maxX - b.maxX), abs(a.maxY - b.maxY))
+        }
+        let w0 = edges(outside(written[i], pictures))
+        let seen = samples.map { edges(outside($0.pts[i], pictures)) }.enumerated().filter { counts[$0.offset] > 10 }.compactMap(\.element)
+        let moved = w0.flatMap { w in seen.isEmpty ? nil : seen.map { apart($0, w) }.max() }
         let a = centre(outside(written[i], pictures))
         let b = centre(outside(samples.last?.pts[i] ?? [], pictures))
-        let moved = a.flatMap { a in b.map { b in hypot(b.x - a.x, b.y - a.y) } }
+        let drift = a.flatMap { a in b.map { b in hypot(b.x - a.x, b.y - a.y) } }
         let when = first.map { String(format: "%.2f s", samples[$0].t) } ?? "never in 8 s"
-        rows.append("load \(load) \(s.name): shown at \(when), out \(out)/\(counts.count), moved \(moved.map { String(format: "%.1f pt", $0) } ?? "none")")
+        // The ink's box as written and at the end, so a move of the whole ring tells from ink seen
+        // in part.
+        let bx = { (p: [CGPoint]) -> String in
+          guard let x0 = p.map(\.x).min(), let x1 = p.map(\.x).max(), let y0 = p.map(\.y).min(), let y1 = p.map(\.y).max() else { return "-" }
+          return String(format: "%.0f,%.0f %.0fx%.0f", x0, y0, x1 - x0, y1 - y0)
+        }
+        let boxes = "box \(bx(outside(written[i], pictures))) to \(bx(outside(samples.last?.pts[i] ?? [], pictures))), centre of its pixels \(drift.map { String(format: "%.1f pt", $0) } ?? "none")"
+        rows.append("load \(load) \(s.name): shown at \(when), out \(out)/\(counts.count), moved \(moved.map { String(format: "%.1f pt", $0) } ?? "none"), \(boxes)")
         XCTAssertNotNil(first, "load \(load): \(s.name) was not shown in 8 s")
         XCTAssertEqual(out, 0, "load \(load): \(s.name) went out \(out) of \(counts.count) times")
         XCTAssertLessThanOrEqual(moved ?? 99, 6, "load \(load): \(s.name) moved \(moved.map { String(format: "%.1f", $0) } ?? "none") pt")
