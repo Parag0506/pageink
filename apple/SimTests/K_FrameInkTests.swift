@@ -405,7 +405,12 @@ final class K_FrameInkTests: XCTestCase {
       Toolbar.show()
       _ = waitFor(10) { self.localLayout()?.clock != nil }
     }
-    l = layout()
+    // The report line's frame is now and then not readable for a read or two (loads show it as a
+    // viewport at y -1): what is on the screen is read until all of it is there, 10 s at most.
+    _ = waitFor(10) {
+      l = layout()
+      return l.clock != nil && l.city != nil && l.ad != nil && l.video != nil && l.sticky != nil
+    }
     // Where the page's viewport sits on the screen: the shots of every load are read against it.
     let offset = { () -> CGFloat? in
       guard let r = Page.report(), let me = r.rect("me"), r.frame.minY.isFinite else { return nil }
