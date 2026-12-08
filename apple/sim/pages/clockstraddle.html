@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clock with a floating player above the bottom ad</title>
+<style>
+  /* Test only: the bottom of a clock site as the diagnostics build read it in the iPad simulator.
+     The player is a box (z 90000) round a frame of the page's origin, 400 by 225, which the page
+     makes fixed 105 px above the bottom edge on the right when its slot scrolls out of view. The
+     bottom ad is a wrapper fixed to the bottom, centred with a transform, 766 by 90 (z 900), inside
+     a footer fixed across the screen, round a block 0 px high, round a positioned box, round the
+     ad's frame, with a close column 38 px wide. No colour here is near the pen's dark blue. */
+  body { font: 17px/1.35 sans-serif; margin: 0; padding: 18px 40px 0; color: #333; background: #fff; }
+  h1 { font-size: 26px; margin: 4px 0 2px; }
+  p { margin: 0 0 10px; }
+  #clock { font: 700 128px/1 sans-serif; text-align: center; margin: 14px 0 8px; }
+  .row { display: flex; justify-content: flex-end; margin: 14px -40px 0; min-height: 225px; }
+  .pbs__player { width: 400px; height: 225px; }
+  .pbs__player.float { position: fixed; right: 15px; bottom: 105px; z-index: 90000; }
+  .pbs__player iframe { border: 0; display: block; width: 400px; height: 225px; }
+  .zones p { font-size: 22px; margin: 0 0 18px; }
+  #fs-sticky-footer { position: fixed; left: 0; right: 0; bottom: 0; height: 90px; }
+  #fs-slot-footer-wrapper { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; z-index: 900; background: #fff; height: 90px; }
+  .sti { height: 0; }
+  .sti > div { position: relative; }
+  .sti iframe { border: 0; display: block; }
+  .close { width: 38px; }
+</style>
+</head>
+<body>
+<h1>Your time is exact!</h1>
+<p>The difference from the clock here was +0.019 seconds.</p>
+<div id="clock">09:19:02</div>
+<div class="row"><div class="pbs__player" id="exp_15yynruacrf"></div></div>
+<div class="zones" id="zones"></div>
+<script src="report.js"></script>
+<script>
+  // Test only. The player and the bottom ad come from this page's origin, as the real site's
+  // frames do, the player 600 ms after the page and the ad 1 s after it.
+  const zones = document.getElementById('zones');
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('p');
+    p.textContent = `Zone ${i + 1}: the time there now`;
+    zones.append(p);
+  }
+  const pl = document.getElementById('exp_15yynruacrf');
+  const check = () => {
+    const r = pl.parentElement.getBoundingClientRect();
+    pl.classList.toggle('float', r.bottom < 0);
+  };
+  setTimeout(() => {
+    const f = document.createElement('iframe');
+    f.id = 'vjs1433';
+    f.title = 'Video Player';
+    f.src = 'clockvideo.html';
+    pl.append(f);
+    check();
+  }, 600);
+  setTimeout(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="fs-sticky-footer" class="fs-sticky-footer"><div id="fs-slot-footer-wrapper" class="fs-sticky-parent"><div class="sti"><div id="google_ads_iframe_slot"><iframe title="Advertisement" width="728" height="90" src="clockad.html?kind=wide"></iframe></div></div><div class="close"></div></div></div>',
+    );
+  }, 1000);
+  // ?controls: strips fixed to the bottom edge, left of the player, built four ways, to see which
+  // ways Safari keeps with the page's own fixed boxes while the page is pinched and scrolled. Lime:
+  // a plain fixed box with a size. Cyan: hanging from a fixed box with no height at the bottom edge,
+  // as the layer's parts are. Magenta: that in a shadow root of an element with no box on the root.
+  // Yellow: that, drawn by an SVG of 1 by 1 px that lets its drawing overflow, as the parts draw.
+  if (new URLSearchParams(location.search).has('controls')) {
+    const lime = document.createElement('div');
+    lime.style.cssText = 'position:fixed;right:430px;bottom:200px;width:10px;height:130px;background:#00ff00;z-index:5';
+    document.body.append(lime);
+    const hung = (color, x, root) => {
+      const bar = document.createElement('div');
+      bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:0;z-index:5;pointer-events:none';
+      const k = document.createElement('div');
+      k.style.cssText = `position:absolute;right:${x}px;top:-330px;width:10px;height:130px;background:${color}`;
+      bar.append(k);
+      root.append(bar);
+    };
+    hung('#00ffff', 445, document.body);
+    const host = document.createElement('x-host');
+    host.style.display = 'contents';
+    document.documentElement.append(host);
+    const sr = host.attachShadow({ mode: 'closed' });
+    hung('#ff00ff', 460, sr);
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:0;z-index:5;pointer-events:none';
+    bar.innerHTML = '<svg width="1" height="1" overflow="visible" style="position:absolute;left:calc(100% - 1px);top:0;width:1px;height:1px;overflow:visible"><rect x="-485" y="-330" width="10" height="130" fill="#ffff00"/></svg>';
+    sr.append(bar);
+  }
+  addEventListener('scroll', check, { passive: true });
+  const rect = (id) => {
+    const e = document.getElementById(id);
+    if (!e) return '-';
+    const r = e.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)).join(',');
+  };
+  window.reportMore = () => [
+    `vid=${rect('exp_15yynruacrf')}`,
+    `st=${rect('fs-slot-footer-wrapper')}`,
+    `float=${pl.classList.contains('float') ? 1 : 0}`,
+    `zoom=${Math.round((window.visualViewport?.scale ?? 1) * 100)}`,
+    `vvx=${Math.round(window.visualViewport?.pageLeft ?? 0)}`,
+    `vvy=${Math.round(window.visualViewport?.pageTop ?? 0)}`,
+  ];
+</script>
+</body>
+</html>

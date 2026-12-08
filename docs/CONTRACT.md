@@ -144,6 +144,12 @@ through `Layer.part` (the layer from `ctx.layer`), a surface fixed to the screen
 pinned to or one sticky as the element is, which the browser keeps with the bar while the page
 scrolls (ANCHORING 8, "Bars that stay"). The placer draws such a note in it with no write while the
 page scrolls, and reads it again once a scroll stops.
+In `ctx.placed` it also gives a note saved before references, on a box that floats now and saved
+away from that box's slot, the references new ink would get on that box, when boxes that stay on
+the screen hold half of its ink there (ANCHORING 8, "Notes saved before references"). A note on a
+box that floats is placed by that box, found by its path or where its screen edge puts it, and the
+screen is read through `visualViewport`, so a pinched page keeps the right edge (ANCHORING 8,
+"Players that float").
 `box.ts` (`pageink-core/anchor/box`: `boxed`, `boxStep`, `useBox`, `frameBoxOf`, `frameAt`; not
 exported from the folder's index, so it stays a chunk of its own) is the step for embedded boxes
 (FORMAT "Boxes"), a chunk of its own that comes with the live
@@ -506,7 +512,7 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them, unless a note is on
   fixed or sticky content (`PlacerHost.onPinned`). The refs chunk stays
-  under 13,265 B in core and 13,328 B as `content/refs.js`: new and unreleased, its limit was set once
+  under 14,413 B in core and 14,476 B as `content/refs.js`: new and unreleased, its limit was set once
   more to what the finished mechanism measures, plus a little, after it took on notes over content a
   script builds before the page is first seen, joined strokes, rows, bars and scrolling areas,
   notes on live text left to the live step, with that step's element held to the anchor's rule, and
@@ -516,7 +522,10 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   parts of the layer that keep notes on bars that stay on the screen, the tray step and box parts
   it took over from the viewer, a note on a player that floats in a corner, shown only while
   it floats, what tells a floating box from a bar, a stroke described again when most of it is off
-  a box that stays on the screen, and a banner sticky at the bottom with its notes saved before.
+  a box that stays on the screen, a banner sticky at the bottom with its notes saved before, and a
+  note saved before references on a player while it floated, given the references of new ink, a
+  note on a floating player placed by the player, the screen read through the visual viewport, and
+  a note on a bar hidden while a transform slides the bar off the screen.
   The box chunk stays under 7,055 B in core and 7,086 B as `content/box.js`.
   The approximate search
   (`content/fuzzy.js`, `anchor/fuzzy.ts`) comes with them. It left the viewer to make room, and stays

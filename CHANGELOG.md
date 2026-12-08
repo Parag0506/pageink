@@ -3,6 +3,22 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
+## Unreleased
+
+- A note written across a floating video player and the ad bar under it by a version before 0.2.3
+  stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on
+  the player alone and scrolled with the page on every load; it now gets the screen edge new ink
+  gets the first time it is shown while the player floats.
+- A note on a floating video player stays on it when the player swaps its frame for a video, or
+  for a frame with another id, while it floats. It used to hide until the next load, and on a site
+  that gives its player a new id on each load it stayed hidden. When the page moves the player to
+  another place on the screen, the note goes with it.
+- A note on an ad bar the page slides off the screen hides while the bar is off, and comes back
+  with it. It used to stay on the screen over nothing.
+- On a page pinched to about twice its size, a note on a floating player or an ad bar fixed to the
+  bottom of the screen is held by the bottom edge, as the player and the bar are. It was taken for
+  one on the top edge and jumped off the player while the view moved.
+
 ## 0.2.3 (2026-12-07)
 
 - A stroke across a video player that floats in a corner and the ad bar right under it stays on the

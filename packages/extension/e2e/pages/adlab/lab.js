@@ -438,6 +438,7 @@
   //   "d", "d-bare": the video frame element made fixed, with or without a placeholder
   //   "e", "e-bare": the same element made fixed flush across the top of the screen, as a sticky
   //     player on a phone, with or without a placeholder
+  //   swap: ms after the first float, the floating video frame is swapped for a video element
   // a, b and c float the player the page's script builds (sp), d the video frame. A mark of the
   // page's own at the screen's bottom right corner (corner) measures a note on the floating player.
   if (cfg.float) {
@@ -460,6 +461,7 @@
     let on = false;
     let ph = null;
     let first = null;
+    let swapped = false;
     const float = () => {
       const pl = frame ? $('video') : slot.firstElementChild;
       if (!pl) return;
@@ -484,6 +486,21 @@
         }
       }
       note('float', kind);
+      // float.swap: that many ms after it floats, the floating player's frame is swapped for a video
+      // element of another id, as a player swaps an ad break for the video.
+      if (cfg.float.swap !== undefined && !swapped) {
+        swapped = true;
+        setTimeout(() => {
+          if (!on || !first || first.localName !== 'iframe') return;
+          const f = document.createElement('video');
+          f.className = first.className;
+          f.style.cssText = 'display:block;background:#2a3a2a';
+          f.id = `${first.id}2`;
+          first.replaceWith(f);
+          first = f;
+          note('swap', kind);
+        }, cfg.float.swap);
+      }
     };
     const back = () => {
       on = false;

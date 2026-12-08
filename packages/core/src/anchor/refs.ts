@@ -170,6 +170,9 @@ export function useRefs(
     const q = el.getBoundingClientRect();
     return { x: q.left + win.scrollX, y: q.top + win.scrollY, w: q.width, h: q.height };
   };
+  /** Two boxes of the document overlap. */
+  const meets = (a: Rect, b: Rect): boolean =>
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   /** Drawn area of an element, CSS px squared. */
   const area = (e: Element): number => {
     const r = e.getBoundingClientRect();
@@ -247,7 +250,16 @@ export function useRefs(
    */
   const screen = (): Rect => {
     const d = doc.documentElement;
-    return { x: win.scrollX, y: win.scrollY, w: d.clientWidth, h: d.clientHeight };
+    // Pinched, Safari's scroll is where the zoomed view is, inside the box fixed elements are laid
+    // out in: that box starts the view's offset in it before. Chrome's scroll is that box's own.
+    // The view's place on the page less its offset is the box's place in every engine.
+    const v = win.visualViewport;
+    return {
+      x: v ? v.pageLeft - v.offsetLeft : win.scrollX,
+      y: v ? v.pageTop - v.offsetTop : win.scrollY,
+      w: d.clientWidth,
+      h: d.clientHeight,
+    };
   };
   /**
    * The point of the screen an edge reference (`k` 4) is measured from: its edges in `e`. With a
@@ -593,6 +605,8 @@ export function useRefs(
   /** Drawn and not hidden. */
   const shows = (e: Element): boolean =>
     win.getComputedStyle(e).visibility !== 'hidden' && !!e.getClientRects().length;
+  /** A fixed box drawn wholly off the screen, as a bar a transform slid away. */
+  const slidOff = (h: Element): boolean => shows(h) && !meets(docRect(h), screen());
   /** Shown and held in a fixed flow: content that floats now. */
   const floats = (e?: Element | null): boolean => {
     const h = e && shows(e) && flow(e);
@@ -655,8 +669,34 @@ export function useRefs(
       while (!shows(h) && !own(h) && flatParent(h)) h = flatParent(h)!;
       return shows(h) ? { ...r, el: h } : r;
     }
-    // Written on content that floats: shown only while it floats, found by its own path.
-    if (afloat(a) && !floats(e)) return null;
+    // Written on content that floats: shown only while it floats. Found by its own path, else, as
+    // a player's frame swapped for a video or for a frame with another id, by what floats where
+    // its screen edge puts it. On a box of the size written, the box places it: it goes where the
+    // box floats, also when the page moves it into another fixed wrapper.
+    if (afloat(a)) {
+      let fe = floats(e) ? e : null;
+      const g = !fe && byRefs(a, f, true);
+      if (g) {
+        for (let x = at(g.origin.x + f.w / 2, g.origin.y + f.h / 2) ?? null; x && !fe; x = flatParent(x))
+          if (floats(x) && fixed(x)) fe = x;
+          else if (floats(x)) {
+            const t = docRect(x);
+            if (Math.abs(t.w - f.w) <= NEAR && Math.abs(t.h - f.h) <= NEAR) fe = x;
+          }
+      }
+      if (!fe) return null;
+      const t = docRect(fe);
+      if (a.type === 'media' && Math.abs(t.w - f.w) <= NEAR && Math.abs(t.h - f.h) <= NEAR)
+        return {
+          origin: { x: t.x, y: t.y },
+          scale: 1,
+          box: t,
+          el: fe,
+          method: 'refs',
+          score: 0.5,
+          pinned: true,
+        };
+    }
     // On content that is itself sticky, saved before references were measured where that content
     // sits in the flow (`s`, 034891d): they were measured where it stuck when written. The note's
     // own place on that content holds it: the box part's level on it, else the anchor found in it.
@@ -686,7 +726,12 @@ export function useRefs(
     const pin = a.refs.some((g) => g.k === 4);
     // A note by a screen edge is on a bar that stays on the screen, as the ink mostly was when it
     // was written: that edge places it in every layout, whatever its anchor finds on the page.
-    if (pin) return byRefs(a, f, true) ?? r;
+    if (pin) {
+      // Slid off the screen by a transform, or so placed: the note hides with its bar.
+      const h = e && flow(e);
+      if (h && fixed(h) && slidOff(h)) return null;
+      return byRefs(a, f, true) ?? r;
+    }
     const lay = moved(f, r && !foreign(r.el) ? r.scale : 1);
     if (
       r &&
@@ -705,8 +750,11 @@ export function useRefs(
   resolver.use?.(() => (a, f, ladder) => pin(a, place(a, f, ladder())));
   // A note on content that floats is hidden while that content does not float, never in the tray.
   const hid = resolver.hidden;
-  resolver.hidden = (a) =>
-    hid?.(a) ?? (afloat(a) ? (resolvePath(ctx, a.path).next().value ?? doc.documentElement) : null);
+  resolver.hidden = (a) => {
+    const e = resolvePath(ctx, a.path).next().value;
+    const h = e && a.refs?.some((x) => x.k === 4) && flow(e);
+    return hid?.(a) ?? (afloat(a) ? (e ?? doc.documentElement) : h && fixed(h) && slidOff(h) ? h : null);
+  };
   // The quick rung too. When it does not decide, a note on content that is not the page's own, or
   // whose element is gone, is placed by its references now; any other goes on to the full ladder.
   const quick = resolver.quick;
@@ -755,10 +803,6 @@ export function useRefs(
     const c = at(box.x + box.w / 2, box.y + box.h / 2);
     // The content not the page's own that the ink is on: its anchor's, else the first that meets
     // the ink.
-    const meets = (e: Element): boolean => {
-      const r = docRect(e);
-      return r.x < box.x + box.w && r.x + r.w > box.x && r.y < box.y + box.h && r.y + r.h > box.y;
-    };
     const el = resolvePath(ctx, a.path).next().value;
     // In a fixed box, what the ink is on ends at that box: what holds the slot it left is not under it.
     const fh = el && flow(el);
@@ -769,7 +813,8 @@ export function useRefs(
       const h = flow(e);
       return !h || !fixed(h) || h === ow;
     };
-    for (const e of [...lateEls, ...doc.querySelectorAll(BOXES)]) s ||= meets(e) && mine(e) && foreign(e);
+    for (const e of [...lateEls, ...doc.querySelectorAll(BOXES)])
+      s ||= meets(docRect(e), box) && mine(e) && foreign(e);
     // The block the note is on (that content, else its anchor's element, else the one under the
     // ink), and its column: the page's own element right round it.
     const k = s || el;
@@ -916,6 +961,13 @@ export function useRefs(
         ma.takeRecords();
       }
     }
+    return settle(d, box, o, top);
+  };
+  /**
+   * The rest of writing, for ink in box that belongs to o (a box that stays on the screen, or the
+   * page with null): its anchor and its references.
+   */
+  const settle = (d: Described, box: Rect, o: Element | null, top: Map<Element, Element>): Described => {
     // Belongs to a box its anchor is not on, as a stroke over a player, a gap and a bar with no
     // majority of hits on either: tied to what of that box is most under it.
     const on = o && top.get(o);
@@ -993,6 +1045,43 @@ export function useRefs(
       const el = a?.type === 'media' && !a.box && resolver.locate?.(a);
       if (el && box!.FOREIGN.has(el.localName))
         up.push({ ...n!, anchor: { ...a, box: box!.boxPart(ctx, el, q.origin) } });
+    }
+    // A note saved before references on a box that floats now, as a player in a corner, written
+    // on it while it floated: the box floats only while its slot is out of view, so the place the
+    // note was saved at, which the page's own levels round the box give, is away from that slot.
+    // Laid on the box as written, its ink is told the rule of new ink (one stroke, one owner):
+    // when boxes that stay on the screen hold half of it, it gets the references of new ink there,
+    // and stays on the screen with them. Else it waits, as before, for the box to be back.
+    for (const q of p) {
+      const n = record().notes.find((x) => x.id === q.id);
+      const a = n?.anchor;
+      const L = a?.box?.up[0];
+      const e =
+        a &&
+        !a.refs &&
+        L &&
+        n.kind === 'ink' &&
+        !moved(n.frame, q.scale) &&
+        resolvePath(ctx, a.path).next().value;
+      const h = e && shows(e) && afloatAt(e);
+      if (!h) continue;
+      const r = docRect(e);
+      const sr = docRect(flatParent(h) ?? h);
+      if (
+        Math.abs(r.w - L.w) > NEAR ||
+        Math.abs(r.h - L.h) > NEAR ||
+        meets(q.bbox, { ...sr, w: Math.max(sr.w, r.w), h: Math.max(sr.h, r.h) })
+      )
+        continue;
+      const o = { x: r.x + L.x * r.w, y: r.y + L.y * r.h };
+      const b = { ...q.bbox, x: q.bbox.x + o.x - q.origin.x, y: q.bbox.y + o.y - q.origin.y };
+      const [ow, top] = owner(b);
+      const d = ow && settle({ anchor: a, frame: n.frame, origin: o }, b, ow, top);
+      if (d?.anchor.refs?.some((f) => f.k === 4)) {
+        // Not learned from where the page's levels drew it this pass.
+        told.add(a);
+        up.push({ ...n, anchor: d.anchor });
+      }
     }
     if (up.length) commit({ update: up });
     if (doc.readyState === 'complete') learn();

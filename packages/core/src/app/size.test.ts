@@ -219,10 +219,14 @@ export const BOX_BUDGET = 7_055;
  * off a floating copy, a stroke described again when most of it is off a box that stays on the
  * screen, a banner sticky at the bottom and its notes saved by 034891d: 12,684 B. With a stroke
  * across boxes that stay on the screen together given to the one with the larger share when they
- * hold half of it: 13,255 B. The chunk is new and unreleased, so its limit was set once more to
- * what the finished mechanism measures, plus a little.
+ * hold half of it: 13,255 B. With a note saved before references on a player while it floated
+ * given the references of new ink there: 13,846 B. With a note on a floating player placed by the
+ * player, also when its frame is swapped, and the screen read through the visual viewport when
+ * pinched: 14,272 B. With a note on a bar hidden while a transform slides the bar off the screen:
+ * 14,403 B. The chunk is new and unreleased, so its limit was set once more to what the finished
+ * mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 13_265;
+export const REFS_BUDGET = 14_413;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was

@@ -527,7 +527,10 @@ and a note in the top layer (a modal dialog, an open popover) are drawn as befor
 
 **Bars that go.** A screen edge is never gone, so a note by one never goes to the tray: closed with
 its X, emptied, hidden, swapped for another ad, grown or shrunk, its bar may come back, and on the
-next load it comes late. The note stays by its edge and is on the bar again when it comes back. On
+next load it comes late. A bar the page slides off the screen with a transform, still there and
+shown, hides its note while it lies wholly off the screen, and the note comes back with it. The
+browser does not move the note while the bar slides: it is hidden or shown at the pass that follows.
+A bar the page makes sticky keeps its note on it, in a part sticky as the bar is. The note stays by its edge and is on the bar again when it comes back. On
 the real clock site the note across the bottom ad went to the tray on each load until the footer
 came, 0.3 to 0.5 s in (its first reference, the footer, was not there yet, which said its part of
 the page was gone), then sat by the footer's empty close column, away from its place, until the ad
@@ -553,6 +556,22 @@ before the player floats. A screen edge always places its note, but only once th
 so a hidden note stays hidden in every pass, also the one after a scroll. While it shows, it is drawn
 in the part fixed to its corner, as a note on a bar is, so the browser keeps it on the player in every
 frame of a scroll and no script runs for it.
+The player's own element may change while it floats: a player swaps the frame of an ad break for a
+video element, or the next video comes in a frame with another id, and the real clock site gives its
+frame a new id on every load. So the content the note's path finds, else what floats where its screen
+edge puts the box it was written on, counts as that box. A note on a box (a frame, a video) of the
+size written is then placed by that box, from its corner: it goes where the box floats, also when the
+page moves the player into another fixed wrapper. The screen edge places it only when no such box is
+there. Pinched, the box fixed elements are laid out in is not where the page is scrolled to in Safari:
+Safari's scroll is where the zoomed view is, inside that box. The box is read as the view's place on
+the page less its offset in the box (`visualViewport`), so the screen edge a bar or a player is pinned
+to is the right one at any zoom. Before, at about 2.2 times, a player 105 px above the bottom edge was
+taken for one nearer the top edge, its note was held at the top edge, and it jumped off the player by
+up to 616 pt when the view moved.
+A second player the page makes in another corner does not take the note: its path and its corner
+find the first. When the first is gone and another box floats where the note's screen edge puts the
+box it was written on, of the size written, the note shows on that one, whatever its id or wrapper.
+A player closed, removed or put back in its slot hides its note; nothing is left floating.
 
 **One stroke, one owner.** A bar and a player that floats are both boxes that stay on the screen.
 A stroke that lies partly on such boxes and partly on the page goes with what most of it is on,
@@ -592,6 +611,17 @@ wrapper left in the page, at the saved place there, when one kept its size; when
 note has no box part and the element its path names floats, it waits in the tray until the player is
 back in its slot, where it is placed and renewed as before. A player of the page hidden while a second
 one floats does not hide such a note: content not the page's own never hides a note.
+One kind of such note was written on the player while it floated: before 0.2.3 a stroke across a
+player that floats and the ad bar under it, with neither holding half of it, was saved on the
+player's frame with no references, and the wrapper's saved place then scrolled it with the page, on
+every load, after 0.2.3 too. A player floats only while its slot is out of view, so the place such a
+note was saved at, which the page's own levels round the player give, lies away from the slot (the
+slot at least as big as the player). When that is so, the note is laid on the player as it was
+written there, at its saved place on the player, and its ink is told the rule of new ink ("One
+stroke, one owner"): when boxes that stay on the screen hold half of it, it gets the references new
+ink would get there, a screen edge with them, and from then on stays on the screen as new ink does.
+Else it waits for the player to be back in its slot, as before. A note saved over the slot, in the
+player there, is never moved to the corner.
 
 So a note inside a slot, across any of its edges or on its bottom edge stays where it was in its
 column when the slot grows, shrinks, folds, moves, is removed or keeps no room, and moves when a

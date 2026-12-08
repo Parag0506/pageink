@@ -190,6 +190,8 @@ One test per row. The id starts the test's title.
 | V19 | a note written on the sticky bar's ad while the player floats flush across the top: it keeps showing            | float  |
 | V20 | a stroke across the floating player and the sticky bar under it, more on the player: it goes with the player    | float  |
 | V21 | the same, more on the bar: it goes with the bar and keeps showing                                               | float  |
+| V22 | V20's stroke saved with no references, as before 0.2.3: it gets the screen edge and goes with the player        | float  |
+| V23 | a note on the floating video frame, the frame swapped for a video element while it floats: it stays             | float  |
 
 ### Players that float
 
@@ -207,7 +209,11 @@ not shown, on a load at the top too, and the tray stays empty. V19 writes on the
 while the player floats, and the note shows in every state: the bar keeps today's rule. V20 and
 V21 write one stroke from the floating player over the gap of the page into the sticky bar under it,
 as on time.is: the two hold most of it together, so it stays on the screen. V20 has more of it on the
-player and is measured as V09 is; V21 has more on the bar and is measured as V19 is. The probe keeps a sample when what it
+player and is measured as V09 is; V21 has more on the bar and is measured as V19 is. V22 takes V20's
+note, takes its references off as versions before 0.2.3 saved it, loads the page again and is
+measured as V20 is, and its note must then have a screen edge. V23 writes on the floating video
+frame (`d`); 600 ms after the player floats the lab swaps that frame for a video element
+(`float.swap`), and the note must stay shown at its place while the player floats. The probe keeps a sample when what it
 reads changed, so a state holds until the next sample; the 300 ms after each switch are left out.
 
 ### Landmarks the rules name

@@ -633,6 +633,343 @@ final class K_FrameInkTests: XCTestCase {
     XCTAssertTrue(Popup.setDraw(false))
   }
 
+  /// The vertical shift, within `range` points, that best lays the pixels at xs and ys of shot a
+  /// over shot b, by the median colour difference, with that difference. Nil when too few pixels
+  /// are on both shots.
+  func bestShift(_ a: Shot, _ b: Shot, xs: [CGFloat], ys: [CGFloat], range: ClosedRange<CGFloat>) -> (dy: CGFloat, d: Double)? {
+    let at = { (s: Shot, x: CGFloat, y: CGFloat) -> (Int, Int, Int)? in s.pixel(CGPoint(x: x, y: y)).flatMap { s.rgb($0.0, $0.1) } }
+    let base = ys.flatMap { y in xs.map { x in at(a, x, y) } }
+    let score = { (dy: CGFloat) -> Double? in
+      var ds: [Int] = []
+      var k = 0
+      for y in ys {
+        for x in xs {
+          defer { k += 1 }
+          guard let p = base[k], let q = at(b, x, y + dy) else { continue }
+          ds.append(abs(p.0 - q.0) + abs(p.1 - q.1) + abs(p.2 - q.2))
+        }
+      }
+      guard ds.count * 2 > base.count else { return nil }
+      ds.sort()
+      return Double(ds[ds.count / 2])
+    }
+    var best: (dy: CGFloat, d: Double)?
+    for dy in stride(from: range.lowerBound, through: range.upperBound, by: 3) {
+      if let d = score(dy), best == nil || d < best!.d { best = (dy, d) }
+    }
+    guard let coarse = best else { return nil }
+    for dy in stride(from: coarse.dy - 2, through: coarse.dy + 2, by: 1) {
+      if let d = score(dy), d < best!.d { best = (dy, d) }
+    }
+    return best
+  }
+
+  /// Where the ink written as `pts` is in shot s: the vertical shift, within `range`, at which most
+  /// of those points are ink while the points round them (`around`, which were not ink when it was
+  /// written) are not, and that share less the share round them. A dark blue picture, as a
+  /// player's background, makes both ink alike and scores nothing, so this reads where the note's
+  /// own thin line is drawn.
+  func inkShift(_ s: Shot, _ pts: [CGPoint], around: [CGPoint], range: ClosedRange<CGFloat>) -> (dy: CGFloat, kept: Double) {
+    var best: (dy: CGFloat, kept: Double) = (0, -1)
+    guard !pts.isEmpty, !around.isEmpty else { return best }
+    let share = { (list: [CGPoint], dy: CGFloat) -> Double in
+      var n = 0
+      for p in list {
+        if let (x, y) = s.pixel(CGPoint(x: p.x, y: p.y + dy)), let c = s.rgb(x, y), Shot.isInk(c) { n += 1 }
+      }
+      return Double(n) / Double(list.count)
+    }
+    for dy in stride(from: range.lowerBound, through: range.upperBound, by: 1) {
+      let k = share(pts, dy)
+      if k <= best.kept { continue }
+      let v = k - share(around, dy)
+      if v > best.kept { best = (dy, v) }
+    }
+    return best
+  }
+
+  /// The served player's green and the served ad's warm colours (clockvideo.html, clockad.html).
+  static func green(_ c: (Int, Int, Int)) -> Bool { c.1 > 105 && c.1 < 145 && c.1 - c.0 > 20 && c.1 - c.2 > 45 }
+  static func warm(_ c: (Int, Int, Int)) -> Bool { c.0 > 150 && c.2 < 110 && c.0 - c.2 > 90 }
+  /// The top of the lowest wide run of a colour: the first row from `from` down with 40 or more
+  /// of its pixels, read every point.
+  func wideTop(_ s: Shot, _ m: ((Int, Int, Int)) -> Bool, from: CGFloat = 0) -> CGFloat? {
+    for y in stride(from: from, to: s.ph, by: 1) {
+      var n = 0
+      for x in stride(from: CGFloat(0), to: s.pw, by: 2) {
+        if let (px, py) = s.pixel(CGPoint(x: x, y: y)), let c = s.rgb(px, py), m(c) { n += 1 }
+        if n >= 40 { return y }
+      }
+    }
+    return nil
+  }
+  static func lime(_ c: (Int, Int, Int)) -> Bool { c.1 > 220 && c.0 < 60 && c.2 < 60 }
+  static func cyan(_ c: (Int, Int, Int)) -> Bool { c.1 > 220 && c.2 > 220 && c.0 < 60 }
+  static func magenta(_ c: (Int, Int, Int)) -> Bool { c.0 > 220 && c.2 > 220 && c.1 < 60 }
+  static func yellow(_ c: (Int, Int, Int)) -> Bool { c.0 > 220 && c.1 > 220 && c.2 < 60 }
+
+  /// The highest row with three or more pixels of a colour, read every point down the screen.
+  func colorTop(_ s: Shot, _ m: ((Int, Int, Int)) -> Bool) -> CGFloat? {
+    for y in stride(from: CGFloat(0), to: s.ph, by: 1) {
+      var n = 0
+      for x in stride(from: CGFloat(0), to: s.pw, by: 2) {
+        if let (px, py) = s.pixel(CGPoint(x: x, y: y)), let c = s.rgb(px, py), m(c) { n += 1 }
+        if n >= 3 { return y }
+      }
+    }
+    return nil
+  }
+
+  /// One loop across the bottom edge of the player that floats in the bottom right corner, the
+  /// strip of page under it and the sticky ad at the bottom of the screen, as the owner wrote on the
+  /// real time.is. The page is first scrolled past the player's slot, so the player floats. Then a
+  /// slow scroll and a fling, with shots taken all along: in each, how far the page moved, how far
+  /// the sticky ad moved, and where the loop is drawn (the shift at which its written pixels are ink
+  /// again, and how many of them are). With the diagnostics build, the placing log holds what lay
+  /// under the ink when it was written: each box that stays on the screen, its share, and the
+  /// anchor and references saved. Only when asked (INK_SIM_K_TEST=test07_PlayerStripAdLoop); the
+  /// page is time.is or a page of this run's server (INK_K_PAGE).
+  func test07_PlayerStripAdLoop() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard env["INK_K_ASKED"] == "1" else { throw XCTSkip("Runs only when asked for with INK_SIM_K_TEST") }
+    let page = env["INK_K_PAGE"] ?? ""
+    let url = page.isEmpty ? URL(string: "https://time.is/")! : Sim.url(page.replacingOccurrences(of: "PORT", with: "\(Sim.port)"))
+    let web = Sim.safari.webViews.firstMatch
+    let screen = Sim.safari.frame
+    let shown = { (r: CGRect) -> Bool in r.width > 0 && r.height > 0 && r.minY >= 0 && r.maxY <= screen.height + 1 }
+    let boxes = { () -> (video: CGRect?, sticky: CGRect?) in
+      let frames = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'Advertisement'"))
+        .allElementsBoundByIndex.map(\.frame).filter(shown)
+      let videos = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'Video Player'"))
+        .allElementsBoundByIndex.map(\.frame).filter(shown)
+      let sticky = frames.first { $0.maxY >= screen.height - 4 && $0.width >= 600 }
+      // The player that floats: in the lower half, right of the middle.
+      let video = videos.first { $0.minY > screen.height * 0.4 && $0.midX > screen.width / 2 }
+      return (video, sticky)
+    }
+    // As on a reader's iPad, Safari shrinks its toolbar while the page scrolls (INK_K_TOOLBAR=1),
+    // which moves the edges of fixed boxes. The simulator is deleted after the run.
+    if env["INK_K_TOOLBAR"] == "1" {
+      let on = TabBarSetting.set(true)
+      Sim.settings.terminate()
+      note("straddletoolbar", "Safari shrinks its toolbar while scrolling: \(on)")
+      Sim.safari.launch()
+    }
+    Page.currentPath = nil
+    Sim.safari.open(url)
+    let player = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'Video Player'")).firstMatch
+    guard player.waitForExistence(timeout: 30) else {
+      note("straddle", "\(url): no video player in 30 s")
+      throw XCTSkip("\(url) showed no video player in 30 s")
+    }
+    Thread.sleep(forTimeInterval: 4)
+    // Past the player's slot, with Draw off, so the player floats; or on the first screen
+    // (INK_K_SCROLLS=0), or further (INK_K_SCROLLS=3).
+    for _ in 0..<(Int(env["INK_K_SCROLLS"] ?? "") ?? 2) { web.swipeUp(velocity: .slow) }
+    Thread.sleep(forTimeInterval: 2)
+    var b = boxes()
+    _ = waitFor(12, poll: 1) {
+      b = boxes()
+      return b.video != nil && b.sticky != nil
+    }
+    let s = { (r: CGRect?) in r.map { "\(Int($0.minX)),\(Int($0.minY)),\(Int($0.width)),\(Int($0.height))" } ?? "none" }
+    note("straddlelayout", "screen \(screen.size): floating player \(s(b.video)), sticky ad \(s(b.sticky))")
+    attach(self, "straddle before")
+    guard let v0 = b.video, let st0 = b.sticky else {
+      note("straddle", "not both on the screen: player \(s(b.video)), sticky ad \(s(b.sticky))")
+      throw XCTSkip("The floating player and the sticky ad were not both on the screen")
+    }
+    // Pinched in first (INK_K_ZOOM, the spread of the pinch in points), about a point of the page
+    // just above the player, as a reader who reads zoomed in.
+    if let z = env["INK_K_ZOOM"], let spread = Double(z) {
+      try Touch.pinch(at: CGPoint(x: v0.midX, y: v0.minY - 40), spread: CGFloat(spread))
+      Thread.sleep(forTimeInterval: 2)
+      let r = Page.report()
+      note("straddlezoom", "pinched by \(z) pt: zoom \(r?.values["zoom"] ?? "?")%, visual viewport at \(r?.values["vvx"] ?? "?"),\(r?.values["vvy"] ?? "?"), scrolled to \(r?.values["sy"] ?? "?")")
+    }
+    guard Popup.setDraw(true), Fingers.write() else {
+      note("straddle", "not run: Draw or One finger writes could not be turned on")
+      throw XCTSkip("Draw could not be turned on")
+    }
+    b = boxes()
+    let v = b.video ?? v0
+    let st = b.sticky ?? st0
+    note("straddlelayout2", "with Draw on: floating player \(s(v)), sticky ad \(s(st))")
+    // Across where the player and the ad overlap, from inside the player's bottom edge, over the
+    // strip, into the ad.
+    // Right of the extension's bar of tools, which sits over the middle of the bottom of the
+    // screen and would hide the loop in the shots.
+    let lo = max(v.minX, st.minX, screen.width / 2 + 260) + 4
+    let hi = min(v.maxX, st.maxX) - 4
+    let cx = hi > lo ? (lo + hi) / 2 : v.midX
+    let rx = max(min((hi - lo) / 2, 45), 20)
+    // As drawn by hand, more on one box (INK_K_SHARE=player: 70 pt on the player and 15 on the ad;
+    // ad: 15 and 70), else 35 and 35.
+    let share = env["INK_K_SHARE"] ?? ""
+    let top = v.maxY - (share == "player" ? 70 : share == "ad" ? 15 : 35)
+    let bottom = st.minY + (share == "player" ? 15 : share == "ad" ? 70 : 35)
+    let c = CGPoint(x: cx, y: (top + bottom) / 2)
+    // From the player's bottom edge (INK_K_START=player, as a Pencil put down on the player), else
+    // from the strip of page at the loop's right.
+    let start: CGFloat = env["INK_K_START"] == "player" ? -.pi / 2 : 0
+    let loop = circle(c, 45, (bottom - top) / 2).enumerated().map { i, _ -> CGPoint in
+      let a = start + 1.05 * 2 * .pi * CGFloat(i) / 28
+      return CGPoint(x: c.x + rx * cos(a), y: c.y + (bottom - top) / 2 * sin(a))
+    }
+    let pre = Shot()
+    try path(loop)
+    Thread.sleep(forTimeInterval: 3)
+    let search = CGRect(x: c.x - rx - 15, y: top - 12, width: 2 * rx + 30, height: bottom - top + 24)
+    let written = Shot()
+    let pts = written.inkPoints(in: search).filter { p in
+      guard let (x, y) = pre.pixel(p), let cl = pre.rgb(x, y) else { return true }
+      return !Shot.isInk(cl)
+    }
+    // The points round the loop that were not ink when it was written, 4 pt or more from it.
+    var around: [CGPoint] = []
+    for y in stride(from: search.minY, through: search.maxY, by: 2) {
+      for x in stride(from: search.minX, through: search.maxX, by: 2) {
+        let near = pts.contains { (p: CGPoint) -> Bool in abs(p.x - x) < 4 && abs(p.y - y) < 4 }
+        if !near { around.append(CGPoint(x: x, y: y)) }
+      }
+    }
+    attach(self, "straddle written")
+    note("straddlestroke", "loop \(s(search)), over the player \(Int(v.maxY - top)) pt, the strip \(Int(st.minY - v.maxY)) pt, the ad \(Int(bottom - st.minY)) pt; \(pts.count) ink points written")
+    XCTAssertGreaterThan(pts.count, 40, "The loop was not drawn")
+    XCTAssertTrue(Fingers.set(false), "Fingers scroll could not be chosen")
+    Thread.sleep(forTimeInterval: 1)
+    // The page: rows above the player, across the screen. The ad: rows just inside its top, left of
+    // the loop and clear of the extension's bar of tools in the middle.
+    let pageXs = stride(from: CGFloat(30), to: screen.width - 30, by: 14).map { $0 }
+    let pageYs = stride(from: CGFloat(180), to: v.minY - 30, by: 9).map { $0 }
+    let adXs = stride(from: st.minX + 8, to: st.maxX - 8, by: 10).filter { abs($0 - c.x) > rx + 20 && abs($0 - screen.width / 2) > 260 }
+    let adYs = stride(from: st.minY + 4, to: st.minY + 40, by: 3).map { $0 }
+    // The player: rows across its bottom edge, with the strip of page under it, left of the loop.
+    let plXs = stride(from: v.minX + 8, to: v.maxX - 8, by: 8).filter { abs($0 - c.x) > rx + 20 }
+    let plYs = stride(from: v.maxY - 8, to: min(v.maxY + 10, st.minY - 1), by: 2).map { $0 }
+    var rows: [String] = []
+    let controls = page.contains("controls")
+    let local = !page.isEmpty
+    var boxRows: [String] = []
+    var boxLines: [String] = []
+    var boxWorst: CGFloat = 0
+    var boxN = 0
+    let loopTop0 = pts.map(\.y).min() ?? 0
+    let boxTops0: (CGFloat, CGFloat?)? = local ? written.flatMapTop(self) : nil
+    var ctl: [String] = []
+    var ctlRows: [String] = []
+    var worst = 0.0
+    var measured = 0
+    var total = 0
+    let motion = { (name: String, run: () -> Void, after: TimeInterval) in
+      let lock = NSLock()
+      var images: [UIImage] = []
+      var stop = false
+      let done = DispatchSemaphore(value: 0)
+      DispatchQueue.global().async {
+        while true {
+          lock.lock()
+          let s = stop
+          lock.unlock()
+          if s { break }
+          let img = XCUIScreen.main.screenshot().image
+          lock.lock()
+          images.append(img)
+          lock.unlock()
+        }
+        done.signal()
+      }
+      run()
+      Thread.sleep(forTimeInterval: after)
+      lock.lock()
+      stop = true
+      lock.unlock()
+      done.wait()
+      var parts: [String] = []
+      for (i, img) in images.enumerated() {
+        let shot = Shot(img)
+        let pg = self.bestShift(written, shot, xs: pageXs, ys: pageYs, range: -700...700)
+        let ad = self.bestShift(written, shot, xs: adXs, ys: adYs, range: -160...160)
+        let pl = self.bestShift(written, shot, xs: plXs, ys: plYs, range: -160...160)
+        let ink = self.inkShift(shot, pts, around: around, range: -700...700)
+        total += 1
+        // On the served copy, against the boxes read from the same shot: the loop's top less the
+        // player's top and less the ad's top, each against the same in the written shot. Pinched,
+        // the boxes move on the screen, and the loop must move with them.
+        if local, let p0 = boxTops0, let pt = self.wideTop(shot, Self.green) {
+          let at = self.wideTop(shot, Self.warm, from: pt + 20)
+          let lt = loopTop0 + ink.dy
+          let dp = (lt - pt) - (loopTop0 - p0.0)
+          let da = at.flatMap { a in p0.1.map { (lt - a) - (loopTop0 - $0) } }
+          boxRows.append(String(format: "%+.0f/%@", dp, da.map { String(format: "%+.0f", $0) } ?? "?"))
+          // Judged against the player, which is read whole in every shot; the ad's top is read from
+          // its own colours, which a pinched view cuts at the screen's bottom, so it is shown only.
+          if ink.kept > 0.5 { boxWorst = max(boxWorst, abs(dp)); boxN += 1 }
+        }
+        // The page's control strips (clockstraddle.html?controls): each one's top less the lime one's.
+        if controls {
+          let l = self.colorTop(shot, Self.lime)
+          let tops = [Self.cyan, Self.magenta, Self.yellow].map { m in self.colorTop(shot, m).flatMap { a in l.map { a - $0 } } }
+          ctl.append(tops.map { $0.map { String(format: "%+.0f", $0) } ?? "?" }.joined(separator: ","))
+        }
+        let fmt = { (r: (dy: CGFloat, d: Double)?) in r.map { String(format: "%+.0f(%.0f)", $0.dy, $0.d) } ?? "?" }
+        parts.append("\(fmt(pg))/\(fmt(ad))/\(fmt(pl))/\(String(format: "%+.0f:%.0f%%", ink.dy, ink.kept * 100))")
+        // Measured against the ad when the ad was found and most of the loop is drawn.
+        if let a = ad, a.d < 14, ink.kept > 0.5 {
+          measured += 1
+          worst = max(worst, Double(abs(ink.dy - a.dy)))
+        }
+        if i % 6 == 0 || (ad.map { abs(ink.dy - $0.dy) > 2 } ?? false) {
+          let at = XCTAttachment(image: img)
+          at.name = "straddle \(name) shot \(i + 1)"
+          at.lifetime = .keepAlways
+          self.add(at)
+        }
+      }
+      rows.append("\(name): " + parts.joined(separator: " "))
+      if controls { ctlRows.append("\(name): " + ctl.joined(separator: " ")); ctl = [] }
+      if local { boxLines.append("\(name): " + boxRows.joined(separator: " ")); boxRows = [] }
+    }
+    let x: CGFloat = 160
+    motion("slow scroll", { try? self.path(self.line(CGPoint(x: x, y: 760), CGPoint(x: x, y: 360))) }, 1.2)
+    motion("fling", {
+      var error: NSError?
+      _ = SynthTouches([self.line(CGPoint(x: x, y: 760), CGPoint(x: x, y: 260)).map { NSValue(cgPoint: $0) }], 0.15, Touch.orientation, &error)
+    }, 2.5)
+    // Back up a little, the player stays floating while its slot is out of view.
+    motion("fling back", {
+      var error: NSError?
+      _ = SynthTouches([self.line(CGPoint(x: x, y: 300), CGPoint(x: x, y: 600)).map { NSValue(cgPoint: $0) }], 0.15, Touch.orientation, &error)
+    }, 2.5)
+    note("straddleshots", "per shot, page moved (median difference) / sticky ad moved (median difference) / player edge moved (median difference) / loop drawn at a shift: its written pixels that are ink less those round it, pt: " + rows.joined(separator: "; "))
+    if local { note("straddleboxes", String(format: "the loop against the player's top / the ad's top, read from each shot, less the same when written, pt (worst against the player %.0f in %d shots): ", boxWorst, boxN) + boxLines.joined(separator: "; ")) }
+    if controls { note("straddlecontrols", "per shot, the top of the cyan (hung), magenta (hung in a shadow root) and yellow (an overflowing SVG there) strips less the lime one's, pt: " + ctlRows.joined(separator: "; ")) }
+    note("straddle", String(format: "loop against the sticky ad: worst %.0f pt in %d of %d shots", worst, measured, total))
+    attach(self, "straddle after")
+    if env["INK_DIAG"] == "1" {
+      Page.open("placelog.html")
+      let saved = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'place entries='")).firstMatch
+      _ = waitFor(15) { saved.exists && saved.label.contains("saved=yes") }
+      note("straddleplacelog", saved.exists ? saved.label : "the log page did not answer")
+      Page.currentPath = nil
+      Sim.safari.open(url)
+      _ = player.waitForExistence(timeout: 30)
+      Thread.sleep(forTimeInterval: 3)
+    }
+    XCTAssertTrue(Popup.setDraw(true))
+    XCTAssertTrue(clearPage(), "Clear page was not found on the bar")
+    XCTAssertTrue(Popup.setDraw(false))
+    if local {
+      // On the served copy the boxes are read from each shot, also when pinched, where the rows the
+      // real site is read from are no longer the boxes'.
+      XCTAssertGreaterThan(boxN, 0, "The loop was not measured against the boxes in any shot")
+      XCTAssertLessThanOrEqual(boxWorst, 2, "The loop moved \(boxWorst) pt against its boxes in a shot")
+    } else {
+      XCTAssertGreaterThan(measured, 0, "The loop was not measured in any shot")
+      XCTAssertLessThanOrEqual(worst, 2, "The loop moved \(worst) pt against the sticky ad in a shot")
+    }
+  }
+
   /// What the page does with its video player when its slot scrolls out of view, from Safari's
   /// accessibility tree: each video player and ad frame with its place in the tree (the line of
   /// the tree it is on and how deep), its size and where it is on the screen. At the top, scrolled
@@ -688,5 +1025,13 @@ final class K_FrameInkTests: XCTestCase {
     Thread.sleep(forTimeInterval: 5)
     note("floatreload", players())
     attach(self, "float reload")
+  }
+}
+
+private extension Shot {
+  /// The served player's top and the served ad's top below it, in this shot.
+  func flatMapTop(_ t: K_FrameInkTests) -> (CGFloat, CGFloat?)? {
+    guard let p = t.wideTop(self, K_FrameInkTests.green) else { return nil }
+    return (p, t.wideTop(self, K_FrameInkTests.warm, from: p + 20))
   }
 }

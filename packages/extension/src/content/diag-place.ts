@@ -141,13 +141,87 @@ export function bottomChain(doc: Document | undefined = globalThis.document): st
   return `vh ${win.innerHeight} ch ${doc.documentElement.clientHeight} sy ${Math.round(win.scrollY)}: ${out.join(' < ')}`;
 }
 
+const rectOf = (e: Element): [number, number, number, number] => {
+  const r = e.getBoundingClientRect();
+  return round({ x: r.left, y: r.top, w: r.width, h: r.height });
+};
+
+/** A short name for an element: its tag, id and first class, no words. */
+const nameOf = (e: Element): string =>
+  `${e.localName}${e.id ? `#${e.id.slice(0, 32)}` : ''}${typeof e.className === 'string' && e.className.trim() ? `.${e.className.trim().split(/\s+/)[0]!.slice(0, 24)}` : ''}`;
+
+/**
+ * What lies under a note's ink box, as the refs chunk samples it when the note is written: 7 by
+ * 7 points over the box, the page's element on top at each, and the box that stays on the screen
+ * it is held in (the nearest fixed or sticky element up). Per such box: how many points hit it,
+ * its share of the ink box, its place in document pixels, its z order, pointer events and
+ * visibility when not the usual, the element most often on top in it (an iframe of another
+ * origin says so), and the fixed or sticky elements round it up to the root. Then the points on
+ * the page. Structure only, never the page's words.
+ */
+export function underInk(
+  box: { x: number; y: number; w: number; h: number },
+  doc: Document | undefined = globalThis.document,
+): string {
+  const win = doc?.defaultView;
+  if (!doc || !win) return '';
+  const up = (e: Element): Element | null =>
+    e.parentElement ?? ((e.getRootNode() as ShadowRoot).host as Element | undefined) ?? null;
+  const pinned = (e: Element): boolean => /fixed|sticky/.test(win.getComputedStyle(e).position);
+  const hits = new Map<Element | null, Map<Element, number>>();
+  for (let i = 0; i < 49; i++) {
+    const x = box.x + (box.w * ((i % 7) + 0.5)) / 7 - win.scrollX;
+    const y = box.y + (box.h * (((i / 7) | 0) + 0.5)) / 7 - win.scrollY;
+    const e = doc.elementsFromPoint(x, y).find((n) => n.localName !== 'ink-layer');
+    if (!e) continue;
+    let h: Element | null = e;
+    while (h && h !== doc.documentElement && !pinned(h)) h = up(h);
+    if (h === doc.documentElement) h = null;
+    const m = hits.get(h) ?? new Map<Element, number>();
+    m.set(e, (m.get(e) ?? 0) + 1);
+    hits.set(h, m);
+  }
+  const out: string[] = [];
+  for (const [h, m] of hits) {
+    const n = [...m.values()].reduce((a, b) => a + b, 0);
+    const topEl = [...m.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+    let frame = '';
+    if (topEl.localName === 'iframe') {
+      let same = false;
+      try {
+        same = !!(topEl as HTMLIFrameElement).contentDocument;
+      } catch {}
+      frame = same ? ' frame:same' : ' frame:other';
+    }
+    if (!h) {
+      out.push(`page hits${n} top ${nameOf(topEl)}${frame}`);
+      continue;
+    }
+    const cs = win.getComputedStyle(h);
+    const q = h.getBoundingClientRect();
+    const r = { x: q.left + win.scrollX, y: q.top + win.scrollY, w: q.width, h: q.height };
+    const w = Math.min(box.x + box.w, r.x + r.w) - Math.max(box.x, r.x);
+    const t = Math.min(box.y + box.h, r.y + r.h) - Math.max(box.y, r.y);
+    const share = w > 0 && t > 0 ? Math.round((100 * w * t) / (box.w * box.h)) : 0;
+    const ring: string[] = [];
+    for (let e = up(h); e && e !== doc.documentElement; e = up(e))
+      if (pinned(e)) ring.push(`${nameOf(e)} ${win.getComputedStyle(e).position} ${rectOf(e).join(',')}`);
+    out.push(
+      `${nameOf(h)} ${cs.position} hits${n} share${share} ${round(r).join(',')} z${cs.zIndex}` +
+        `${cs.pointerEvents !== 'auto' ? ` pe:${cs.pointerEvents}` : ''}${cs.visibility !== 'visible' ? ` vis:${cs.visibility}` : ''}` +
+        `${cs.transform !== 'none' ? ' tf' : ''} top ${nameOf(topEl)}${frame}${ring.length ? ` in ${ring.join(' < ')}` : ''}`,
+    );
+  }
+  return `ink ${round(box).join(',')} sy ${Math.round(win.scrollY)} vh ${win.innerHeight}: ${out.join(' | ')}`;
+}
+
 /** What a note's anchor names and which of it is in the page now: ids and kinds, no words. */
 export function anchorFacts(n: Note | undefined, doc: Document | undefined = globalThis.document): string {
   const a = n?.anchor as
     | {
         type?: string;
         box?: BoxLike & { up?: Level[] };
-        refs?: { css: string; k?: number; e?: string }[];
+        refs?: { css: string; k?: number; e?: string; f?: number }[];
         path?: { css?: string };
       }
     | undefined;
@@ -163,7 +237,9 @@ export function anchorFacts(n: Note | undefined, doc: Document | undefined = glo
     (L, k) =>
       `${L.tag}${L.id ? `#${L.id.slice(0, 32)}${doc.getElementById(L.id) ? '+' : '-'}` : ''}${k === a.box?.n ? '*' : ''}`,
   );
-  const refs = (a.refs ?? []).map((f) => `k${f.k ?? 0}${f.e ? `:${f.e}` : ''}${f.k === 4 ? '' : has(f.css)}`);
+  const refs = (a.refs ?? []).map(
+    (f) => `k${f.k ?? 0}${f.e ? `:${f.e}` : ''}${f.f ? 'f' : ''}${f.k === 4 ? '' : has(f.css)}`,
+  );
   return `anchor ${a.type} path ${has(a.path?.css ?? '')} box ${up.join('<') || '-'} n${a.box?.n ?? '-'} refs ${refs.join(',') || '-'}`;
 }
 
@@ -178,6 +254,7 @@ export function placeLog(
   const load = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const last = new Map<string, string>();
   const shown: string[] = [];
+  const noted = new Set<string>();
   let chain: Promise<unknown> = Promise.resolve();
   const save = (fresh: PlaceEntry[]): void => {
     chain = chain
@@ -220,6 +297,25 @@ export function placeLog(
       else now.set(id, { step: 'gone', why: 'not in the page record now' });
     }
     const fresh: PlaceEntry[] = [];
+    // A note just written: what lay under its ink then, and what its anchor names.
+    for (const p of placed) {
+      const n = notes.get(p.id);
+      if (!n || noted.has(p.id) || !(Date.now() - n.createdAt < 30_000)) continue;
+      noted.add(p.id);
+      let path = '';
+      try {
+        const el = document.querySelector((n.anchor as { path?: { css?: string } }).path?.css ?? '');
+        path = el ? ` path el ${nameOf(el)}` : ' path el none';
+      } catch {}
+      fresh.push({
+        at: Date.now(),
+        ms: Math.round(performance.now()),
+        load,
+        id: p.id.slice(0, 6),
+        step: 'under',
+        why: `${underInk(p.bbox)}; ${anchorFacts(n)}${path}`,
+      });
+    }
     for (const [id, e] of now) {
       // A box that moves by a pixel or two as the page settles is the same decision.
       const key = `${e.step}|${e.box?.map((v) => Math.round(v / 4)).join(',') ?? ''}|${e.why}`;
