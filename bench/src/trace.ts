@@ -284,8 +284,3 @@ export function attribute(
     byUrl,
   };
 }
-
-/** Trace timestamp (µs) of the first event, to align windows. */
-export function traceStart(events: TraceEvent[]): number {
-  return events.reduce((m, e) => (e.ts > 0 && e.ts < m ? e.ts : m), Number.POSITIVE_INFINITY);
-}
