@@ -271,6 +271,126 @@ final class N_AppFrameTests: XCTestCase {
     XCTAssertGreaterThan(gaps.count, 0, "No screenshot of the fling had the ink and the mark in sight")
     XCTAssertLessThanOrEqual(worst, 1.5, "The note left the marked row during the list's fling: \(worst) pt")
   }
+
+  /// Views in the app (appframe-real.html?views=1): the app shows a view by a hash in its frame,
+  /// hiding a section or filling a mount, and scrolls to the top; the shell's address stays. A note
+  /// written across the marked row of view A shows only with view A: no ink in any screenshot
+  /// while view B shows, level with the mark again on view A, after a rotation each way once the
+  /// layout settles, and after a reload that starts on view B (the app keeps the view it showed
+  /// last) and then goes to view A.
+  func test05_RealShapeViewsAndRotation() throws {
+    Page.currentPath = "appframe-real.html?views=1"
+    Page.open("appframe-real.html?views=1")
+    func ready(_ v: String) -> Report? {
+      Page.report(within: 15, where: { r in
+        r.values["view"] == v && r.screen(.zero).x.isFinite && r.rect("rf") != nil && r.rect("la") != nil
+          && (v != "a" || (r.rect("mk")?.height ?? 0) > 0)
+      })
+    }
+    guard let r1 = ready("a"), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
+    else { return XCTFail("appframe-real.html?views=1 did not load its app on view A") }
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    let rowY = r1.screen(CGPoint(x: 0, y: f1.minY + m1.midY)).y
+    let x0 = r1.screen(CGPoint(x: f1.minX + 60, y: 0)).x
+    Touch.drag(CGPoint(x: x0, y: rowY), CGPoint(x: x0 + 180, y: rowY + 2))
+    let band = CGRect(x: x0 - 10, y: rowY - 30, width: 200, height: 60)
+    XCTAssertTrue(waitFor(5) { Shot().inkCount(in: band) > 10 }, "The stroke over view A was not drawn")
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertTrue(Popup.setDraw(false))
+    Thread.sleep(forTimeInterval: 1)
+    // The ink's middle less the mark's middle, in one screenshot, from where the latest report puts
+    // the frame; nil when either is out of sight.
+    func gap(_ s: Shot, _ r: Report) -> CGFloat? {
+      guard let f = r.rect("rf") else { return nil }
+      let o = r.screen(CGPoint(x: f.minX, y: f.minY))
+      let top = o.y + 52
+      // The stroke ran from 60 to 240 pt right of the frame's left edge.
+      let ink = CGRect(x: o.x + 80, y: top, width: 140, height: f.height - 54)
+      guard let i = s.inkCenter(in: ink), let m = s.redCenter(in: CGRect(x: o.x, y: top, width: 14, height: f.height - 54))
+      else { return nil }
+      return i.y - m.y
+    }
+    guard let g0 = gap(Shot(), r1) else { return XCTFail("The ink or the mark is not in sight on view A") }
+    // The whole app below its header, where no ink may show while view A does not.
+    func app(_ r: Report) -> CGRect {
+      guard let f = r.rect("rf") else { return .zero }
+      let o = r.screen(CGPoint(x: f.minX, y: f.minY))
+      return CGRect(x: o.x, y: o.y + 52, width: f.width, height: f.height - 54)
+    }
+    func tap(_ k: String, _ r: Report) {
+      guard let f = r.rect("rf"), let l = r.rect(k) else { return }
+      Touch.tap(r.screen(CGPoint(x: f.minX + l.midX, y: f.minY + l.midY)))
+    }
+    // Shots while a view other than A shows: how many have ink in the app.
+    func inkShots(_ secs: TimeInterval, _ r: Report) -> (Int, Int) {
+      var n = 0
+      var with = 0
+      let t0 = Date()
+      while Date().timeIntervalSince(t0) < secs {
+        n += 1
+        if Shot().inkCount(in: app(r)) > 10 { with += 1 }
+      }
+      return (n, with)
+    }
+    var lines: [String] = []
+    tap("lb", r1)
+    guard let rb = ready("b") else { return XCTFail("The app did not show view B") }
+    let (nb, wb) = inkShots(1.5, rb)
+    lines.append("view B: \(wb) of \(nb) shots with ink")
+    XCTAssertEqual(wb, 0, "The note showed on view B in \(wb) of \(nb) shots")
+    tap("la", rb)
+    guard let ra = ready("a") else { return XCTFail("The app did not show view A again") }
+    Thread.sleep(forTimeInterval: 0.5)
+    let ga = gap(Shot(), Page.report() ?? ra).map { abs($0 - g0) } ?? -1
+    lines.append(String(format: "view A again: %.1f pt off the mark", ga))
+    XCTAssertTrue(ga >= 0 && ga <= 1, "Back on view A the note is \(ga) pt off its row")
+
+    // A rotation each way: shots from the turn on, judged against the latest report; then settled.
+    func turn(_ o: UIDeviceOrientation, _ name: String) {
+      XCUIDevice.shared.orientation = o
+      var gaps: [CGFloat] = []
+      var shots = 0
+      let t0 = Date()
+      while Date().timeIntervalSince(t0) < 3 {
+        let s = Shot()
+        shots += 1
+        if let r = Page.report(), let g = gap(s, r) { gaps.append(abs(g - g0)) }
+      }
+      Thread.sleep(forTimeInterval: 1)
+      let r = Page.report(within: 5, where: { $0.screen(.zero).x.isFinite && ($0.rect("mk")?.height ?? 0) > 0 })
+      let settled = r.flatMap { gap(Shot(), $0) }.map { abs($0 - g0) } ?? -1
+      let off = gaps.filter { $0 > 1 }.count
+      lines.append(String(format: "%@: %d shots, %d with ink and mark, %d more than 1 pt off, worst %.1f pt; settled %.1f pt", name, shots, gaps.count, off, gaps.max() ?? -1, settled))
+      attach(self, "views \(name)")
+      XCTAssertTrue(settled >= 0 && settled <= 1, "After \(name) the note is \(settled) pt off its row")
+    }
+    turn(.landscapeLeft, "to landscape")
+    turn(.portrait, "back to portrait")
+
+    note("realviewsturn", lines.joined(separator: "; "))
+    // A reload that starts on view B, which the app keeps as the view it showed last: no ink until
+    // view A shows, then on its row.
+    guard let rv = Page.report(within: 5, where: { $0.rect("lb") != nil && $0.screen(.zero).x.isFinite })
+    else { return XCTFail("No report before the reload") }
+    tap("lb", rv)
+    guard ready("b") != nil else { return XCTFail("The app did not show view B before the reload") }
+    Page.reload()
+    Thread.sleep(forTimeInterval: 1)
+    guard let rb2 = ready("b") else { return XCTFail("The app did not start on view B after the reload") }
+    Thread.sleep(forTimeInterval: 2)
+    let (nr, wr) = inkShots(2, rb2)
+    lines.append("reload on view B: \(wr) of \(nr) shots with ink")
+    XCTAssertEqual(wr, 0, "After a reload on view B the note showed in \(wr) of \(nr) shots")
+    tap("la", rb2)
+    guard let ra2 = ready("a") else { return XCTFail("The app did not show view A after the reload") }
+    Thread.sleep(forTimeInterval: 1)
+    let gr = gap(Shot(), Page.report() ?? ra2).map { abs($0 - g0) } ?? -1
+    lines.append(String(format: "then view A: %.1f pt off the mark", gr))
+    XCTAssertTrue(gr >= 0 && gr <= 1, "After the reload, on view A the note is \(gr) pt off its row")
+    note("realviews", lines.joined(separator: "; "))
+    attach(self, "views after the reload")
+  }
 }
 
 extension Shot {

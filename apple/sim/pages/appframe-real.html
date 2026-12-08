@@ -22,7 +22,9 @@
       the other name of this server, with no background, placed absolutely over the rest of the
       window, sandboxed with scripts, its own origin, forms, pointer lock and popups. A hidden
       frame of 1 px. The app's address carries a new token on every load. The app tells this page
-      its scroll and where its marked row is; the report line in the header says so.
+      its scroll and where its marked row is; the report line in the header says so. With views=1
+      the app shows views by a hash in its frame, and says which view shows and where the links to
+      views A and B are.
     -->
     <div id="bar"><header><div id="report"></div></header></div>
     <main><div id="box"></div></main>
@@ -34,7 +36,9 @@
       f.title = 'app frame';
       f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups');
       const token = Math.random().toString(36).slice(2);
-      f.src = other + '/appframe-real-app.html?t=' + token + (location.search.includes('list=1') ? '&list=1' : '');
+      // views=1: the app shows views by a hash in its frame; the shell's own hash is the view it starts on.
+      const views = location.search.includes('views=1');
+      f.src = other + '/appframe-real-app.html?t=' + token + (location.search.includes('list=1') ? '&list=1' : '') + (views ? '&views=1' + location.hash : '');
       document.getElementById('box').append(f);
       let app = null;
       addEventListener('message', (e) => {
@@ -50,6 +54,7 @@
       setInterval(() => {
         const parts = ['report', 'me=' + rect(out), 'stub=' + marks('ink:stub'), 'rf=' + rect(f)];
         parts.push('sy=' + (app ? app.sy : '-'), 'mk=' + (app ? app.mk : '-'), 'astub=' + (app ? app.stub : '-'));
+        if (views) parts.push('view=' + (app ? app.view : '-'), 'la=' + (app ? app.la : '-'), 'lb=' + (app ? app.lb : '-'));
         parts.push('layers=' + document.querySelectorAll('ink-layer').length, 'end');
         out.textContent = parts.join(' ');
       }, 300);

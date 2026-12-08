@@ -254,7 +254,7 @@ for (const f of ['LICENSE', 'NOTICE', 'pdf.html', 'pdf/worker.js', 'pdf/LICENSE-
 // chunk, the options of a tool, the eraser, notes as Markdown, the frame notes, the live text, box,
 // references, approximate search, frame words and frame content chunks, the layer kept in front,
 // the one bar, its reach into frames, the covers over frames the extension is not in, the watch of
-// a frame's scroll, and the viewer for a site where ink is off,
+// a frame's scroll, what ink on an app frame is on there, and the viewer for a site where ink is off,
 // that the background registers or injects. A stub with the viewer
 // inside is an old build.
 const PAGE_SCRIPTS = [
@@ -276,6 +276,7 @@ const PAGE_SCRIPTS = [
   'content/reach.js',
   'content/cover.js',
   'content/watch.js',
+  'content/frefs.js',
   'content/off.js',
   'content/pdf.js',
   'content/boot.js',

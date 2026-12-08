@@ -617,7 +617,11 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     the row moved 22 px: 0 frames off its row before and after the page gave the frame its new
     drawing, 0 px once settled. A switch to another view: hidden in all 8 frames after it (hidden
     attribute, mount, hash), and a load that starts on another view, 20 of 20 frames hidden, then
-    on its row again with its view.
+    on its row again with its view. In Mobile Safari on the iPad simulator (`apple/sim` phase N,
+    `appframe-real.html?views=1`): no ink in any screenshot while another view shows or after a
+    reload on it, and a turn to landscape and back leaves the note at most 1 pt off its row in
+    every screenshot that had the ink and its row, and at most 0.6 pt once settled. Screenshots
+    there come about every 0.3 s, so they do not count single frames.
   - Not followed: a note over a frame PageInk was not in when it was written (no `box.s`): such a note stays on the
     frame's box as before. A note over a frame in a fixed bar keeps the page's colours unless it is
     on the frame's content.
