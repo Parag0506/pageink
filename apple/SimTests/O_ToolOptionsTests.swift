@@ -242,6 +242,7 @@ final class O_ToolOptionsTests: XCTestCase {
     var rows: [String] = []
     var worst: CGFloat = 0
     var tallest: CGFloat = 0
+    var lines = 0
     let wide = CGRect(x: band.minX - 40, y: band.minY - 40, width: band.width + 80, height: band.height + dy + 80)
     for (k, t) in times.enumerated() {
       let a = (t.t0 - began) / 1000
@@ -258,13 +259,28 @@ final class O_ToolOptionsTests: XCTestCase {
         continue
       }
       let bx = pts.reduce(CGRect.null) { $0.union(CGRect(x: $1.x, y: $1.y, width: 1, height: 1)) }
+      // The lasso's dashed grey line from where the ink was taken to the finger, if one is drawn:
+      // grey pixels darker than the page's text in a strip along the drag, above the ink.
+      var grey = 0
+      var gy = line.box.maxY + 8
+      while gy < bx.minY - 8 {
+        for gx in stride(from: start.x - 3, through: start.x + 3, by: 1) {
+          if let (px, py) = s.pixel(CGPoint(x: gx, y: gy)), let c = s.rgb(px, py),
+            c.0 >= 70, c.0 <= 125, abs(c.0 - c.1) < 10, abs(c.0 - c.2) < 10
+          {
+            grey += 1
+          }
+        }
+        gy += 1
+      }
+      lines = max(lines, grey)
       // Where the finger was while the shot was taken: between the two times.
       let lo = line.box.minY + dy * CGFloat(max(0, min(1, a / duration)))
       let hi = line.box.minY + dy * CGFloat(max(0, min(1, z / duration)))
       let off = bx.minY < lo ? lo - bx.minY : bx.minY > hi ? bx.minY - hi : 0
       worst = max(worst, off)
       tallest = max(tallest, bx.height)
-      rows.append(String(format: "%.2f to %.2f s: ink top %.0f, finger %.0f to %.0f, ink %.0f tall", a, z, bx.minY, lo, hi, bx.height))
+      rows.append(String(format: "%.2f to %.2f s: ink top %.0f, finger %.0f to %.0f, ink %.0f tall, %d grey points of a line", a, z, bx.minY, lo, hi, bx.height, grey))
     }
     attach(self, "dragged")
     note("lassomove", "\(rows.count) shots during the drag; ink top from the finger's place at most \(String(format: "%.0f", worst)) pt; ink at most \(String(format: "%.0f", tallest)) pt tall, the line \(String(format: "%.0f", line.box.height)) pt; \(rows.prefix(12).joined(separator: "; "))")
@@ -273,6 +289,7 @@ final class O_ToolOptionsTests: XCTestCase {
     XCTAssertLessThanOrEqual(worst, 40, "The ink was not under the finger during the drag")
     // A line drawn from the grab to the finger would make the ink far taller than the line.
     XCTAssertLessThanOrEqual(tallest, line.box.height + 24, "Something as tall as a drawn line showed during the drag")
+    XCTAssertLessThanOrEqual(lines, 12, "A line was drawn from where the ink was taken to the finger (\(lines) grey points in a shot)")
 
     // After the lift: 200 pt lower, nothing left where it was.
     var after = (box: CGRect.null, n: 0)
