@@ -74,7 +74,7 @@ with caps on total size, file size and file count, checked while unpacking, so a
 `textContent`. Stroke outlines are set as SVG path data and escaped when written into an exported SVG.
 
 **Colours and links read from records are sanitised.** A colour must be one of the semantic names
-(`ink-1`, `ink-2`, `hi-1`, `hi-2`) or a hex colour, or it falls back to the default. A link from a record
+(`ink-1` to `ink-8`, `hi-1` to `hi-6`) or a hex colour, or it falls back to the default. A link from a record
 is made clickable in the tray only when it starts with `http://` or `https://`, and opens with
 `rel="noopener noreferrer"`. Anything else is shown as plain text.
 

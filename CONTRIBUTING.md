@@ -123,7 +123,7 @@ has the details.
 ## Pull requests
 
 - Describe what changed and why, and how you tested it. The template asks for this.
-- CI runs lint, typecheck, all tests, the end-to-end tests, the quick test set gate, the quick bench, and
+- CI runs lint, typecheck, the core, embed and extension tests, the end-to-end tests, the quick test set gate, the quick bench, and
   the NOTICE check. A pull request is merged when CI passes and a maintainer has reviewed it. The quick
   bench judges fixed time budgets only on a machine fit to judge them (at least 4 cores, and at most
   1.25 times slower than the reference machine at the calibration work) and compares the extension

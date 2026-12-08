@@ -310,7 +310,7 @@ backup. Neither package is on npm yet.
 | `bench/`              | The speed bench: load cost, time to ink, scroll and stress.                                 |
 | `docs/`               | Design, record format, architecture and module contract, results.                           |
 | `site/`               | The project's web site, as plain files made by `site/build.mjs`.                            |
-| `scripts/`            | Results pages, the NOTICE check, the network scan, the CI test summary, a typecheck helper. |
+| `scripts/`            | Results pages, NOTICE check, network and readable scans, soak, test runner and summary.     |
 | `LICENSES/`           | The MIT text that still covers versions up to 0.2.0 and commits up to ee5d19a.              |
 
 Start with [docs/DESIGN.md](docs/DESIGN.md) for what the product does and why,

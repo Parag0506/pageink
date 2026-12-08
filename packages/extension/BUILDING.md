@@ -20,7 +20,8 @@ Google Drive and OneDrive buttons show "Not set up in this build." To build with
 same `cloud-ids.local.json` next to `cloud-ids.json` first. Builds for the tests leave the
 local file out: `INK_NO_LOCAL_IDS=1` does that, `test` and `test:e2e` set it, and the fake cloud
 build (`INK_CLOUD_FAKE=1`) always does it. So the tests give the same result on every machine.
-`test` makes the four browser builds, the bench build (`wxt build --mode bench`) and the fake
-cloud build, because its no-network scan checks all of them. After `test` the builds in
-`.output` hold no local ids, so run `wxt build` again before you try a sign-in by hand. The
+`test` makes the four browser builds, the bench build (`wxt build --mode bench`), the fake
+cloud build and the agent build (`wxt build --mode agent`), because its no-network scan checks
+all of them. After `test` the Chrome, Edge, Firefox and bench builds hold no local ids (the Safari
+and agent builds are made without `INK_NO_LOCAL_IDS`), so run `wxt build` again before you try a sign-in by hand. The
 end-to-end run stops before its first test, and says so, when a build carries the local ids.

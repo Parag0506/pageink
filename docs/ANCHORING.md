@@ -833,7 +833,7 @@ Source: `testset/results/latest.json`, anchor module `packages/core/src/anchor/i
 
 ## Failure classes that remain
 
-The per-failure list with causes is in `testset/results/` (`latest.md` or `core.md`, "Misses and wrong
+The per-failure list with causes is in `testset/results/` (`latest.md`, "Misses and wrong
 places"). The latest run of the shipped module has 24 such notes out of 3,963: 13 in the wrong place
 and 11 misses. They fall into these classes:
 
