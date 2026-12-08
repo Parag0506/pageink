@@ -1,0 +1,69 @@
+{
+  "written by this build: a note in a list that scrolls inside an app frame": {
+    "id": "frame3",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "device": "dev",
+    "kind": "ink",
+    "anchor": {
+      "type": "media",
+      "quote": {
+        "exact": "",
+        "prefix": "",
+        "suffix": ""
+      },
+      "path": {
+        "css": "#box > iframe",
+        "xpath": "/html[1]/body[1]/main[1]/div[1]/iframe[1]"
+      },
+      "pos": {
+        "start": 0,
+        "end": 0
+      },
+      "hash": "h",
+      "place": "on",
+      "box": {
+        "up": [
+          {
+            "tag": "iframe",
+            "x": 0.31,
+            "y": 0.42,
+            "w": 1280,
+            "h": 675
+          }
+        ],
+        "n": 1,
+        "pre": "",
+        "post": "",
+        "path": {
+          "css": "#box > iframe",
+          "xpath": "/html[1]/body[1]/main[1]/div[1]/iframe[1]"
+        },
+        "s": {
+          "q": [],
+          "x": 0,
+          "y": 0,
+          "e": "0,50,0,80,#list"
+        },
+        "th": "light"
+      }
+    },
+    "frame": {
+      "w": 300,
+      "h": 44,
+      "fontPx": 16,
+      "viewportW": 1280
+    },
+    "strokes": [
+      {
+        "id": "s3",
+        "t": 1000,
+        "tool": "pen",
+        "color": "ink-1",
+        "w": 2,
+        "pts": [0, 0, 50, 10, 10, 0],
+        "d": "M0 0L1 3"
+      }
+    ]
+  }
+}

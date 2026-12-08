@@ -41,7 +41,7 @@ Anchor {
   frac?:  { x, y }                       // note position as a fraction of the document when written
   link?:  string                         // address of the link the anchor block contains or sits in
   live?:  { tag, x, y, pre, post }       // the words are live text (see "Live text")
-  box?:   { up, n, pre, post, path }     // the ink is on an embedded box (see "Boxes")
+  box?:   { up, n, pre, post, path, doc?, s?, th? } // the ink is on an embedded box (see "Boxes")
   refs?:  { css, h, x?, y?, k? }[]       // where the note sits in the page's flow (see "References")
 }
 
@@ -135,15 +135,17 @@ just outside the box. A picture keeps its address, alt text and caption in `medi
 
 **`box`.** It finds the box again without its content:
 
-| field  | meaning                                                                                                                                                                                                                                                 |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `up`   | the box, then each element round it whose area is at most 1.5 times the box's or that holds the box alone, at most 6 in all, then the nearest ancestor with a stable id or a landmark tag, if one is within 8 steps                                     |
-| `up[]` | `{ tag, id?, x, y, w, h }`: the tag, the id when it looks stable, the note origin on that element as fractions of its width and height (from where its content starts, for an element that scrolls it), and its width and height in CSS px when written |
-| `n`    | how many of `up`, from the box, are the box and the elements round it that are mostly the box                                                                                                                                                           |
-| `pre`  | the text just before `up[n - 1]`, inside its row, at most 32 characters. The row is the nearest element round it that holds words outside it                                                                                                            |
-| `post` | the text just after it, inside its row, at most 32 characters                                                                                                                                                                                           |
-| `path` | the structural address of the box itself, as `path` is for the anchor                                                                                                                                                                                   |
-| `doc`  | for a frame whose document the top page can read: `{ tag, t, x, y }`, the tag of the element in it that holds the words the ink is on, their first 48 characters, and the note origin less that element's corner in CSS px. Optional                    |
+| field  | meaning                                                                                                                                                                                                                                                                                                                             |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `up`   | the box, then each element round it whose area is at most 1.5 times the box's or that holds the box alone, at most 6 in all, then the nearest ancestor with a stable id or a landmark tag, if one is within 8 steps                                                                                                                 |
+| `up[]` | `{ tag, id?, x, y, w, h }`: the tag, the id when it looks stable, the note origin on that element as fractions of its width and height (from where its content starts, for an element that scrolls it), and its width and height in CSS px when written                                                                             |
+| `n`    | how many of `up`, from the box, are the box and the elements round it that are mostly the box                                                                                                                                                                                                                                       |
+| `pre`  | the text just before `up[n - 1]`, inside its row, at most 32 characters. The row is the nearest element round it that holds words outside it                                                                                                                                                                                        |
+| `post` | the text just after it, inside its row, at most 32 characters                                                                                                                                                                                                                                                                       |
+| `path` | the structural address of the box itself, as `path` is for the anchor                                                                                                                                                                                                                                                               |
+| `doc`  | for a frame whose document the top page can read: `{ tag, t, x, y }`, the tag of the element in it that holds the words the ink is on, their first 48 characters, and the note origin less that element's corner in CSS px. Optional                                                                                                |
+| `s`    | for a frame whose document can scroll, when PageInk in that frame said what it showed as the ink was written: `{ q, x, y }`. `q` is where that document is under the box's frame, as places among frames from the box's frame down (empty for the frame's own document, at most 9), and `x, y` its scroll then, in CSS px. Optional |
+| `th`   | for a frame: the theme of what was under the ink, `"light"` or `"dark"`. The frame's own, as PageInk in it read it, or for a frame PageInk was not in, its element's own background when it paints one. Optional                                                                                                                    |
 
 Every level has a tag of at most 40 characters and `x, y` from -10 to 10. The writer keeps to that
 by itself: the wrappers end before the first element that is not such a level, and the stable
@@ -178,6 +180,20 @@ away, leaves its note shown where it was. A note on a box does not dock.
 With `doc`, a frame whose document the top page can read places the note on those words, in the one
 element with that tag whose words start so. When none or two do, the place above stands: over the
 frame, never the tray for that reason. Readers that do not know `doc` leave it out.
+
+With `s`, the note is on the frame's content, not on the page round it. It is placed from the frame's
+box where the page has it now, the ink at its place written on the frame, moved by as much as the
+content scrolled since (the scroll the frame's PageInk says now less `x, y`), and cut to the frame's
+box. Its stable ancestor and its references do not place it. Until PageInk in the frame says where its
+content is, the note is not shown, and when it says nothing for 2 s it goes to the tray: the place of
+content that cannot be seen is never guessed.
+
+With `th`, the ink takes the colours of that theme: its semantic colours (`ink-1`, `hi-1` and the
+others) are the theme's, and the highlighter blends as it does on a page of that theme. Without it,
+the page's theme stands, as before. A note with `s` takes the theme the frame's PageInk says now.
+
+Readers that do not know `s` or `th` leave them out: the note is placed over the frame's box as
+before, in the page's colours.
 
 Notes saved without `box` cannot be placed by their box: they are found by their words or go to the
 tray, as before. Readers that do not know `box` leave it out and find the note as a `media` note. An

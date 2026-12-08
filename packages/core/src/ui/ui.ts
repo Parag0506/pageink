@@ -1,6 +1,7 @@
 import { NAME } from '../brand';
 import { addSheet, rootOf } from '../css';
-import type { CreateUi, InkColor, InkState, Tool, TrayItem, Ui, UiHost } from '../types';
+import { realColor } from '../render/theme';
+import type { CreateUi, InkColor, InkState, StrokeTool, Tool, TrayItem, Ui, UiHost } from '../types';
 import { iconNode } from './icons';
 import type { Opts } from './opts';
 import { createRoom } from './room';
@@ -34,6 +35,14 @@ function setA(el: Element, name: string, v: string | null): void {
     if (el.hasAttribute(name)) el.removeAttribute(name);
   } else if (el.getAttribute(name) !== v) el.setAttribute(name, v);
 }
+
+/** The same words as the button's name and as its tip. */
+const named = (el: Element, v: string | null): void => {
+  setA(el, 'aria-label', v);
+  setA(el, 'title', v);
+};
+/** Whether a button's menu or dialog is open. */
+const expanded = (el: Element, on: boolean): void => setA(el, 'aria-expanded', String(on));
 
 function editable(n: EventTarget | null | undefined): boolean {
   if (!(n instanceof Element)) return false;
@@ -406,7 +415,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     agSt.hidden = !ag;
     for (const m of main) m.hidden = false;
     for (const m of ask) m.hidden = true;
-    setA(moreB, 'aria-expanded', 'true');
+    expanded(moreB, true);
     // Focus moves into the menu only for keyboard users, so a tap never takes
     // focus away from the page.
     if (byKey) (main[0] as HTMLButtonElement).focus();
@@ -418,7 +427,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     const had = menu.contains(activeIn());
     menuOpen = false;
     menu.hidden = true;
-    setA(moreB, 'aria-expanded', 'false');
+    expanded(moreB, false);
     if (refocus && had) moreB.focus();
     arm();
   }
@@ -438,7 +447,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     opt?.close(false);
     trayOpen = true;
     tray.hidden = false;
-    setA(trayB, 'aria-expanded', 'true');
+    expanded(trayB, true);
     fillTray();
     const r = focusId ? rows.get(focusId) : undefined;
     for (const x of rows.values()) x.li.toggleAttribute('data-on', x === r);
@@ -455,7 +464,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     const had = tray.contains(activeIn());
     trayOpen = false;
     tray.hidden = true;
-    setA(trayB, 'aria-expanded', 'false');
+    expanded(trayB, false);
     if (had && refocus) (host.state().tray ? trayB : moreB).focus();
     trayB.hidden = host.state().tray === 0 && !host.state().held;
     arm();
@@ -624,12 +633,20 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   function render(s: InkState): void {
     setA(root, 'data-theme', barTheme(s));
     const hc = isHi(s.color) ? s.color : inkOf(s, 2);
-    const key = [s.theme, inkOf(s, 0), inkOf(s, 1), hc].join();
+    const mx = host.mix?.();
+    const key = [s.theme, mx, inkOf(s, 0), inkOf(s, 1), hc].join();
     if (swKey !== key) {
       swKey = key;
-      sw1.style.background = host.cssColor(inkOf(s, 0), 'pen');
-      sw2.style.background = host.cssColor(inkOf(s, 1), 'pen');
-      hiSw.style.background = host.cssColor(hc, 'hi');
+      // On a page that shows ink on content of the other theme too, as an app in a frame: the
+      // colour the pen draws on each, one half each.
+      const sw = (e: HTMLElement, c: InkColor, t: StrokeTool): void => {
+        const a = host.cssColor(c, t);
+        e.style.background =
+          mx && mx !== s.theme ? `linear-gradient(135deg,${a} 50%,${realColor(mx, c, t)} 50%)` : a;
+      };
+      sw(sw1, inkOf(s, 0), 'pen');
+      sw(sw2, inkOf(s, 1), 'pen');
+      sw(hiSw, hc, 'hi');
       // Thumbnails carry theme colours, so they are rebuilt.
       for (const id of [...rows.keys()]) dropRow(id);
       if (trayOpen && prev) fillTray();
@@ -658,8 +675,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     cnt.hidden = n === 0;
     setA(trayB, 'aria-label', n ? `Moved notes, ${n}` : 'Moved notes');
     const site = s.off ? 'Turn ink on for this site' : 'Turn ink off for this site';
-    setA(siteB, 'aria-label', site);
-    setA(siteB, 'title', site);
+    named(siteB, site);
     const st = siteB.lastElementChild as HTMLElement;
     if (st.textContent !== site) st.textContent = site;
     sel.hidden = s.selected.length === 0;
@@ -667,21 +683,18 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       const t = new Date(ag.since);
       const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
       const on = ag.off ? 'Agent link off' : `Agent link on since ${hm}`;
-      setA(agB, 'aria-label', on);
-      setA(agB, 'title', on);
+      named(agB, on);
       setA(agB, 'data-off', ag.off ? '' : null);
       agSt.textContent = ag.off
         ? `${on}. Your agent cannot read ink on this page.`
         : `${on}. Your agent reads only marks made on this page since then.`;
       const turn = ag.off ? 'Turn agent link on' : 'Turn agent link off';
-      setA(agOn, 'aria-label', turn);
-      setA(agOn, 'title', turn);
+      named(agOn, turn);
       (agOn.lastElementChild as HTMLElement).textContent = turn;
     }
     ban.hidden = !s.placing;
     wn.hidden = !s.warn;
-    setA(wn, 'aria-label', s.warn ?? null);
-    setA(wn, 'title', s.warn ?? null);
+    named(wn, s.warn ?? null);
     if (s.warn && s.warn !== prev?.warn) wake();
     // A tip the state has let go of may come back later, such as the same "Copied" line twice.
     if (!s.tip) tipGone = undefined;
@@ -1025,8 +1038,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   setRove(drawB);
   hdl.tabIndex = -1;
   hdl.setAttribute('aria-hidden', 'true');
-  setA(moreB, 'aria-expanded', 'false');
-  setA(trayB, 'aria-expanded', 'false');
+  expanded(moreB, false);
+  expanded(trayB, false);
   render(host.state());
   const unsub = host.subscribe(render);
 

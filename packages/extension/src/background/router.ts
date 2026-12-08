@@ -5,10 +5,12 @@
 import type { ElementPath } from 'pageink-core/types';
 import type { Api } from '../api';
 import { framePathIn } from '../content/frame-path';
-import type { PlaceReply, ToBackground, ToContent, ToPlace, TopReply } from '../messages';
+import type { BarUp, PlaceReply, StateReply, ToBackground, ToContent, ToPlace, TopReply } from '../messages';
 import { type Attention, BADGE } from './attention';
 import { coverTab, healTab, keysIn, offsetOf } from './cover';
 import type { Syncer } from './syncer';
+import { tellFrameClosed, tellPageClosed } from './tell';
+import { watchTab } from './watch';
 
 /**
  * The path of the frame element of frame `frameId`, asked of every frame of the tab. Only a
@@ -59,6 +61,28 @@ const toTab = (api: Api, tabId: number, m: ToContent, frameId?: number) =>
   (frameId === undefined
     ? api.tabs.sendMessage(tabId, m)
     : api.tabs.sendMessage(tabId, m, { frameId })) as Promise<unknown>;
+
+/**
+ * A frame's word for the one bar, which the top frame did not take. When the top frame has ink off
+ * for its site, or has no PageInk at all (a page the browser keeps the extension out of, as a site
+ * the reader did not allow in Safari), no bar can ever take it: the frame is told ink is off, so its
+ * PageInk lets go of the stroke it holds and leaves the pen to the page from then on, as it does on
+ * a site where ink is off. Otherwise the top frame's tools are on their way and the frame asks again.
+ */
+async function upOrOff(api: Api, tabId: number, frameId: number, m: BarUp): Promise<unknown> {
+  const r = await toTab(api, tabId, { ink: 'up', id: frameId, m }, 0).catch(() => undefined);
+  if (r !== undefined) return r;
+  const st = (await toTab(api, tabId, { ink: 'state' }, 0).catch(() => null)) as StateReply | null;
+  if (st && !st.off) return undefined;
+  await toTab(api, tabId, { ink: 'site', on: false }, frameId).catch(() => {});
+  // No PageInk in the page itself: the browser keeps it out, which a person can change. A pen wrote
+  // in the frame: the frame says so where it wrote. Ink off for the site was the person's choice.
+  if (!st) {
+    const s = m.k === 'ink' ? m.g.samples.at(-1) : undefined;
+    await tellPageClosed(api, tabId, frameId, s);
+  }
+  return false;
+}
 
 /** Set draw in the top frame of a tab. Missing stubs (browser pages) are ignored. */
 export const drawIn = (api: Api, tabId: number, on?: boolean) =>
@@ -200,7 +224,7 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
     case 'up':
       // A subframe's message for the one bar, which only the top frame has.
       if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
-      return toTab(api, tabId, { ink: 'up', id: s.frameId, m: m.m }, 0).catch(() => undefined);
+      return upOrOff(api, tabId, s.frameId, m.m);
     case 'down':
       // The bar's pen, from the top frame only, to every frame of its tab.
       if (tabId === undefined || s.frameId) return Promise.resolve(undefined);
@@ -223,11 +247,25 @@ export function route(d: RouterDeps, m: ToBackground, s: Sender): Promise<unknow
       if (tabId === undefined || s.frameId) return Promise.resolve(0);
       // The focus may be in a frame already, by Tab before Draw turned on, so no blur comes: one look.
       if (m.on === true) void keysIn(api, tabId, true, 1);
-      return coverTab(api, tabId, m.on);
+      // Draw on, and an app frame PageInk cannot get into: the page says what to turn on.
+      return coverTab(
+        api,
+        tabId,
+        m.on,
+        m.on === true ? (f, p) => tellFrameClosed(api, tabId, f, p) : undefined,
+      );
     case 'keys':
       // The focus went into a frame, from the top page or from another frame: the bar's keys work there too.
       if (tabId === undefined) return Promise.resolve(0);
       return keysIn(api, tabId, m.draw);
+    case 'watch':
+      // The top frame asks to hear from the frames its notes are on.
+      if (tabId === undefined || s.frameId || !Array.isArray(m.w)) return Promise.resolve(undefined);
+      return watchTab(api, tabId, m.w.map(String), m.d && typeof m.d === 'object' ? m.d : undefined);
+    case 'fc':
+      // A frame says what it shows, for the top frame only.
+      if (tabId === undefined || !s.frameId) return Promise.resolve(undefined);
+      return toTab(api, tabId, { ink: 'fc', c: m.c }, 0).catch(() => undefined);
     case 'offset':
       // Where a frame some levels down starts on the top page's screen, for the top frame's bar.
       if (tabId === undefined || s.frameId) return Promise.resolve(undefined);

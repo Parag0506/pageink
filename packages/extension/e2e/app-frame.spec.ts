@@ -1,0 +1,1731 @@
+/**
+ * A shell page that shows a small app in a sandboxed frame of another site. The shell does not
+ * scroll: a fixed header, a side panel, and the app frame in the rest. The app's document scrolls
+ * inside its frame. The frame's address carries a token that changes on every load, and the shell
+ * can make the frame again, as a re-render does. Some variants show the app through a second frame
+ * the first one writes (inline, blob or a blank frame filled by a script). A shared form shows the
+ * app in a full size frame under a thin header.
+ *
+ * Each variant: one bar; a pen stroke over a row of the app lands there; the note stays on that
+ * row while the app's content scrolls; it is back after a reload and after the frame is made
+ * again; taps, the wheel and typing reach the app with Draw off; a finger scrolls the app with
+ * Draw on and fingers scrolling; no error from the extension in the console.
+ *
+ * Then: the place of the note in every frame of a scroll of the app and of a change of the shell's
+ * layout, the note cut to the frame's box, the ink's colours on what is under it (a dark shell over
+ * a light app, a light shell over a dark app, a shell that follows a dark system, a frame PageInk
+ * cannot get into), and a frame that says nothing after a reload.
+ */
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { ConsoleMessage, Frame, Page } from '@playwright/test';
+import {
+  expect,
+  type InkNote,
+  inLayer,
+  layerInfo,
+  line,
+  type Pt,
+  readStorage,
+  ring,
+  seedStorage,
+  stroke,
+  stubDone,
+  tabId,
+  test,
+  touch,
+} from './fixtures';
+
+/** A policy like a strict app host: inline scripts and styles run, nothing from elsewhere. */
+const APP_CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: blob:; frame-src 'self' blob: data:; connect-src 'self'";
+
+const ROWS = Array.from(
+  { length: 60 },
+  (_, i) => `<div class="row" id="r${i + 1}">Row ${i + 1} of the app list, item ${i + 1}</div>`,
+).join('');
+
+/**
+ * The app itself: a button, a field and a list taller than its frame. Its document scrolls; with
+ * `escroll` only the list scrolls, inside the document, which does not. `wrap`:
+ * an app that follows the system's light or dark setting (color-scheme "light dark") with no
+ * background of its own, its content on a white box, as generated apps often are.
+ */
+const app = (tone: string) => `<!doctype html><html><head><meta charset="utf-8"><style>
+${
+  tone === 'escroll'
+    ? 'html,body{margin:0;height:100%;overflow:hidden}html{color-scheme:light dark}body{font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;height:100vh}#rows{height:calc(100vh - 60px);overflow:auto}'
+    : tone === 'wrap'
+      ? 'html{color-scheme:light dark}body{margin:0;font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;min-height:100vh}'
+      : `html{color-scheme:${tone === '1' ? 'dark' : 'light'}}body{margin:0;font:16px/1.4 sans-serif;background:${tone === '1' ? '#16181d;color:#ddd' : '#f4f6fb'}}`
+}
+.top{padding:10px;display:flex;gap:8px;align-items:center}
+.row{height:40px;line-height:40px;padding:0 12px;border-bottom:1px solid #ddd}
+</style></head><body><div id="wrap"><div class="top"><button id="btn">Add</button><input id="field" placeholder="Type"><span id="count">0</span></div>
+<div id="rows">${ROWS}</div></div>
+<script>
+window.taps = 0;
+document.getElementById('btn').addEventListener('click', () => { window.taps++; document.getElementById('count').textContent = String(window.taps); });
+</script></body></html>`;
+
+/** The page the app frame loads, on the other site. `inner` makes it a host of a second frame. */
+function hostPage(inner: string | null, tone: string): string {
+  const APP = app(tone);
+  if (!inner) return APP;
+  const json = JSON.stringify(APP).replace(/</g, '\\u003c');
+  const make =
+    inner === 'srcdoc'
+      ? 'f.srcdoc = APP;'
+      : inner === 'blob'
+        ? "f.src = URL.createObjectURL(new Blob([APP], { type: 'text/html' }));"
+        : "f.src = 'about:blank'; document.body.appendChild(f); const d = f.contentDocument; d.open(); d.write(APP); d.close();";
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}
+</style></head><body><script>
+const APP = ${json};
+const f = document.createElement('iframe');
+f.id = 'inner';
+f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
+${make}
+if (!f.isConnected) document.body.appendChild(f);
+</script></body></html>`;
+}
+
+/**
+ * The shell page in the shape of a real one, read from its structure: html and body hide what
+ * overflows and paint a dark grey, color-scheme "light dark"; a header 45 px high in a box fixed to
+ * the top; the app frame, with no background of its own, absolutely placed over the rest of the
+ * window in a box under it, sandboxed with scripts, its own origin, forms, pointer lock and popups;
+ * and a second frame of 1 px, hidden. Nothing in the top layer, and nodes others add are left alone.
+ */
+function realShell(b: string, q: URLSearchParams): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Shell page</title><style>
+html,body{margin:0;height:100%;overflow:hidden;background:rgb(31,31,31);color:#eee;color-scheme:light dark;font:15px sans-serif}
+#bar{position:fixed;left:0;right:0;top:0;height:45px}header{height:45px;display:flex;align-items:center;padding:0 12px}
+main{position:absolute;top:45px;left:0;right:0;bottom:0}#box{position:relative;height:100%}
+#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;overflow:clip;background:transparent}
+#aux{position:absolute;width:1px;height:1px;visibility:hidden;border:0}
+</style></head><body><div id="bar"><header>Shell page header</header></div><main id="main"><div id="box"></div></main><iframe id="aux"></iframe><script>
+const B = ${JSON.stringify(b)};
+const TONE = ${JSON.stringify(q.get('app') ?? 'wrap')};
+function make() {
+  const f = document.createElement('iframe');
+  f.title = 'app frame';
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups');
+  const token = Math.random().toString(36).slice(2);
+  f.src = B + '/app/' + token + '/host.html?t=' + token + '&inner=&dark=' + TONE;
+  document.getElementById('box').replaceChildren(f);
+}
+make();
+window.rerender = make;
+window.widen = () => { document.getElementById('main').style.left = '60px'; };
+${q.get('modal') === '1' ? MODAL : ''}${q.get('sweep') === '1' ? SWEEP : ''}
+</script></body></html>`;
+}
+
+/**
+ * modal=1: the shell opens a modal dialog over the whole window (the browser's top layer), or an
+ * open popover with popover=1; `openModal()` and `closeModal()`.
+ */
+const MODAL = `
+const dlg = document.createElement('dialog');
+dlg.id = 'dlg';
+dlg.style.cssText = 'width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(0,0,0,.4)';
+dlg.innerHTML = '<p style="background:#fff;color:#000;margin:80px auto;width:300px;padding:20px">Shell dialog</p>';
+document.body.append(dlg);
+const pop = document.createElement('div');
+pop.id = 'pop';
+pop.setAttribute('popover', 'manual');
+pop.style.cssText = 'inset:0;width:100vw;height:100vh;margin:0;border:0;background:rgba(0,0,0,.3)';
+document.body.append(pop);
+window.openModal = (p) => (p ? pop.showPopover() : dlg.showModal());
+window.closeModal = () => { if (dlg.open) dlg.close(); if (pop.matches(':popover-open')) pop.hidePopover(); };
+`;
+
+/** sweep=1: the shell keeps only its own nodes in html and body, as some app shells do on each render. */
+const SWEEP = `
+window.sweep = () => {
+  for (const n of [...document.documentElement.children]) if (n !== document.head && n !== document.body) n.remove();
+  for (const n of [...document.body.children]) if (!['bar', 'main', 'aux', 'dlg', 'pop'].includes(n.id) && n.localName !== 'script') n.remove();
+};
+setInterval(window.sweep, 1000);
+`;
+
+/** The shell page. `bare` is the shared form: a thin header and the frame at full size. */
+function shellPage(b: string, q: URLSearchParams): string {
+  if (q.get('shape') === 'real') return realShell(b, q);
+  const sandbox = q.get('sandbox') ?? 'allow-scripts allow-same-origin allow-forms';
+  const inner = q.get('inner') ?? '';
+  const bare = q.get('bare') === '1';
+  const layout = bare
+    ? `header{height:36px}main{position:absolute;top:36px;left:0;right:0;bottom:0}`
+    : `header{height:56px}aside{position:absolute;top:56px;left:0;width:300px;bottom:0;overflow:auto;border-right:1px solid #ccc;padding:8px;box-sizing:border-box}
+main{position:absolute;top:56px;left:300px;right:0;bottom:0;padding:16px;box-sizing:border-box}`;
+  const long =
+    q.get('long') === '1'
+      ? Array.from({ length: 40 }, (_, i) => `<p>Shell message ${i + 1} in the side panel.</p>`).join('')
+      : '';
+  const side = bare
+    ? ''
+    : `<aside id="side"><p>Shell side panel with the conversation text, long enough to be read.</p>${long}<input id="chat" placeholder="Reply"></aside>`;
+  // dark: a dark shell. scheme: a shell with no background of its own that follows the system.
+  const tone =
+    q.get('tone') === 'dark'
+      ? 'html{color-scheme:dark}body{background:#1f1f1e;color:#eee}'
+      : q.get('tone') === 'scheme'
+        ? 'html{color-scheme:light dark}'
+        : q.get('tone') === 'light'
+          ? 'body{background:#ffffff}'
+          : '';
+  // The frame element's own background: white by default, none with fbg=none.
+  const fbg = q.get('fbg') === 'none' ? 'transparent' : '#fff';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Shell page</title><style>
+html,body{margin:0;height:100%;overflow:hidden;font:15px sans-serif}
+header{position:absolute;top:0;left:0;right:0;background:#222;color:#fff;display:flex;align-items:center;padding:0 12px}
+${layout}
+iframe{border:0;width:100%;height:100%;display:block;background:${fbg}}
+${tone}
+</style></head><body><header>Shell page header</header>${side}<main id="main"></main><script>
+const B = ${JSON.stringify(b)};
+const SANDBOX = ${JSON.stringify(sandbox)};
+const INNER = ${JSON.stringify(inner)};
+// With #silent, the frame shows the page the test kept, one no extension gets into, at the same address.
+const SRC = ${JSON.stringify(q.get('src') ?? '')} || (location.hash === '#silent' ? localStorage.getItem('silent') : '');
+const DARK = ${JSON.stringify(q.get('app') === 'dark' ? '1' : q.get('app') === 'wrap' ? 'wrap' : '')};
+function make() {
+  const f = document.createElement('iframe');
+  f.title = 'app frame';
+  if (SANDBOX !== 'none') f.setAttribute('sandbox', SANDBOX);
+  const token = Math.random().toString(36).slice(2);
+  f.src = SRC || B + '/app/' + token + '/host.html?t=' + token + '&inner=' + INNER + '&dark=' + DARK;
+  document.getElementById('main').replaceChildren(f);
+}
+if (!${JSON.stringify(q.get('late') === '1')}) make();
+window.rerender = make;
+window.widen = () => { document.getElementById('main').style.left = '60px'; };
+</script></body></html>`;
+}
+
+function serve(handler: (u: URL) => { body: string; csp?: string }): Promise<Server> {
+  const s = createServer((req, res) => {
+    const u = new URL(req.url ?? '/', 'http://x');
+    const { body, csp } = handler(u);
+    const h: Record<string, string> = {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+    };
+    if (csp) h['content-security-policy'] = csp;
+    res.writeHead(200, h).end(body);
+  });
+  return new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(s)));
+}
+
+let shellServer: Server;
+let appServer: Server;
+let A = '';
+let B = '';
+
+test.beforeAll(async () => {
+  appServer = await serve((u) => ({
+    body: hostPage(u.searchParams.get('inner') || null, u.searchParams.get('dark') ?? ''),
+    csp: APP_CSP,
+  }));
+  B = `http://127.0.0.1:${(appServer.address() as AddressInfo).port}`;
+  shellServer = await serve((u) => ({ body: shellPage(B, u.searchParams) }));
+  A = `http://localhost:${(shellServer.address() as AddressInfo).port}`;
+});
+
+test.afterAll(() => {
+  shellServer?.close();
+  appServer?.close();
+});
+
+/** The frame that holds the app's rows, at any depth. */
+async function appFrame(page: Page): Promise<Frame> {
+  let found: Frame | null = null;
+  await expect
+    .poll(async () => {
+      for (const f of page.frames()) {
+        if (f === page.mainFrame()) continue;
+        if (await f.evaluate(() => !!document.getElementById('rows')).catch(() => false)) {
+          found = f;
+          return true;
+        }
+      }
+      return false;
+    })
+    .toBe(true);
+  return found!;
+}
+
+type Rect = { x: number; y: number; w: number; h: number };
+
+/** A row's box in the top page's client space. */
+async function rowBox(f: Frame, id: string): Promise<Rect> {
+  const b = (await f.locator(`#${id}`).boundingBox())!;
+  return { x: b.x, y: b.y, w: Math.min(b.width, 300), h: b.height };
+}
+
+/** Every note stored for the shell page, whatever form of its address the key was made from. */
+const notesOf = async (ext: Page, top: string): Promise<InkNote[]> => {
+  const all = await readStorage(ext);
+  const path = new URL(top).pathname;
+  const out: InkNote[] = [];
+  for (const v of Object.values(all)) {
+    const rec = v as { key?: string; notes?: InkNote[] };
+    if (rec?.key && rec.notes && /^https?:/.test(rec.key) && new URL(rec.key).pathname === path)
+      out.push(...rec.notes);
+  }
+  return out;
+};
+
+/** The box part of a stored note, as the frame chunk writes it. */
+type BoxPart = { s?: { q: number[]; x: number; y: number }; th?: string };
+const boxOf = (n: InkNote | undefined): BoxPart | undefined =>
+  (n?.anchor as unknown as { box?: BoxPart } | undefined)?.box;
+
+/** Bars in the top page and in each frame. */
+async function barCounts(page: Page): Promise<number[]> {
+  const out: number[] = [];
+  for (const f of page.frames()) {
+    const n = await inLayer(f === page.mainFrame() ? page : f, (r) => r.querySelectorAll('.iu').length).catch(
+      () => null,
+    );
+    out.push(n ?? 0);
+  }
+  return out;
+}
+
+/** Centres and boxes of every note drawn by the top page. */
+async function drawnTop(page: Page): Promise<{ c: Pt; box: Rect }[]> {
+  const info = await layerInfo(page);
+  return (info?.notes ?? []).map((n) => ({
+    c: { x: n.box.x + n.box.w / 2, y: n.box.y + n.box.h / 2 },
+    box: n.box,
+  }));
+}
+
+/** Notes drawn by any frame's layer (should be none: a frame is a guest). */
+async function drawnInFrames(page: Page): Promise<number> {
+  let n = 0;
+  for (const f of page.frames()) {
+    if (f === page.mainFrame()) continue;
+    const info = await layerInfo(f).catch(() => null);
+    n += info?.notes.length ?? 0;
+  }
+  return n;
+}
+
+const setDraw = (ext: Page, tab: number, on: boolean) =>
+  ext.evaluate(([t, o]) => chrome.tabs.sendMessage(t as number, { ink: 'draw', on: o }, { frameId: 0 }), [
+    tab,
+    on,
+  ] as const);
+
+const dist = (a: Pt, b: Pt) => Math.round(Math.hypot(a.x - b.x, a.y - b.y));
+const mid = (r: Rect): Pt => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
+/** A pen ring round a row, and the note it makes. */
+async function ringRow(
+  page: Page,
+  ext: Page,
+  top: string,
+  f: Frame,
+  id: string,
+): Promise<{ c: Pt; n: number }> {
+  const row = await rowBox(f, id);
+  const c = mid(row);
+  const n = (await notesOf(ext, top)).length;
+  await stroke(page, ring(c, row.w / 2, row.h / 2 + 4));
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBe(n + 1);
+  return { c, n };
+}
+
+type Variant = { name: string; q: string };
+const VARIANTS: Variant[] = [
+  {
+    name: 'single frame, scripts and same origin',
+    q: 'sandbox=allow-scripts%20allow-same-origin%20allow-forms',
+  },
+  { name: 'single frame, scripts only (opaque origin)', q: 'sandbox=allow-scripts%20allow-forms' },
+  {
+    name: 'nested, inline inner frame, outer same origin',
+    q: 'sandbox=allow-scripts%20allow-same-origin&inner=srcdoc',
+  },
+  { name: 'nested, inline inner frame, outer opaque', q: 'sandbox=allow-scripts&inner=srcdoc' },
+  { name: 'nested, blob inner frame', q: 'sandbox=allow-scripts%20allow-same-origin&inner=blob' },
+  {
+    name: 'nested, blank inner frame written by a script',
+    q: 'sandbox=allow-scripts%20allow-same-origin&inner=write',
+  },
+  { name: 'shared form, bare page, opaque', q: 'sandbox=allow-scripts&bare=1' },
+];
+
+test.use({ build: 'bench' });
+
+for (const v of VARIANTS) {
+  test(`app frame: ${v.name}`, async ({ context, ext }) => {
+    test.setTimeout(150_000);
+    const top = `${A}/shell.html?${v.q}`;
+    const page = await context.newPage();
+    const logs: string[] = [];
+    const onMsg = (m: ConsoleMessage) => {
+      if (m.type() === 'error' || m.type() === 'warning')
+        logs.push(`${m.type()}: ${m.text().slice(0, 300)} @ ${m.location().url}`);
+    };
+    page.on('console', onMsg);
+    page.on('pageerror', (e) => logs.push(`pageerror: ${e.message.slice(0, 300)}`));
+    await page.goto(top);
+    await stubDone(page);
+    let f = await appFrame(page);
+    await page.waitForTimeout(800);
+    const tab = await tabId(ext, `${A}/shell.html*`);
+    const r: Record<string, unknown> = { variant: v.name, frames: page.frames().length };
+
+    // Before any ink: taps, wheel and typing reach the app.
+    const btn0 = (await f.locator('#btn').boundingBox())!;
+    await page.mouse.click(btn0.x + btn0.width / 2, btn0.y + btn0.height / 2);
+    const fb = (await f.locator('#field').boundingBox())!;
+    await page.mouse.click(fb.x + 10, fb.y + fb.height / 2);
+    await page.keyboard.type('abc');
+    const row10 = await rowBox(f, 'r10');
+    await page.mouse.move(row10.x + 50, row10.y + 10);
+    await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(400);
+    r.before = {
+      taps: await f.evaluate(() => (window as unknown as { taps: number }).taps),
+      typed: await f.evaluate(() => (document.getElementById('field') as HTMLInputElement).value),
+      wheelScroll: await f.evaluate(() => scrollY),
+    };
+    await f.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(200);
+
+    // A pen stroke round row 6.
+    const { c: rc } = await ringRow(page, ext, top, f, 'r6');
+    const stored = await notesOf(ext, top);
+    r.stored = stored.length;
+    r.box = boxOf(stored[0]);
+    await page.waitForTimeout(500);
+    const d0 = await drawnTop(page);
+    r.bars = await barCounts(page);
+    r.drawnInFrames = await drawnInFrames(page);
+    r.atWrite = d0[0] ? dist(d0[0].c, rc) : null;
+
+    // The app's content scrolls by 240 px inside its frame.
+    await f.evaluate(() => scrollTo(0, 240));
+    await page.waitForTimeout(800);
+    const rcS = mid(await rowBox(f, 'r6'));
+    const d1 = await drawnTop(page);
+    r.afterInnerScroll = {
+      rowMoved: Math.round(rc.y - rcS.y),
+      noteMoved: d0[0] && d1[0] ? Math.round(d0[0].c.y - d1[0].c.y) : null,
+      noteToRow: d1[0] ? dist(d1[0].c, rcS) : null,
+    };
+    await f.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(400);
+
+    // Draw off, tools loaded: taps, wheel and typing still reach the app.
+    const btn1 = (await f.locator('#btn').boundingBox())!;
+    const taps0 = await f.evaluate(() => (window as unknown as { taps: number }).taps);
+    await page.mouse.click(btn1.x + btn1.width / 2, btn1.y + btn1.height / 2);
+    await page.mouse.move(row10.x + 50, row10.y + 10);
+    await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(400);
+    r.toolsLoadedDrawOff = {
+      taps: (await f.evaluate(() => (window as unknown as { taps: number }).taps)) - taps0,
+      wheelScroll: await f.evaluate(() => scrollY),
+    };
+    await f.evaluate(() => scrollTo(0, 0));
+
+    // Draw on, fingers scroll (the default): a finger drag scrolls the app.
+    await setDraw(ext, tab, true);
+    await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+    await page.waitForTimeout(400);
+    const notesBefore = (await notesOf(ext, top)).length;
+    const fx = row10.x + 100;
+    await touch(page, [line({ x: fx, y: row10.y + 200 }, { x: fx, y: row10.y - 100 }, 10)]);
+    await page.waitForTimeout(600);
+    r.drawOnFinger = {
+      scroll: await f.evaluate(() => scrollY),
+      newNotes: (await notesOf(ext, top)).length - notesBefore,
+    };
+    await setDraw(ext, tab, false);
+    await page.waitForTimeout(300);
+    const kept = (await notesOf(ext, top)).length;
+
+    // Reload: the shell makes a new token for the frame.
+    const src0 = await page.evaluate(() => document.querySelector('iframe')!.src);
+    await page.reload();
+    await stubDone(page);
+    f = await appFrame(page);
+    await page.waitForTimeout(1500);
+    const src1 = await page.evaluate(() => document.querySelector('iframe')!.src);
+    const rcR = mid(await rowBox(f, 'r6'));
+    const d2 = await drawnTop(page);
+    r.reload = {
+      tokenChanged: src0 !== src1,
+      shown: d2.length,
+      noteToRow: d2[0] ? dist(d2[0].c, rcR) : null,
+      stored: (await notesOf(ext, top)).length,
+      kept,
+    };
+
+    // The shell makes the frame again, as a re-render does.
+    await page.evaluate(() => (window as unknown as { rerender: () => void }).rerender());
+    f = await appFrame(page);
+    await page.waitForTimeout(1500);
+    const rcE = mid(await rowBox(f, 'r6'));
+    const d3 = await drawnTop(page);
+    r.rerender = { shown: d3.length, noteToRow: d3[0] ? dist(d3[0].c, rcE) : null };
+
+    // A second stroke after the re-render, in the new frame.
+    const before2 = (await notesOf(ext, top)).length;
+    const r3 = await rowBox(f, 'r3');
+    await stroke(page, ring(mid(r3), r3.w / 2, r3.h / 2 + 4));
+    await page.waitForTimeout(1500);
+    r.strokeAfterRerender = (await notesOf(ext, top)).length - before2;
+    r.tray = (await layerInfo(page))?.bar?.tray ?? null;
+    r.logs = logs.filter((l) => !/favicon/.test(l));
+    console.log(`APPFRAME ${JSON.stringify(r)}`);
+
+    expect.soft(r.stored, 'stored').toBe(1);
+    expect.soft(r.box, 'the note is on the app content').toMatchObject({ th: 'light', s: { x: 0, y: 0 } });
+    expect
+      .soft(
+        (r.bars as number[]).reduce((a, b) => a + b, 0),
+        'bars',
+      )
+      .toBe(1);
+    expect.soft(r.drawnInFrames, 'frames draw nothing').toBe(0);
+    expect.soft(r.atWrite as number, 'at write').toBeLessThan(12);
+    const inner = r.afterInnerScroll as { noteToRow: number; noteMoved: number };
+    expect.soft(inner.noteToRow, 'stays on the row while the app scrolls').toBeLessThan(12);
+    expect.soft(inner.noteMoved, 'moves with the app').toBe(240);
+    expect.soft((r.reload as { noteToRow: number }).noteToRow, 'after reload').toBeLessThan(12);
+    expect.soft((r.rerender as { noteToRow: number }).noteToRow, 'after re-render').toBeLessThan(12);
+    expect.soft(r.strokeAfterRerender, 'a stroke after the re-render').toBe(1);
+    expect
+      .soft((r.drawOnFinger as { scroll: number }).scroll, 'finger scrolls the app with Draw on')
+      .toBeGreaterThan(50);
+    expect.soft((r.toolsLoadedDrawOff as { taps: number }).taps, 'tap with Draw off').toBe(1);
+    expect.soft(r.tray, 'nothing in the tray').toBe('0');
+    expect.soft(r.logs, 'console').toEqual([]);
+    await page.close();
+  });
+}
+
+/**
+ * Where the top page paints a note in each animation frame, with the time of that frame. Runs in
+ * the top page until `n` frames are taken; read with `samples`.
+ */
+const sampleNote = (page: Page, n: number) =>
+  inLayer(
+    page,
+    (root, k) => {
+      const w = window as unknown as { __ps: [number, number, number][] };
+      w.__ps = [];
+      const g = root.querySelector('g[data-note] path[data-stroke]')!.parentElement!;
+      const loop = (ts: number) => {
+        const r = g.getBoundingClientRect();
+        w.__ps.push([performance.timeOrigin + ts, r.left, r.top]);
+        if (w.__ps.length < (k as number)) requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+      return true;
+    },
+    n,
+  );
+/** The samples in the order of their frames, one per frame. */
+const samples = async (page: Page) => {
+  const ps = await page.evaluate(() => (window as unknown as { __ps: [number, number, number][] }).__ps);
+  return ps.sort((a, b) => a[0] - b[0]).filter((p, i, all) => !i || p[0] - all[i - 1]![0] > 0.5);
+};
+
+test('app frame: the note on the app content in every frame of a scroll of the app', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(120_000);
+  const top = `${A}/shell.html?sandbox=allow-scripts`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await ringRow(page, ext, top, f, 'r8');
+  await page.waitForTimeout(800);
+  // 40 frames: the app scrolls 6 px in each, from its own animation frames.
+  const STEP = 6;
+  const N = 40;
+  await sampleNote(page, N + 30);
+  const frames = await f.evaluate(
+    ([n, step]) =>
+      new Promise<[number, number][]>((done) => {
+        const out: [number, number][] = [];
+        // A few frames at rest first, then one step in each frame.
+        let i = -5;
+        const tick = (ts: number) => {
+          if (i >= 0) scrollTo(0, (i + 1) * (step as number));
+          out.push([performance.timeOrigin + ts, scrollY]);
+          if (++i < (n as number)) requestAnimationFrame(tick);
+          else done(out);
+        };
+        requestAnimationFrame(tick);
+      }),
+    [N, STEP] as const,
+  );
+  await page.waitForTimeout(1200);
+  const ps = await samples(page);
+  // The note's place before the scroll, and the app's scroll painted in each frame of the top page.
+  const y0 = ps[0]![2];
+  const per: { dt: number; err: number; lag: number }[] = [];
+  for (const [t, , y] of ps) {
+    let k = -1;
+    for (let j = 0; j < frames.length; j++) if (frames[j]![0] <= t + 1) k = j;
+    if (k < 0 || k >= frames.length) continue;
+    const sc = frames[k]![1];
+    const err = Math.abs(y - (y0 - sc));
+    // In how many frames the note is behind: 0 when it shows this frame's scroll.
+    let lag = 0;
+    while (lag < 4 && k - lag > 0 && Math.abs(y - (y0 - frames[k - lag]![1])) > 0.6) lag++;
+    per.push({ dt: Math.round(t - frames[k]![0]), err: Math.round(err * 10) / 10, lag });
+  }
+  const moving = per.filter((_, i) => i < frames.length);
+  const atRest = ps.at(-1)![2];
+  const r = {
+    framesSampled: per.length,
+    errPx: moving.map((p) => p.err),
+    lagFrames: moving.map((p) => p.lag),
+    maxErr: Math.max(...moving.map((p) => p.err)),
+    restErr: Math.round(Math.abs(atRest - (y0 - frames.at(-1)![1])) * 10) / 10,
+  };
+  console.log(`APPFRAME scroll per frame ${JSON.stringify(r)}`);
+  test.info().annotations.push({ type: 'scroll per frame', description: JSON.stringify(r) });
+  // The frame says its scroll through the background, so the note is at most two frames behind
+  // the app's own paint while it scrolls, and exact once the scroll stops.
+  expect(Math.max(...r.lagFrames)).toBeLessThanOrEqual(2);
+  expect(r.maxErr).toBeLessThanOrEqual(2 * STEP + 0.6);
+  expect(r.restErr).toBeLessThan(1);
+  await page.close();
+});
+
+test('app frame: a note written after the app scrolled, then a reload, then the frame made wider', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(120_000);
+  const top = `${A}/shell.html?sandbox=allow-scripts`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  let f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await f.evaluate(() => scrollTo(0, 400));
+  await page.waitForTimeout(300);
+  const { c: rc } = await ringRow(page, ext, top, f, 'r15');
+  await page.waitForTimeout(500);
+  const d0 = (await drawnTop(page))[0]!;
+  const r: Record<string, unknown> = { atWrite: dist(d0.c, rc), box: boxOf((await notesOf(ext, top))[0]) };
+  await page.reload();
+  await stubDone(page);
+  f = await appFrame(page);
+  await page.waitForTimeout(1500);
+  const d1 = (await drawnTop(page))[0];
+  const rowR = await rowBox(f, 'r15');
+  r.reload = { appScroll: await f.evaluate(() => scrollY), noteToRow: d1 ? dist(d1.c, mid(rowR)) : null };
+  // The frame gets wider, as when a side panel closes or a tablet turns: the change is made in an
+  // animation frame of the top page, and the note is read in the next one, which shows what the
+  // frame of the change painted.
+  await sampleNote(page, 8);
+  const wt = await page.evaluate(
+    () =>
+      new Promise<number>((done) =>
+        requestAnimationFrame((ts) => {
+          (window as unknown as { widen: () => void }).widen();
+          done(performance.timeOrigin + ts);
+        }),
+      ),
+  );
+  await page.waitForTimeout(500);
+  const ps = await samples(page);
+  const fb1 = (await (await f.frameElement()).boundingBox())!;
+  const rowW = await rowBox(f, 'r15');
+  // The note's left edge against the row's, in each frame: before, then right after the change.
+  const dx = ps.map((p) => Math.round(p[1] - rowW.x));
+  // The first frame after the one the change was made in shows what that frame painted.
+  const next = ps.findIndex((p) => p[0] > wt + 1);
+  r.wider = {
+    frameLeft: Math.round(fb1.x),
+    noteLeftLessRowLeftPerFrame: dx,
+    changeAt: next,
+    noteToRow: dist(mid((await drawnTop(page))[0]!.box), mid(rowW)),
+  };
+  console.log(`APPFRAME ${JSON.stringify(r)}`);
+  expect.soft(r.box, 'written on the scrolled content').toMatchObject({ s: { x: 0, y: 400 } });
+  expect.soft((r.reload as { noteToRow: number }).noteToRow, 'on its row after reload').toBeLessThan(12);
+  expect
+    .soft((r.wider as { noteToRow: number }).noteToRow, 'on its row once the frame is wider')
+    .toBeLessThan(12);
+  // In the frame after the change, the note is where it ends: it moved in the frame of the change.
+  expect.soft(next, 'sampled before and after the change').toBeGreaterThan(0);
+  expect.soft(Math.abs(dx[next]! - dx.at(-1)!), 'moved in the frame of the change').toBeLessThan(2);
+  await page.close();
+});
+
+test('app frame: a note scrolled out of the app is cut to the frame box', async ({ context, ext }) => {
+  const top = `${A}/shell.html?sandbox=allow-scripts`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await ringRow(page, ext, top, f, 'r3');
+  await page.waitForTimeout(500);
+  const cutOf = () =>
+    inLayer(page, (root) => {
+      const g = root.querySelector('g[data-note]')!;
+      const box = g.closest('svg')!.parentElement!;
+      const b = box.getBoundingClientRect();
+      return {
+        tag: box.localName,
+        overflow: getComputedStyle(box).overflow,
+        box: { x: b.left, y: b.top, w: b.width, h: b.height },
+        ink: g.getBoundingClientRect().top,
+      };
+    });
+  await f.evaluate(() => scrollTo(0, 300));
+  await page.waitForTimeout(600);
+  const c = (await cutOf())!;
+  const fr = (await (await f.frameElement()).boundingBox())!;
+  // The header's pixels, where the ink would be without the cut: none of the pen's dark blue.
+  const shot = await page.screenshot({ clip: { x: fr.x, y: 0, width: 300, height: fr.y } });
+  const r = { cut: c, frame: fr, shotBytes: shot.length };
+  console.log(`APPFRAME cut ${JSON.stringify(r)}`);
+  expect(c.ink).toBeLessThan(fr.y);
+  expect(c.tag).toBe('div');
+  expect(c.overflow).toBe('hidden');
+  expect(Math.abs(c.box.x - fr.x) + Math.abs(c.box.y - fr.y)).toBeLessThan(1);
+  expect(Math.abs(c.box.w - fr.width) + Math.abs(c.box.h - fr.height)).toBeLessThan(1);
+  await page.close();
+});
+
+test('app frame: after a reload into a frame PageInk cannot get into, the note waits in the tray', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(90_000);
+  const top = `${A}/shell.html?sandbox=allow-scripts`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await f.evaluate(() => scrollTo(0, 120));
+  await ringRow(page, ext, top, f, 'r8');
+  await page.waitForTimeout(600);
+  // The same shell, its frame now showing a page no extension gets into.
+  const silent = await ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
+  const shown: number[] = [];
+  const tray: string[] = [];
+  const s = (await notesOf(ext, top))[0]!;
+  await page.evaluate((u) => localStorage.setItem('silent', u), silent);
+  await page.goto(`${top}#silent`);
+  await page.reload();
+  await stubDone(page);
+  expect(page.frames().some((x) => x.url().startsWith('chrome-extension://'))).toBe(true);
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(400);
+    const info = await layerInfo(page);
+    shown.push(
+      (await inLayer(
+        page,
+        (root) =>
+          [...root.querySelectorAll('g[data-note]')].filter((g) => {
+            const box = g.closest('svg')?.parentElement;
+            return !box || getComputedStyle(box).visibility !== 'hidden';
+          }).length,
+      )) ?? 0,
+    );
+    tray.push(info?.badge?.text ?? info?.bar?.tray ?? '');
+  }
+  const r = { box: boxOf(s), shownEach400ms: shown, trayEach400ms: tray };
+  console.log(`APPFRAME silent reload ${JSON.stringify(r)}`);
+  expect.soft(r.box?.s, 'written on the content').toBeTruthy();
+  expect.soft(Math.max(...shown), 'never shown at a guess').toBe(0);
+  expect.soft(tray.at(-1), 'then counted in the tray').toBe('1');
+  await page.close();
+});
+
+test('app frame no extension gets into: with Draw off a finger tap reaches it', async ({ context, ext }) => {
+  test.setTimeout(120_000);
+  const silent = await ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
+  const top = `${A}/shell.html?sandbox=none&src=${encodeURIComponent(silent)}`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  await page.waitForTimeout(800);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  const fr = page.frames().find((x) => x.url().startsWith('chrome-extension://'))!;
+  await fr.evaluate(() => {
+    const w = window as unknown as { seen: Record<string, number> };
+    w.seen = {};
+    for (const t of ['pointerdown', 'click', 'touchstart'])
+      addEventListener(t, () => (w.seen[t] = (w.seen[t] ?? 0) + 1), true);
+  });
+  const seen = () => fr.evaluate(() => ({ ...(window as unknown as { seen: Record<string, number> }).seen }));
+  const b = (await (await fr.frameElement()).boundingBox())!;
+  const c = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  await touch(page, [[c]]);
+  await page.waitForTimeout(400);
+  const off = await seen();
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await page.waitForTimeout(800);
+  await touch(page, [[c]]);
+  await touch(page, [line({ x: c.x, y: c.y + 100 }, { x: c.x, y: c.y - 100 }, 10)]);
+  await page.waitForTimeout(400);
+  const on = await seen();
+  const r = { drawOff: off, drawOn: on, notes: (await notesOf(ext, top)).length };
+  console.log(`APPFRAME silent ${JSON.stringify(r)}`);
+  expect(off.click).toBe(1);
+  await page.close();
+});
+
+/** The stroke colours of every note the top page draws, as computed, and the blend of its surface. */
+const inkColours = (page: Page) =>
+  inLayer(page, (root) => ({
+    theme: (root.host as HTMLElement).dataset.theme ?? '',
+    strokes: [...root.querySelectorAll<SVGPathElement>('g[data-note] path[data-stroke]')].map((p) => {
+      const cs = getComputedStyle(p);
+      return cs.fill && cs.fill !== 'none' ? cs.fill : cs.stroke;
+    }),
+    /** The highlighter's strokes: their colour and how their surface blends with the page. */
+    hi: [...root.querySelectorAll<SVGPathElement>('svg.hi g[data-note] path[data-stroke]')].map((p) => ({
+      fill: getComputedStyle(p).fill,
+      blend: getComputedStyle(p.closest('svg')!).mixBlendMode,
+    })),
+  }));
+
+/** The frame's own layer theme, when it has one. */
+const frameTheme = (f: Frame) =>
+  inLayer(f, (root) => (root.host as HTMLElement).dataset.theme ?? '').catch(() => null);
+
+const lum = (c: string): number | null => {
+  const m = c.match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
+  if (!m) return null;
+  const ch = (v: number) => {
+    const x = v / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  };
+  return Math.round((0.2126 * ch(+m[1]!) + 0.7152 * ch(+m[2]!) + 0.0722 * ch(+m[3]!)) * 100) / 100;
+};
+
+for (const c of [
+  { name: 'dark shell, light app', q: 'tone=dark', scheme: 'light' as const, dark: false },
+  {
+    name: 'shell that follows the system, system dark, light app',
+    q: 'tone=scheme',
+    scheme: 'dark' as const,
+    dark: false,
+  },
+  { name: 'plain light shell, system dark, light app', q: '', scheme: 'dark' as const, dark: false },
+  { name: 'light shell, dark app', q: 'tone=light&app=dark', scheme: 'light' as const, dark: true },
+]) {
+  test(`app frame pen colour: ${c.name}`, async ({ context, ext }) => {
+    const top = `${A}/shell.html?sandbox=allow-scripts&${c.q}`;
+    const page = await context.newPage();
+    await page.emulateMedia({ colorScheme: c.scheme });
+    await page.goto(top);
+    await stubDone(page);
+    const f = await appFrame(page);
+    await page.waitForTimeout(800);
+    await ringRow(page, ext, top, f, 'r6');
+    await page.waitForTimeout(500);
+    const ink = (await inkColours(page))!;
+    const appBg = await f.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await page.reload();
+    await stubDone(page);
+    await appFrame(page);
+    await page.waitForTimeout(1500);
+    const again = (await inkColours(page))!;
+    const r = {
+      topTheme: ink.theme,
+      frameTheme: await frameTheme(f),
+      stroke: ink.strokes[0],
+      strokeLum: lum(ink.strokes[0] ?? ''),
+      afterReload: again.strokes[0],
+      appBgLum: lum(appBg),
+      stored: boxOf((await notesOf(ext, top))[0])?.th,
+    };
+    console.log(`APPFRAME colour ${c.name} ${JSON.stringify(r)}`);
+    // Readable on what is under it: dark ink on the light app, light ink on the dark one, also
+    // after a reload, and kept with the note.
+    if (c.dark) expect.soft(r.strokeLum!, 'light ink on the dark app').toBeGreaterThan(0.6);
+    else expect.soft(r.strokeLum!, 'dark ink on the light app').toBeLessThan(0.3);
+    expect.soft(r.afterReload, 'the same after a reload').toBe(r.stroke);
+    expect.soft(r.stored, 'kept with the note').toBe(c.dark ? 'dark' : 'light');
+    await page.close();
+  });
+}
+
+test('app frame highlighter: on a light app in a dark shell it blends as on a light page', async ({
+  context,
+  ext,
+}) => {
+  const top = `${A}/shell.html?sandbox=allow-scripts&tone=dark`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  // The highlighter, by its key with the focus on the page.
+  await ringRow(page, ext, top, f, 'r2');
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await page.keyboard.press('h');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toMatch(/Highlighter/);
+  const row = await rowBox(f, 'r6');
+  const n = (await notesOf(ext, top)).length;
+  await stroke(
+    page,
+    line({ x: row.x + 10, y: row.y + row.h / 2 }, { x: row.x + row.w, y: row.y + row.h / 2 }),
+    {
+      kind: 'mouse',
+    },
+  );
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(n + 1);
+  await page.waitForTimeout(500);
+  const ink = (await inkColours(page))!;
+  console.log(`APPFRAME highlighter ${JSON.stringify(ink)}`);
+  expect(ink.hi).toHaveLength(1);
+  // The light page's highlighter colour, multiplied into the app under it.
+  expect(ink.hi[0]).toEqual({ fill: 'rgb(255, 225, 77)', blend: 'multiply' });
+  await page.close();
+});
+
+test('app frame pen colour: a frame PageInk cannot get into takes its element background', async ({
+  context,
+  ext,
+}) => {
+  const silent = await ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
+  const out: Record<string, unknown> = {};
+  for (const fbg of ['white', 'none']) {
+    // A path of its own for each, so the notes of one are not read as the other's.
+    const top = `${A}/shell-${fbg}.html?sandbox=none&tone=dark&fbg=${fbg}&src=${encodeURIComponent(silent)}`;
+    const page = await context.newPage();
+    await page.goto(top);
+    await stubDone(page);
+    await page.waitForTimeout(800);
+    const tab = await tabId(ext, `${A}/shell-${fbg}.html*`);
+    await setDraw(ext, tab, true);
+    await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+    await page.waitForTimeout(800);
+    const b = (await page.locator('iframe').boundingBox())!;
+    const n = (await notesOf(ext, top)).length;
+    await stroke(page, ring({ x: b.x + 200, y: b.y + 150 }, 80, 20), { kind: 'mouse' });
+    await expect.poll(async () => (await notesOf(ext, top)).length).toBe(n + 1);
+    await page.waitForTimeout(500);
+    const ink = (await inkColours(page))!;
+    out[fbg] = {
+      stroke: ink.strokes.at(-1),
+      lum: lum(ink.strokes.at(-1) ?? ''),
+      th: boxOf((await notesOf(ext, top)).at(-1))?.th ?? null,
+    };
+    await setDraw(ext, tab, false);
+    await page.close();
+  }
+  console.log(`APPFRAME colour silent ${JSON.stringify(out)}`);
+  // A white frame element: dark ink. None: nothing tells, so the shell's own (light ink on dark).
+  expect.soft((out.white as { lum: number }).lum).toBeLessThan(0.3);
+  expect.soft((out.white as { th: string }).th).toBe('light');
+  expect.soft((out.none as { th: string | null }).th).toBe(null);
+  expect.soft((out.none as { lum: number }).lum).toBeGreaterThan(0.6);
+});
+
+for (const c of [
+  { name: 'Draw on first, then the frame is made', drawFirst: true, silent: false },
+  { name: 'a pen on the shell first, then the frame is made', drawFirst: false, silent: false },
+  { name: 'Draw on first, then a frame no extension gets into is made', drawFirst: true, silent: true },
+]) {
+  test(`app frame made late: ${c.name}`, async ({ context, ext }) => {
+    const silent = c.silent
+      ? `&src=${encodeURIComponent(await ext.evaluate(() => chrome.runtime.getURL('pdf.html')))}`
+      : '';
+    const top = `${A}/shell.html?sandbox=${c.silent ? 'none' : 'allow-scripts'}&late=1${silent}`;
+    const page = await context.newPage();
+    await page.goto(top);
+    await stubDone(page);
+    await page.waitForTimeout(600);
+    const tab = await tabId(ext, `${A}/shell.html*`);
+    if (c.drawFirst) {
+      await setDraw(ext, tab, true);
+      await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+    } else {
+      const side = (await page.locator('#side p').first().boundingBox())!;
+      await stroke(page, line({ x: side.x + 20, y: side.y + 8 }, { x: side.x + 200, y: side.y + 10 }));
+      await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+    }
+    const n0 = (await notesOf(ext, top)).length;
+    await page.evaluate(() => (window as unknown as { rerender: () => void }).rerender());
+    let target: Rect;
+    if (c.silent) {
+      await page.waitForTimeout(1500);
+      const b = (await page.locator('iframe').boundingBox())!;
+      target = { x: b.x + 100, y: b.y + 100, w: 200, h: 40 };
+    } else {
+      const f = await appFrame(page);
+      await page.waitForTimeout(800);
+      target = await rowBox(f, 'r4');
+    }
+    const tries: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      await stroke(page, ring({ x: target.x + target.w / 2, y: target.y + target.h / 2 + i * 50 }, 80, 14));
+      await page.waitForTimeout(1200);
+      tries.push((await notesOf(ext, top)).length - n0);
+    }
+    console.log(`APPFRAME late ${c.name} ${JSON.stringify({ notesAfterEachStroke: tries })}`);
+    expect(tries).toEqual([1, 2, 3]);
+    await page.close();
+  });
+}
+
+test('app frame: a note over the app does not move when the shell side panel scrolls', async ({
+  context,
+  ext,
+}) => {
+  const top = `${A}/shell.html?sandbox=allow-scripts&long=1`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await ringRow(page, ext, top, f, 'r6');
+  await page.waitForTimeout(500);
+  const a = (await drawnTop(page))[0]!;
+  await page.locator('#side').evaluate((el) => el.scrollBy(0, 300));
+  await page.waitForTimeout(800);
+  const side = (await page.locator('#side').boundingBox())!;
+  await page.mouse.move(side.x + 100, side.y + 200);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(800);
+  const b = (await drawnTop(page))[0]!;
+  const r = {
+    sideScroll: await page.locator('#side').evaluate((el) => el.scrollTop),
+    noteMoved: dist(a.c, b.c),
+  };
+  console.log(`APPFRAME side scroll ${JSON.stringify(r)}`);
+  expect(r.sideScroll).toBeGreaterThan(0);
+  expect(r.noteMoved).toBeLessThan(2);
+  await page.close();
+});
+
+/** A pen that hovers along points, no button held. */
+async function hoverPen(page: Page, pts: Pt[]): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  for (const p of pts)
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: p.x,
+      y: p.y,
+      pointerType: 'pen',
+      buttons: 0,
+    } as never);
+  await cdp.detach();
+}
+
+test('app frame: a pen hovering or writing over the app selects no text', async ({ context, ext }) => {
+  test.setTimeout(120_000);
+  const top = `${A}/shell.html?sandbox=allow-scripts%20allow-same-origin`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  await f.evaluate(() => {
+    const w = window as unknown as { sel: Record<string, number> };
+    w.sel = {};
+    for (const t of ['selectstart', 'selectionchange', 'pointerdown', 'pointermove', 'dragstart'])
+      document.addEventListener(t, () => (w.sel[t] = (w.sel[t] ?? 0) + 1), true);
+  });
+  const state = async () => {
+    const s = await f.evaluate(() => ({
+      ...(window as unknown as { sel: Record<string, number> }).sel,
+      text: getSelection()?.toString().slice(0, 40) ?? '',
+    }));
+    await f.evaluate(() => {
+      getSelection()?.removeAllRanges();
+      (window as unknown as { sel: Record<string, number> }).sel = {};
+    });
+    return s;
+  };
+  const across = async (id: string) => {
+    const b = await rowBox(f, id);
+    return line({ x: b.x + 10, y: b.y + b.h / 2 }, { x: b.x + b.w - 10, y: b.y + b.h / 2 + 2 }, 6);
+  };
+  const r: Record<string, unknown> = {};
+  await state();
+  await hoverPen(page, await across('r2'));
+  await page.waitForTimeout(300);
+  r.hoverBeforeTools = await state();
+  await stroke(page, await across('r3'));
+  await page.waitForTimeout(1200);
+  r.firstStrokeDrawOff = { ...(await state()), notes: (await notesOf(ext, top)).length };
+  await hoverPen(page, await across('r4'));
+  await page.waitForTimeout(300);
+  r.hoverToolsLoaded = await state();
+  await stroke(page, await across('r5'));
+  await page.waitForTimeout(800);
+  r.secondStrokeDrawOff = { ...(await state()), notes: (await notesOf(ext, top)).length };
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await page.waitForTimeout(400);
+  await stroke(page, await across('r7'));
+  await page.waitForTimeout(800);
+  r.strokeDrawOn = { ...(await state()), notes: (await notesOf(ext, top)).length };
+  await setDraw(ext, tab, false);
+  await page.waitForTimeout(400);
+  // A mouse drag with Draw off selects as it would without the extension.
+  const m = await across('r9');
+  await page.mouse.move(m[0]!.x, m[0]!.y);
+  await page.mouse.down();
+  await page.mouse.move(m.at(-1)!.x, m.at(-1)!.y, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  r.mouseDragDrawOff = await state();
+  console.log(`APPFRAME select ${JSON.stringify(r)}`);
+  for (const k of [
+    'hoverBeforeTools',
+    'firstStrokeDrawOff',
+    'hoverToolsLoaded',
+    'secondStrokeDrawOff',
+    'strokeDrawOn',
+  ])
+    expect.soft((r[k] as { text: string }).text, k).toBe('');
+  expect.soft((r.mouseDragDrawOff as { text: string }).text, 'mouse selects').not.toBe('');
+  await page.close();
+});
+
+test('app frame, the real shape: a dark shell over an app that follows a dark system on a white box', async ({
+  context,
+  ext,
+}) => {
+  // The app's own PageInk reads what is painted under the stroke, not only the document's colours.
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const row = await rowBox(f, 'r6');
+  await stroke(page, ring(mid(row), row.w / 2, row.h / 2 + 4));
+  await page.waitForTimeout(250);
+  // The live stroke the frame draws while the pen writes, and the note the top page keeps.
+  const live = await inLayer(f, (root) => {
+    const c = [...root.querySelectorAll('canvas')].find((x) => x.width > 0);
+    const ctx = c?.getContext('2d');
+    const d = ctx?.getImageData(0, 0, c!.width, c!.height).data;
+    if (!d) return null;
+    for (let i = 3; i < d.length; i += 4) if (d[i]! > 200) return [d[i - 3], d[i - 2], d[i - 1]];
+    return null;
+  }).catch(() => null);
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  const ink = (await inkColours(page))!;
+  const r = {
+    stroke: ink.strokes[0],
+    strokeLum: lum(ink.strokes[0] ?? ''),
+    live,
+    stored: boxOf((await notesOf(ext, top))[0]),
+  };
+  console.log(`APPFRAME real shape colour ${JSON.stringify(r)}`);
+  expect.soft(r.strokeLum!, 'dark ink on the white box').toBeLessThan(0.3);
+  expect.soft(r.stored?.th, 'kept with the note').toBe('light');
+  if (live) expect.soft(lum(`rgb(${live.join(',')})`)!, 'the live stroke is dark too').toBeLessThan(0.3);
+  // The frame's own layer, which draws the live stroke, takes the same theme.
+  expect.soft(await frameTheme(f), 'the frame layer draws its live stroke in light colours').toBe('light');
+  await page.close();
+});
+
+test('app frame, the real shape: the bar shows and is reachable, and the note follows the app', async ({
+  context,
+  ext,
+}) => {
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const { c: rc } = await ringRow(page, ext, top, f, 'r6');
+  await page.waitForTimeout(1200);
+  const bar = await inLayer(page, (root) => {
+    const b = root.querySelector<HTMLElement>('.iu [role="toolbar"]');
+    const r = b?.getBoundingClientRect();
+    return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  });
+  const hit = bar
+    ? await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x as number, y as number)?.localName ?? null,
+        [bar.x, bar.y] as const,
+      )
+    : null;
+  await f.evaluate(() => scrollTo(0, 200));
+  await page.waitForTimeout(600);
+  const rcS = mid(await rowBox(f, 'r6'));
+  const d = (await drawnTop(page))[0];
+  const r = { bar, hit, noteToRow: d ? dist(d.c, rcS) : null, rowMoved: Math.round(rc.y - rcS.y) };
+  console.log(`APPFRAME real shape bar ${JSON.stringify(r)}`);
+  expect.soft(hit, 'the bar is what a finger reaches').toBe('ink-layer');
+  expect.soft(r.noteToRow!, 'on its row after the app scrolled').toBeLessThan(12);
+  await page.close();
+});
+
+test('app frame: with ink off for the shell page, a pen over the app leaves no ink and the app gets the pen', async ({
+  context,
+  ext,
+}) => {
+  await seedStorage(ext, { cfg: { off: ['localhost'] } });
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await f.evaluate(() => {
+    const w = window as unknown as { downs: number };
+    w.downs = 0;
+    addEventListener('pointerdown', () => w.downs++, true);
+  });
+  const row = await rowBox(f, 'r6');
+  await stroke(page, ring(mid(row), row.w / 2, row.h / 2 + 4));
+  await page.waitForTimeout(3000);
+  // What the frame still paints of the stroke, on its live canvas, three seconds on.
+  const held = await inLayer(f, (root) =>
+    [...root.querySelectorAll('canvas')].some((c) => {
+      const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data;
+      return !!d && d.some((v, i) => i % 4 === 3 && v > 0);
+    }),
+  ).catch(() => false);
+  const r = {
+    held,
+    frameLayer: await inLayer(f, (root) => !!root).catch(() => false),
+    downs: await f.evaluate(() => (window as unknown as { downs: number }).downs),
+    stored: (await notesOf(ext, top)).length,
+  };
+  console.log(`APPFRAME site off ${JSON.stringify(r)}`);
+  // A second stroke: nothing of PageInk wakes in the frame, and the app hears it as without PageInk.
+  await f.evaluate(() => {
+    const w = window as unknown as { sel: number };
+    w.sel = 0;
+    document.addEventListener('selectionchange', () => w.sel++);
+  });
+  const row2 = await rowBox(f, 'r9');
+  await stroke(page, line({ x: row2.x + 10, y: row2.y + 20 }, { x: row2.x + 250, y: row2.y + 22 }));
+  await page.waitForTimeout(800);
+  const again = {
+    layer: await inLayer(f, (root) => !!root).catch(() => null),
+    downs: await f.evaluate(() => (window as unknown as { downs: number }).downs),
+  };
+  console.log(`APPFRAME site off again ${JSON.stringify(again)}`);
+  expect.soft(r.stored).toBe(0);
+  expect.soft(!!r.held, 'no ink held in the frame').toBe(false);
+  expect.soft(r.downs, 'the app hears the pen').toBe(1);
+  expect.soft(again.layer ?? false, 'no PageInk layer in the frame').toBe(false);
+  expect.soft(again.downs, 'the app hears the second pen').toBe(2);
+  await page.close();
+});
+
+type Node0 = {
+  nodeName: string;
+  backendNodeId: number;
+  children?: Node0[];
+  shadowRoots?: Node0[];
+  contentDocument?: Node0;
+};
+
+/**
+ * The paths of the ink an app frame holds on its own content (content/held.ts), put on the frame's
+ * window as `__held` so a script there can read them in each animation frame. Returns how many
+ * groups of ink (notes) the frame holds. Its boxes have closed shadow roots, read through the
+ * browser's tools as the layer is.
+ */
+async function exposeHeld(page: Page, f: Frame): Promise<number> {
+  await f.evaluate(() => {
+    (window as unknown as { __held: Element[] }).__held = [];
+  });
+  // The target that has the frame: its own, or that of the nearest frame above it in another process.
+  let cdp = null;
+  for (let t: Frame | null = f; t && !cdp; t = t.parentFrame())
+    cdp = await page
+      .context()
+      .newCDPSession(t)
+      .catch(() => null);
+  cdp ??= await page.context().newCDPSession(page);
+  try {
+    const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: Node0 };
+    const roots: Node0[] = [];
+    const walk = (n: Node0): void => {
+      if (n.nodeName === 'INK-HELD' && n.shadowRoots?.length) roots.push(n.shadowRoots[0]!);
+      for (const c of [
+        ...(n.children ?? []),
+        ...(n.shadowRoots ?? []),
+        ...(n.contentDocument ? [n.contentDocument] : []),
+      ])
+        walk(c);
+    };
+    walk(root);
+    let groups = 0;
+    for (const sr of roots) {
+      const { object } = (await cdp.send('DOM.resolveNode', { backendNodeId: sr.backendNodeId })) as {
+        object: { objectId: string };
+      };
+      const r = (await cdp.send('Runtime.callFunctionOn', {
+        objectId: object.objectId,
+        functionDeclaration:
+          'function(){ const w = this.ownerDocument.defaultView; if (!w.__held) return 0; w.__held.push(...this.querySelectorAll("path")); return this.querySelectorAll("g").length; }',
+        returnByValue: true,
+      })) as { result: { value: number } };
+      groups += r.result.value ?? 0;
+    }
+    return groups;
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
+
+/** Notes the top page shows with its own drawing (not hidden because a frame holds them). */
+const shownTop = (page: Page) =>
+  inLayer(
+    page,
+    (root) =>
+      [...root.querySelectorAll('g[data-note]')].filter(
+        (g) => g.querySelector('path') && getComputedStyle(g).visibility !== 'hidden',
+      ).length,
+  );
+
+/**
+ * In each of n animation frames of the app, the held ink's top less its row's top; `fling` scrolls
+ * the app as a finger does, by the browser's own touch scroll, while it samples.
+ */
+const trackHeld = (f: Frame, row: string, n: number, step: number) =>
+  f.evaluate(
+    ([id, k, s]) =>
+      new Promise<{ d: number[]; moved: number }>((done) => {
+        const w = window as unknown as { __held: Element[] };
+        // The paths of the version the frame shows now: a newer one replaces the boxes.
+        const p = w.__held.find((e) => e.isConnected)!;
+        const r = document.getElementById(id as string)!;
+        const d: number[] = [];
+        const y0 = scrollY;
+        let i = 0;
+        const tick = () => {
+          if (s) scrollTo(0, y0 + (i + 1) * (s as number));
+          d.push(Math.round((p.getBoundingClientRect().top - r.getBoundingClientRect().top) * 10) / 10);
+          if (++i < (k as number)) requestAnimationFrame(tick);
+          else done({ d, moved: scrollY - y0 });
+        };
+        requestAnimationFrame(tick);
+      }),
+    [row, n, step] as const,
+  );
+
+test('app frame, the real shape: the app frame draws the note on its content, on its row in every frame of a scroll and a fling, drawn once', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(150_000);
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  let f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await ringRow(page, ext, top, f, 'r8');
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  const r: Record<string, unknown> = { drawnInFrames: await drawnInFrames(page) };
+  const base = (await trackHeld(f, 'r8', 1, 0)).d[0]!;
+  // The ring round the row starts a few px above the row's top: the held ink is on its row.
+  r.base = base;
+  // 40 frames of 6 px, from the app's own animation frames.
+  const sc = await trackHeld(f, 'r8', 40, 6);
+  r.scroll = { worst: Math.max(...sc.d.map((v) => Math.abs(v - base))), moved: sc.moved };
+  await f.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  // A fling: the browser's own touch scroll, fast, over the app.
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const sampling = trackHeld(f, 'r8', 90, 0);
+  await cdp.send('Input.synthesizeScrollGesture', {
+    x: Math.round(fb.x + fb.width / 2),
+    y: Math.round(fb.y + fb.height * 0.8),
+    yDistance: -1200,
+    speed: 4000,
+    gestureSourceType: 'touch',
+  });
+  const fl = await sampling;
+  await cdp.detach();
+  r.fling = {
+    worst: Math.max(...fl.d.map((v) => Math.abs(v - base))),
+    moved: await f.evaluate(() => scrollY),
+  };
+  r.afterScrollShownTop = await shownTop(page);
+  // Reload: the frame has a new address; the note is held again once it says where its content is.
+  await page.reload();
+  await stubDone(page);
+  f = await appFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect
+    .poll(() => shownTop(page), { timeout: 5000 })
+    .toBe(0)
+    .catch(() => {});
+  r.reloadShownTop = await shownTop(page);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  r.reloadOnRow = Math.abs((await trackHeld(f, 'r8', 1, 0)).d[0]! - base);
+  // The shell makes the frame again.
+  await page.evaluate(() => (window as unknown as { rerender: () => void }).rerender());
+  f = await appFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  r.rerenderOnRow = Math.abs((await trackHeld(f, 'r8', 1, 0)).d[0]! - base);
+  // The frame says it shows the ink a moment after it draws it.
+  await expect
+    .poll(() => shownTop(page), { timeout: 5000 })
+    .toBe(0)
+    .catch(() => {});
+  r.rerenderShownTop = await shownTop(page);
+  r.stored = (await notesOf(ext, top)).length;
+  console.log(`APPFRAME held ${JSON.stringify(r)}`);
+  test.info().annotations.push({ type: 'held per frame', description: JSON.stringify(r) });
+  expect.soft(r.drawnInFrames, 'no guest layer draws it').toBe(0);
+  expect.soft(Math.abs(base), 'held on its row: top of the ring less top of the row').toBeLessThan(12);
+  expect.soft((r.scroll as { worst: number }).worst, 'scroll, worst px').toBeLessThanOrEqual(1);
+  expect.soft((r.fling as { worst: number }).worst, 'fling, worst px').toBeLessThanOrEqual(1);
+  expect.soft((r.fling as { moved: number }).moved, 'the fling scrolled the app').toBeGreaterThan(300);
+  expect.soft(r.afterScrollShownTop, 'the page does not draw it too').toBe(0);
+  expect.soft(r.reloadShownTop, 'after reload, drawn once').toBe(0);
+  expect.soft(r.reloadOnRow as number, 'after reload, on its row').toBeLessThanOrEqual(1);
+  expect.soft(r.rerenderOnRow as number, 'after re-render, on its row').toBeLessThanOrEqual(1);
+  expect.soft(r.rerenderShownTop, 'after re-render, drawn once').toBe(0);
+  expect.soft(r.stored).toBe(1);
+  await page.close();
+});
+
+const HELD_VARIANTS = [
+  { name: 'opaque origin', q: 'sandbox=allow-scripts%20allow-forms' },
+  { name: 'a frame in a frame, blob', q: 'sandbox=allow-scripts%20allow-same-origin&inner=blob' },
+  { name: 'a blank inner frame a script wrote', q: 'sandbox=allow-scripts%20allow-same-origin&inner=write' },
+];
+for (const v of HELD_VARIANTS) {
+  test(`app frame held: ${v.name}, each note drawn once across the page and its frames`, async ({
+    context,
+    ext,
+  }) => {
+    test.setTimeout(120_000);
+    const top = `${A}/shell.html?${v.q}`;
+    const page = await context.newPage();
+    await page.goto(top);
+    await stubDone(page);
+    const f = await appFrame(page);
+    await page.waitForTimeout(800);
+    await ringRow(page, ext, top, f, 'r4');
+    await ringRow(page, ext, top, f, 'r7');
+    await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(2);
+    await expect.poll(() => shownTop(page)).toBe(0);
+    await f.evaluate(() => scrollTo(0, 120));
+    await page.waitForTimeout(400);
+    const r = {
+      held: await exposeHeld(page, f),
+      shownTop: await shownTop(page),
+      guest: await drawnInFrames(page),
+      onRow: await f.evaluate(() => {
+        const p = (window as unknown as { __held: Element[] }).__held;
+        const a = p.filter((e) => e.isConnected).map((e) => e.getBoundingClientRect());
+        const r4 = document.getElementById('r4')!.getBoundingClientRect();
+        const r7 = document.getElementById('r7')!.getBoundingClientRect();
+        return a.map((b) =>
+          Math.round(
+            Math.min(
+              Math.abs(b.top + b.height / 2 - (r4.top + r4.height / 2)),
+              Math.abs(b.top + b.height / 2 - (r7.top + r7.height / 2)),
+            ),
+          ),
+        );
+      }),
+    };
+    console.log(`APPFRAME held ${v.name} ${JSON.stringify(r)}`);
+    expect.soft(r.held + (r.shownTop ?? 0) + r.guest, 'each note drawn once').toBe(2);
+    expect.soft(r.held, 'held by the frame').toBe(2);
+    for (const d of r.onRow) expect.soft(d, 'on its row').toBeLessThan(8);
+    await page.close();
+  });
+}
+
+/** Where the bar's toolbar is, and what a finger reaches there. */
+async function barHit(page: Page): Promise<{ bar: Pt | null; hit: string | null }> {
+  const bar = await inLayer(page, (root) => {
+    const b = root.querySelector<HTMLElement>('.iu [role="toolbar"]');
+    const r = b?.getBoundingClientRect();
+    return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  }).catch(() => null);
+  const hit = bar
+    ? await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x as number, y as number)?.localName ?? null,
+        [bar.x, bar.y] as const,
+      )
+    : null;
+  return { bar, hit };
+}
+
+for (const p of [
+  { name: 'a modal dialog', arg: 0 },
+  { name: 'an open popover', arg: 1 },
+]) {
+  test(`app frame, the real shape: the bar shows over ${p.name} of the shell, and a tap on it works`, async ({
+    context,
+    ext,
+  }) => {
+    const top = `${A}/shell.html?shape=real&modal=1`;
+    const page = await context.newPage();
+    await page.goto(top);
+    await stubDone(page);
+    const f = await appFrame(page);
+    await page.waitForTimeout(800);
+    await ringRow(page, ext, top, f, 'r6');
+    await expect.poll(async () => (await barHit(page)).hit).toBe('ink-layer');
+    await page.evaluate((a) => (window as unknown as { openModal: (p: number) => void }).openModal(a), p.arg);
+    await page.waitForTimeout(800);
+    const over = await barHit(page);
+    // A tap on the bar's Draw button turns Draw on.
+    const draw0 = (await layerInfo(page))?.bar?.draw;
+    const btn = await inLayer(page, (root) => {
+      const b = root.querySelector<HTMLElement>('.iu [role="toolbar"] button[aria-label="Draw"]');
+      const r = b?.getBoundingClientRect();
+      return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    });
+    if (btn) await page.mouse.click(btn.x, btn.y);
+    await page.waitForTimeout(500);
+    const draw1 = (await layerInfo(page))?.bar?.draw;
+    await page.evaluate(() => (window as unknown as { closeModal: () => void }).closeModal());
+    await page.waitForTimeout(500);
+    const after = await barHit(page);
+    const r = { over, draw0, draw1, after };
+    console.log(`APPFRAME bar over ${p.name} ${JSON.stringify(r)}`);
+    expect.soft(over.hit, 'the bar is what a finger reaches over it').toBe('ink-layer');
+    expect.soft(draw1, 'a tap on the bar acts').not.toBe(draw0);
+    expect.soft(after.hit, 'still there once it closes').toBe('ink-layer');
+    await page.close();
+  });
+}
+
+test('app frame, the real shape: a shell that removes nodes it did not add keeps the bar and the note', async ({
+  context,
+  ext,
+}) => {
+  const top = `${A}/shell.html?shape=real&sweep=1`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  await ringRow(page, ext, top, f, 'r6');
+  await page.waitForTimeout(2500);
+  const r = {
+    ...(await barHit(page)),
+    hosts: await page.evaluate(() => document.querySelectorAll('ink-layer').length),
+    notes: (await drawnTop(page)).length,
+    stored: (await notesOf(ext, top)).length,
+  };
+  console.log(`APPFRAME swept ${JSON.stringify(r)}`);
+  expect.soft(r.hit, 'the bar is what a finger reaches').toBe('ink-layer');
+  expect.soft(r.notes, 'the note is drawn').toBe(1);
+  expect.soft(r.stored).toBe(1);
+  await page.close();
+});
+
+/** The text of the note PageInk shows on the page about what to turn on, or null. */
+async function noteText(page: Page): Promise<string | null> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as {
+      root: Node0 & { nodeValue?: string };
+    };
+    let out: string | null = null;
+    const text = (n: Node0 & { nodeValue?: string }): string =>
+      (n.nodeName === '#text' ? (n.nodeValue ?? '') : '') +
+      [...(n.children ?? []), ...(n.shadowRoots ?? [])].map((c) => text(c)).join('');
+    const walk = (n: Node0): void => {
+      if (n.nodeName === 'INK-NOTE') out = text(n);
+      for (const c of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) walk(c);
+    };
+    walk(root);
+    return out;
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
+
+test('app frame no extension gets into: with Draw on the page says what to turn on, and nothing with Draw off', async ({
+  context,
+  ext,
+}) => {
+  const silent = await ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
+  const top = `${A}/shell.html?sandbox=none&src=${encodeURIComponent(silent)}`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  await page.waitForTimeout(800);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  const before = await noteText(page);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await expect
+    .poll(() => noteText(page), { timeout: 10_000 })
+    .toContain('is not allowed in the app on this page');
+  const said = await noteText(page);
+  console.log(`APPFRAME told ${JSON.stringify({ before, said })}`);
+  expect.soft(before, 'nothing with Draw off').toBeNull();
+  expect
+    .soft(said)
+    .toContain(
+      'To write on the app itself, click the puzzle piece by the address bar, then PageInk, and allow',
+    );
+  await page.close();
+});
+
+test('app frame pen colour: a loop that starts on a dark app and runs mostly over the white page is dark ink, seen on the page', async ({
+  context,
+  ext,
+}) => {
+  const top = `${A}/shell.html?tone=light&app=dark&sandbox=allow-scripts%20allow-same-origin%20allow-forms`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const y = fb.y + 140;
+  const n0 = (await notesOf(ext, top)).length;
+  // A finger that writes, with Draw on: it stays with the document it went down in, as a pen does
+  // on an iPad, so the whole loop is one gesture of the app frame.
+  const { cfg } = await readStorage(ext, ['cfg']);
+  await seedStorage(ext, { cfg: { ...(cfg as object), touchDraw: 'finger' } });
+  await setDraw(ext, await tabId(ext, `${A}/shell.html*`), true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await page.waitForTimeout(400);
+  // From 40 px inside the dark app, out over the shell's white side panel and back: most of it on the page.
+  await touch(page, [
+    [
+      ...line({ x: fb.x + 40, y }, { x: fb.x - 220, y: y + 30 }, 8),
+      ...line({ x: fb.x - 220, y: y + 30 }, { x: fb.x + 30, y: y + 60 }, 8),
+    ],
+  ]);
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBeGreaterThan(n0);
+  await page.waitForTimeout(800);
+  const notes = await notesOf(ext, top);
+  const c = (await inkColours(page))!;
+  const r = { th: notes.map((n) => boxOf(n)?.th ?? null), strokes: c.strokes, lum: c.strokes.map(lum) };
+  console.log(`APPFRAME loop over page ${JSON.stringify(r)}`);
+  for (const l of r.lum) expect.soft(l!, 'dark ink on the white page').toBeLessThan(0.3);
+  expect.soft(r.th.includes('dark'), 'no note took the dark app theme').toBe(false);
+  await page.close();
+});
+
+/** As trackHeld, with the app's list (#rows) scrolling instead of its document. */
+const trackList = (f: Frame, row: string, n: number, step: number) =>
+  f.evaluate(
+    ([id, k, s]) =>
+      new Promise<{ d: number[]; moved: number }>((done) => {
+        const p = (window as unknown as { __held: Element[] }).__held.find((e) => e.isConnected)!;
+        const r = document.getElementById(id as string)!;
+        const list = document.getElementById('rows')!;
+        const d: number[] = [];
+        const y0 = list.scrollTop;
+        let i = 0;
+        const tick = () => {
+          if (s) list.scrollTop = y0 + (i + 1) * (s as number);
+          d.push(Math.round((p.getBoundingClientRect().top - r.getBoundingClientRect().top) * 10) / 10);
+          if (++i < (k as number)) requestAnimationFrame(tick);
+          else done({ d, moved: list.scrollTop - y0 });
+        };
+        requestAnimationFrame(tick);
+      }),
+    [row, n, step] as const,
+  );
+
+test('app frame, the real shape, a list that scrolls inside the app: the frame draws the note in the list, on its row in every frame of a scroll and a fling, and after a reload', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(150_000);
+  const top = `${A}/shell.html?shape=real&app=escroll`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  let f = await appFrame(page);
+  await page.waitForTimeout(800);
+  expect(await f.evaluate(() => document.scrollingElement!.scrollHeight <= innerHeight + 1)).toBe(true);
+  await f.evaluate(() => (document.getElementById('rows')!.scrollTop = 80));
+  await page.waitForTimeout(300);
+  await ringRow(page, ext, top, f, 'r8');
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  const r: Record<string, unknown> = { box: boxOf((await notesOf(ext, top))[0]) };
+  const base = (await trackList(f, 'r8', 1, 0)).d[0]!;
+  r.base = base;
+  r.inList = await f.evaluate(() =>
+    (window as unknown as { __held: Element[] }).__held.some(
+      (e) =>
+        !!e.isConnected &&
+        !!document
+          .getElementById('rows')!
+          .querySelector(':scope > *:last-child')
+          ?.localName.endsWith('-held'),
+    ),
+  );
+  const sc = await trackList(f, 'r8', 40, 6);
+  r.scroll = { worst: Math.max(...sc.d.map((v) => Math.abs(v - base))), moved: sc.moved };
+  await f.evaluate(() => (document.getElementById('rows')!.scrollTop = 0));
+  await page.waitForTimeout(300);
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const sampling = trackList(f, 'r8', 90, 0);
+  await cdp.send('Input.synthesizeScrollGesture', {
+    x: Math.round(fb.x + fb.width / 2),
+    y: Math.round(fb.y + fb.height * 0.8),
+    yDistance: -900,
+    speed: 4000,
+    gestureSourceType: 'touch',
+  });
+  const fl = await sampling;
+  await cdp.detach();
+  r.fling = {
+    worst: Math.max(...fl.d.map((v) => Math.abs(v - base))),
+    moved: await f.evaluate(() => document.getElementById('rows')!.scrollTop),
+  };
+  r.shownTop = await shownTop(page);
+  await page.reload();
+  await stubDone(page);
+  f = await appFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  r.reloadOnRow = Math.abs((await trackList(f, 'r8', 1, 0)).d[0]! - base);
+  console.log(`APPFRAME held in a list ${JSON.stringify(r)}`);
+  expect.soft((r.box as { s?: { e?: string } })?.s?.e, 'the note keeps its list').toMatch(/#rows$/);
+  expect.soft(Math.abs(base), 'held on its row').toBeLessThan(12);
+  expect.soft(r.inList, 'drawn in the list').toBe(true);
+  expect.soft((r.scroll as { worst: number }).worst, 'scroll, worst px').toBeLessThanOrEqual(1);
+  expect.soft((r.fling as { worst: number }).worst, 'fling, worst px').toBeLessThanOrEqual(1);
+  expect.soft((r.fling as { moved: number }).moved, 'the fling scrolled the list').toBeGreaterThan(200);
+  expect.soft(r.shownTop, 'the page does not draw it').toBe(0);
+  expect.soft(r.reloadOnRow as number, 'after reload, on its row').toBeLessThanOrEqual(1);
+  await page.close();
+});

@@ -53,9 +53,15 @@ export function silentFrames(found: { frameId: number; here: Here | null }[]): M
 
 /**
  * Covers the silent frames of a tab, or takes every cover away. Resolves to how many it covered.
+ * `told` hears of each page with silent frames, and their places, once they are covered.
  * `light`: Draw is off and a pen was seen in the tab, so the covers take only the pen.
  */
-export async function coverTab(api: Api, tabId: number, on: boolean | 'light'): Promise<number> {
+export async function coverTab(
+  api: Api,
+  tabId: number,
+  on: boolean | 'light',
+  told?: (frameId: number, places: number[]) => Promise<void>,
+): Promise<number> {
   const sc = api.scripting;
   if (!sc?.executeScript) return 0;
   const all = { tabId, allFrames: true };
@@ -99,6 +105,7 @@ export async function coverTab(api: Api, tabId: number, on: boolean | 'light'): 
     } catch {
       // The frame went meanwhile.
     }
+    await told?.(frameId, places);
   }
   return n;
 }

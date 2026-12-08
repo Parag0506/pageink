@@ -11,8 +11,11 @@
 # writes on a bar fixed to the bottom of the screen and on a sticky banner, and measures in shots
 # taken during a scroll, a fling and the bounce at the top how far each note is from its bar. Phase M
 # opens a served PDF address, which the extension's viewer takes over, writes on it with a
-# finger, zooms in and reloads. Phase O opens the options of the first pen and of the eraser from the bar,
-# writes a thick blue line, cuts it with the eraser that cuts and reloads. Phase I turns Safari's "Hide Tab Bar While Scrolling" on, checks that the popup is still
+# finger, zooms in and reloads. Phase N shows apps in frames of another site, sandboxed with scripts
+# only, with their own origin, not sandboxed, through inline, blob and written inner frames, and one
+# made late: whether the stub runs in each, the first strokes over three of them, and a note
+# following the app's own scroll. Phase O opens the options of the first pen and of the eraser from
+# the bar, writes a thick blue line, cuts it with the eraser that cuts and reloads. Phase I turns Safari's "Hide Tab Bar While Scrolling" on, checks that the popup is still
 # reached after Safari shrinks its toolbar, and turns it off again. Phase E sets All Websites to
 # Ask, checks what the popup and the app say, and sets it back to Allow. At the end it deletes
 # the simulator.
@@ -20,7 +23,7 @@
 #   INK_SIM_KEEP=1    keep the simulator afterwards, to look at it
 #   INK_SIM_VISIBLE=1 run even with the Simulator app open, which shows the test simulator in a
 #                     window. Without it the run stops then, so a test never opens a window.
-#   INK_SIM_ONLY=B    run only phase A and the named phase (B, C, E, G, H, I, K, L, M or O), for work on the
+#   INK_SIM_ONLY=B    run only phase A and the named phase (B, C, E, G, H, I, K, L, M, N or O), for work on the
 #                     tests. INK_SIM_ONLY=A runs the setup alone.
 #   INK_SIM_PDF_REAL=1 phase M also opens the real https://arxiv.org/pdf/1706.03762 in the viewer.
 #   INK_SIM_ID=<udid> use this simulator instead of making one, and keep it
@@ -212,6 +215,11 @@ elif [ $status -eq 0 ]; then
   if [ -z "$only" ] || [ "$only" = M ]; then
     xcrun simctl terminate "$id" com.apple.mobilesafari > /dev/null 2>&1 || true
     phase M_PdfTests || status=1
+  fi
+  # Apps in frames of another site, on a served page.
+  if [ -z "$only" ] || [ "$only" = N ]; then
+    xcrun simctl terminate "$id" com.apple.mobilesafari > /dev/null 2>&1 || true
+    phase N_AppFrameTests || status=1
   fi
   # The options of a tool from the bar: a colour and a size, and the eraser that cuts.
   if [ -z "$only" ] || [ "$only" = O ]; then

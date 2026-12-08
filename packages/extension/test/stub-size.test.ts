@@ -59,10 +59,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const refs = read(b.dir, 'content/refs.js');
   const fuzzy = read(b.dir, 'content/fuzzy.js');
   const inframe = read(b.dir, 'content/inframe.js');
+  const framed = read(b.dir, 'content/framed.js');
+  const watch = read(b.dir, 'content/watch.js');
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
   const share = read(b.dir, 'content/share.js');
   const later = Object.fromEntries(['opts', 'eraser', 'md'].map((n) => [n, read(b.dir, `content/${n}.js`)]));
+  const front = read(b.dir, 'content/front.js');
 
   // Every build has the PDF chunk: Safari hands a PDF address to the bundled viewer too.
   const want = [
@@ -72,6 +75,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     'brief.js',
     'cover.js',
     'eraser.js',
+    'framed.js',
+    'front.js',
     'fuzzy.js',
     'inframe.js',
     'live.js',
@@ -84,6 +89,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     'refs.js',
     'share.js',
     'tools.js',
+    'watch.js',
   ];
 
   test('the content folder holds plain scripts only: the first read, loader, tools, brief and PDF', () => {
@@ -385,6 +391,32 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // the clipboard for chat and a note's thumbnail. The tools ask for it the first time one of these
   // is used, never for a stroke. Measured at 3,640 B in Chrome, with a limit a little above. It took
   // the tools from 90,802 B to 87,916 B. No other limit changed.
+  test('the viewer asks for the framed chunk through the stub, and it and the watch script fit their budgets', () => {
+    // Ink over a frame in the colours under it, and notes on a frame's content that follow its
+    // scroll (pageink-core anchor/framed.ts). New and unreleased: the limits were set once to what
+    // they measure, plus a little: framed.js 4,436 B, watch.js 1,768 B. The theme painted under a
+    // stroke, which the watch script says too, took watch.js to 2,200 B; its limit was set once more.
+    // The ink a frame draws on its own content (content/held.ts) took framed.js to 5,547 B and
+    // watch.js to 3,376 B; both limits were set once more. One theme per note by vote took
+    // framed.js to 5,842 B. Notes in an element of the frame that scrolls took framed.js to
+    // 6,107 B and watch.js, which draws them in that element, to 5,419 B.
+    expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
+    expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
+    expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
+    expect(Buffer.byteLength(framed)).toBeLessThan(6_140);
+    // A plain script that needs nothing of PageInk in the frame it goes into.
+    expect(watch).not.toContain('globalThis.__ink.loader');
+    expect(Buffer.byteLength(watch)).toBeLessThan(5_450);
+  });
+
+  test('the viewer asks for the front chunk through the stub, and it fits its budget', () => {
+    // The top page's layer kept over a modal dialog or a popover of the page, and put back when the
+    // page removes it (src/content/front.ts). New and unreleased: measured at 1,406 B in Chrome.
+    expect(loader.match(/globalThis\.__ink\.need\(`front`\)/g)).toHaveLength(1);
+    expect(front).toMatch(/=globalThis\.__ink\.loader;/);
+    expect(Buffer.byteLength(front)).toBeLessThan(1_430);
+  });
+
   test('the tools ask for the share chunk on first use, and it fits its budget', () => {
     expect(tools.match(/globalThis\.__ink\.need\(`share`\)/g)).toHaveLength(1);
     expect(loader).not.toContain('need(`share`)');

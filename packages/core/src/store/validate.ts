@@ -149,6 +149,8 @@ const boxOf = obj<{ up: unknown[]; n: number }>({
   post: str(),
   path,
   'doc?': obj({ tag: str(40), t: str(), x: num(), y: num() }),
+  's?': obj({ q: list(num(0, 999), 9), x: num(), y: num(), 'e?': str() }),
+  'th?': oneOf('light', 'dark'),
 });
 /**
  * An embedded box (Anchor.box, Anchor.frame.box). It has at least one level, and `n` counts levels

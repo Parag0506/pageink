@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>App frames</title>
+    <style>
+      body { margin: 0; font: 14px sans-serif; background: #fff; color: #333; }
+      #report { position: fixed; left: 0; top: 0; max-width: 100vw; overflow: hidden; font: 11px/14px monospace; color: #777; background: #fff; z-index: 1; white-space: nowrap; }
+      #grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 40px 10px 10px; }
+      iframe { display: block; width: 100%; height: 230px; border: 1px solid #ccc; box-sizing: border-box; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <!--
+      A shell page with small apps in frames of another site (the same server under the name
+      localhost), each kind of frame an app host may use: sandboxed with scripts only (an opaque
+      origin), sandboxed with its own origin, not sandboxed, and three that show the app through an
+      inner frame (inline, blob, and a blank frame a script writes). One more is made 2 s after
+      load. Each app document tells this page, by postMessage, whether the stub ran in it (the bench
+      build's ink:stub measure) and its scroll. The report line says so for the UI test.
+    -->
+    <div id="report"></div>
+    <div id="grid"></div>
+    <script>
+      const other = location.protocol + '//localhost:' + location.port;
+      const grid = document.getElementById('grid');
+      const kinds = [
+        ['f1', 'allow-scripts', ''],
+        ['f2', 'allow-scripts allow-same-origin', ''],
+        ['f3', null, ''],
+        ['f4', 'allow-scripts', 'srcdoc'],
+        ['f5', 'allow-scripts allow-same-origin', 'blob'],
+        ['f6', 'allow-scripts allow-same-origin', 'write'],
+      ];
+      const seen = {};
+      const make = ([k, sandbox, inner]) => {
+        const f = document.createElement('iframe');
+        f.id = k;
+        f.title = 'app frame ' + k;
+        if (sandbox !== null) f.setAttribute('sandbox', sandbox);
+        f.src = other + '/appframe-app.html?k=' + k + '&inner=' + inner;
+        grid.append(f);
+      };
+      kinds.forEach(make);
+      setTimeout(() => make(['f7', 'allow-scripts', '']), 2000);
+      addEventListener('message', (e) => {
+        if (e.data && typeof e.data.k === 'string') seen[e.data.k] = e.data;
+      });
+      const rect = (el) => {
+        if (!el) return '-';
+        const r = el.getBoundingClientRect();
+        return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(',');
+      };
+      const out = document.getElementById('report');
+      const marks = (n) => performance.getEntriesByName(n).length;
+      setInterval(() => {
+        const parts = ['report', 'me=' + rect(out), 'stub=' + marks('ink:stub')];
+        for (const k of ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7']) {
+          const s = seen[k];
+          // The stub's runs in the app document, and its scroll; o: the outer page of a nested app.
+          parts.push(k + '=' + (s ? s.stub + '/' + s.sy : '-'));
+          if (seen[k + 'o']) parts.push(k + 'o=' + seen[k + 'o'].stub);
+          parts.push('r' + k.slice(1) + '=' + rect(document.getElementById(k)));
+        }
+        parts.push('fi1=' + marks('ink:frame-ink-1'), 'fi2=' + marks('ink:frame-ink-2'));
+        parts.push('layers=' + document.querySelectorAll('ink-layer').length, 'end');
+        out.textContent = parts.join(' ');
+      }, 300);
+    </script>
+  </body>
+</html>

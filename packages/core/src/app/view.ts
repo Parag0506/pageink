@@ -450,8 +450,9 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
       import('../anchor/refs'),
       import('../anchor/fuzzy'),
       import('../anchor/inframe'),
+      import('../anchor/framed'),
     ]).then(
-      ([m, b, r, z, w]) => {
+      ([m, b, r, z, w, x]) => {
         chunksIn = true;
         if (destroyed) return;
         useFuzzy(z);
@@ -460,8 +461,11 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
         // In the top page: references round notes that are not on words (anchor/refs.ts).
         if (!f) {
           r.useRefs(resolver, ctx, () => rec, commit, hashKey, on, b);
+          const again = (): void => placer?.refresh();
           // A frame whose document the top page can read: its notes follow its words.
-          w.useInFrame(resolver, ctx, () => placer?.refresh());
+          w.useInFrame(resolver, ctx, again);
+          // A frame whose PageInk says what it shows: its notes take its colours and follow its content.
+          x.useFramed(resolver, ctx, again, hooks);
         }
         void show();
       },

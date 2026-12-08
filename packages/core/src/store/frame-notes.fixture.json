@@ -1,0 +1,72 @@
+{
+  "written by this build: a note on an app frame's content, in the app's colours": {
+    "id": "frame1",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "device": "dev",
+    "kind": "ink",
+    "anchor": {
+      "type": "media",
+      "quote": { "exact": "", "prefix": "", "suffix": "" },
+      "path": { "css": "#box > iframe", "xpath": "/html[1]/body[1]/main[1]/div[1]/iframe[1]" },
+      "pos": { "start": 0, "end": 0 },
+      "hash": "h",
+      "place": "on",
+      "box": {
+        "up": [{ "tag": "iframe", "x": 0.31, "y": 0.42, "w": 1280, "h": 675 }],
+        "n": 1,
+        "pre": "",
+        "post": "",
+        "path": { "css": "#box > iframe", "xpath": "/html[1]/body[1]/main[1]/div[1]/iframe[1]" },
+        "s": { "q": [], "x": 0, "y": 240 },
+        "th": "light"
+      }
+    },
+    "frame": { "w": 300, "h": 44, "fontPx": 16, "viewportW": 1280 },
+    "strokes": [
+      {
+        "id": "s1",
+        "t": 1000,
+        "tool": "pen",
+        "color": "ink-1",
+        "w": 2,
+        "pts": [0, 0, 50, 10, 10, 0],
+        "d": "M0 0L1 1"
+      }
+    ]
+  },
+  "written by 0.2.3: a note over an app frame, on its box": {
+    "id": "frame2",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "device": "dev",
+    "kind": "ink",
+    "anchor": {
+      "type": "media",
+      "quote": { "exact": "", "prefix": "", "suffix": "" },
+      "path": { "css": "#box > iframe", "xpath": "/html[1]/body[1]/main[1]/div[1]/iframe[1]" },
+      "pos": { "start": 0, "end": 0 },
+      "hash": "h",
+      "place": "on",
+      "box": {
+        "up": [{ "tag": "iframe", "x": 0.31, "y": 0.42, "w": 1280, "h": 675 }],
+        "n": 1,
+        "pre": "",
+        "post": "",
+        "path": { "css": "#box > iframe", "xpath": "/html[1]/body[1]/main[1]/div[1]/iframe[1]" }
+      }
+    },
+    "frame": { "w": 300, "h": 44, "fontPx": 16, "viewportW": 1280 },
+    "strokes": [
+      {
+        "id": "s2",
+        "t": 1000,
+        "tool": "pen",
+        "color": "ink-1",
+        "w": 2,
+        "pts": [0, 0, 50, 10, 10, 0],
+        "d": "M0 0L1 2"
+      }
+    ]
+  }
+}

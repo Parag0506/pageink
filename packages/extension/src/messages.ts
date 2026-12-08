@@ -4,7 +4,9 @@
  */
 import type {
   ElementPath,
+  FrameContent,
   Gesture,
+  Held,
   InkColor,
   PointerKind,
   SyncReport,
@@ -43,7 +45,9 @@ export type ToContent =
   /** To every frame, from the top frame's bar. */
   | { ink: 'down'; m: BarDown }
   /** To every frame: a pen or a mouse went on into another frame at wall clock time `t` (Capture.away). */
-  | { ink: 'here'; k: PointerKind; t: number };
+  | { ink: 'here'; k: PointerKind; t: number }
+  /** To the top frame, from a frame it asked about: what that frame shows now (content/watch.ts). */
+  | { ink: 'fc'; c: FrameContent };
 
 /** The pen as the one bar chose it. Every frame writes with it. */
 export interface Pen {
@@ -113,6 +117,14 @@ export type ToBackground =
    * tools just came in. Reply: the last such word in the tab, if any.
    */
   | { ink: 'here'; k?: PointerKind; t?: number }
+  /**
+   * From the top frame: the frames at these places (their paths joined by dots) say what they show
+   * from now on, each time their document scrolls (background/watch.ts). `d`: the ink some of them
+   * draw on their own content, by place.
+   */
+  | { ink: 'watch'; w: string[]; d?: Record<string, Held> }
+  /** From a frame the top frame asked about: what it shows now. Relayed to the top frame. */
+  | { ink: 'fc'; c: FrameContent }
   /** From the top frame's bar: where the frame at this path starts on the top page's screen. Reply: Point. */
   | { ink: 'offset'; p: number[] }
   /**

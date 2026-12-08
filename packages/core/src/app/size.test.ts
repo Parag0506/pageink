@@ -274,6 +274,19 @@ export const ERASER_BUDGET = 4_130;
  * tool. Measured at 1,021 B.
  */
 export const MD_BUDGET = 1_040;
+/**
+ * Ink on a frame's content (anchor/framed.ts): the colours of what is under ink over a frame, and
+ * notes that follow a frame's own scroll, cut to its box. New and unreleased: the limit is set to
+ * what the chunk measures, 4,399 B, plus a little. Its bar swatches of both colours took the tools
+ * to 90,890 B, with the names, tips and open states of the bar's buttons set by one helper each.
+ * The view went to 113,874 B and the split view to 117,924 B for the chunk's place in the first
+ * pass and the box part's `s` and `th` in the store's checks. The limits did not change.
+ * Giving each frame the ink of its notes to draw on its own content, so the browser moves it with
+ * that content, took the chunk to 5,502 B; still unreleased, the limit was set once more.
+ * One theme per note by a vote of 49 points took it to 5,808 B; the limit was set once more.
+ * Notes in an element of the frame that scrolls (a part for each scroller) took it to 6,073 B.
+ */
+export const FRAMED_BUDGET = 6_100;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
@@ -318,13 +331,21 @@ const LATER: Record<string, RegExp> = {
   eraser: /app[\\/](eraser|cut)\.ts$|strokes[\\/]erase\.ts$/,
   md: /store[\\/]md\.ts$/,
 };
+const isFramed = (id: string) => id === '../anchor/framed' || /[\\/]anchor[\\/]framed(\.ts)?$/.test(id);
 
 describe('chunks', () => {
   test('the view chunk has no capture, ui or notes code and fits its budget', async () => {
     const [view, ...rest] = await bundle(
       './view.ts',
       (id) =>
-        isTools(id) || isLive(id) || isBox(id) || isRefs(id) || isOff(id) || isFuzzy(id) || isInFrame(id),
+        isTools(id) ||
+        isLive(id) ||
+        isBox(id) ||
+        isRefs(id) ||
+        isOff(id) ||
+        isFuzzy(id) ||
+        isInFrame(id) ||
+        isFramed(id),
     );
     expect(rest).toEqual([]);
     const banned = view!.modules.filter((m) =>
@@ -339,6 +360,7 @@ describe('chunks', () => {
     expect(view!.code).toContain('../anchor/refs');
     expect(view!.code).toContain('../anchor/fuzzy');
     expect(view!.code).toContain('../anchor/inframe');
+    expect(view!.code).toContain('../anchor/framed');
     expect(view!.modules.filter((m) => /approx-string-match/.test(m))).toEqual([]);
     console.info(`view chunk: ${view!.size} bytes minified, ${view!.gz} gzipped`);
     expect(view!.size).toBeLessThan(VIEW_BUDGET);
@@ -381,7 +403,13 @@ describe('chunks', () => {
     );
     expect(inframe).toHaveLength(1);
     expect(inframe[0]!.modules.filter((m) => !/anchor[\\/]inframe\.ts$/.test(m))).toEqual([]);
-    const lazy = new Set([live[0], box[0], refs[0], off[0], fuzzy[0], inframe[0]]);
+    // Ink on a frame's content.
+    const framed = chunks.filter(
+      (c) => !up.has(c.name) && c.modules.some((m) => /anchor[\\/]framed\.ts$/.test(m)),
+    );
+    expect(framed).toHaveLength(1);
+    expect(framed[0]!.modules.filter((m) => !/anchor[\\/]framed\.ts$/.test(m))).toEqual([]);
+    const lazy = new Set([live[0], box[0], refs[0], off[0], fuzzy[0], inframe[0], framed[0]]);
     const later = chunks.filter((c) => !up.has(c.name) && !lazy.has(c));
     const main = later.find((c) => c.modules.some((m) => /app[\\/]tools\.ts$/.test(m)));
     expect(main).toBeTruthy();
@@ -413,7 +441,7 @@ describe('chunks', () => {
     const gz = tools.reduce((n, c) => n + c.gz, 0);
     const briefSize = brief.reduce((n, c) => n + c.size, 0);
     console.info(
-      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, share ${share[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes, inframe ${inframe[0]!.size} bytes, opts ${first.opts!.size} bytes, eraser ${first.eraser!.size} bytes, md ${first.md!.size} bytes`,
+      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, share ${share[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes, inframe ${inframe[0]!.size} bytes, opts ${first.opts!.size} bytes, eraser ${first.eraser!.size} bytes, md ${first.md!.size} bytes, framed ${framed[0]!.size} bytes`,
     );
     expect(viewSize).toBeLessThan(VIEW_SPLIT_BUDGET);
     expect(size).toBeLessThan(TOOLS_BUDGET);
@@ -427,5 +455,6 @@ describe('chunks', () => {
     expect(first.opts!.size).toBeLessThan(OPTS_BUDGET);
     expect(first.eraser!.size).toBeLessThan(ERASER_BUDGET);
     expect(first.md!.size).toBeLessThan(MD_BUDGET);
+    expect(framed[0]!.size).toBeLessThan(FRAMED_BUDGET);
   }, 60_000);
 });

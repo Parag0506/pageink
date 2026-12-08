@@ -46,6 +46,41 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   with the pen loads less than before. The eraser loads when it is picked, so it is in before it
   touches the page; the eraser end of a pen loads it at its first stroke, and that stroke erases
   as soon as it is in.
+- Ink over an app shown in a frame takes the colours of the app, not of the page round it. A dark
+  page with a light app in a frame drew near white ink on the app; it now draws dark ink there, and
+  the highlighter blends as on a light page. A light page with a dark app draws light ink on it. The
+  colour stays with the note on every load. Over a frame PageInk cannot get into, the frame's own
+  background decides. On such a page the bar's pen and highlighter swatches show both colours, one
+  half each.
+- A note written on an app whose content scrolls inside its frame stays on that content. It moves
+  with the app's scroll, is cut to the frame's box, comes back on the same content after a reload
+  wherever the app is scrolled, and follows the frame when the page's layout moves or widens it, in
+  the frame of the change. While the app scrolls the note is up to two frames behind it, and exact
+  once it stops. It used to stay put while the content moved under it, and a frame the layout moved
+  left it behind.
+- A note written on a list that scrolls inside an app stays on its line as the list scrolls, with
+  no trail, and comes back there after a reload.
+- A note takes one set of colours, chosen by what is painted under most of its ink. A loop that
+  starts on a dark video player and runs over a white page is dark ink, seen on the page.
+- Over an app that follows a dark system setting but shows its content on a white box of its own,
+  the ink is dark. PageInk in the frame reads the background painted under the stroke, not only the
+  document's colours, so the pen is no longer white on a white app.
+- On a page where ink is off, or where the browser keeps PageInk out of the page itself while the
+  app in its frame lets it in, a pen over the app no longer leaves a stroke that stays on the screen,
+  saved nowhere, with no bar. PageInk in the frame lets go and the app gets the pen as without it.
+- After a load, such a note waits hidden until the frame says where its content is, and goes to the
+  tray when the frame says nothing, as a frame PageInk cannot get into. It is never shown at a guess.
+- Where PageInk can run in the app's frame, the frame draws the note on its own content, so the note
+  moves with the app in every frame of a scroll or a fling, with no trail. The page still owns the
+  note: one note, one bar, and the bar's tools act on it as before.
+- The bar stays in front of a dialog or a popover the page opens, and a tap on it works while the
+  dialog is open. Before, a dialog covered the bar and nothing on it could be tapped.
+- On a page that removes elements it did not add, the bar and the ink come back at once. Before,
+  they were gone until a reload.
+- When the browser keeps PageInk out of part of a page, a small note on the page says what to turn
+  on and where. A pen on an app inside a page PageInk is not allowed on is told so where it wrote.
+  With Draw on over a large app PageInk is not allowed in, the note says that ink stays on the page
+  and how to allow the app's site.
 
 ## 0.2.3 (2026-12-07)
 

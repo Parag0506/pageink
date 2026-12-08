@@ -196,6 +196,19 @@ export interface BoxAnchor {
    * corner, CSS px (anchor/inframe.ts).
    */
   doc?: { tag: string; t: string; x: number; y: number };
+  /**
+   * For a frame whose document can scroll, and whose PageInk told the top page of it when the ink
+   * was written: where that document is under the box's frame (`q`, frame places from the box's
+   * frame down, empty for that frame's own document) and its scroll then, CSS px. The note is on
+   * that content: it follows its scroll and is cut to the frame's box (anchor/framed.ts).
+   */
+  s?: { q: number[]; x: number; y: number; e?: string };
+  /**
+   * For a frame: the theme of what was under the ink when it was written. The frame's own, as its
+   * PageInk said, or for a frame PageInk was not in, its element's own background. Left out when
+   * neither was known: the page's theme.
+   */
+  th?: Theme;
 }
 
 /** One element of a box anchor, with the note origin on it. */
@@ -315,6 +328,46 @@ export interface Gesture {
    * down, or ended where the pointer went on into another document.
    */
   part?: true;
+  /** Set by a frame's host on a gesture made in the frame: what the frame's content was then. */
+  c?: FrameContent;
+}
+
+/**
+ * What PageInk in a frame tells the top page of the frame's content (anchor/framed.ts): with each
+ * gesture made there and, once the top page asks, each time its content scrolls.
+ */
+export interface FrameContent {
+  /** The frame's place among its parent's frames, then the parent's among its parent's, from the top page down. */
+  q: number[];
+  /** Its document's scroll, CSS px. */
+  x: number;
+  y: number;
+  /** Its theme, as its own PageInk reads it (render/theme.ts detectTheme). */
+  t: Theme;
+  /** 1 when its document can scroll. */
+  s?: 1;
+  /** The version of the drawing it holds on its content for the top page (Held), once it shows it. */
+  h?: number;
+  /**
+   * With a gesture: the element of its document that scrolls under at least half of the stroke
+   * (not the document itself), as `left,top,scrollLeft,scrollTop,key`: where its content starts
+   * in the document, its scroll, and how to find it again (`#id`, else a path of child places).
+   */
+  e?: string;
+}
+
+/**
+ * The ink a frame draws on its own content for the top page (anchor/framed.ts), so the browser
+ * moves it with that content in every frame of a scroll. In the frame document's space. `v`: its
+ * version. `g`: groups, each `[1 for the highlighter's surface, transform, [fill, path]...]`. `b`:
+ * the highlighter's blend.
+ */
+export interface Held {
+  v: number;
+  /** The element scroller it is drawn in (FrameContent `e`), else the document. */
+  e?: string;
+  b: string;
+  g: [number, string, ...[string, string][]][];
 }
 
 /**
@@ -689,6 +742,11 @@ export interface Layer {
   setTheme(t: Theme | 'auto'): void;
   /** Real colour for a semantic colour in the current theme. */
   cssColor(c: InkColor, tool: StrokeTool): string;
+  /**
+   * Set by the frame chunk (anchor/framed.ts) when the page shows ink on content of the other theme
+   * too, as a frame does: that theme. The bar's swatches then show both colours.
+   */
+  mix?: Theme;
   /** Create or update the drawing of an ink note. */
   drawNote(note: Note, pose: NotePose): void;
   /** Create or update a text mark from the client rects of its range, document space. */
@@ -1135,6 +1193,8 @@ export interface UiHost {
   cmd: InkCommands;
   tray(): TrayItem[];
   cssColor(c: InkColor, tool: StrokeTool): string;
+  /** The other theme the page shows ink on, when it shows content of both (Layer.mix). */
+  mix?(): Theme | undefined;
   barHideMs: number;
   /** Leave the "ink off for this site" entry out of the menu. */
   hideSiteOff?: boolean;
@@ -1206,6 +1266,17 @@ export interface HostHooks {
    * is held, so none of this pass's ink is painted yet (it shows with a later pass).
    */
   onPass?(placed: readonly Placed[], hidden: readonly Note[], tray: readonly Note[], held: boolean): void;
+  /**
+   * In the top page, once the frame chunk is in (anchor/framed.ts): `said` takes what PageInk in a
+   * frame tells of its content. The host returns how the chunk asks to hear from the frame at
+   * path `q` from now on, each time its content scrolls.
+   */
+  onFrames?(said: (c: FrameContent) => void): ((q: number[]) => void) | undefined;
+  /**
+   * In the top page: gives the frame at path `q` the ink to draw on its own content (Held), which
+   * it then says it shows (FrameContent `h`). The host also asks it to say what it shows.
+   */
+  onHold?(q: number[], d: Held): void;
 }
 
 export interface ViewerOptions {

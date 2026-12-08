@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>App</title>
+    <style>
+      html, body { margin: 0; height: 100%; }
+      iframe { display: block; border: 0; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <!--
+      The app of appframe.html, served under the other name. With inner it is a host that shows the
+      app in an inner frame (inline, blob or a blank frame it writes), as some app hosts do. Each
+      app document posts to the top page whether the stub ran in it and its scroll.
+    -->
+    <script>
+      const q = new URLSearchParams(location.search);
+      const k = q.get('k') || '?';
+      const inner = q.get('inner') || '';
+      const rows = Array.from({ length: 40 }, (_, i) => '<div class="row">Row ' + (i + 1) + ' of the app list</div>').join('');
+      const tell = (key) =>
+        'setInterval(function(){try{top.postMessage({k:' + JSON.stringify(key) +
+        ',stub:performance.getEntriesByName("ink:stub").length,sy:Math.round(scrollY)},"*")}catch(e){}},400);';
+      const APP =
+        '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' +
+        'body{margin:0;font:16px sans-serif;background:#f4f6fb;color:#555}.row{height:40px;line-height:40px;padding:0 10px;border-bottom:1px solid #ddd}' +
+        '</style></head><body>' + rows + '<scr' + 'ipt>' + tell(k) + '</scr' + 'ipt></body></html>';
+      const say = (key) =>
+        setInterval(() => {
+          top.postMessage({ k: key, stub: performance.getEntriesByName('ink:stub').length, sy: Math.round(scrollY) }, '*');
+        }, 400);
+      if (!inner) {
+        // The app itself, in this document.
+        const st = document.createElement('style');
+        st.textContent =
+          'html,body{height:auto}body{font:16px sans-serif;background:#f4f6fb;color:#555}.row{height:40px;line-height:40px;padding:0 10px;border-bottom:1px solid #ddd}';
+        document.head.append(st);
+        document.body.insertAdjacentHTML('afterbegin', rows);
+        say(k);
+      } else {
+        const f = document.createElement('iframe');
+        f.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+        if (inner === 'srcdoc') f.srcdoc = APP;
+        else if (inner === 'blob') f.src = URL.createObjectURL(new Blob([APP], { type: 'text/html' }));
+        else {
+          document.body.append(f);
+          const d = f.contentDocument;
+          d.open();
+          d.write(APP);
+          d.close();
+        }
+        if (!f.isConnected) document.body.append(f);
+        say(k + 'o');
+      }
+    </script>
+  </body>
+</html>
