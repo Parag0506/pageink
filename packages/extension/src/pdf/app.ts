@@ -12,6 +12,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { localKV } from '../adapters/kv';
 import type { Api } from '../api';
 import { probeFor } from '../content/diag';
+import { startLine } from '../content/diag-line';
 import type { ToBackground } from '../messages';
 import { showCheckBack } from './check-back';
 import { pageOfAnchor, stepZoom } from './geometry';
@@ -72,6 +73,9 @@ export function startApp(deps: AppDeps): PdfApp {
 
   // The device check opened this viewer: a sure way back to it. Diagnostics builds only.
   if (__INK_DIAG__) showCheckBack(doc, bar, win.location.search);
+  // The diagnostics line, as on web pages, so a stroke in the viewer reads on it too. Started
+  // before the ink viewer makes its layer, so the line finds the wet ink.
+  if (__INK_DIAG__) startLine(win, api, __INK_DIAG_BUILD__, true, true);
 
   // The bar sits in the top layer, above the ink, so ink never draws over it.
   try {

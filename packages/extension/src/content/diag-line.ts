@@ -36,6 +36,10 @@ const TIP_PX = 5;
 /** How many strokes the line describes in full, and the storage key that keeps them. */
 const STROKES = 3;
 export const STROKES_KEY = 'diag:strokes';
+/** Frames read after a pen's lift for the hand-over from the wet ink to the note: under SETTLE_MS. */
+const HAND_FRAMES = 20;
+/** How far round the stroke's own box the hand-over looks, CSS px. */
+const HAND_PAD = 40;
 
 export interface Gesture {
   /** Pointer types in the order they came, such as ["pen"] or ["touch", "touch"]. */
@@ -85,6 +89,16 @@ export interface Stroke {
   /** Changes to the page's content while down, and placing passes. */
   page: number;
   passes: number;
+  /**
+   * After the lift, frames read (HAND_FRAMES at most) for the hand-over from the wet ink to the
+   * note: frames that showed both, the largest distance between their boxes in CSS px, the page's
+   * zoom, and the most drawn paths any one note had round the stroke. One stroke shown twice reads
+   * as an offset of more than 1 or as paths2. Missing in records kept by an older build.
+   */
+  both?: number;
+  off?: number;
+  zoom?: number;
+  paths?: number;
 }
 
 /** A stroke as one short item of the line. */
@@ -92,7 +106,8 @@ export function strokeText(s: Stroke, i: number): string {
   const p = (v: number) => v.toFixed(2).replace(/^0/, '');
   return (
     `${i + 1}) ${s.type} ev${s.events}/${s.samples} kept${s.kept} p${p(s.pmin)}-${p(s.pmax)} zero${s.zeros} ` +
-    `gap${Math.round(s.gap)}ms out${s.outs} cancel${s.cancels} lost${s.lost} parts${s.parts} page${s.page} pass${s.passes}`
+    `gap${Math.round(s.gap)}ms out${s.outs} cancel${s.cancels} lost${s.lost} parts${s.parts} page${s.page} pass${s.passes}` +
+    (s.both === undefined ? '' : ` wet${s.both}f off${s.off} z${s.zoom} paths${s.paths}`)
   );
 }
 
@@ -130,6 +145,8 @@ interface Open {
   lastUp: number;
   tip: { read: number; under: number };
   moves: number;
+  /** Where the stroke's samples went on the screen, client px. */
+  box: { l: number; t: number; r: number; b: number } | null;
   /** The stroke of the first pointer, while it is down. */
   stroke: Stroke & { id: number; down: boolean; last: number };
 }
@@ -137,10 +154,16 @@ interface Open {
 const yes = (b: boolean | null) => (b === null ? '?' : b ? 'on' : 'off');
 
 /**
- * Starts the line in the top frame. Hooks attachShadow first, so it can find the live canvas in
+ * Starts the line in the top frame. The PDF viewer asks for it in the top layer, above its bar. Hooks attachShadow first, so it can find the live canvas in
  * the viewer's closed shadow root when the viewer makes it.
  */
-export function startLine(win: Window, api: Api, build: string, topOnly = true): DiagLine | undefined {
+export function startLine(
+  win: Window,
+  api: Api,
+  build: string,
+  topOnly = true,
+  topLayer = false,
+): DiagLine | undefined {
   if (topOnly && win !== win.top) return undefined;
   const doc = win.document;
   let layer: ShadowRoot | null = null;
@@ -192,7 +215,16 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     'padding:2px 6px;border-bottom:1px solid #c9b25a;white-space:normal;word-break:break-word;';
   root.append(box);
   const mount = () => {
-    if (!host.isConnected) (doc.documentElement ?? doc).append(host);
+    if (host.isConnected) return;
+    (doc.documentElement ?? doc).append(host);
+    // The PDF viewer keeps its bar in the top layer: the line goes there too, above it.
+    if (!topLayer) return;
+    try {
+      host.popover = 'manual';
+      host.showPopover();
+    } catch {
+      // No top layer: the line stays a fixed element.
+    }
   };
 
   // ---- what changes while a pointer is down ------------------------------------------
@@ -285,6 +317,7 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     lastUp: 0,
     tip: { read: 0, under: 0 },
     moves: 0,
+    box: null,
     stroke: {
       id: -1,
       down: false,
@@ -317,6 +350,15 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
     // A lift says pressure 0 by rule, so only its time counts.
     for (const q of list.length ? list : [p]) {
       s.samples++;
+      const b = g.box;
+      g.box = b
+        ? {
+            l: Math.min(b.l, q.clientX),
+            t: Math.min(b.t, q.clientY),
+            r: Math.max(b.r, q.clientX),
+            b: Math.max(b.b, q.clientY),
+          }
+        : { l: q.clientX, t: q.clientY, r: q.clientX, b: q.clientY };
       if (s.last) s.gap = Math.max(s.gap, q.timeStamp - s.last);
       s.last = q.timeStamp;
       if (p.type === 'pointerup' || p.type === 'pointercancel') continue;
@@ -324,6 +366,92 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
       s.pmax = Math.max(s.pmax, q.pressure);
       if (!q.pressure) s.zeros++;
     }
+  }
+
+  // ---- the hand-over from the wet ink to the note ----------------------------------------
+
+  type Box = { l: number; t: number; r: number; b: number };
+  const meets = (a: Box, b: Box) => a.l <= b.r && b.l <= a.r && a.t <= b.b && b.t <= a.b;
+  const join = (a: Box | null, b: Box): Box =>
+    a ? { l: Math.min(a.l, b.l), t: Math.min(a.t, b.t), r: Math.max(a.r, b.r), b: Math.max(a.b, b.b) } : b;
+
+  /** The box of the wet ink inside `near`, client px, read from the live canvas's pixels there. */
+  function wetIn(near: Box): Box | null {
+    const c = layer?.querySelector('canvas');
+    if (!c?.width || !c.height) return null;
+    const r = c.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const kx = c.width / r.width;
+    const ky = c.height / r.height;
+    const x0 = Math.max(0, Math.floor((near.l - r.left) * kx));
+    const y0 = Math.max(0, Math.floor((near.t - r.top) * ky));
+    const x1 = Math.min(c.width, Math.ceil((near.r - r.left) * kx));
+    const y1 = Math.min(c.height, Math.ceil((near.b - r.top) * ky));
+    if (x1 <= x0 || y1 <= y0) return null;
+    let d: Uint8ClampedArray | undefined;
+    try {
+      d = c.getContext('2d')?.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    } catch {
+      return null;
+    }
+    if (!d) return null;
+    const w = x1 - x0;
+    let out: Box | null = null;
+    for (let i = 3; i < d.length; i += 4) {
+      if (d[i]! < 64) continue;
+      const x = ((i - 3) / 4) % w;
+      const y = Math.floor((i - 3) / 4 / w);
+      out = join(out, {
+        l: r.left + (x0 + x) / kx,
+        t: r.top + (y0 + y) / ky,
+        r: r.left + (x0 + x + 1) / kx,
+        b: r.top + (y0 + y + 1) / ky,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * For HAND_FRAMES frames after a pen's lift: whether the wet ink and the drawn note show
+   * together round the stroke, how far apart, and how many paths each note has there.
+   */
+  function handOver(g: Open): void {
+    const s = g.stroke;
+    const b = g.box;
+    if (!b) return;
+    const near = { l: b.l - HAND_PAD, t: b.t - HAND_PAD, r: b.r + HAND_PAD, b: b.b + HAND_PAD };
+    s.both = 0;
+    s.off = 0;
+    s.paths = 0;
+    s.zoom = zoom();
+    let n = 0;
+    const look = () => {
+      const per = new Map<string, number>();
+      let ink: Box | null = null;
+      for (const p of layer?.querySelectorAll('g[data-note] path') ?? []) {
+        const r = p.getBoundingClientRect();
+        if (!(r.width > 0 && r.height > 0)) continue;
+        const pb = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+        if (!meets(pb, near)) continue;
+        const id = p.closest('g[data-note]')?.getAttribute('data-note') ?? '';
+        per.set(id, (per.get(id) ?? 0) + 1);
+        ink = join(ink, pb);
+      }
+      for (const k of per.values()) s.paths = Math.max(s.paths ?? 0, k);
+      const wet = wetIn(near);
+      if (wet && ink) {
+        s.both = (s.both ?? 0) + 1;
+        const d = Math.max(
+          Math.abs(wet.l - ink.l),
+          Math.abs(wet.t - ink.t),
+          Math.abs(wet.r - ink.r),
+          Math.abs(wet.b - ink.b),
+        );
+        s.off = Math.max(s.off ?? 0, Math.round(d * 10) / 10);
+      }
+      if (++n < HAND_FRAMES) win.requestAnimationFrame(look);
+    };
+    win.requestAnimationFrame(look);
   }
 
   function why(g: Open, rec: DiagRecord | undefined, scrolled: boolean): [string, string] {
@@ -365,7 +493,7 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
   function finish(g: Open): void {
     const t1 = g.lastUp;
     // The probe of the gesture: the one that started while it was down.
-    const recs = records.filter((r) => r.where === 'page' && r.t0 >= g.t0 - 20 && r.t0 <= t1 + 5);
+    const recs = records.filter((r) => r.t0 >= g.t0 - 20 && r.t0 <= t1 + 5);
     const rec = recs[recs.length - 1];
     const scrolled = view() !== g.scroll0;
     const [ended, because] = why(g, rec, scrolled);
@@ -460,6 +588,7 @@ export function startLine(win: Window, api: Api, build: string, topOnly = true):
       sample(g, p);
       if (e.type === 'pointercancel') g.stroke.cancels++;
       g.stroke.down = false;
+      if (p.pointerType === 'pen' && e.type === 'pointerup') handOver(g);
       // Changes made before the lift whose records have not been handed over yet.
       if (watch) changed(watch.takeRecords(), g);
       watch?.disconnect();
