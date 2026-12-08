@@ -8,8 +8,7 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - In Safari a large PDF opens in PageInk's viewer. Its bytes now go from the page to the viewer in
   parts; a PDF of 60 MB in one piece never arrived, and the tab stayed on Safari's own view.
 - A note round a clock that is set to the centre or the right of the page stays round it when the
-  clock's digits take another width. It moved by half the change, a few points on an iPad from one
-  visit to the next, as the clock's start moved.
+  clock's digits take another width. It moved with the clock's start, by half or all of the change.
 
 ## 0.2.3 (2026-12-07)
 
