@@ -24,21 +24,29 @@ const packed = (s: string, rest: Omit<Palette, ColorName>): Palette => {
   return p;
 };
 
+// Marked pure, so a script that reads the theme helpers but not the palettes (the frame watch)
+// leaves them out.
 export const PALETTES: Record<Theme, Palette> = {
-  light: packed('1f2a44d03a2f1f5fd11d7a3a6b3fb5a854006e4a2eb0207affe14d8fe3a1ff9ecf9fd3ffffc078d4b8ff', {
-    lead: '#8a8f98',
-    sel: '#9a5530',
-    badgeBg: '#2f241c',
-    badgeFg: '#ffffff',
-    blend: 'multiply',
-  }),
-  dark: packed('e8ecf4ff8a7a7fb0ff6fd38cc3a3ffffb454c49a78ff8fd08c7a001f7a3c8a2c5c1f5a8a8a4a005a3a8a', {
-    lead: '#9aa3b2',
-    sel: '#e0a77b',
-    badgeBg: '#f3ebdd',
-    badgeFg: '#2f241c',
-    blend: 'screen',
-  }),
+  light: /* @__PURE__ */ packed(
+    '1f2a44d03a2f1f5fd11d7a3a6b3fb5a854006e4a2eb0207affe14d8fe3a1ff9ecf9fd3ffffc078d4b8ff',
+    {
+      lead: '#8a8f98',
+      sel: '#9a5530',
+      badgeBg: '#2f241c',
+      badgeFg: '#ffffff',
+      blend: 'multiply',
+    },
+  ),
+  dark: /* @__PURE__ */ packed(
+    'e8ecf4ff8a7a7fb0ff6fd38cc3a3ffffb454c49a78ff8fd08c7a001f7a3c8a2c5c1f5a8a8a4a005a3a8a',
+    {
+      lead: '#9aa3b2',
+      sel: '#e0a77b',
+      badgeBg: '#f3ebdd',
+      badgeFg: '#2f241c',
+      blend: 'screen',
+    },
+  ),
 };
 
 /** A colour name the palettes hold. Any other name is drawn in the first colour of its tool. */

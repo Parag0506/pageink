@@ -399,7 +399,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // The ink a frame draws on its own content (content/held.ts) took framed.js to 5,547 B and
     // watch.js to 3,376 B; both limits were set once more. One theme per note by vote took
     // framed.js to 5,842 B. Notes in an element of the frame that scrolls took framed.js to
-    // 6,107 B and watch.js, which draws them in that element, to 5,419 B.
+    // 6,107 B and watch.js, which draws them in that element, to 5,419 B. The palettes of the
+    // eight pen colours are made by a call, which a bundle keeps unless it is marked pure: unmarked,
+    // watch.js carried them, 5,878 B; marked, 5,419 B. framed.js is 6,111 B with the new colours.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
@@ -429,7 +431,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // the pen. Measured in Chrome at 5,262 B, 4,174 B and 1,096 B, each with a limit a little
   // above. The eraser and Markdown leaving the tools made room there for the options: the tools
   // 90,358 B, the viewer, with the new colours, 119,326 B. No other limit changed. The layer sets
-  // its attributes through one helper: the viewer 118,593 B. The limit did not change.
+  // its attributes through one helper: the viewer 118,593 B. The limit did not change. With ink on
+  // the content of app frames joined: the viewer 121,113 B, the tools 90,301 B.
   test('the tools ask for the options, the eraser and Markdown on first use', () => {
     const limits: Record<string, number> = { opts: 5_290, eraser: 4_200, md: 1_120 };
     for (const [n, code] of Object.entries(later)) {
