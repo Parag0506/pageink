@@ -304,7 +304,9 @@ describe('the iPad turned, then the page scrolled down until the player floats',
       );
     }).length;
     const tray = !!rig.v?.placer.unplaced().some((u) => u.id === n.id);
-    console.log(`FLOAT ${JSON.stringify(seen)} ${JSON.stringify([notes[2]!, notes[4]!].map((m) => [drawn(rig, m.id), rig.placed(m.id)?.method, rig.placed(m.id)?.origin]))} ${JSON.stringify(box('.pbs__player'))}`);
+    console.log(
+      `FLOAT ${JSON.stringify(seen)} ${JSON.stringify([notes[2]!, notes[4]!].map((m) => [drawn(rig, m.id), rig.placed(m.id)?.method, rig.placed(m.id)?.origin]))} ${JSON.stringify(box('.pbs__player'))}`,
+    );
     expect({ seen, tray, nearCopy }).toEqual({ seen: [null, null, null], tray: false, nearCopy: 0 });
   }, 60_000);
 });
