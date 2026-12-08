@@ -77,6 +77,16 @@ export class StyleMemo {
     return this.doc.defaultView?.getComputedStyle(el) ?? null;
   }
 
+  /**
+   * Where along a line of words that el sets the point lies that stays put as they take another
+   * width: 0.5 set to the centre, 1 to the right, else 0, the start. A clock set to the centre
+   * grows to both sides as its digits change.
+   */
+  align(el: Element): number {
+    const t = this.style(el)?.textAlign ?? '';
+    return /center/.test(t) ? 0.5 : /right/.test(t) ? 1 : 0;
+  }
+
   /** True when el or an ancestor is position fixed or sticky. */
   pinned(el: Element): boolean {
     const hit = this.pin.get(el);

@@ -497,3 +497,225 @@ describe('live text in the viewer', () => {
     });
   });
 });
+
+describe('notes on clocks while the ad row changes', () => {
+  /**
+   * The clock site's lab copy with its ad row under the city clocks: an ad frame comes late, the
+   * row takes a wider ad, then another network's banner, the row is built again and the city
+   * clocks with it, while the minutes change. A note on the big clock and on a city clock must be
+   * drawn in every frame and within 1 px of its clock, with and without the tools, with and
+   * without the live part saved.
+   */
+  function adPage(): void {
+    document.body.innerHTML = `${STYLE}<main style="width:820px"><h1>Your time is exact!</h1><p id="plain">The difference from the clock here was +0.019 seconds.</p>
+      <div id="msg">Time in Boston, Massachusetts, United States now:</div>
+      <div id="clock" style="font:700 96px/1 sans-serif;text-align:center">02:19:02<small>pm</small></div>
+      <div id="dd" style="text-align:right">Saturday, December 5, 2026</div>
+      <div id="row" style="display:flex;gap:10px;justify-content:flex-end"></div>
+      <div id="ads" style="display:flex;justify-content:center;min-height:0"></div>
+      <p>Popular time zones and the time in each of them now.</p></main>`;
+    city('07:19pm', '04:19am');
+  }
+  function city(lon: string, tok: string): void {
+    $('#row').innerHTML =
+      `<div id="c-lon" style="background:#eee;width:106px"><b style="display:block">London</b><span>${lon}</span></div>
+      <div id="c-tok" style="background:#eee;width:106px"><b style="display:block">Tokyo</b><span id="tok">${tok}</span></div>`;
+  }
+  /** The text box of an element, where its words are drawn. */
+  const textBox = (el: Element): DOMRect => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return r.getBoundingClientRect();
+  };
+
+  for (const tools of [false, true])
+    for (const live of [false, true])
+      test(`drawn in every frame and on their clocks, ${tools ? 'with' : 'without'} the tools, ${live ? 'with' : 'without'} the live part`, async () => {
+        adPage();
+        const els = () => [$('#clock'), $('#tok')];
+        const notes = els().map((el) => noteOn(el));
+        const kv = await seed(notes);
+        if (live) {
+          // A load before this one saw the words change and saved the live parts.
+          const before = await openViewer(kv);
+          await before.cmd();
+          await settle();
+          $('#clock').innerHTML = '02:19:03<small>pm</small>';
+          city('07:19pm', '04:19am');
+          $('#tok').textContent = '04:19am ';
+          await liveSaved(kv);
+          closeAll();
+          adPage();
+        }
+        let root: ShadowRoot | null = null;
+        const attach = Element.prototype.attachShadow;
+        Element.prototype.attachShadow = function (init: ShadowRootInit) {
+          const r = attach.call(this, init);
+          if (this.localName === 'ink-layer') root = r;
+          return r;
+        };
+        const hidden: string[] = [];
+        const first = notes.map((): number[] | null => null);
+        const moved = notes.map(() => 0);
+        let step = 'load';
+        let n = 0;
+        let on = true;
+        const look = () => {
+          if (!on) return;
+          n++;
+          notes.forEach((note, k) => {
+            const p = (root as ShadowRoot | null)?.querySelector(`g[data-note="${note.id}"] path`);
+            const b =
+              p?.isConnected && getComputedStyle(p).visibility === 'visible'
+                ? p.getBoundingClientRect()
+                : null;
+            const e = textBox(els()[k]!);
+            if (b && b.width > 0) {
+              // From the clock's right edge for the big clock, centred: its words grow to both sides.
+              const d = [b.left + b.width / 2 - (e.left + e.width / 2), b.top - e.top];
+              first[k] ??= d;
+              moved[k] = Math.max(
+                moved[k]!,
+                Math.abs(d[0]! - first[k]![0]!),
+                Math.abs(d[1]! - first[k]![1]!),
+              );
+            } else if (first[k]) hidden.push(`note ${k} hidden in frame ${n} (${step})`);
+          });
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+        try {
+          const rig = await openViewer(kv);
+          if (tools) await rig.cmd();
+          await rig.viewer.ready;
+          await wait(400);
+          expect(first.every(Boolean)).toBe(true);
+          const ad = (w: number, h: number) => {
+            $('#ads').innerHTML =
+              `<iframe title="Advertisement" style="border:0;width:${w}px;height:${h}px" srcdoc="<body style='margin:0;background:#fd0'>Ad</body>"></iframe>`;
+          };
+          const steps: [string, () => void][] = [
+            ['ad frame comes', () => ad(728, 90)],
+            [
+              'minute',
+              () => {
+                $('#clock').innerHTML = '02:20:04<small>pm</small>';
+                city('07:20pm', '04:20am');
+              },
+            ],
+            ['wider ad', () => ad(970, 250)],
+            [
+              'seconds',
+              () => {
+                $('#clock').innerHTML = '02:20:05<small>pm</small>';
+              },
+            ],
+            [
+              'other banner',
+              () => {
+                $('#ads').innerHTML =
+                  '<div style="width:820px;height:68px;background:#ccc">Another network</div>';
+              },
+            ],
+            ['row built again', () => city('07:20pm', '04:20am')],
+            [
+              'minute and row at once',
+              () => {
+                $('#clock').innerHTML = '02:21:00<small>pm</small>';
+                city('07:21pm', '04:21am');
+                ad(728, 90);
+              },
+            ],
+            [
+              'ad goes',
+              () => {
+                $('#ads').innerHTML = '';
+              },
+            ],
+            [
+              'hour',
+              () => {
+                $('#clock').innerHTML = '03:00:00<small>pm</small>';
+                city('08:00pm', '05:00am');
+              },
+            ],
+          ];
+          for (const [name, run] of steps) {
+            step = name;
+            run();
+            await wait(300);
+          }
+          expect(rig.viewer.state().tray).toBe(0);
+        } finally {
+          on = false;
+          Element.prototype.attachShadow = attach;
+        }
+        expect({ hidden, moved: moved.map((m) => Math.round(m * 10) / 10) }).toEqual({
+          hidden: [],
+          moved: moved.map((m) => (m <= 1 ? Math.round(m * 10) / 10 : `${m.toFixed(1)} px is over 1`)),
+        });
+      });
+});
+
+describe('notes on clocks whose words change width', () => {
+  /**
+   * A clock in a proportional face takes another width as its digits change: in the simulator the
+   * ring round the big clock of the clock site moved 2.4 pt from one load to the next. The clock
+   * is centred and the city clocks are set to the right, so their words grow to both sides or to
+   * the left. A ring round them must stay round them: its middle on the clock's middle for a
+   * centred clock, its right edge by the clock's right edge for one set to the right.
+   */
+  const textBox = (el: Element): DOMRect => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return r.getBoundingClientRect();
+  };
+  for (const [align, times] of [
+    ['center', ['9:59:58', '10:00:01', '1:11:11']],
+    ['right', ['9:59', '10:00', '1:11']],
+    ['left', ['9:59', '10:00', '1:11']],
+  ] as const)
+    for (const tools of [false, true])
+      test(`set to the ${align}, ${tools ? 'with' : 'without'} the tools`, async () => {
+        document.body.innerHTML = `${STYLE}<main style="width:820px"><h1>Your time is exact!</h1>
+          <div id="msg">Time in Boston, Massachusetts, United States now:</div>
+          <div id="clock" style="font:700 96px/1 sans-serif;text-align:${align}">${times[0]}<small>am</small></div>
+          <div id="dd">Saturday, December 5, 2026</div><p>Popular time zones and the time in each of them now.</p></main>`;
+        const el = $('#clock');
+        const notes = [noteOn(el)];
+        const kv = await seed(notes);
+        let root: ShadowRoot | null = null;
+        const attach = Element.prototype.attachShadow;
+        Element.prototype.attachShadow = function (init: ShadowRootInit) {
+          const r = attach.call(this, init);
+          if (this.localName === 'ink-layer') root = r;
+          return r;
+        };
+        // The edge of the words that stays where it is: the middle, the right or the left.
+        const edge = (r: DOMRect) =>
+          align === 'center' ? r.left + r.width / 2 : align === 'right' ? r.right : r.left;
+        const off: number[] = [];
+        try {
+          const rig = await openViewer(kv);
+          if (tools) await rig.cmd();
+          await rig.viewer.ready;
+          await settle();
+          for (const t of times) {
+            el.innerHTML = `${t}<small>am</small>`;
+            await wait(250);
+            await settle();
+            const p = (root as ShadowRoot | null)?.querySelector(`g[data-note="${notes[0]!.id}"] path`);
+            const b = p?.getBoundingClientRect();
+            expect(b && b.width > 0, `drawn at ${t}`).toBe(true);
+            off.push(edge(b!) - edge(textBox(el)));
+          }
+        } finally {
+          Element.prototype.attachShadow = attach;
+        }
+        const spread = Math.max(...off) - Math.min(...off);
+        expect(
+          spread,
+          `ink edge less words edge: ${off.map((o) => o.toFixed(1)).join(', ')}`,
+        ).toBeLessThanOrEqual(1);
+      });
+});

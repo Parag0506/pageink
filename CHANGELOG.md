@@ -3,6 +3,12 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
+## Unreleased
+
+- A note round a clock that is set to the centre or the right of the page stays round it when the
+  clock's digits take another width. It moved by half the change, a few points on an iPad from one
+  visit to the next, as the clock's start moved.
+
 ## 0.2.3 (2026-12-07)
 
 - A stroke across a video player that floats in a corner and the ad bar right under it stays on the

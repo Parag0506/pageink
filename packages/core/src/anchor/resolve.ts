@@ -90,6 +90,8 @@ export function finish(
   let scale = 1;
   let range: Range | undefined;
   let fontEl: Element = el;
+  /** The words are on one line, which may have taken another width since the note was written. */
+  let line = false;
   if (f.match && !m.fresh(f.match.start, f.match.end)) return STALE;
   if (a.type === 'text') {
     if (!f.match) return null;
@@ -101,6 +103,7 @@ export function finish(
     origin = { x: first.left + v.sx, y: first.top + v.sy };
     box = toDoc(r.getBoundingClientRect(), v);
     fontEl = r.startContainer.parentElement ?? el;
+    line = box.h < first.height * 1.6;
   } else if (a.type === 'block') {
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) return null;
@@ -134,6 +137,9 @@ export function finish(
   if (a.type === 'text' || a.type === 'block') {
     scale = frame.fontPx > 0 ? memo.fontPx(fontEl) / frame.fontPx : 1;
   }
+  // Words set to the centre or the right that grew or shrank, as a clock's digits do, moved their
+  // start: the note keeps the point of the line that stayed put.
+  if (line && frame.w > 0) origin.x += memo.align(el) * (box.w - frame.w * scale);
   const out: Resolved = { origin, scale, box, el, method: f.method, score: f.score };
   if (range) out.range = range;
   const sc = memo.scroller(el);
