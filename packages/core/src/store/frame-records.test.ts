@@ -1,0 +1,37 @@
+/**
+ * Notes over app frames, both ways between this build and the release in the stores (0.2.3). The
+ * fixture holds a note this build writes on a frame's content (`box.s`, `box.th`) and one 0.2.3
+ * writes over a frame. This build reads both whole and writes them back whole. The release reads
+ * the first as a note on the frame's box, without `s` and `th` (checked against 0.2.3's own code,
+ * FORMAT "Boxes").
+ */
+import { describe, expect, it } from 'vitest';
+import type { Note } from '../types';
+import fixture from './frame-notes.fixture.json';
+import { memoryKV } from './memory';
+import { emptyRecord } from './patch';
+import { createStore, slotKeys } from './store';
+import { identity, note } from './testkit';
+import { cleanRecord } from './validate';
+
+const id = identity();
+const main = slotKeys(id.key)[0]!;
+const notes = Object.values(fixture) as unknown as Note[];
+
+describe('notes over app frames', () => {
+  it('this build reads a note it wrote on a frame content and one 0.2.3 wrote over a frame, and writes both back whole', async () => {
+    const kv = memoryKV();
+    await kv.set({
+      [main]: JSON.parse(JSON.stringify({ ...emptyRecord(id, 'Shell'), updatedAt: 5, notes })),
+    });
+    const store = createStore(kv);
+    const rec = await store.load(id);
+    expect(rec?.notes.map((n) => n.id)).toEqual(['frame1', 'frame2']);
+    expect(rec!.notes[0]!.anchor.box).toMatchObject({ s: { q: [], x: 0, y: 240 }, th: 'light' });
+    expect(rec!.notes[1]!.anchor.box?.s).toBeUndefined();
+    await store.save({ ...rec!, notes: [...rec!.notes, note({ id: 'new1' })] }, id);
+    const back = cleanRecord((await kv.get([main]))[main]);
+    expect(back).toMatchObject({ problem: undefined, dropped: [], fixed: [] });
+    expect(back.rec?.notes.find((n) => n.id === 'frame1')?.anchor.box).toEqual(notes[0]!.anchor.box);
+  });
+});
