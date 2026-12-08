@@ -3,7 +3,15 @@
 
 import { expect } from 'vitest';
 import { LAYER_TAG } from '../brand';
-import { fromTest, type Kind, mouseInput, type PenPoint, STEP_MS } from '../capture/testkit';
+import {
+  closedRoots,
+  fromTest,
+  ipadPenLive,
+  type Kind,
+  mouseInput,
+  type PenPoint,
+  STEP_MS,
+} from '../capture/testkit';
 import { memoryKV } from '../store/memory';
 import { frame, quiet, until } from '../testkit';
 import type { InkCommands, KV, Note, Placed, Rect, Viewer, ViewerInternals, ViewerOptions } from '../types';
@@ -262,6 +270,7 @@ export async function openViewer(kv: KV = memoryKV(), opts: Partial<ViewerOption
     loadTools: async () => ({
       attachTools: (v) => {
         rig.v = v;
+        closedRoots.set(v.layer.host, v.layer.root);
         return attachTools(v);
       },
     }),
@@ -478,3 +487,134 @@ export const oval = (r: DOMRect, n: number, pad = 30): PenPoint[] =>
       p: 0.2 + 0.4 * Math.abs(Math.sin(a * 3)),
     };
   });
+
+// ---- moving a lasso selection, frame by frame ------------------------------------------
+
+export type SelBox = { l: number; t: number; r: number; b: number };
+const unite = (a: SelBox | null, b: DOMRect): SelBox =>
+  a
+    ? {
+        l: Math.min(a.l, b.left),
+        t: Math.min(a.t, b.top),
+        r: Math.max(a.r, b.right),
+        b: Math.max(a.b, b.bottom),
+      }
+    : { l: b.left, t: b.top, r: b.right, b: b.bottom };
+
+/** The client box of the drawn paths of these strokes, wherever their note is drawn. */
+export function inkOf(rig: Rig, strokes: Set<string>): SelBox | null {
+  let out: SelBox | null = null;
+  for (const p of rig.v!.layer.root.querySelectorAll<SVGPathElement>('path[data-stroke]')) {
+    if (!strokes.has(p.dataset.stroke!)) continue;
+    const r = p.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) out = unite(out, r);
+  }
+  return out;
+}
+/** The selection outline's client box. */
+export function outlineOf(rig: Rig): SelBox | null {
+  let out: SelBox | null = null;
+  for (const s of rig.v!.layer.root.querySelectorAll('rect.sel')) out = unite(out, s.getBoundingClientRect());
+  return out;
+}
+
+export async function lassoBox(rig: Rig, r: SelBox, pad = 14): Promise<void> {
+  const x0 = r.l - pad;
+  const y0 = r.t - pad;
+  const x1 = r.r + pad;
+  const y1 = r.b + pad;
+  // Made by hand in every engine, as a Pencil on an iPad sends it: real input over a frame would go
+  // into the frame.
+  const pts: [number, number][] = [
+    ...line([x0, y0], [x1, y0], 6),
+    ...line([x1, y0], [x1, y1], 6),
+    ...line([x1, y1], [x0, y1], 6),
+    [x0, y0 + 2],
+  ];
+  await ipadPenLive(pts.map(([x, y]) => ({ x, y, p: 0.5 })));
+  await until(() => rig.viewer.state().selected.length > 0, 'a selection');
+  await settle();
+}
+
+/** A drag from `a` by (dx, dy) in n steps, as a Pencil on an iPad sends it. */
+export const dragPts = (a: [number, number], dx: number, dy: number, n = 24): PenPoint[] =>
+  Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (dx * i) / n, y: a[1] + (dy * i) / n, p: 0.5 }));
+
+export interface MoveFrame {
+  /** Where the pointer was told to be by the last move before the frame, and the one before. */
+  at: PenPoint;
+  before: PenPoint;
+  ink: SelBox | null;
+  outline: SelBox | null;
+  wet: boolean;
+}
+
+/**
+ * Drags with the Pencil and records, after each move and its frame, the selected ink's box, the
+ * outline and whether the capture layer shows anything. Returns the frames and the start boxes.
+ */
+export async function dragAndRecord(
+  rig: Rig,
+  strokes: Set<string>,
+  from: [number, number],
+  dx: number,
+  dy: number,
+  o: { per?: number; each?: (i: number) => void; touch?: boolean; end?: 'up' | 'cancel'; n?: number } = {},
+) {
+  const ink0 = inkOf(rig, strokes)!;
+  const outline0 = outlineOf(rig);
+  const pts = dragPts(from, dx, dy, o.n);
+  const per = o.per ?? 2;
+  const frames: MoveFrame[] = [];
+  let prev: PenPoint | null = null;
+  let prev2: PenPoint = pts[0]!;
+  await ipadPenLive(pts, {
+    per,
+    touch: o.touch,
+    end: o.end,
+    each: (i) => {
+      if (prev)
+        frames.push({
+          at: prev,
+          before: prev2,
+          ink: inkOf(rig, strokes),
+          outline: outlineOf(rig),
+          wet: !!wetBox(rig.v!.layer.root),
+        });
+      prev2 = prev ?? prev2;
+      prev = pts[Math.min(pts.length - 1, i + per - 1)]!;
+      // After the frame is read: what the test changes shows in the frames that follow.
+      o.each?.(i);
+    },
+  });
+  return { frames, ink0, outline0, pts };
+}
+
+/** How far a box is from the start box moved by the pointer's travel to p. */
+export const moveOff = (b: SelBox | null, b0: SelBox, from: [number, number], p: PenPoint): number =>
+  b
+    ? Math.max(
+        Math.abs(b.l - (b0.l + p.x - from[0])),
+        Math.abs(b.t - (b0.t + p.y - from[1])),
+        Math.abs(b.r - (b0.r + p.x - from[0])),
+        Math.abs(b.b - (b0.b + p.y - from[1])),
+      )
+    : Number.POSITIVE_INFINITY;
+
+/** Every frame: the ink under the pointer within 1 px, at most a frame late; nothing wet. */
+export function judgeMove(r: Awaited<ReturnType<typeof dragAndRecord>>, from: [number, number]): string[] {
+  const out: string[] = [];
+  r.frames.forEach((f, i) => {
+    const d = Math.min(moveOff(f.ink, r.ink0, from, f.at), moveOff(f.ink, r.ink0, from, f.before));
+    if (d > 1) out.push(`frame ${i}: the ink is ${d.toFixed(1)} px from under the pointer`);
+    if (f.wet) out.push(`frame ${i}: a line is drawn while the selection moves`);
+    if (r.outline0) {
+      const e = Math.min(
+        moveOff(f.outline, r.outline0, from, f.at),
+        moveOff(f.outline, r.outline0, from, f.before),
+      );
+      if (e > 1) out.push(`frame ${i}: the outline is ${e.toFixed(1)} px from where it should be`);
+    }
+  });
+  return out;
+}

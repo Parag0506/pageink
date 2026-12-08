@@ -47,7 +47,7 @@ Your notes are kept in the browser's storage for the extension, on your device. 
 - Write in two pen colours, highlight, erase, undo and redo. With Draw on, the keys P, H and E pick the pen, the highlighter and the eraser.
 - Highlight or underline words. A straight line over text becomes a mark on those words. The [highlighting guide](/highlight-web-pages/) shows how.
 - Draw circles, arrows and sketches by hand. The [drawing guide](/draw-on-web-pages/) lists the tools.
-- Use the lasso to move, split or join notes.
+- Use the lasso to select ink and move it.
 - Use the **More** menu on the bar to **Save as image**, **Save notes as Markdown**, **Copy for chat** or **Print** the page with its ink.
 - Write on PDFs in the extension's own viewer. In Chrome, Edge and Safari, a PDF opens there by itself.
 

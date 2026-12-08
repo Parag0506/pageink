@@ -71,7 +71,12 @@ function randomPatch(r: Rng, rec: PageRecord): Patch {
   }
   if (k === 6 && ink.length > 1) {
     const [a, b] = [r.pick(ink), r.pick(ink)];
-    if (a.id !== b.id) return ops.joinNotes(a, [{ note: b, dx: 0, dy: 0, scale: 1 }]);
+    // Strokes of one note added to another, the other note gone: what a joined stroke writes.
+    if (a.id !== b.id)
+      return {
+        addStrokes: [{ note: a.id, strokes: b.strokes.map((s) => keepShape(s, 0, 0, 1)) }],
+        del: [b.id],
+      };
   }
   return { add: [newNote(r)] };
 }

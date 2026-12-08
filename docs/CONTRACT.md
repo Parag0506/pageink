@@ -17,7 +17,7 @@ another. A change to the shared files is a change to the contract, so it gets it
 | `packages/core/src/place/`                                                | Placement, scaling, docking, batching, observers                                  |
 | `packages/core/src/render/`                                               | Layer, shadow root, SVG, theme mapping, badge, SVG and PNG export                 |
 | `packages/core/src/ui/`                                                   | Floating bar, tray panel, menus                                                   |
-| `packages/core/src/notes/`                                                | Grouping, lasso, history, move, split, join                                       |
+| `packages/core/src/notes/`                                                | Grouping, lasso, history, move, split                                             |
 | `packages/core/src/store/`                                                | Store over a KV, merge, patches, folder sync, archive, Markdown                   |
 | `packages/core/src/app/`                                                  | `view.ts` and `tools.ts`: the controller that wires the folders together          |
 | `packages/core/src/brief/`                                                | The ink brief for agents: gestures, intents, targets, pictures, text              |
@@ -329,6 +329,16 @@ given in the top document's space: ink over a frame is a note of the page, held 
 and an undo step in the order of all changes. `onTools` hands a host the commands once the tools are
 in. In the top document, a note an earlier version wrote inside a frame is placed over its frame when
 it has `frame.box`, once the box chunk is in; others wait in the tray.
+
+A lasso selection is moved in the top document only. The layer draws a grab area round each selected
+note's outline, 16 CSS px wider on every side for a fingertip (`layer.ts`, `.grab`). A press of the
+pen, a finger or the mouse inside it holds the selection (`tools.ts`, told by where the press is, so
+also over a frame or a bar the press went to): capture takes it as the layer's own (`CaptureHost.isUi`
+with the event) and draws nothing. While it is held the selected ink, and its outline, are drawn in
+every animation frame at the pointer's travel since the press, also while the page scrolls; on the
+lift it is saved once, anchored again by what is under it there, as one undo step. A press that does
+not move, a pointercancel, Escape or a second finger put it back and save nothing. A press outside
+the grab area starts a new lasso.
 
 The tools' choices, in `types.ts`:
 

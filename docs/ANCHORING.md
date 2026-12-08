@@ -20,8 +20,9 @@ or say plainly that it cannot. Placing a note on the wrong words is worse than n
 Strokes written together form one note, which moves as one rigid piece (`notes/group.ts`).
 A stroke joins an existing note when it starts within 1.5 s of that note's last stroke ending, its box is
 within 40 px of the note's box, and it was made with the same tool. When several notes qualify, the
-nearest wins, then the most recent. Otherwise the stroke starts a new note. The lasso can split and join
-notes; a stroke counts as selected when more than half of its points are inside the lasso.
+nearest wins, then the most recent. Otherwise the stroke starts a new note. The lasso selects ink, and
+a stroke counts as selected when more than half of its points are inside the lasso. Selected ink that is
+moved is anchored again where it is let go; strokes moved out of a note become a note of their own.
 
 ## 2. Choosing an anchor
 

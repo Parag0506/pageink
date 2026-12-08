@@ -7,7 +7,7 @@ import { recognizeTextMark } from '../anchor/mark';
 import { createCapture } from '../capture/capture';
 import { idxKey, newId } from '../hash';
 import { createHistory } from '../notes/history';
-import { joinNotes, lassoSelect, moveNote, pickNote, splitNote } from '../notes/index';
+import { lassoSelect, moveNote, pickNote, splitNote } from '../notes/index';
 import { svgToPng } from '../render/png';
 import { addresses } from '../store/identity';
 import { erasePatch, showsInk } from '../store/patch';
@@ -108,9 +108,6 @@ function unionRect(rs: Rect[]): Rect | null {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-const inside = (r: Rect, p: Point, pad = 0): boolean =>
-  p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.h + pad;
-
 /** Stroke bounding box in document space at a pose. */
 function docBox(s: Stroke, pl: Pick<Placed, 'origin' | 'scale'>): Rect {
   const b = strokeBBox(s);
@@ -207,8 +204,23 @@ export const attachTools: AttachTools = (v) => {
   const select = (notes: string[], strokes: Iterable<string>): void => {
     selNotes = notes;
     selStrokes = new Set(strokes);
-    layer.setSelected(notes);
+    layer.setSelected(notes, selStrokes);
     v.setState({ selected: notes });
+  };
+  /**
+   * A press inside a selection's grab area (layer.ts): its outline and a fingertip round it. Not
+   * one on the bar or a marker of the layer that lies over it.
+   */
+  const grabAt = (p: PointerEvent): boolean => {
+    if (!selNotes.length || typeof p.clientX !== 'number') return false;
+    const x = p.clientX;
+    const y = p.clientY;
+    if (layer.root.elementFromPoint(x, y)?.closest('.ui,.mks,.dks,.pop')) return false;
+    for (const g of layer.root.querySelectorAll('.grab')) {
+      const r = g.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
+    }
+    return false;
   };
   const clearSelection = (): void => {
     if (selNotes.length || v.state().selected.length) select([], []);
@@ -368,10 +380,8 @@ export const attachTools: AttachTools = (v) => {
 
   /** Put a dragged note back the way it was before the drag. */
   const undrag = (it: DragItem): void => {
-    if (it.part) {
-      layer.removeNote(it.part.id);
-      layer.drawNote(it.note, { origin: it.pl.origin, scale: it.pl.scale });
-    }
+    if (it.part) layer.removeNote(it.part.id);
+    layer.drawNote(it.note, { origin: it.pl.origin, scale: it.pl.scale });
     placer.upsert(it.note);
   };
 
@@ -404,12 +414,16 @@ export const attachTools: AttachTools = (v) => {
     select(notes, sel.strokes);
   };
 
+  /**
+   * A press inside the selection's outline (layer.ts, the grab area) takes the selected ink: whole
+   * notes, and for a note only partly selected a stand-in that holds the selected strokes, so only
+   * they move. The outline goes with what moves.
+   */
   const startDrag = (at: Point): void => {
     drag = null;
     if (!selNotes.length) return;
     const byId = notesById();
     const list: DragItem[] = [];
-    let hit = false;
     for (const id of selNotes) {
       const note = byId.get(id);
       const pl = placer.get(id);
@@ -421,23 +435,33 @@ export const attachTools: AttachTools = (v) => {
         it.rest = { ...note, strokes: note.strokes.filter((s) => !selStrokes.has(s.id)) };
       }
       list.push(it);
-      if (inside(pl.bbox, at, 6)) hit = true;
     }
-    if (hit) drag = { from: at, d: { x: 0, y: 0 }, notes: list };
+    if (!list.length) return;
+    drag = { from: at, d: { x: 0, y: 0 }, notes: list };
+    layer.setSelected(
+      list.map((it) => it.part?.id ?? it.note.id),
+      selStrokes,
+    );
   };
 
-  const dragMove = (g: Gesture): void => {
+  /** Draws the selected ink moved so the point grabbed is at `at`. */
+  const dragTo = (at: Point): void => {
     if (!drag) return;
-    const last = g.samples[g.samples.length - 1];
-    if (!last) return;
-    drag.d = { x: last.x - drag.from.x, y: last.y - drag.from.y };
+    drag.d = { x: at.x - drag.from.x, y: at.y - drag.from.y };
     for (const { note, pl, part, rest } of drag.notes) {
-      const at = { origin: { x: pl.origin.x + drag.d.x, y: pl.origin.y + drag.d.y }, scale: pl.scale };
+      const to = { origin: { x: pl.origin.x + drag.d.x, y: pl.origin.y + drag.d.y }, scale: pl.scale };
       if (part && rest) {
         layer.drawNote(rest, { origin: pl.origin, scale: pl.scale });
-        layer.drawNote(part, at);
-      } else layer.drawNote(note, at);
+        layer.drawNote(part, to);
+      } else layer.drawNote(note, to);
     }
+  };
+
+  /** The selected ink goes back where it was, nothing saved. */
+  const dragBack = (): void => {
+    for (const it of drag?.notes ?? []) undrag(it);
+    drag = null;
+    layer.setSelected(selNotes, selStrokes);
   };
 
   /** Patch that re-anchors the chosen strokes of a note, shifted by d, at the place they land. */
@@ -460,12 +484,13 @@ export const attachTools: AttachTools = (v) => {
 
   const dragEnd = (): void => {
     const dr = drag;
-    drag = null;
     if (!dr) return;
+    // A tap without a move changes nothing.
     if (Math.hypot(dr.d.x, dr.d.y) < TAP_PX) {
-      for (const it of dr.notes) undrag(it);
+      dragBack();
       return;
     }
+    drag = null;
     const patch: Patch = {};
     const known: Record<string, { origin: Point; scale: number }> = {};
     const fresh: Note[] = [];
@@ -486,51 +511,6 @@ export const attachTools: AttachTools = (v) => {
     commit(patch, known);
     // The strokes that stayed are already drawn where they belong. The stand-ins go.
     for (const it of moved) if (it.part) layer.removeNote(it.part.id);
-    select(
-      fresh.map((n) => n.id),
-      fresh.flatMap((n) => n.strokes.map((s) => s.id)),
-    );
-  };
-
-  const joinSelected = (): void => {
-    const byId = notesById();
-    const list = selNotes
-      .map((id) => ({ note: byId.get(id), pl: placer.get(id) }))
-      .filter((x): x is { note: Note; pl: Placed } => !!x.note && !!x.pl && x.note.kind === 'ink');
-    if (list.length < 2) return;
-    list.sort((a, b) => a.note.createdAt - b.note.createdAt);
-    const target = list[0]!;
-    const others = list.slice(1).map(({ note, pl }) => ({
-      note,
-      dx: (pl.origin.x - target.pl.origin.x) / pl.scale,
-      dy: (pl.origin.y - target.pl.origin.y) / pl.scale,
-      scale: pl.scale / target.pl.scale,
-    }));
-    const patch = joinNotes(target.note, others);
-    commit(patch, { [target.note.id]: { origin: target.pl.origin, scale: target.pl.scale } });
-    const joined = notesById().get(target.note.id);
-    select([target.note.id], joined?.strokes.map((s) => s.id) ?? []);
-  };
-
-  const splitSelected = (): void => {
-    const byId = notesById();
-    const patch: Patch = {};
-    const known: Record<string, { origin: Point; scale: number }> = {};
-    const fresh: Note[] = [];
-    for (const id of selNotes) {
-      const note = byId.get(id);
-      const pl = placer.get(id);
-      if (!note || !pl || note.kind !== 'ink') continue;
-      const ids = note.strokes.filter((s) => selStrokes.has(s.id)).map((s) => s.id);
-      if (!ids.length || ids.length === note.strokes.length) continue;
-      const r = relocate(note, pl, ids, { x: 0, y: 0 });
-      if (!r) continue;
-      mergePatch(patch, r.patch);
-      known[r.added.id] = { origin: r.origin, scale: 1 };
-      fresh.push(r.added);
-    }
-    if (!fresh.length) return;
-    commit(patch, known);
     select(
       fresh.map((n) => n.id),
       fresh.flatMap((n) => n.strokes.map((s) => s.id)),
@@ -619,7 +599,12 @@ export const attachTools: AttachTools = (v) => {
 
   // ---- capture ---------------------------------------------------------------------------
 
-  const isUi = (t: EventTarget | null): boolean => t === layer.host;
+  /**
+   * Ours: the layer, and a press inside a selection's outline, which holds it (onGrab). Told by
+   * where it is, since the outline may lie over a frame or a bar the press went to.
+   */
+  const isUi = (t: EventTarget | null, e?: Event): boolean =>
+    t === layer.host || (!!e && grabAt(e as PointerEvent));
   const ignore = v.opts.ignore;
 
   /**
@@ -652,8 +637,7 @@ export const attachTools: AttachTools = (v) => {
             () => {},
           );
         er?.begin();
-      } else if (g.tool === 'lasso') startDrag(g.at);
-      else if (selNotes.length) clearSelection();
+      } else if (g.tool !== 'lasso' && selNotes.length) clearSelection();
     },
     // Pen-down to the first pixel of the live stroke, for the host's timing hook.
     onFirstPaint(t0: number) {
@@ -663,7 +647,7 @@ export const attachTools: AttachTools = (v) => {
       if (g.tool === 'eraser') {
         erasing = g.samples;
         er?.move(g.samples);
-      } else if (g.tool === 'lasso') dragMove(g);
+      }
     },
     onEnd(g: Gesture) {
       if (dead) return;
@@ -682,11 +666,7 @@ export const attachTools: AttachTools = (v) => {
         );
       }
       if (g.tool === 'lasso') {
-        // The last moves may come in the same frame as the lift, before onMove has run.
-        if (drag) {
-          dragMove(g);
-          dragEnd();
-        } else lassoEnd(g);
+        lassoEnd(g);
         capture.clearLive();
         return;
       }
@@ -695,8 +675,6 @@ export const attachTools: AttachTools = (v) => {
     onCancel() {
       erasing = null;
       er?.cancel();
-      if (drag) for (const it of drag.notes) undrag(it);
-      drag = null;
     },
   };
 
@@ -923,8 +901,6 @@ export const attachTools: AttachTools = (v) => {
       v.setState({ placing: id ?? undefined });
     },
     deleteNotes,
-    joinSelected,
-    splitSelected,
     clearSelection,
     clearPage() {
       // For good: not an undo step, and the steps before it go too, since they would bring ink back.
@@ -1004,6 +980,85 @@ export const attachTools: AttachTools = (v) => {
   win.addEventListener('wheel', dismissTip, true);
   win.addEventListener('pointerup', onTapUp, true);
   win.addEventListener('click', onClick, true);
+
+  // ---- moving the selection --------------------------------------------------------------
+  // A press inside the selection's outline, with room round it for a finger (layer.ts, the grab
+  // area), holds the selection: it moves with the pointer in every frame, at the offset where it
+  // was taken, and is saved where it is let go. The grab area is part of the layer, over the page
+  // and its frames, so capture takes no stroke from it and draws no line.
+  /** The pointer that holds the selection, where it is now in client space, and the frame asked for. */
+  let held: { id: number; x: number; y: number; f: number } | null = null;
+  const handled = new WeakSet<Event>();
+  const docAt = (x: number, y: number): Point => ({ x: x + win.scrollX, y: y + win.scrollY });
+  const showHeld = (): void => {
+    if (!held) return;
+    held.f = 0;
+    dragTo(docAt(held.x, held.y));
+  };
+  const soon = (): void => {
+    if (held && !held.f) held.f = win.requestAnimationFrame(showHeld);
+  };
+  const letGo = (): void => {
+    if (held?.f) win.cancelAnimationFrame(held.f);
+    if (held) win.removeEventListener('scroll', soon, true);
+    held = null;
+  };
+  const onGrab = (e: Event): void => {
+    const p = e as PointerEvent;
+    if (held || handled.has(e) || !real(e) || p.button > 0 || !grabAt(p)) return;
+    handled.add(e);
+    startDrag(docAt(p.clientX, p.clientY));
+    if (!drag) return;
+    held = { id: p.pointerId, x: p.clientX, y: p.clientY, f: 0 };
+    // The page may scroll under it: the ink stays under the pointer. Only while it is held.
+    win.addEventListener('scroll', soon, true);
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+  };
+  const onHeld = (e: Event): void => {
+    const p = e as PointerEvent;
+    if (!held || handled.has(e) || !real(e)) return;
+    handled.add(e);
+    if (p.pointerId !== held.id) {
+      // A second finger: two fingers scroll or zoom, and the selection goes back.
+      if (e.type === 'pointerdown') {
+        letGo();
+        dragBack();
+      }
+      return;
+    }
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    held.x = p.clientX;
+    held.y = p.clientY;
+    if (e.type === 'pointermove') {
+      soon();
+      return;
+    }
+    letGo();
+    if (e.type === 'pointercancel') dragBack();
+    else {
+      dragTo(docAt(p.clientX, p.clientY));
+      dragEnd();
+    }
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (!held || e.key !== 'Escape') return;
+    e.preventDefault();
+    letGo();
+    dragBack();
+  };
+  // Safari pans on a finger unless its touches are cancelled.
+  const noPan = (e: Event): void => {
+    if (e.cancelable && (held || (e.target as Element).classList?.contains('grab'))) e.preventDefault();
+  };
+  const HELD = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
+  const quiet = { capture: true, passive: false };
+  win.addEventListener('pointerdown', onGrab, true);
+  layer.root.addEventListener('touchstart', noPan, quiet);
+  for (const t of HELD) win.addEventListener(t, onHeld, true);
+  win.addEventListener('touchmove', noPan, quiet);
+  win.addEventListener('keydown', onKey, true);
   // The same handlers through the front, for pages that stop events at the window.
   // Each one acts once per tap, so seeing an event twice changes nothing.
   const front = v.opts.front;
@@ -1012,6 +1067,8 @@ export const attachTools: AttachTools = (v) => {
         front.on('pointerdown', (e) => onTapDown(e as PointerEvent)),
         front.on('pointerup', (e) => onTapUp(e as PointerEvent)),
         front.on('click', (e) => onClick(e as MouseEvent)),
+        front.on('pointerdown', onGrab),
+        ...HELD.map((t) => front.on(t, onHeld)),
       ]
     : [];
 
@@ -1038,6 +1095,12 @@ export const attachTools: AttachTools = (v) => {
       win.removeEventListener('wheel', dismissTip, true);
       win.removeEventListener('pointerup', onTapUp, true);
       win.removeEventListener('click', onClick, true);
+      letGo();
+      win.removeEventListener('pointerdown', onGrab, true);
+      layer.root.removeEventListener('touchstart', noPan, quiet);
+      for (const t of HELD) win.removeEventListener(t, onHeld, true);
+      win.removeEventListener('touchmove', noPan, quiet);
+      win.removeEventListener('keydown', onKey, true);
       for (const f of offFront) f();
       capture.destroy();
       ui.destroy();

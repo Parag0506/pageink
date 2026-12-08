@@ -79,8 +79,6 @@ export function fakeHost(
     redo: vi.fn(),
     place: vi.fn((id: string | null) => set({ placing: id ?? undefined })),
     deleteNotes: vi.fn(),
-    joinSelected: vi.fn(),
-    splitSelected: vi.fn(),
     clearSelection: vi.fn(() => set({ selected: [] })),
     clearPage: vi.fn(),
     exportImage: p(),

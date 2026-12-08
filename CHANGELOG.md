@@ -5,6 +5,14 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- Selected ink moves with the pen or a finger. A press anywhere inside the selection's outline, or
+  just round it, takes it, and it follows the pointer in every frame until it is let go, where it
+  stays. No line is drawn while it moves, and one Undo puts it back. A move that the browser cancels,
+  or Escape, puts it back. Before, a drag drew a line and the ink jumped to its end after the lift.
+- Join and Split are gone from the selection's bar. They changed nothing anyone could see. For the
+  library, `InkCommands.joinSelected`, `InkCommands.splitSelected` and `joinNotes` from
+  `pageink-core/notes` are removed.
+
 - A note written across a floating video player and the ad bar under it by a version before 0.2.3
   stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on
   the player alone and scrolled with the page on every load; it now gets the screen edge new ink

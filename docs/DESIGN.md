@@ -110,7 +110,7 @@ Section 7 has the full method. In short:
 ### 7.1 Grouping strokes into notes
 
 A stroke joins the current note when it starts within 1.5 seconds of the previous stroke's end **and** within
-40 px of the note's bounding box. Otherwise it starts a new note. The lasso can split and join notes.
+40 px of the note's bounding box. Otherwise it starts a new note. The lasso selects ink to move it.
 Both numbers are tuned on the test set.
 
 ### 7.2 Choosing the anchor when a note is written
@@ -243,7 +243,7 @@ the re-anchoring.
   say in who writes.
 - **Windows and Android pens:** draw without the toggle, like the Pencil.
 - **Mouse and trackpad:** draw while the toggle is on, or while a modifier key is held.
-- **Tools:** pen (two colour buttons), highlighter, eraser by stroke, lasso to move, split or join notes,
+- **Tools:** pen (two colour buttons), highlighter, eraser by stroke, lasso to select and move ink,
   undo and redo. A pen button, the highlighter or the eraser pressed again while it is in use opens
   its options beside the bar (ui/opts.ts, a chunk loaded on first use): eight pen colours or six
   highlighter colours and five sizes, or what the eraser takes and five sizes. The bar never changes

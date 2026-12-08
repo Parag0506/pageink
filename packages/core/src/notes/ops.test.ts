@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPatch } from '../store';
 import { anchor, note, record, stroke } from '../store/testkit';
 import type { Described, RebaseStroke, Stroke } from '../types';
-import { joinNotes, moveNote as realMove } from './index';
+import { moveNote as realMove } from './index';
 import { noteOps } from './ops';
 
 // A stand-in rebase that records its arguments, so geometry is checked without strokes/.
@@ -56,28 +56,5 @@ describe('splitNote', () => {
     const src = note({ id: 'n1', strokes: [stroke({ id: 'a' })] });
     expect(ops.splitNote(src, ['a'], to, { dx: 0, dy: 0, scale: 1 }).del).toEqual(['a', 'n1']);
     expect(ops.splitNote(src, ['zzz'], to, { dx: 0, dy: 0, scale: 1 })).toEqual({});
-  });
-});
-
-describe('joinNotes', () => {
-  it('rebases the other notes into the target and deletes them', () => {
-    const target = note({ id: 't', strokes: [stroke({ id: 'a', d: 'A' })] });
-    const o1 = note({ id: 'o1', strokes: [stroke({ id: 'b', d: 'B' })] });
-    const o2 = note({ id: 'o2', strokes: [stroke({ id: 'c', d: 'C' })] });
-    const p = ops.joinNotes(target, [
-      { note: o1, dx: 5, dy: 0, scale: 1 },
-      { note: o2, dx: 0, dy: 7, scale: 0.5 },
-    ]);
-    expect(p.del).toEqual(['o1', 'o2']);
-    expect(p.addStrokes![0]!.note).toBe('t');
-    expect(p.addStrokes![0]!.strokes.map((s) => s.d)).toEqual(['B|5,0,1', 'C|0,7,0.5']);
-    const after = applyPatch(record({ notes: [target, o1, o2] }), p, 5000);
-    expect(after.notes.map((x) => x.id)).toEqual(['t']);
-    expect(after.notes[0]!.strokes).toHaveLength(3);
-  });
-
-  it('ignores the target in the list of others', () => {
-    const target = note({ id: 't' });
-    expect(joinNotes(target, [{ note: target, dx: 0, dy: 0, scale: 1 }])).toEqual({});
   });
 });

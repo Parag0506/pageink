@@ -79,7 +79,7 @@ Import only what you use. The package has no side effects, so bundlers drop the 
 | `pageink-core/render`  | The ink layer and PNG export.                                          |
 | `pageink-core/strokes` | Pen outlines, point encoding, hit tests.                               |
 | `pageink-core/capture` | Pointer and touch input.                                               |
-| `pageink-core/notes`   | Grouping, lasso, undo history, move, split and join.                   |
+| `pageink-core/notes`   | Grouping, lasso, undo history, move and split.                         |
 | `pageink-core/ui`      | The floating bar and the moved notes tray.                             |
 | `pageink-core`         | The types and the hash helpers together.                               |
 

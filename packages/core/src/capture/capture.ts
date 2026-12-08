@@ -467,7 +467,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       skip('off');
       return;
     }
-    if (host.isUi(e.target)) {
+    if (host.isUi(e.target, e)) {
       skip('ui');
       return;
     }

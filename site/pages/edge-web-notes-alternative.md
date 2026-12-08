@@ -24,7 +24,7 @@ The same Microsoft page says that web notes you saved, in Favorites or in OneNot
 ## What can I do with it?
 
 - Write in two pen colours, highlight, erase, undo and redo.
-- Use the lasso to move, split or join notes.
+- Use the lasso to select ink and move it.
 - Draw a straight line over text to underline or highlight it. The mark is redrawn on the same words when the window is resized.
 - Use the **More** menu on the bar to **Save as image**, **Save notes as Markdown**, **Copy for chat** or **Print**.
 - See every page you wrote on in the **Library** tab of the settings page.

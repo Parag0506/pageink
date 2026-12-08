@@ -195,7 +195,7 @@ nobody until you connect a cloud, and then only to that provider.
   on a finger writes at once. The settings have the same choice. When you turn **Draw** on at a site
   where you have no ink yet, the bar says for a few seconds that fingers scroll. The setting that makes the pen wait for **Draw** changes only the pen.
 - **Tools.** The bar on the page has two pen colours (**P**), a highlighter (**H**), an eraser (**E**), a
-  lasso to move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
+  lasso to select and move ink (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
   letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.
 - **Colours and sizes.** Press a pen, the highlighter or the eraser on the bar again while it is in
   use, and its options open beside the bar. A pen button can hold any of eight colours, and the

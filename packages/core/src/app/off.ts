@@ -36,8 +36,6 @@ export function offViewer(
     redo: noop,
     place: noop,
     deleteNotes: noop,
-    joinSelected: noop,
-    splitSelected: noop,
     clearSelection: noop,
     clearPage: noop,
     exportImage: none,
