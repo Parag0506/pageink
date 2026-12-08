@@ -357,7 +357,11 @@ pages set their text in grey, so dark blue pixels on the words are the first pen
 - Apps in frames of another site (phase N): sandboxed with scripts only, with their own origin, not
   sandboxed, through inline, blob and written inner frames, and one made late. The stub must run in
   each; the first finger stroke over three of them is drawn and kept; a note on the app's content
-  follows the app's own scroll.
+  follows the app's own scroll. Then the real shape (`appframe-real.html`): a dark shell that does
+  not scroll, a fixed header, the app frame over the rest with no background and a sticky header of
+  its own. The bar must be on screen and reachable in portrait and landscape and with Safari's
+  toolbar shown or shrunk, and a stroke across the app's marked row must stay level with the mark
+  in every screenshot taken while the app flings.
 - A PDF address from the test server opens in the extension's PDF viewer by itself (phase M). A
   tap on the handle at the bottom shows the ink bar, Draw and the finger turn on, one finger
   writes on a line of the PDF, the viewer's plus button zooms in, Reload loads it again, and the

@@ -130,4 +130,113 @@ final class N_AppFrameTests: XCTestCase {
     XCTAssertEqual(Popup.notes(), "3 notes on this page")
     attach(self, "after a reload")
   }
+
+  /// The real shape (sim/pages/appframe-real.html): a dark shell that does not scroll, a fixed 45 pt
+  /// header, the app frame over the rest with no background, its document scrolling inside it, a
+  /// sticky header of its own, and a red mark on its row 18. The bar must be on screen and reachable
+  /// in portrait and landscape, with Safari's toolbar shown and shrunk; a note written across the
+  /// marked row must stay level with the mark in every screenshot taken while the app flings.
+  func test03_RealShapeBarAndFling() throws {
+    Page.currentPath = "appframe-real.html"
+    Page.open("appframe-real.html")
+    guard let r0 = Page.report(within: 25, where: { $0.values["mk"] != "-" && $0.values["sy"] != "-" }),
+      let rf = r0.rect("rf"), let mk = r0.rect("mk")
+    else { return XCTFail("appframe-real.html did not load its app") }
+    note("realstub", "stub in the shell \(r0.values["stub"] ?? "?"), in the app \(r0.values["astub"] ?? "?")")
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    // The bar: on screen, inside the page's view, and reachable.
+    func bar(_ when: String) -> String {
+      let b = Sim.safari.webViews.otherElements["\(Sim.name) tools"].firstMatch
+      let v = Page.web.frame
+      guard b.waitForExistence(timeout: 5) else {
+        XCTFail("The bar is not there \(when)")
+        return "\(when): no bar"
+      }
+      let ok = b.isHittable && v.contains(CGPoint(x: b.frame.midX, y: b.frame.midY))
+      XCTAssertTrue(ok, "The bar is not on screen and reachable \(when)")
+      return "\(when): \(ok ? "shown" : "not shown") at \(Int(b.frame.minX)),\(Int(b.frame.minY)) \(Int(b.frame.width))x\(Int(b.frame.height))"
+    }
+    var bars = [bar("portrait")]
+    XCUIDevice.shared.orientation = .landscapeLeft
+    Thread.sleep(forTimeInterval: 2)
+    bars.append(bar("landscape"))
+    attach(self, "real shape landscape")
+    XCUIDevice.shared.orientation = .portrait
+    Thread.sleep(forTimeInterval: 2)
+    bars.append(bar("portrait again"))
+
+    // A stroke across the marked row, right of its mark.
+    guard let r1 = Page.report(within: 5, where: { $0.rect("mk") != nil }), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
+    else { return XCTFail("no marked row") }
+    let rowY = r1.screen(CGPoint(x: 0, y: f1.minY + m1.midY)).y
+    let x0 = r1.screen(CGPoint(x: f1.minX + 60, y: 0)).x
+    Touch.drag(CGPoint(x: x0, y: rowY), CGPoint(x: x0 + 180, y: rowY + 2))
+    let band = CGRect(x: x0 - 10, y: rowY - 30, width: 200, height: 60)
+    XCTAssertTrue(waitFor(5) { Shot().inkCount(in: band) > 10 }, "The stroke over the app was not drawn")
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertTrue(Popup.setDraw(false))
+    Thread.sleep(forTimeInterval: 1)
+    let markX = r1.screen(CGPoint(x: f1.minX, y: 0)).x
+    let view = r1.screen(CGPoint(x: f1.minX, y: f1.minY))
+    let column = { (x: CGFloat, w: CGFloat) in CGRect(x: x, y: view.y, width: w, height: f1.height - 2) }
+    // The ink's middle less the mark's middle, in one screenshot; nil when either is out of sight.
+    func gap(_ s: Shot) -> CGFloat? {
+      guard let i = s.inkCenter(in: column(x0 + 20, 140)), let m = s.redCenter(in: column(markX, 14)) else { return nil }
+      return i.y - m.y
+    }
+    guard let g0 = gap(Shot()) else { return XCTFail("The ink or the mark is not in sight before the fling") }
+    // A fling up: the finger lifts and the app goes on scrolling by itself.
+    Touch.drag(CGPoint(x: x0 + 100, y: view.y + f1.height - 80), CGPoint(x: x0 + 100, y: view.y + f1.height - 260), velocity: .fast)
+    var gaps: [CGFloat] = []
+    var shots = 0
+    let t0 = Date()
+    var sy: [String] = []
+    while Date().timeIntervalSince(t0) < 2 {
+      let s = Shot()
+      shots += 1
+      if let g = gap(s) { gaps.append(abs(g - g0)) }
+      if let v = Page.report()?.values["sy"] { sy.append(v) }
+    }
+    let worst = gaps.max() ?? -1
+    let r2 = Page.report()
+    note("realfling", "fling: \(shots) shots, \(gaps.count) with ink and mark in sight, worst \(String(format: "%.1f", worst)) pt off the mark, app scroll \(sy.first ?? "?") to \(r2?.values["sy"] ?? "?")")
+    // Safari's toolbar after the app's own scroll, shrunk or not, and the bar with it (Draw on, so
+    // the whole bar shows); then a finger up the app, which may shrink Safari's toolbar.
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on again")
+    bars.append(bar(Toolbar.shrunk ? "after the fling, Safari's toolbar shrunk" : "after the fling, Safari's toolbar shown"))
+    if !Toolbar.shrunk {
+      // Draw stays on; fingers scroll, so a finger up the app scrolls it with the bar shown.
+      XCTAssertTrue(Fingers.set(false), "Fingers could not be set to scroll")
+      Touch.drag(CGPoint(x: view.x + 200, y: view.y + f1.height - 100), CGPoint(x: view.x + 200, y: view.y + 100), velocity: .default)
+      _ = waitFor(3) { Toolbar.shrunk }
+      bars.append(bar(Toolbar.shrunk ? "Safari's toolbar shrunk" : "Safari's toolbar stays shown on this page"))
+    }
+    Toolbar.show()
+    note("realshape", "\(bars.joined(separator: "; ")); fling: \(shots) shots, \(gaps.count) with ink and mark in sight, worst \(String(format: "%.1f", worst)) pt off the mark, app scroll \(sy.first ?? "?") to \(r2?.values["sy"] ?? "?")")
+    attach(self, "real shape after the fling")
+    XCTAssertGreaterThan(gaps.count, 0, "No screenshot of the fling had the ink and the mark in sight")
+    XCTAssertLessThanOrEqual(worst, 1.5, "The note left the marked row during the fling: \(worst) pt")
+    _ = rf
+    _ = mk
+  }
+}
+
+extension Shot {
+  /// The middle of pure red in a rectangle (in points), one sample per point, or nil with none.
+  func redCenter(in rect: CGRect) -> CGPoint? {
+    var n: CGFloat = 0
+    var sx: CGFloat = 0
+    var sy: CGFloat = 0
+    for y in stride(from: rect.minY, through: rect.maxY, by: 1) {
+      for x in stride(from: rect.minX, through: rect.maxX, by: 1) {
+        if let (px, py) = pixel(CGPoint(x: x, y: y)), let (r, g, b) = rgb(px, py), r > 200, g < 70, b < 70 {
+          n += 1
+          sx += x
+          sy += y
+        }
+      }
+    }
+    return n > 0 ? CGPoint(x: sx / n, y: sy / n) : nil
+  }
 }
