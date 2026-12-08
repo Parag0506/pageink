@@ -22,7 +22,10 @@ beforeAll(async () => {
 afterAll(async () => {
   await page.viewport(414, 896);
 });
+/** Timers a test's page script starts. They stop with the test, so none reaches the next test's page. */
+const timers: ReturnType<typeof setInterval>[] = [];
 afterEach(() => {
+  for (const t of timers.splice(0)) clearInterval(t);
   closeAll();
   document.body.innerHTML = '';
   dropModel(document);
@@ -106,7 +109,7 @@ describe('notes beside or over content a script puts in', () => {
         'late',
         () => {
           clockSite();
-          setTimeout(() => put('slot', 'Late clip'), 700);
+          timers.push(setTimeout(() => put('slot', 'Late clip'), 700));
         },
       ],
       ['another clip', () => withPlayer('slot', 'Markets rise in Asia on Friday')],
@@ -120,6 +123,7 @@ describe('notes beside or over content a script puts in', () => {
             () => (document.contains($('#slot')) ? put('slot', `Clip ${k++}`) : clearInterval(t)),
             300,
           );
+          timers.push(t);
         },
       ],
     ];
