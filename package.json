@@ -14,7 +14,6 @@
   },
   "scripts": {
     "test": "corepack pnpm -r --if-present test",
-    "test:core": "corepack pnpm --filter pageink-core test",
     "typecheck": "corepack pnpm -r --if-present typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
