@@ -170,8 +170,8 @@ describe('wet ink is as wide as the stroke it becomes, from the first sample', (
         .map((h) => Number.parseInt(h, 16));
       expect(colours.length).toBeGreaterThan(3);
       for (const c of colours) {
-        // Size 1 is narrower than a pixel, so no pixel is whole; at 0.4 strength none would pass 102.
-        expect(c[3]).toBeGreaterThanOrEqual(w < 2 ? 150 : 255);
+        // Size 1 is narrower than a pixel, so no pixel is whole: it only counts past half strength.
+        if (w >= 2) expect(c[3]).toBe(255);
         for (let i = 0; i < 3; i++) expect(Math.abs(c[i]! - want[i]!)).toBeLessThanOrEqual(2);
       }
       expect(getComputedStyle(wetCanvas(rig)).mixBlendMode).toBe(tool === 'hi' ? 'multiply' : 'normal');

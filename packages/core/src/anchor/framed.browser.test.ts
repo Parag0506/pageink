@@ -122,11 +122,11 @@ describe('ink on a frame content', () => {
     expect(note.anchor.box?.th).toBe('light');
     expect(note.strokes[0]!.color).toBe('ink-1');
     await until(() => fill(t.rig, id) === rgb(PALETTES.light['ink-1']), 'dark ink on the light app');
-    // The bar's pen swatch shows both: the page's colour and the app's, one half each.
+    // The bar's pen swatch is one solid colour, the page's: a swatch split in two read as a
+    // second colour on the bar.
     const sw = t.rig.v!.layer.root.querySelector<HTMLElement>('.iu .sw')!;
-    await until(() => sw.style.background.includes('gradient'), 'a swatch of both colours');
-    expect(sw.style.background).toContain(rgb(PALETTES.dark['ink-1']));
-    expect(sw.style.background).toContain(rgb(PALETTES.light['ink-1']));
+    await settle();
+    expect(sw.style.background).toBe(rgb(PALETTES.dark['ink-1']));
   });
 
   test('a page whose frames are all of its own theme: the swatch shows one colour', async () => {
