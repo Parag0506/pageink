@@ -9,7 +9,7 @@ import { idxKey, newId } from '../hash';
 import { createHistory } from '../notes/history';
 import { joinNotes, lassoSelect, moveNote, pickNote, splitNote } from '../notes/index';
 import { svgToPng } from '../render/png';
-import { toMarkdown } from '../store/markdown';
+import { addresses } from '../store/identity';
 import { erasePatch, showsInk } from '../store/patch';
 import { decodePts } from '../strokes/codec';
 import { hitStroke, makeStroke, strokeBBox } from '../strokes/stroke';
@@ -33,11 +33,12 @@ import type {
   StrokeTool,
   Tool,
 } from '../types';
-import { createUi, OFFER } from '../ui/ui';
+import { createUi, INKS, OFFER } from '../ui/ui';
+import type { Eraser } from './eraser';
 import { fingersDraw } from './fingers';
 import type { Share } from './share';
 
-/** Eraser reach around the pointer, CSS px. Matches the ring drawn by capture. */
+/** Eraser reach around the pointer until the reader picks another, CSS px. Matches the ring drawn by capture. */
 const ERASER_R = 8;
 /** A tap may move this far and still be a tap. */
 const TAP_PX = 6;
@@ -63,15 +64,17 @@ export const TIP_MS = 4000;
 const loadBrief = (): Promise<typeof import('../brief')> => import('../brief');
 /** Pictures, files, the clipboard for chat and thumbnails: a chunk loaded on first use. */
 const loadShare = (): Promise<typeof import('./share')> => import('./share');
+/** Notes as Markdown: a chunk loaded on first use. */
+const loadMd = (): Promise<typeof import('../store/md')> => import('../store/md');
 
-// Tool and colour choices last for the page session, across viewers.
-const session: { tool: Tool; pen: InkColor; hi: InkColor } = { tool: 'pen', pen: 'ink-1', hi: 'hi-1' };
+// Tool and colour choices last for the page session, across viewers. The pen and the highlighter
+// start in the colours of the bar's first pen button and of the highlighter.
+const session: { tool: Tool; pen?: InkColor; hi?: InkColor } = { tool: 'pen' };
 
 /** Forget the session choices. For tests. */
 export const resetToolSession = (): void => {
   session.tool = 'pen';
-  session.pen = 'ink-1';
-  session.hi = 'hi-1';
+  session.pen = session.hi = undefined;
 };
 
 const isHiColor = (c: InkColor): boolean => c.startsWith('hi');
@@ -140,9 +143,31 @@ export const attachTools: AttachTools = (v) => {
   /** Settings this chunk writes. The store keeps only the fields given, so defaults stay out. */
   const saveConfig = (patch: Partial<InkConfig>): Promise<unknown> => store.setConfig(patch);
 
-  const colorFor = (t: Tool): InkColor => (t === 'hi' ? session.hi : session.pen);
+  /** The colour of a bar button (InkConfig.inks), when it is of the button's family. */
+  const ink = (i: number): InkColor => {
+    const c = config.inks?.[i];
+    return c && isHiColor(c) === i > 1 ? c : INKS[i]!;
+  };
+  session.pen ??= ink(0);
+  session.hi ??= ink(2);
+  const colorFor = (t: Tool): InkColor => (t === 'hi' ? session.hi : session.pen)!;
   const strokeTool = (t: Tool): StrokeTool => (t === 'hi' ? 'hi' : 'pen');
-  v.setState({ tool: session.tool, color: colorFor(session.tool) });
+  /** Width of a tool, from the settings. The eraser and the lasso show the pen's. */
+  const widthOf = (t: Tool): number => (t === 'hi' ? config.hiW : config.penW);
+  /** What the bar's options show. */
+  const optState = (t: Tool) => ({
+    width: widthOf(t),
+    eraserMode: config.eraserMode ?? 'whole',
+    eraserSize: config.eraserR ?? ERASER_R,
+    inks: [0, 1, 2].map(ink),
+  });
+  /** Settings the bar's options changed: kept for every site, and shown. */
+  const keep = (p: Partial<InkConfig>): void => {
+    Object.assign(config, p);
+    void saveConfig(p).catch(() => {});
+    v.setState(optState(v.state().tool));
+  };
+  v.setState({ tool: session.tool, color: colorFor(session.tool), ...optState(session.tool) });
 
   const notesById = (): Map<string, Note> => new Map(v.record().notes.map((n) => [n.id, n]));
   /** What ink over this box is written on. The box chunk, once in, ties it to an embedded box. */
@@ -210,7 +235,7 @@ export const attachTools: AttachTools = (v) => {
   const write = (g: Gesture): void => {
     const tool = strokeTool(g.tool);
     const color = colorFor(g.tool);
-    const w = tool === 'hi' ? config.hiW : config.penW;
+    const w = widthOf(g.tool);
     const samples = g.samples;
     if (!samples.length) return;
 
@@ -301,58 +326,30 @@ export const attachTools: AttachTools = (v) => {
 
   // ---- eraser ----------------------------------------------------------------------
 
-  let erase: { hit: Set<string>; done: number; marks: Map<string, Rect[]>; byId: Map<string, Note> } | null =
-    null;
-
-  const markRects = (n: Note): Rect[] => {
-    const r = v.resolver.resolve(n.anchor, n.frame);
-    if (!r?.range) return [];
-    const out: Rect[] = [];
-    for (const c of r.range.getClientRects()) {
-      if (c.width > 0 && c.height > 0)
-        out.push({ x: c.left + win.scrollX, y: c.top + win.scrollY, w: c.width, h: c.height });
-    }
-    return out;
-  };
-
-  const eraseAt = (p: Point): void => {
-    if (!erase) return;
-    for (const pl of placer.all()) {
-      if (!inside(pl.bbox, p, ERASER_R)) continue;
-      const n = erase.byId.get(pl.id);
-      if (!n) continue;
-      if (n.kind === 'textmark') {
-        if (erase.hit.has(n.id)) continue;
-        let rs = erase.marks.get(n.id);
-        if (!rs) {
-          rs = markRects(n);
-          erase.marks.set(n.id, rs);
-        }
-        if (rs.some((r) => inside(r, p, ERASER_R / 2))) erase.hit.add(n.id);
-        continue;
-      }
-      const local = placer.toLocal(pl.id, p);
-      if (!local) continue;
-      const r = ERASER_R / pl.scale;
-      for (const s of n.strokes) if (!erase.hit.has(s.id) && hitStroke(s, local, r)) erase.hit.add(s.id);
-    }
-  };
-
-  const eraseAlong = (samples: Sample[]): void => {
-    if (!erase) return;
-    const before = erase.hit.size;
-    for (let i = erase.done; i < samples.length; i++) {
-      const b = samples[i]!;
-      const a = samples[i - 1] ?? b;
-      // Fill gaps of fast moves so a thin stroke is not skipped.
-      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (ERASER_R / 2)));
-      for (let k = 1; k <= steps; k++) {
-        const f = k / steps;
-        eraseAt({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
-      }
-    }
-    erase.done = samples.length;
-    if (erase.hit.size !== before) layer.setHidden([...erase.hit]);
+  /**
+   * The eraser (app/eraser.ts): a chunk of its own, loaded when it is picked or at its first
+   * stroke. A pass that began before it was in erases along all its samples once it is.
+   */
+  let er: Eraser | undefined;
+  let erP: Promise<Eraser> | undefined;
+  /** The samples of the eraser's pass while the pen is down. */
+  let erasing: Sample[] | null = null;
+  const eraser = (): Promise<Eraser> => {
+    erP ??= import('./eraser').then((m) => {
+      er = m.makeEraser({
+        v,
+        win,
+        config,
+        notes: notesById,
+        commit,
+        clear: () => capture.clearLive(),
+        hit: hitStroke,
+        id: newId,
+        ...(hooks.onTiming ? { timing: hooks.onTiming } : {}),
+      });
+      return er;
+    });
+    return erP;
   };
 
   // ---- lasso -------------------------------------------------------------------------
@@ -643,10 +640,19 @@ export const attachTools: AttachTools = (v) => {
     onStart(g: { tool: Tool; pointerType: PointerKind; at: Point }) {
       lastKind = g.pointerType;
       ui.wake();
+      ui.dismiss();
       dismissTip();
       if (v.state().placing) return;
-      if (g.tool === 'eraser') erase = { hit: new Set(), done: 0, marks: new Map(), byId: notesById() };
-      else if (g.tool === 'lasso') startDrag(g.at);
+      if (g.tool === 'eraser') {
+        erasing = [];
+        // When the eraser comes in during the pass, it erases along what the pen has drawn so far.
+        if (!er)
+          void eraser().then(
+            (e) => erasing && e.move(erasing),
+            () => {},
+          );
+        er?.begin();
+      } else if (g.tool === 'lasso') startDrag(g.at);
       else if (selNotes.length) clearSelection();
     },
     // Pen-down to the first pixel of the live stroke, for the host's timing hook.
@@ -654,8 +660,10 @@ export const attachTools: AttachTools = (v) => {
       v.opts.hooks?.onTiming?.('live.first', performance.now() - t0);
     },
     onMove(g: Gesture) {
-      if (g.tool === 'eraser') eraseAlong(g.samples);
-      else if (g.tool === 'lasso') dragMove(g);
+      if (g.tool === 'eraser') {
+        erasing = g.samples;
+        er?.move(g.samples);
+      } else if (g.tool === 'lasso') dragMove(g);
     },
     onEnd(g: Gesture) {
       if (dead) return;
@@ -667,14 +675,11 @@ export const attachTools: AttachTools = (v) => {
         return;
       }
       if (g.tool === 'eraser') {
-        if (!erase) erase = { hit: new Set(), done: 0, marks: new Map(), byId: notesById() };
-        eraseAlong(g.samples);
-        const del = [...erase.hit];
-        erase = null;
-        if (del.length) commit({ del });
-        layer.setHidden([]);
-        capture.clearLive();
-        return;
+        erasing = null;
+        return void eraser().then(
+          (e) => dead || e.end(g.samples),
+          () => capture.clearLive(),
+        );
       }
       if (g.tool === 'lasso') {
         // The last moves may come in the same frame as the lift, before onMove has run.
@@ -688,8 +693,8 @@ export const attachTools: AttachTools = (v) => {
       write(g);
     },
     onCancel() {
-      if (erase) layer.setHidden([]);
-      erase = null;
+      erasing = null;
+      er?.cancel();
       if (drag) for (const it of drag.notes) undrag(it);
       drag = null;
     },
@@ -705,7 +710,12 @@ export const attachTools: AttachTools = (v) => {
     liveStyle: () => {
       const t = v.state().tool;
       const tool = strokeTool(t);
-      return { tool, color: layer.cssColor(colorFor(t), tool), w: tool === 'hi' ? config.hiW : config.penW };
+      return {
+        tool,
+        color: layer.cssColor(colorFor(t), tool),
+        w: widthOf(t),
+        r: config.eraserR,
+      };
     },
     modifier: config.modifier,
     isUi,
@@ -865,17 +875,37 @@ export const attachTools: AttachTools = (v) => {
     setTool(tool) {
       session.tool = tool;
       clearSelectionIfLeaving(tool);
-      v.setState({ tool, color: colorFor(tool) });
+      if (tool === 'eraser') void eraser().catch(() => {});
+      v.setState({ tool, color: colorFor(tool), ...optState(tool) });
     },
-    setColor(color) {
+    setColor(color, slot) {
       const hi = isHiColor(color);
       if (hi) session.hi = color;
       else session.pen = color;
+      // The bar button that keeps the colour: 0 and 1 the pens, 2 the highlighter.
+      if (hi ? slot === 2 : slot === 0 || slot === 1) {
+        const inks = [0, 1, 2].map(ink);
+        inks[slot as number] = color;
+        config.inks = inks;
+        void saveConfig({ inks }).catch(() => {});
+      }
       // A colour of the other family switches to its tool, like picking up that pen.
       const t = v.state().tool;
       if (hi && t !== 'hi') cmd.setTool('hi');
       else if (!hi && t !== 'pen') cmd.setTool('pen');
-      else v.setState({ color });
+      // The colour and the button that keeps it change together, so the button stays pressed.
+      else v.setState({ color, ...optState(t) });
+    },
+    setWidth(tool, w) {
+      // The range the settings check.
+      if (typeof w === 'number' && w >= 0.1 && w <= (tool === 'hi' ? 200 : tool === 'pen' ? 100 : 0))
+        keep(tool === 'hi' ? { hiW: w } : { penW: w });
+    },
+    setEraser({ mode, size }) {
+      const p: Partial<InkConfig> = {};
+      if (mode === 'whole' || mode === 'partial') p.eraserMode = mode;
+      if (typeof size === 'number' && size >= 2 && size <= 64) p.eraserR = size;
+      if (p.eraserMode || p.eraserR) keep(p);
     },
     undo() {
       const p = history.undo(v.record());
@@ -910,11 +940,13 @@ export const attachTools: AttachTools = (v) => {
     },
     exportImage: () => share((m) => m.exportImage(sh)),
     exportMarkdown: () =>
-      share((m) =>
+      share(async (m) =>
         m.saveFile(
           sh,
           `${baseName()}-notes.md`,
-          new Blob([toMarkdown([v.record()])], { type: 'text/markdown' }),
+          new Blob([(await loadMd()).notesMarkdown([v.record()], addresses, showsInk)], {
+            type: 'text/markdown',
+          }),
         ),
       ),
     copyForChat: () => share((m) => m.copyForChat(sh)),
@@ -950,7 +982,7 @@ export const attachTools: AttachTools = (v) => {
   }
 
   const ui = guest
-    ? { wake: () => hooks.onWake?.(), openTray() {}, destroy() {} }
+    ? { wake: () => hooks.onWake?.(), openTray() {}, dismiss() {}, destroy() {} }
     : createUi({
         mount: layer.ui,
         state: v.state,

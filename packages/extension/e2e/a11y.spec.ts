@@ -3,7 +3,7 @@
  * reader with low vision needs from each control.
  */
 import type { Frame, Page } from '@playwright/test';
-import { expect, inLayer, layerInfo, tabId, test } from './fixtures';
+import { barClick, expect, inLayer, layerInfo, ring, shotPath, stroke, tabId, test } from './fixtures';
 import { pdfServer, ready, viewerOf } from './pdf-kit';
 
 /**
@@ -95,6 +95,151 @@ test('in forced colours the pressed tools show a border and the pen swatches kee
   // Draw and the first pen are pressed; the eraser is not.
   expect(look).toEqual({ draw: 'solid 2px', pen: 'solid 2px', eraser: 'none 0px', swatches: 2 });
 });
+
+test('in forced colours the checked options of a tool show a border and their swatches keep their colours', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const page = await context.newPage();
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto(`${origin.a}/article.html`);
+  const tab = await tabId(ext, `${origin.a}/*`);
+  await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }), tab);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const read = () =>
+    inLayer(page, (root) => {
+      const radios = [...root.querySelectorAll<HTMLElement>('.iu .opt [role=radio]')];
+      const edge = (el: Element) => {
+        const s = getComputedStyle(el);
+        return `${s.borderTopStyle} ${s.borderTopWidth}`;
+      };
+      return {
+        checked: radios.filter((r) => r.getAttribute('aria-checked') === 'true').map(edge),
+        unchecked: [...new Set(radios.filter((r) => r.getAttribute('aria-checked') !== 'true').map(edge))],
+        colours: new Set(
+          [...root.querySelectorAll('.iu .opt .sw')].map((e) => getComputedStyle(e).backgroundColor),
+        ).size,
+      };
+    });
+  const open = () => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
+  // The first pen is in use: pressed again, it opens its options.
+  await barClick(page, 'Pen, first colour');
+  await expect.poll(open).toBe(true);
+  expect(await read()).toEqual({ checked: ['solid 2px', 'solid 2px'], unchecked: ['none 0px'], colours: 8 });
+  await page.keyboard.press('Escape');
+  await barClick(page, 'Eraser');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Eraser');
+  await barClick(page, 'Eraser');
+  await expect.poll(open).toBe(true);
+  expect(await read()).toEqual({ checked: ['solid 2px', 'solid 2px'], unchecked: ['none 0px'], colours: 0 });
+});
+
+/**
+ * The options of each tool, open, on a light and a dark page: every option has a name, every group a
+ * name and one checked option, the checked one stands out at 3:1, and none is smaller than 24 px.
+ */
+for (const [scheme, file] of [
+  ['light', 'article.html'],
+  ['dark', 'dark.html'],
+] as const) {
+  test(`${scheme}: the options of the pens, the highlighter and the eraser have names, one checked option in each group and enough contrast`, async ({
+    context,
+    origin,
+    ext,
+  }) => {
+    const page = await context.newPage();
+    await page.goto(`${origin.a}/${file}`);
+    const tab = await tabId(ext, `${origin.a}/*`);
+    await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }), tab);
+    await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+    // The layer takes its theme from the page once it has ink to draw.
+    await stroke(page, ring({ x: 300, y: 300 }, 40, 30));
+    await expect.poll(async () => (await layerInfo(page))?.theme).toBe(scheme);
+    const open = () => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
+    for (const [tool, name] of [
+      ['Pen, first colour', 'Pen'],
+      ['Pen, second colour', 'Pen'],
+      ['Highlighter', 'Highlighter'],
+      ['Eraser', 'Eraser'],
+    ] as const) {
+      // A tool in use opens its options when pressed. Another tool is picked by a press, then opened by a second.
+      if ((await layerInfo(page))?.bar?.tool !== tool) {
+        await barClick(page, tool);
+        await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe(tool);
+      }
+      await barClick(page, tool);
+      await expect.poll(open).toBe(true);
+      const dialog = await inLayer(page, (root) => {
+        const opt = root.querySelector<HTMLElement>('.iu .opt')!;
+        const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+        const lum = ([r = 0, g = 0, b = 0]: number[]) => {
+          const f = (v: number) => {
+            const x = v / 255;
+            return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        const over = (top: number[], under: number[]) => {
+          const a = top[3] ?? 1;
+          return [0, 1, 2].map((i) => (top[i] ?? 0) * a + (under[i] ?? 0) * (1 - a));
+        };
+        /** What is behind an element, up to the dialog's own opaque surface. */
+        const behind = (el: Element): number[] => {
+          const stack: number[][] = [];
+          for (let e: Element | null = el; e; e = e.parentElement) {
+            stack.push(rgb(getComputedStyle(e).backgroundColor));
+            if (e === opt) break;
+          }
+          return stack.reverse().reduce((under, c) => over(c, under), [255, 255, 255]);
+        };
+        const ratio = (a: number[], b: number[]) => {
+          const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+          return (hi + 0.05) / (lo + 0.05);
+        };
+        const groups = [...opt.querySelectorAll<HTMLElement>('[role=radiogroup]')].map((g) => ({
+          name: g.getAttribute('aria-label') ?? '',
+          radios: g.querySelectorAll('[role=radio]').length,
+          checked: g.querySelectorAll('[role=radio][aria-checked=true]').length,
+        }));
+        // The checked option's mark: the swatch ring or the colour of the pressed look.
+        const marks = [...opt.querySelectorAll<HTMLElement>('[role=radio][aria-checked=true]')].map((el) => {
+          const mark = el.classList.contains('c')
+            ? getComputedStyle(el.querySelector('.sw')!)
+                .boxShadow.match(/rgba?\([^)]*\)/g)
+                ?.pop()
+            : getComputedStyle(el).color;
+          return ratio(over(rgb(mark ?? ''), behind(opt)), behind(opt));
+        });
+        const small = [...opt.querySelectorAll('[role=radio]')].filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width < 24 || r.height < 24;
+        }).length;
+        const unnamed = [...opt.querySelectorAll('[role=radio]')].filter(
+          (el) => !el.getAttribute('aria-label')?.trim(),
+        ).length;
+        return { name: opt.getAttribute('aria-label'), groups, marks, unnamed, small };
+      });
+      expect(dialog?.name).toBe(`${name} options`);
+      expect(dialog?.groups.map((g) => g.name)).toEqual([name === 'Eraser' ? 'Erase' : 'Colour', 'Size']);
+      for (const g of dialog?.groups ?? []) expect(g, g.name).toMatchObject({ checked: 1 });
+      expect(dialog?.groups.map((g) => g.radios)).toEqual([
+        { Highlighter: 6, Eraser: 2 }[name as string] ?? 8,
+        5,
+      ]);
+      expect(dialog?.marks.length).toBe(2);
+      for (const r of dialog?.marks ?? []) expect(r).toBeGreaterThanOrEqual(3);
+      expect(dialog?.unnamed).toBe(0);
+      expect(dialog?.small).toBe(0);
+      // For review, when asked for: the bar with these options open.
+      const shot = shotPath(`options-${scheme}-${tool.replace(/\W+/g, '-').toLowerCase()}`);
+      // After the bar's colour change has run its course (0.18 s).
+      if (shot) await page.waitForTimeout(400).then(() => page.screenshot({ path: shot }));
+      await page.keyboard.press('Escape');
+      await expect.poll(open).toBe(false);
+    }
+  });
+}
 
 const CONTROLS = new Set([
   'button',

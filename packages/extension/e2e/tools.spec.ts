@@ -4,11 +4,14 @@ import {
   barClick,
   centre,
   expect,
+  inLayer,
   layerInfo,
   line,
+  readStorage,
   ring,
   shotPath,
   stroke,
+  tabId,
   tap,
   test,
   textBox,
@@ -152,4 +155,183 @@ test('a pen tap still works the page controls', async ({ context, origin }) => {
   await page.keyboard.press('Escape');
   // No ink was left by any of the taps.
   expect((await layerInfo(page))?.notes.length).toBe(1);
+});
+
+/** Draw on in the tab, by the toolbar button's message. */
+async function drawOn(page: Page, ext: Parameters<typeof tabId>[0], origin: string): Promise<void> {
+  const tab = await tabId(ext, `${origin}/*`);
+  await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }), tab);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+}
+const optsOpen = (page: Page) =>
+  inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
+const checkedOpts = (page: Page) =>
+  inLayer(page, (root) =>
+    [...root.querySelectorAll('.iu .opt [role=radio][aria-checked=true]')].map((r) =>
+      r.getAttribute('aria-label'),
+    ),
+  );
+
+test('the options of a pen button set its colour and the pen size for the next stroke, and a stroke closes them', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`${origin.a}/article.html`);
+  await drawOn(page, ext, origin.a);
+  // The first pen is in use, so pressing it again opens its options.
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
+  await barClick(page, 'Pen, first colour');
+  await expect.poll(() => optsOpen(page)).toBe(true);
+  expect(await checkedOpts(page)).toEqual(['Navy', 'Medium']);
+  for (const label of ['Blue', 'Thick']) await barClick(page, label);
+  await expect.poll(() => checkedOpts(page)).toEqual(['Blue', 'Thick']);
+  // Escape closes them and leaves Draw on.
+  await page.keyboard.press('Escape');
+  await expect.poll(() => optsOpen(page)).toBe(false);
+  expect((await layerInfo(page))?.bar?.draw).toBe(true);
+  // The choices are kept for every site: the button's colour and the pen's width.
+  await expect
+    .poll(async () => (await readStorage(ext, ['cfg'])).cfg)
+    .toMatchObject({ inks: ['ink-3', 'ink-2', 'hi-1'], penW: 3 });
+  // Open again: a stroke on the page closes them, and it is written with the choices.
+  await barClick(page, 'Pen, first colour');
+  await expect.poll(() => optsOpen(page)).toBe(true);
+  const w = (await textBox(page, 'Borrowdale'))!;
+  await stroke(page, ring(centre(w), w.w / 2 + 8, w.h / 2 + 6));
+  await expect.poll(() => optsOpen(page)).toBe(false);
+  await expect
+    .poll(async () => (await allNotes(ext))[0]?.strokes[0])
+    .toMatchObject({ tool: 'pen', w: 3, color: 'ink-3' });
+  // A stroke stores the fields it always did, and nothing new.
+  expect(Object.keys((await allNotes(ext))[0]!.strokes[0]!).sort()).toEqual([
+    'color',
+    'd',
+    'id',
+    'pts',
+    't',
+    'tool',
+    'w',
+  ]);
+  // The second pen keeps its red; after a reload the first pen is still blue.
+  await page.reload();
+  await expect.poll(async () => (await layerInfo(page))?.notes.length).toBe(1);
+  await drawOn(page, ext, origin.a);
+  await barClick(page, 'Pen, first colour');
+  await expect.poll(() => optsOpen(page)).toBe(true);
+  expect(await checkedOpts(page)).toEqual(['Blue', 'Thick']);
+});
+
+test('a pink highlighter stroke survives a reload, the eraser that cuts and an undo', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`${origin.a}/article.html`);
+  await drawOn(page, ext, origin.a);
+  // H picks the highlighter. Its button, pressed again, opens its options.
+  await page.keyboard.press('h');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Highlighter');
+  await barClick(page, 'Highlighter');
+  await expect.poll(() => optsOpen(page)).toBe(true);
+  for (const label of ['Pink', 'Thin']) await barClick(page, label);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => optsOpen(page)).toBe(false);
+
+  const w = (await textBox(page, 'Borrowdale'))!;
+  await stroke(page, ring(centre(w), w.w / 2 + 8, w.h / 2 + 6));
+  await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
+  const wrote = (await allNotes(ext))[0]!.strokes[0] as unknown as { id: string; t: number };
+  expect(wrote).toMatchObject({ tool: 'hi', w: 11, color: 'hi-3' });
+
+  await page.reload();
+  await expect.poll(async () => (await layerInfo(page))?.notes.length).toBe(1);
+  expect((await allNotes(ext))[0]!.strokes[0]).toEqual(wrote);
+
+  // The eraser, set to cut, takes only where it passes: the pieces left are the same highlighter.
+  await drawOn(page, ext, origin.a);
+  await barClick(page, 'Eraser');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Eraser');
+  await barClick(page, 'Eraser');
+  await expect.poll(() => optsOpen(page)).toBe(true);
+  expect(await checkedOpts(page)).toEqual(['Whole stroke', 'Small']);
+  await barClick(page, 'Part of a stroke');
+  await page.keyboard.press('Escape');
+  const box = (await layerInfo(page))!.notes[0]!.box;
+  await stroke(
+    page,
+    line({ x: box.x - 20, y: box.y - 6 }, { x: box.x + box.w + 20, y: box.y + box.h + 6 }, 4),
+  );
+  await expect.poll(async () => (await allNotes(ext))[0]?.strokes.some((s) => s.id === wrote.id)).toBe(false);
+  const pieces = (await allNotes(ext))[0]!.strokes;
+  expect(pieces.length).toBeGreaterThanOrEqual(2);
+  for (const s of pieces) expect(s).toMatchObject({ tool: 'hi', w: 11, color: 'hi-3', t: wrote.t });
+  await expect.poll(async () => (await layerInfo(page))?.notes[0]?.strokes).toBe(pieces.length);
+  await barClick(page, 'Undo');
+  await expect.poll(async () => (await layerInfo(page))?.notes[0]?.strokes).toBe(1);
+  await expect.poll(async () => (await allNotes(ext))[0]?.strokes.length).toBe(1);
+  // Undo writes the stroke again under a new id: everything else is the same.
+  const { id: _was, ...same } = wrote;
+  expect((await allNotes(ext))[0]!.strokes[0]).toMatchObject(same);
+  // The mode is kept with the other settings.
+  await expect
+    .poll(async () => (await readStorage(ext, ['cfg'])).cfg)
+    .toMatchObject({ eraserMode: 'partial' });
+});
+
+test('the options of a tool show within 100 ms of the press once loaded', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`${origin.a}/article.html`);
+  await drawOn(page, ext, origin.a);
+  /** Time from the press on a bar button to the options showing, read in the page's clock. */
+  const timed = async (label: string): Promise<number> => {
+    await inLayer(page, (root) => {
+      const w = window as unknown as { optAt?: number; optShown?: number; optWatch?: MutationObserver };
+      w.optAt = undefined;
+      w.optShown = undefined;
+      root.addEventListener('pointerdown', (e) => (w.optAt ??= e.timeStamp), { capture: true, once: true });
+      w.optWatch?.disconnect();
+      w.optWatch = new MutationObserver(() => {
+        const d = root.querySelector<HTMLElement>('.iu .opt');
+        if (d && !d.hidden) w.optShown ??= performance.now();
+      });
+      w.optWatch.observe(root, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['hidden'],
+      });
+    });
+    await barClick(page, label);
+    await expect.poll(() => optsOpen(page)).toBe(true);
+    const ms = await page.evaluate(() => {
+      const w = window as unknown as { optAt?: number; optShown?: number };
+      return (w.optShown ?? Number.NaN) - (w.optAt ?? Number.NaN);
+    });
+    expect(Number.isFinite(ms)).toBe(true);
+    return ms;
+  };
+  // The first time, the chunk of the options comes from the background.
+  const first = await timed('Pen, first colour');
+  const w = (await textBox(page, 'Borrowdale'))!;
+  await page.keyboard.press('Escape');
+  await stroke(page, ring(centre(w), w.w / 2 + 8, w.h / 2 + 6));
+  await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
+  const warm: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    warm.push(await timed('Pen, first colour'));
+    await page.keyboard.press('Escape');
+    await expect.poll(() => optsOpen(page)).toBe(false);
+  }
+  warm.sort((a, b) => a - b);
+  console.log(
+    `options shown after the press: first ${first.toFixed(1)} ms, then ${warm.map((x) => x.toFixed(1)).join(', ')} ms`,
+  );
+  expect(warm[2]!).toBeLessThan(100);
 });

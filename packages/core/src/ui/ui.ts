@@ -2,6 +2,7 @@ import { NAME } from '../brand';
 import { addSheet, rootOf } from '../css';
 import type { CreateUi, InkColor, InkState, Tool, TrayItem, Ui, UiHost } from '../types';
 import { iconNode } from './icons';
+import type { Opts } from './opts';
 import { createRoom } from './room';
 import { CSS } from './style';
 import { inkThumb } from './thumb';
@@ -23,8 +24,10 @@ export const resetUiSession = (): void => {
 type Action = (byKey: boolean) => void;
 
 const SHORTCUTS: Record<string, Tool> = { p: 'pen', h: 'hi', e: 'eraser', l: 'lasso' };
-const isInk = (c: InkColor) => c === 'ink-1' || c === 'ink-2';
 const isHi = (c: InkColor) => c.startsWith('hi');
+/** The colours of the first and second pen buttons and of the highlighter, until the reader picks others. */
+export const INKS: InkColor[] = ['ink-1', 'ink-2', 'hi-1'];
+const inkOf = (s: InkState, i: number): InkColor => s.inks?.[i] ?? INKS[i]!;
 
 function setA(el: Element, name: string, v: string | null): void {
   if (v === null) {
@@ -102,12 +105,12 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   );
   fgB.hidden = true;
   fgB.tabIndex = -1;
-  const pickPen = (c: InkColor) => () => {
+  const pickPen = (i: number) => () => {
     host.cmd.setTool('pen');
-    host.cmd.setColor(c);
+    host.cmd.setColor(inkOf(host.state(), i));
   };
-  const pen1 = btn('Pen, first colour', 'Pen (P)', '', pickPen('ink-1'), 'swb');
-  const pen2 = btn('Pen, second colour', 'Pen, second colour', '', pickPen('ink-2'), 'swb');
+  const pen1 = btn('Pen, first colour', 'Pen (P)', '', pickPen(0), 'swb');
+  const pen2 = btn('Pen, second colour', 'Pen, second colour', '', pickPen(1), 'swb');
   const sw1 = mk('span', 'sw');
   const sw2 = mk('span', 'sw');
   pen1.append(sw1);
@@ -116,6 +119,13 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   const hiSw = mk('span', 'hib');
   hiB.append(hiSw);
   const erB = btn('Eraser', 'Eraser (E)', 'eraser', () => pickTool('eraser'));
+  // Pressed again while its tool is in use, each of these opens that tool's options.
+  const optBs = [pen1, pen2, hiB, erB];
+  for (const b of optBs) {
+    const pick = actions.get(b) as Action;
+    actions.set(b, (k) => (b.getAttribute('aria-pressed') === 'true' ? toggleOpt(b, k) : pick(k)));
+    b.title += '. Press again for options';
+  }
   const laB = btn('Lasso', 'Lasso to move, split or join (L)', 'lasso', () => pickTool('lasso'));
   const undoB = btn('Undo', 'Undo (Ctrl Z)', 'undo', () => host.cmd.undo());
   const redoB = btn('Redo', 'Redo (Ctrl Shift Z)', 'redo', () => host.cmd.redo());
@@ -154,8 +164,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     wn,
   );
   const toolBtns: [HTMLButtonElement, (s: InkState) => boolean][] = [
-    [pen1, (s) => s.tool === 'pen' && s.color === 'ink-1'],
-    [pen2, (s) => s.tool === 'pen' && s.color === 'ink-2'],
+    [pen1, (s) => s.tool === 'pen' && s.color === inkOf(s, 0)],
+    [pen2, (s) => s.tool === 'pen' && s.color === inkOf(s, 1)],
     [hiB, (s) => s.tool === 'hi'],
     [erB, (s) => s.tool === 'eraser'],
     [laB, (s) => s.tool === 'lasso'],
@@ -324,9 +334,26 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   function pickTool(t: Tool): void {
     host.cmd.setTool(t);
-    const c = host.state().color;
-    if (t === 'pen' && !isInk(c)) host.cmd.setColor('ink-1');
-    if (t === 'hi' && !isHi(c)) host.cmd.setColor('hi-1');
+    const s = host.state();
+    if (t === 'pen' && isHi(s.color)) host.cmd.setColor(inkOf(s, 0));
+    if (t === 'hi' && !isHi(s.color)) host.cmd.setColor(inkOf(s, 2));
+  }
+
+  /**
+   * The options of a tool (ui/opts.ts), a chunk loaded the first time they open. They close as
+   * the menu or the tray opens, on Escape, on a press outside them and when the tool changes.
+   */
+  let opt: Opts | undefined;
+  function toggleOpt(b: HTMLButtonElement, byKey: boolean): void {
+    // Pressed once more, they close.
+    if (opt?.at === b) return void opt.close(false);
+    closeMenu(false);
+    closeTray(false);
+    void import('./opts').then((m) => {
+      if (dead) return;
+      opt ??= m.makeOpts({ host, bar, btns: optBs, btn, edge: () => edge, screen, wake, arm, real });
+      opt.open(b, byKey);
+    });
   }
 
   function nextEdge(): Edge {
@@ -340,6 +367,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     setA(bar, 'aria-orientation', e === 'left' || e === 'right' ? 'vertical' : 'horizontal');
     wake();
     fitRoom();
+    opt?.fit();
   }
 
   // Roving focus inside the toolbar: one tab stop, arrows move between buttons.
@@ -372,6 +400,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   function openMenu(byKey: boolean): void {
     closeTray(false);
+    opt?.close(false);
     menuOpen = true;
     menu.hidden = false;
     agSt.hidden = !ag;
@@ -406,6 +435,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   function openTray(byKey = false, focusId?: string): void {
     closeMenu(false);
+    opt?.close(false);
     trayOpen = true;
     tray.hidden = false;
     setA(trayB, 'aria-expanded', 'true');
@@ -443,6 +473,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       s.selected.length === 0 &&
       !menuOpen &&
       !trayOpen &&
+      !opt?.at &&
       !hover &&
       !dragging &&
       !focusIn
@@ -577,8 +608,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   // Render from state. Attributes only; nodes are built once above.
 
   let prev: InkState | undefined;
-  let swTheme = '';
-  let hiColor = '';
+  let swKey = '';
 
   // The bar and tray follow the ink's theme unless the host gives them their own.
   const schemeMq = host.uiTheme === 'auto' ? win.matchMedia?.('(prefers-color-scheme: dark)') : undefined;
@@ -593,12 +623,12 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   function render(s: InkState): void {
     setA(root, 'data-theme', barTheme(s));
-    const hc = isHi(s.color) ? s.color : 'hi-1';
-    if (swTheme !== s.theme || hiColor !== hc) {
-      swTheme = s.theme;
-      hiColor = hc;
-      sw1.style.background = host.cssColor('ink-1', 'pen');
-      sw2.style.background = host.cssColor('ink-2', 'pen');
+    const hc = isHi(s.color) ? s.color : inkOf(s, 2);
+    const key = [s.theme, inkOf(s, 0), inkOf(s, 1), hc].join();
+    if (swKey !== key) {
+      swKey = key;
+      sw1.style.background = host.cssColor(inkOf(s, 0), 'pen');
+      sw2.style.background = host.cssColor(inkOf(s, 1), 'pen');
       hiSw.style.background = host.cssColor(hc, 'hi');
       // Thumbnails carry theme colours, so they are rebuilt.
       for (const id of [...rows.keys()]) dropRow(id);
@@ -617,6 +647,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       ? 'One finger writes. Tap so fingers scroll'
       : 'Fingers scroll. Tap so one finger writes';
     for (const [b, on] of toolBtns) setA(b, 'aria-pressed', String(on(s)));
+    opt?.render(s);
     setA(undoB, 'aria-disabled', String(!s.canUndo));
     setA(redoB, 'aria-disabled', String(!s.canRedo));
     const n = s.tray;
@@ -780,6 +811,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   /** Escape closes the innermost thing that is open. Returns true when it did something. */
   function closeTop(fromUi: boolean): boolean {
+    if (opt?.close(true)) return true;
     if (menuOpen) {
       closeMenu(true);
       return true;
@@ -1005,6 +1037,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     openTray: (noteId, byKey) => {
       if (!dead) openTray(byKey ?? false, noteId);
     },
+    dismiss: () => opt?.close(false),
     destroy: () => {
       if (dead) return;
       dead = true;
@@ -1012,6 +1045,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       if (timer !== undefined) clearTimeout(timer);
       for (const [t, n, f] of ls) t.removeEventListener(n, f);
       for (const f of offFront) f();
+      opt?.destroy();
       actions.clear();
       rows.clear();
       room.destroy();

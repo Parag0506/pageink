@@ -40,9 +40,29 @@ export interface Sample {
 
 export type StrokeTool = 'pen' | 'hi';
 export type Tool = StrokeTool | 'eraser' | 'lasso';
+/**
+ * What the eraser takes. whole, the default: every stroke it touches, all of it. partial: only the
+ * part of a stroke it passes over.
+ */
+export type EraserMode = 'partial' | 'whole';
 
 /** Semantic colour name. Mapped to a real colour per page theme by render/. */
-export type InkColor = 'ink-1' | 'ink-2' | 'hi-1' | 'hi-2' | (string & {});
+export type InkColor =
+  | 'ink-1'
+  | 'ink-2'
+  | 'ink-3'
+  | 'ink-4'
+  | 'ink-5'
+  | 'ink-6'
+  | 'ink-7'
+  | 'ink-8'
+  | 'hi-1'
+  | 'hi-2'
+  | 'hi-3'
+  | 'hi-4'
+  | 'hi-5'
+  | 'hi-6'
+  | (string & {});
 
 export interface Stroke {
   id: string;
@@ -762,8 +782,8 @@ export type CreatePlacer = (host: PlacerHost) => Placer;
 
 /**
  * A change to a page record. Ids are never reused. Anything that changes
- * geometry (move, split, join, undo of a delete) deletes the old ids and adds
- * copies under new ids.
+ * geometry (move, split, join, a cut by the eraser, undo of a delete) deletes
+ * the old ids and adds copies under new ids.
  */
 export interface Patch {
   add?: Note[];
@@ -866,6 +886,15 @@ export interface InkConfig {
   barHideMs: number;
   penW: number;
   hiW: number;
+  /**
+   * The colours of the bar's first and second pen buttons and of the highlighter, as the reader
+   * chose them in the tool's options. Default `['ink-1', 'ink-2', 'hi-1']`.
+   */
+  inks?: InkColor[];
+  /** What the eraser takes. Default whole. */
+  eraserMode?: EraserMode;
+  /** Radius of the eraser, CSS px, 2 to 64. Default 8. */
+  eraserR?: number;
   theme: Theme | 'auto';
   /** Name of the backup folder, when one is connected. */
   folder?: string;
@@ -1007,6 +1036,20 @@ export interface InkState {
   touchDraw?: TouchDraw;
   /** With Draw on, one finger writes now. False: the pen writes and fingers scroll. */
   fingers?: boolean;
+  /**
+   * Width of the tool in use: the highlighter's, or the pen's for every other tool. Absent until
+   * the tools are loaded.
+   */
+  width?: number;
+  /** What the eraser takes. Absent until the tools are loaded: whole. */
+  eraserMode?: EraserMode;
+  /** Radius of the eraser, CSS px. Absent until the tools are loaded: 8. */
+  eraserSize?: number;
+  /**
+   * The colours of the first and second pen buttons and of the highlighter (`InkConfig.inks`).
+   * Absent until the tools are loaded: `['ink-1', 'ink-2', 'hi-1']`.
+   */
+  inks?: InkColor[];
 }
 
 /**
@@ -1035,7 +1078,20 @@ export interface InkCommands {
   /** Who draws with Draw on, on a touch screen. Saved for every site. */
   setTouchDraw?(mode: TouchDraw): void;
   setTool(tool: Tool): void;
-  setColor(color: InkColor): void;
+  /**
+   * Colour of the tool in use. A colour of another family changes the tool: a highlighter colour
+   * picks the highlighter, an ink colour the pen. With `slot`, the bar button that keeps the colour
+   * takes it too, and it is saved for every site (`InkConfig.inks`): 0 and 1 are the first and
+   * second pen buttons and 2 the highlighter. A slot that does not fit the colour's family is ignored.
+   */
+  setColor(color: InkColor, slot?: number): void;
+  /** Width of the pen or the highlighter, saved for every site. A width out of range is ignored. */
+  setWidth(tool: StrokeTool, w: number): void;
+  /**
+   * What the eraser takes and how far it reaches, saved for every site. A mode that is not one of
+   * the two is ignored, and so is a size outside 2 to 64 px.
+   */
+  setEraser(opts: { mode?: EraserMode; size?: number }): void;
   undo(): void;
   redo(): void;
   /** Start "place me" for a tray note. The next tap on the page re-anchors it. */
@@ -1097,6 +1153,11 @@ export interface Ui {
   wake(): void;
   /** Open the tray. With a note id, that note's row is brought into view and marked. */
   openTray(noteId?: string, byKey?: boolean): void;
+  /**
+   * Close the options a tool has open. Called as a stroke begins: capture stops that press, so the
+   * bar never sees it.
+   */
+  dismiss(): void;
   destroy(): void;
 }
 

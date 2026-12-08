@@ -243,8 +243,24 @@ the re-anchoring.
   say in who writes.
 - **Windows and Android pens:** draw without the toggle, like the Pencil.
 - **Mouse and trackpad:** draw while the toggle is on, or while a modifier key is held.
-- **Tools:** pen (two colours to start), highlighter, eraser by stroke, lasso to move, split or join notes,
-  undo and redo.
+- **Tools:** pen (two colour buttons), highlighter, eraser by stroke, lasso to move, split or join notes,
+  undo and redo. A pen button, the highlighter or the eraser pressed again while it is in use opens
+  its options beside the bar (ui/opts.ts, a chunk loaded on first use): eight pen colours or six
+  highlighter colours and five sizes, or what the eraser takes and five sizes. The bar never changes
+  shape for them. A colour is stored as its name, so each theme draws it in its own value.
+- **The eraser can cut.** Its options have Whole stroke, the default and the eraser of 0.2, and Part
+  of a stroke, and a radius of 4, 8, 14, 22 or 32 CSS px, all kept in the settings. The eraser is a
+  chunk of its own (app/eraser.ts, loaded when it is picked or at its first stroke). With Part of a
+  stroke it finds the strokes it reaches as for whole strokes, and app/cut.ts takes off the part
+  within its reach (its radius and the ink's half width). What is left becomes new strokes with the
+  same tool, colour, width and time. Their points are the stroke's own, with the cut ends taken
+  between two of them, pressure too, so a cut ends at the eraser's edge, and their outlines are drawn
+  again by the same code that drew the stroke. A piece shorter than the eraser's radius is dropped
+  rather than kept as a speck, and a stroke the eraser covers goes whole. A text mark also goes
+  whole. The whole pass is one change, so one undo brings back the strokes as they were (under new
+  ids, as every undo does) and one redo cuts them again. Nothing new is stored. While the eraser
+  moves, each stroke it cut is hidden and copies of its path with the pieces' outlines stand in its
+  place, until the note is drawn with them.
 - **The floating bar** is small, hides itself after a few seconds without ink input, and comes back on
   pen hover or pen-down. It lives in the same shadow root as the overlay.
 - **The bar never hides the page for good.** It sits on one edge of the screen: the bottom on touch

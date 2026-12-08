@@ -22,19 +22,19 @@ PageInk adds a pen to Safari itself. You write on the page you are reading, and 
 
 ## Side by side
 
-|                                  | Safari Markup                                          | PageInk                                                              |
-| -------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| Cost                             | Built into Safari, no separate app                     | Free, with no paid plan                                              |
-| Account needed                   | No                                                     | No                                                                   |
-| Where notes are kept             | In the PDF file you save                               | On your device, with an optional copy in your own cloud or folder    |
-| Handwriting with a pen           | Yes, with the Markup tools, on a copy of the page      | Yes, on the live page. Apple Pencil writes with no switch            |
-| Highlights on text               | You draw over the copy with the Markup tools           | Yes. A straight line over text becomes a highlight on those words    |
-| Notes back on the same words after the page changes | The file stays as it was. You open the saved file | Yes, or the note waits in a tray with its words  |
-| PDFs                             | It makes a PDF of the page                             | Yes, written on in its own PDF viewer                                |
-| Browsers and devices             | Safari on iPad, as Apple's iPad guide describes it     | Chrome, Edge, Firefox, and Safari on iPad and Mac                    |
-| Open source and licence          | No, it is part of Safari                               | Yes, AGPL-3.0                                                        |
-| Steps before writing             | Share, then Markup                                     | None with Apple Pencil once set up                                   |
-| A file to send                   | Yes, a PDF                                             | An image or Markdown, or Print                                       |
+|                                                     | Safari Markup                                      | PageInk                                                           |
+| --------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------- |
+| Cost                                                | Built into Safari, no separate app                 | Free, with no paid plan                                           |
+| Account needed                                      | No                                                 | No                                                                |
+| Where notes are kept                                | In the PDF file you save                           | On your device, with an optional copy in your own cloud or folder |
+| Handwriting with a pen                              | Yes, with the Markup tools, on a copy of the page  | Yes, on the live page. Apple Pencil writes with no switch         |
+| Highlights on text                                  | You draw over the copy with the Markup tools       | Yes. A straight line over text becomes a highlight on those words |
+| Notes back on the same words after the page changes | The file stays as it was. You open the saved file  | Yes, or the note waits in a tray with its words                   |
+| PDFs                                                | It makes a PDF of the page                         | Yes, written on in its own PDF viewer                             |
+| Browsers and devices                                | Safari on iPad, as Apple's iPad guide describes it | Chrome, Edge, Firefox, and Safari on iPad and Mac                 |
+| Open source and licence                             | No, it is part of Safari                           | Yes, AGPL-3.0                                                     |
+| Steps before writing                                | Share, then Markup                                 | None with Apple Pencil once set up                                |
+| A file to send                                      | Yes, a PDF                                         | An image or Markdown, or Print                                    |
 
 ## Which one should I use?
 

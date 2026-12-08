@@ -34,7 +34,10 @@ export const GLOBAL = 'globalThis.__ink';
  * notes that follow the words of a frame the top page can read. The bar chunk links the
  * top page's one bar to the frames. The off chunk is the viewer of a site where ink is off.
  * The share chunk holds what the tools do now and then: the page's picture, files, the clipboard
- * for chat and a note's thumbnail. The tools load it the first time one is used.
+ * for chat and a note's thumbnail. The tools load it the first time one is used. The opts chunk is
+ * the options of a tool on the bar, loaded the first time a tool button is pressed again; the
+ * eraser chunk the eraser, with the one that cuts, loaded when it is picked or at its first stroke;
+ * the md chunk notes as Markdown, at the first save.
  * The PDF chunk hands a PDF address to the bundled viewer, in every browser that runs content
  * scripts on the browser's own PDF view (Chrome, Edge and Safari; not Firefox, where it never runs).
  */
@@ -43,6 +46,9 @@ export const modulesFor = (_t: Target): string[] => [
   'tools',
   'brief',
   'share',
+  'opts',
+  'eraser',
+  'md',
   'live',
   'box',
   'refs',
@@ -234,7 +240,7 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     .sort();
   if (
     chunks.join() !==
-    'bar.js,box.js,brief.js,fuzzy.js,inframe.js,live.js,off.js,reach.js,refs.js,share.js,tools.js'
+    'bar.js,box.js,brief.js,eraser.js,fuzzy.js,inframe.js,live.js,md.js,off.js,opts.js,reach.js,refs.js,share.js,tools.js'
   )
     throw new Error(`unexpected chunks: ${chunks.join(', ')}`);
   const read = (f: string) => readFileSync(resolve(tmp, f), 'utf8');
@@ -287,10 +293,26 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
       lazy: [
         { spec: /^\.\/brief\.js$/, name: 'brief' },
         { spec: /^\.\/share\.js$/, name: 'share' },
+        { spec: /^\.\/opts\.js$/, name: 'opts' },
+        { spec: /^\.\/eraser\.js$/, name: 'eraser' },
+        { spec: /^\.\/md\.js$/, name: 'md' },
       ],
     }),
     // Pictures, files, the clipboard for chat and thumbnails. Only the tools ask for it.
     share: toScript(read('chunks/share.js'), 'share', { from: { spec: '../loader.js', name: 'loader' } }),
+    // The options of a tool, the eraser and notes as Markdown.
+    // Only the tools ask for them, so the tools are always in first.
+    ...Object.fromEntries(
+      ['opts', 'eraser', 'md'].map((n) => [
+        n,
+        toScript(read(`chunks/${n}.js`), n, {
+          from: [
+            { spec: '../loader.js', name: 'loader' },
+            { spec: './tools.js', name: 'tools' },
+          ],
+        }),
+      ]),
+    ),
     // The tools are always in before the brief: only they ask for it, and the agent link waits for them.
     brief: toScript(read('chunks/brief.js'), 'brief', {
       from: [

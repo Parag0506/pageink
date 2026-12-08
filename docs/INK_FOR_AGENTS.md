@@ -206,6 +206,9 @@ Start `node /path/to/pageink/packages/mcp/dist/cli.js` as a local stdio server.
   PageInk." The agent calls `open_page`, and a Chromium window opens with your page.
 - Draw on the page in that window. Turn on **Draw** from the bar on the page, or press
   **Alt+Shift+D**, then draw with the mouse. Or hold **Alt** and drag. A pen draws with no switch.
+- Pick a pen or the highlighter on the bar. Press its button on the bar again to set its colour and
+  size. The agent reads a highlighter mark as a highlight, and it gets each mark's colour by name and
+  value. Size changes how a mark looks in the picture, not what it means.
 - Tell the agent to apply the ink. For example: "Do what I drew." It reads your marks with
   `get_ink_brief`, and it sees a picture of the page with a number next to each mark.
 - The agent changes your code. Then it reloads the page with `reload_page`, looks at the result,

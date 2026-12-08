@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { quiet, until } from '../testkit';
 import type { Front, InkState, Ui } from '../types';
-import { type FakeHost, fakeHost } from './fake';
+import { COLORS, type FakeHost, fakeHost } from './fake';
 import { createUi, resetUiSession } from './index';
 
 const cleanup: (() => void)[] = [];
@@ -813,5 +813,205 @@ describe('destroy', () => {
     add.mockRestore();
     rem.mockRestore();
     mount.remove();
+  });
+});
+
+describe('the options of a tool', () => {
+  /** The options dialog. It is built the first time it opens, from a chunk of its own. */
+  const dlg = (mount: Element) => mount.querySelector<HTMLElement>('.opt');
+  const open = (mount: Element) => dlg(mount)?.hidden === false;
+  const groups = (d: Element) => [...d.querySelectorAll<HTMLElement>('[role=radiogroup]')];
+  const radios = (g: Element) => [...g.querySelectorAll<HTMLButtonElement>('[role=radio]')];
+  const names = (els: Element[]) => els.map((e) => e.getAttribute('aria-label'));
+  const checked = (d: Element) =>
+    groups(d).map((g) => names(radios(g).filter((r) => r.getAttribute('aria-checked') === 'true')));
+  const opt = (mount: Element, label: string) =>
+    dlg(mount)!.querySelector<HTMLButtonElement>(`[role=radio][aria-label="${label}"]`)!;
+
+  test('the bar keeps its buttons, in their order, and says that a second press opens the options', () => {
+    const { q, b } = setup();
+    const bar = names([...q('.bar').querySelectorAll(':scope > button')]);
+    expect(bar.slice(bar.indexOf('Draw'), bar.indexOf('Lasso') + 1)).toEqual([
+      'Draw',
+      'Pen, first colour',
+      'Pen, second colour',
+      'Highlighter',
+      'Eraser',
+      'Lasso',
+    ]);
+    expect(b('Pen, first colour').title).toBe('Pen (P). Press again for options');
+    expect(b('Pen, second colour').title).toBe('Pen, second colour. Press again for options');
+    expect(b('Highlighter').title).toBe('Highlighter (H). Press again for options');
+    expect(b('Eraser').title).toBe('Eraser (E). Press again for options');
+    // They stay toggle buttons: pressed or not, and no pop-up of their own.
+    for (const l of ['Pen, first colour', 'Pen, second colour', 'Highlighter', 'Eraser']) {
+      expect(b(l).getAttribute('aria-pressed')).toMatch(/^(true|false)$/);
+      expect(b(l).hasAttribute('aria-haspopup')).toBe(false);
+    }
+    // Nothing of the options is built until they are asked for.
+    expect(dlg(q('.iu'))).toBeNull();
+  });
+
+  test('a tool not in use is picked by the first press, its options open on the second and close on the third', async () => {
+    const { host, mount, b } = setup({ state: { tool: 'eraser' } });
+    b('Pen, second colour').click();
+    expect(host.cmd.setTool).toHaveBeenLastCalledWith('pen');
+    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-2');
+    await wait(50);
+    expect(open(mount)).toBe(false);
+    b('Pen, second colour').click();
+    await until(() => open(mount), 'pen options');
+    const d = dlg(mount)!;
+    expect(d.getAttribute('role')).toBe('dialog');
+    expect(d.getAttribute('aria-label')).toBe('Pen options');
+    expect(groups(d).map((g) => g.getAttribute('aria-label'))).toEqual(['Colour', 'Size']);
+    expect(names(radios(groups(d)[0]!))).toEqual([
+      'Navy',
+      'Red',
+      'Blue',
+      'Green',
+      'Purple',
+      'Orange',
+      'Brown',
+      'Magenta',
+    ]);
+    expect(names(radios(groups(d)[1]!))).toEqual(['Extra thin', 'Thin', 'Medium', 'Thick', 'Extra thick']);
+    // Each colour shows its colour.
+    for (const [i, r] of radios(groups(d)[0]!).entries())
+      expect(getComputedStyle(r.querySelector('.sw')!).backgroundColor).toBe(COLORS[`light:ink-${i + 1}`]);
+    b('Pen, second colour').click();
+    await until(() => !open(mount), 'closed by a third press');
+  });
+
+  test('a colour chosen for a pen button is that button’s colour, and the size is the tool’s', async () => {
+    const { host, mount, b } = setup({ state: { tool: 'pen', color: 'ink-1', width: 2 } });
+    const sw = (l: string) => getComputedStyle(b(l).querySelector('.sw')!).backgroundColor;
+    b('Pen, first colour').click();
+    await until(() => open(mount), 'open');
+    expect(checked(dlg(mount)!)).toEqual([['Navy'], ['Medium']]);
+    opt(mount, 'Blue').click();
+    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-3', 0);
+    opt(mount, 'Thick').click();
+    expect(host.cmd.setWidth).toHaveBeenLastCalledWith('pen', 3);
+    expect(checked(dlg(mount)!)).toEqual([['Blue'], ['Thick']]);
+    // The button shows its new colour and stays pressed; the second pen keeps its own.
+    expect(sw('Pen, first colour')).toBe(COLORS['light:ink-3']);
+    expect(sw('Pen, second colour')).toBe(COLORS['light:ink-2']);
+    expect(b('Pen, first colour').getAttribute('aria-pressed')).toBe('true');
+    // The second pen button opens the same options for its own colour.
+    b('Pen, second colour').click();
+    await wait(30);
+    b('Pen, second colour').click();
+    await until(() => open(mount) && checked(dlg(mount)!)[0]![0] === 'Red', 'second pen');
+    opt(mount, 'Green').click();
+    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-4', 1);
+    expect(sw('Pen, second colour')).toBe(COLORS['light:ink-4']);
+    expect(sw('Pen, first colour')).toBe(COLORS['light:ink-3']);
+    // In the dark the swatches follow the theme.
+    host.set({ theme: 'dark' });
+    expect(sw('Pen, second colour')).toBe(COLORS['dark:ink-4']);
+    expect(getComputedStyle(opt(mount, 'Green').querySelector('.sw')!).backgroundColor).toBe(
+      COLORS['dark:ink-4'],
+    );
+  });
+
+  test('the highlighter has six colours and its own sizes; the eraser what it takes and its size', async () => {
+    const { host, mount, b } = setup({ state: { tool: 'hi', color: 'hi-1', width: 14 } });
+    b('Highlighter').click();
+    await until(() => open(mount), 'highlighter options');
+    let d = dlg(mount)!;
+    expect(d.getAttribute('aria-label')).toBe('Highlighter options');
+    expect(names(radios(groups(d)[0]!))).toEqual(['Yellow', 'Green', 'Pink', 'Blue', 'Orange', 'Purple']);
+    expect(checked(d)).toEqual([['Yellow'], ['Medium']]);
+    opt(mount, 'Pink').click();
+    expect(host.cmd.setColor).toHaveBeenLastCalledWith('hi-3', 2);
+    expect(getComputedStyle(b('Highlighter').querySelector('.hib')!).backgroundColor).toBe(
+      COLORS['light:hi-3'],
+    );
+    opt(mount, 'Extra thick').click();
+    expect(host.cmd.setWidth).toHaveBeenLastCalledWith('hi', 28);
+    // Picking the eraser closes the highlighter's options.
+    b('Eraser').click();
+    await until(() => !open(mount), 'closed as the tool changed');
+    b('Eraser').click();
+    await until(() => open(mount), 'eraser options');
+    d = dlg(mount)!;
+    expect(d.getAttribute('aria-label')).toBe('Eraser options');
+    expect(groups(d).map((g) => g.getAttribute('aria-label'))).toEqual(['Erase', 'Size']);
+    expect(names(radios(groups(d)[0]!))).toEqual(['Whole stroke', 'Part of a stroke']);
+    expect(names(radios(groups(d)[1]!))).toEqual(['Extra small', 'Small', 'Medium', 'Large', 'Extra large']);
+    // Whole strokes at 8 px until the reader picks others.
+    expect(checked(d)).toEqual([['Whole stroke'], ['Small']]);
+    opt(mount, 'Part of a stroke').click();
+    expect(host.cmd.setEraser).toHaveBeenLastCalledWith({ mode: 'partial' });
+    opt(mount, 'Large').click();
+    expect(host.cmd.setEraser).toHaveBeenLastCalledWith({ size: 22 });
+    expect(checked(d)).toEqual([['Part of a stroke'], ['Large']]);
+  });
+
+  test('from the keyboard: focus goes in, arrows choose, Tab moves between groups, Escape closes and gives focus back', async () => {
+    const { host, mount, b } = setup({ state: { draw: true, tool: 'pen', color: 'ink-1', width: 2 } });
+    const pen = b('Pen, first colour');
+    pen.focus();
+    pen.click(); // keyboard activation has detail 0
+    await until(() => open(mount), 'open');
+    const d = dlg(mount)!;
+    // Focus lands on the checked colour; each group has one tab stop.
+    expect(document.activeElement).toBe(opt(mount, 'Navy'));
+    for (const g of groups(d)) expect(radios(g).filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    key(document.activeElement!, 'ArrowRight');
+    expect(document.activeElement).toBe(opt(mount, 'Red'));
+    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-2', 0);
+    key(document.activeElement!, 'End');
+    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-8', 0);
+    key(document.activeElement!, 'ArrowRight');
+    expect(host.cmd.setColor).toHaveBeenLastCalledWith('ink-1', 0);
+    key(document.activeElement!, 'Escape');
+    expect(open(mount)).toBe(false);
+    expect(document.activeElement).toBe(pen);
+    // Escape closed the options only: Draw stays on.
+    expect(host.cmd.setDraw).not.toHaveBeenCalled();
+  });
+
+  test('the menu, the tray, a stroke on the page and a press outside close the options', async () => {
+    const { host, mount, ui, b } = setup({ state: { tool: 'pen', tray: 1 } });
+    const reopen = async () => {
+      b('Pen, first colour').click();
+      await until(() => open(mount), 'open');
+    };
+    await reopen();
+    b('More').click();
+    expect(open(mount)).toBe(false);
+    expect(mount.querySelector<HTMLElement>('[role=menu]')!.hidden).toBe(false);
+    b('More').click();
+    await reopen();
+    b('Moved notes, 1').click();
+    expect(open(mount)).toBe(false);
+    b('Moved notes, 1').click();
+    await reopen();
+    // The tools call dismiss as a stroke begins.
+    ui.dismiss();
+    expect(open(mount)).toBe(false);
+    await reopen();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    expect(open(mount)).toBe(false);
+    void host;
+  });
+
+  test('the options never let the bar hide while open, and their options are as large as bar buttons', async () => {
+    const { mount, b, root } = setup({ barHideMs: 40, state: { tool: 'eraser' } });
+    b('Eraser').click();
+    await until(() => open(mount), 'open');
+    await wait(120);
+    expect(root.classList.contains('hid')).toBe(false);
+    const bar = b('Eraser').getBoundingClientRect();
+    for (const r of dlg(mount)!.querySelectorAll('[role=radio]')) {
+      const box = r.getBoundingClientRect();
+      expect(box.height).toBeGreaterThanOrEqual(bar.height - 0.5);
+      expect(box.width).toBeGreaterThanOrEqual(bar.width - 0.5);
+    }
+    // No em dash in any text of the options.
+    for (const t of dlg(mount)!.querySelectorAll('*'))
+      expect(t.textContent ?? '').not.toContain(String.fromCharCode(0x2014));
   });
 });

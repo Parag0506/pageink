@@ -1,10 +1,9 @@
 import type { InkColor, StrokeTool, Theme } from '../types';
 
-export interface Palette {
-  'ink-1': string;
-  'ink-2': string;
-  'hi-1': string;
-  'hi-2': string;
+/** Semantic colour names: 8 for the pen, 6 for the highlighter. */
+export type ColorName = `ink-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}` | `hi-${1 | 2 | 3 | 4 | 5 | 6}`;
+
+export interface Palette extends Record<ColorName, string> {
   lead: string;
   sel: string;
   badgeBg: string;
@@ -13,32 +12,37 @@ export interface Palette {
   blend: 'multiply' | 'screen';
 }
 
+/**
+ * The stroke colours of a theme, six hex digits each: ink-1 to ink-8, then hi-1 to hi-6. Packed
+ * because this module is in the view chunk on every page with ink. brand/colours.md has the table.
+ */
+const packed = (s: string, rest: Omit<Palette, ColorName>): Palette => {
+  const p = { ...rest } as Palette;
+  s.match(/.{6}/g)?.forEach((h, i) => {
+    p[(i < 8 ? `ink-${i + 1}` : `hi-${i - 7}`) as ColorName] = `#${h}`;
+  });
+  return p;
+};
+
 export const PALETTES: Record<Theme, Palette> = {
-  light: {
-    'ink-1': '#1f2a44',
-    'ink-2': '#d03a2f',
-    'hi-1': '#ffe14d',
-    'hi-2': '#8fe3a1',
+  light: packed('1f2a44d03a2f1f5fd11d7a3a6b3fb5a854006e4a2eb0207affe14d8fe3a1ff9ecf9fd3ffffc078d4b8ff', {
     lead: '#8a8f98',
     sel: '#9a5530',
     badgeBg: '#2f241c',
     badgeFg: '#ffffff',
     blend: 'multiply',
-  },
-  dark: {
-    'ink-1': '#e8ecf4',
-    'ink-2': '#ff8a7a',
-    'hi-1': '#8c7a00',
-    'hi-2': '#1f7a3c',
+  }),
+  dark: packed('e8ecf4ff8a7a7fb0ff6fd38cc3a3ffffb454c49a78ff8fd08c7a001f7a3c8a2c5c1f5a8a8a4a005a3a8a', {
     lead: '#9aa3b2',
     sel: '#e0a77b',
     badgeBg: '#f3ebdd',
     badgeFg: '#2f241c',
     blend: 'screen',
-  },
+  }),
 };
 
-const SEMANTIC = new Set(['ink-1', 'ink-2', 'hi-1', 'hi-2']);
+/** A colour name the palettes hold. Any other name is drawn in the first colour of its tool. */
+const SEMANTIC = /^(ink-[1-8]|hi-[1-6])$/;
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /**
@@ -48,31 +52,26 @@ const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
  */
 export function realColor(theme: Theme, c: InkColor, tool: StrokeTool): string {
   const p = PALETTES[theme];
-  if (SEMANTIC.has(c)) return p[c as 'ink-1'];
+  if (SEMANTIC.test(c)) return p[c as ColorName];
   if (HEX.test(c)) return c;
   return tool === 'hi' ? p['hi-1'] : p['ink-1'];
 }
 
 /** CSS value used inside the layer, so a theme switch needs no repaint by script. */
 export function varColor(c: InkColor, tool: StrokeTool): string {
-  if (SEMANTIC.has(c)) return `var(--c-${c})`;
+  if (SEMANTIC.test(c)) return `var(--c-${c})`;
   if (HEX.test(c)) return c;
   return tool === 'hi' ? 'var(--c-hi-1)' : 'var(--c-ink-1)';
 }
 
+/** The palette as the layer's custom properties: --c-ink-1, --c-badge-bg and so on, and --hi-blend. */
 export function themeVars(t: Theme): Record<string, string> {
   const p = PALETTES[t];
-  return {
-    '--c-ink-1': p['ink-1'],
-    '--c-ink-2': p['ink-2'],
-    '--c-hi-1': p['hi-1'],
-    '--c-hi-2': p['hi-2'],
-    '--c-lead': p.lead,
-    '--c-sel': p.sel,
-    '--c-badge-bg': p.badgeBg,
-    '--c-badge-fg': p.badgeFg,
-    '--hi-blend': p.blend,
-  };
+  const v: Record<string, string> = {};
+  for (const k in p)
+    v[k === 'blend' ? '--hi-blend' : `--c-${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`] =
+      p[k as keyof Palette];
+  return v;
 }
 
 /** Parse a computed colour into sRGB and alpha. Null when it is not rgb(). */

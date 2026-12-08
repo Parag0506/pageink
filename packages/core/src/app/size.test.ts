@@ -106,7 +106,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * once, and a sticky reference's mark read by the store: view 113,782 B, split view 117,817 B. With the tip
  * as Draw turns on shown by the tools alone, once per page load, for 4 s: view 113,677 B, split
  * view 117,712 B. With the live text chunk loaded at the start for a note whose words say a time
- * of day: view 113,733 B, split view 117,768 B. The limits did not change.
+ * of day: view 113,733 B, split view 117,768 B. The limits did not change. Eight pen and six
+ * highlighter colours, packed as hex digits, the layer's custom properties made from the palette in a
+ * loop, and the settings check of the bar's colours and the eraser's mode and radius: view 113,849 B,
+ * split view 117,917 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -154,7 +157,10 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * that keeps the pressure before it: 90,874 B. The limit did not change. Ink described again
  * for a box that stays on the screen: 90,898 B. The limit did not change. The tip as Draw turns on:
  * once per page load, never on a site with ink or once a choice of who writes is saved, gone after
- * 4 s or at the first tap, scroll or stroke: 90,923 B. The limit did not change.
+ * 4 s or at the first tap, scroll or stroke: 90,923 B. The limit did not change. A tool button
+ * pressed again opens its options from a chunk of their own, the bar's colours kept in the settings,
+ * the eraser's radius and mode: 90,533 B. To make room, the eraser and notes as Markdown went to
+ * chunks of their own, which the tools load on first use. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**
@@ -247,6 +253,25 @@ export const INFRAME_BUDGET = 1_640;
  * time one is used. Taking it out of the tools took them from 90,943 B to 88,067 B. Measured at 3,574 B.
  */
 export const SHARE_BUDGET = 3_590;
+/**
+ * The options of a tool on the bar (ui/opts.ts): colours and sizes for a pen button and the
+ * highlighter, what the eraser takes and its size. A chunk of its own, which the bar loads the first
+ * time a tool button is pressed again while its tool is in use. Measured at 5,184 B.
+ */
+export const OPTS_BUDGET = 5_200;
+/**
+ * The eraser (app/eraser.ts), with the eraser that cuts (app/cut.ts and strokes/erase.ts): a chunk
+ * of its own, which the tools load when the eraser is picked, or at its first stroke. Measured at
+ * 4,109 B. It took the eraser out of the tools, which load it when it is picked, to make room for
+ * the options.
+ */
+export const ERASER_BUDGET = 4_130;
+/**
+ * Notes as Markdown (store/md.ts), which the tools load the first time "Save notes as
+ * Markdown" is used. It went to a chunk of its own to make room in the tools for the options of a
+ * tool. Measured at 1,021 B.
+ */
+export const MD_BUDGET = 1_040;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
@@ -284,6 +309,13 @@ const isBox = (id: string) => id === '../anchor/box' || /[\\/]anchor[\\/]box(\.t
 const isRefs = (id: string) => id === '../anchor/refs' || /[\\/]anchor[\\/]refs(\.ts)?$/.test(id);
 const isFuzzy = (id: string) => id === '../anchor/fuzzy' || /[\\/]anchor[\\/]fuzzy(\.ts)?$/.test(id);
 const isInFrame = (id: string) => id === '../anchor/inframe' || /[\\/]anchor[\\/]inframe(\.ts)?$/.test(id);
+/** The chunks the tools load on first use, by the modules each holds, alone. */
+const LATER: Record<string, RegExp> = {
+  share: /app[\\/]share\.ts$/,
+  opts: /ui[\\/]opts\.ts$/,
+  eraser: /app[\\/](eraser|cut)\.ts$|strokes[\\/]erase\.ts$/,
+  md: /store[\\/]md\.ts$/,
+};
 
 describe('chunks', () => {
   test('the view chunk has no capture, ui or notes code and fits its budget', async () => {
@@ -354,12 +386,21 @@ describe('chunks', () => {
     // The tools: their chunk and what it imports statically. The brief chunk loads only on its first use.
     const toolsNames = new Set([main!.name, ...main!.imports.filter((n) => !up.has(n))]);
     const tools = later.filter((c) => toolsNames.has(c.name));
-    const share = later.filter((c) => c.modules.some((m) => /app[\\/]share\.ts$/.test(m)));
-    expect(share).toHaveLength(1);
-    // The share chunk holds only its own module, and the tools import it only on first use.
-    expect(share[0]!.modules.filter((m) => !/app[\\/]share\.ts$/.test(m))).toEqual([]);
-    expect(toolsNames.has(share[0]!.name)).toBe(false);
-    const brief = later.filter((c) => !toolsNames.has(c.name) && c !== share[0]);
+    // Each chunk the tools load on first use holds only its own modules, and the tools import it only then.
+    const first: Record<string, (typeof later)[number]> = {};
+    for (const [k, re] of Object.entries(LATER)) {
+      const found = later.filter((c) => c.modules.some((m) => re.test(m)));
+      expect(found, k).toHaveLength(1);
+      expect(
+        found[0]!.modules.filter((m) => !re.test(m)),
+        k,
+      ).toEqual([]);
+      expect(toolsNames.has(found[0]!.name), k).toBe(false);
+      first[k] = found[0]!;
+    }
+    const share = [first.share!];
+    const firstUse = new Set(Object.values(first));
+    const brief = later.filter((c) => !toolsNames.has(c.name) && !firstUse.has(c));
     expect(tools.flatMap((c) => c.modules).filter((m) => /[\\/]brief[\\/]/.test(m))).toEqual([]);
     expect(brief.flatMap((c) => c.modules).some((m) => /brief[\\/]build\.ts$/.test(m))).toBe(true);
     // Shared code stays with the view; the tools chunk holds only what drawing adds.
@@ -370,7 +411,7 @@ describe('chunks', () => {
     const gz = tools.reduce((n, c) => n + c.gz, 0);
     const briefSize = brief.reduce((n, c) => n + c.size, 0);
     console.info(
-      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, share ${share[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes, inframe ${inframe[0]!.size} bytes`,
+      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, share ${share[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes, inframe ${inframe[0]!.size} bytes, opts ${first.opts!.size} bytes, eraser ${first.eraser!.size} bytes, md ${first.md!.size} bytes`,
     );
     expect(viewSize).toBeLessThan(VIEW_SPLIT_BUDGET);
     expect(size).toBeLessThan(TOOLS_BUDGET);
@@ -381,5 +422,8 @@ describe('chunks', () => {
     expect(fuzzy[0]!.size).toBeLessThan(FUZZY_BUDGET);
     expect(inframe[0]!.size).toBeLessThan(INFRAME_BUDGET);
     expect(share[0]!.size).toBeLessThan(SHARE_BUDGET);
+    expect(first.opts!.size).toBeLessThan(OPTS_BUDGET);
+    expect(first.eraser!.size).toBeLessThan(ERASER_BUDGET);
+    expect(first.md!.size).toBeLessThan(MD_BUDGET);
   }, 60_000);
 });

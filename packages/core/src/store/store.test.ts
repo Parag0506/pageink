@@ -177,6 +177,32 @@ describe('createStore', () => {
     expect(await moveNotes(store, a.key, b)).toBeNull();
   });
 
+  it('settings kept before the eraser had options read with none of them: the tools take whole strokes at 8 px', async () => {
+    const kv = memoryKV();
+    await kv.set({ [CFG_KEY]: { v: 1, device: 'old1', off: [], theme: 'dark', penW: 3 } });
+    const c = await createStore(kv).config();
+    expect(c).toMatchObject({ penW: 3 });
+    expect(c.eraserMode).toBeUndefined();
+    expect(c.eraserR).toBeUndefined();
+    expect(c.inks).toBeUndefined();
+    // A stored value that is not valid is left out too.
+    await kv.set({ [CFG_KEY]: { v: 1, device: 'old1', eraserMode: 'nope', eraserR: 500, inks: 'ink-3' } });
+    const bad = await createStore(kv).config();
+    expect([bad.eraserMode, bad.eraserR, bad.inks]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('the eraser mode and size and the bar colours are saved with the other settings, and only what is given', async () => {
+    const kv = memoryKV();
+    const c = await createStore(kv).setConfig({
+      eraserMode: 'partial',
+      eraserR: 22,
+      inks: ['ink-3', 'ink-2', 'hi-4'],
+    });
+    expect(c).toMatchObject({ eraserMode: 'partial', eraserR: 22, inks: ['ink-3', 'ink-2', 'hi-4'] });
+    expect(await createStore(kv).config()).toMatchObject({ eraserMode: 'partial', eraserR: 22 });
+    expect((await kv.get([CFG_KEY]))[CFG_KEY]).toMatchObject({ eraserMode: 'partial', eraserR: 22 });
+  });
+
   it('creates a device id once and keeps settings', async () => {
     const kv = memoryKV();
     const s1 = storeOver(kv);

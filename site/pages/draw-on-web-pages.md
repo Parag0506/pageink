@@ -16,13 +16,13 @@ With a pen, such as Apple Pencil, you do not need to turn on Draw. Touch the pag
 
 ## Which drawing tools are there?
 
-- Two pen colours. Press P to pick the pen.
-- A highlighter. Press H.
-- An eraser. Press E.
+- Two pen colours. Press P to pick the pen. Each pen button can hold any of eight colours.
+- A highlighter, in any of six colours. Press H.
+- An eraser. Press E. It takes whole strokes, or only the part it passes over if you choose that.
 - A lasso to move, split or join notes. Press L.
 - Undo and redo, with Ctrl+Z and Ctrl+Shift+Z.
 
-The letter keys work while Draw is on. There is no shape tool and no text box. Lines, arrows, circles and boxes are drawn by hand.
+Press a pen, the highlighter or the eraser on the bar again while it is in use to choose its colour and size. The letter keys work while Draw is on. There is no shape tool and no text box. Lines, arrows, circles and boxes are drawn by hand.
 
 ## Can I draw with the mouse without turning on Draw?
 

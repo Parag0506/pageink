@@ -1,7 +1,7 @@
 import { newId } from '../hash';
 import type { HitStroke, MakeStroke, RebaseStroke, Sample, StrokeBBox } from '../types';
 import { decodePts, encodePts } from './codec';
-import { outlineSegs, penRadius } from './outline';
+import { outlineSegs, reach } from './outline';
 import { mapPath, pathBox, readPath, writePath } from './path';
 import { simplify } from './simplify';
 
@@ -44,11 +44,6 @@ export const rebaseStroke: RebaseStroke = (s, dx, dy, scale) => {
     d,
   };
 };
-
-/** Largest distance from the centre line to the outline edge. */
-function reach(s: { tool: string; w: number }): number {
-  return s.tool === 'hi' ? s.w / 2 : penRadius(s.w, 1);
-}
 
 export const strokeBBox: StrokeBBox = (s) => {
   let b = s.d ? pathBox(readPath(s.d)) : null;

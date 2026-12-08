@@ -197,6 +197,11 @@ nobody until you connect a cloud, and then only to that provider.
 - **Tools.** The bar on the page has two pen colours (**P**), a highlighter (**H**), an eraser (**E**), a
   lasso to move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
   letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.
+- **Colours and sizes.** Press a pen, the highlighter or the eraser on the bar again while it is in
+  use, and its options open beside the bar. A pen button can hold any of eight colours, and the
+  highlighter any of six, each with five sizes. The eraser takes whole strokes, or only the part
+  it passes over if you choose **Part of a stroke**, in five sizes. A device on an older version
+  shows the new colours in the first colour of their kind, until it updates.
 - **Highlights and underlines.** A straight highlighter or pen line over text becomes a text mark. It is
   redrawn on those words at any width.
 - **Moved notes tray.** If a note loses its words, the tray button on the bar shows a count. Open the

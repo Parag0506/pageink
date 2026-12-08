@@ -1,6 +1,16 @@
 // Test helper: a UiHost that records commands and lets a test drive state.
 import { vi } from 'vitest';
-import type { InkColor, InkCommands, InkState, Note, StrokeTool, TrayItem, UiHost } from '../types';
+import { PALETTES } from '../render/theme';
+import type {
+  EraserMode,
+  InkColor,
+  InkCommands,
+  InkState,
+  Note,
+  StrokeTool,
+  TrayItem,
+  UiHost,
+} from '../types';
 
 export interface FakeHost extends UiHost {
   set(patch: Partial<InkState>): void;
@@ -19,6 +29,12 @@ export const COLORS: Record<string, string> = {
   'dark:hi-1': 'rgb(150, 130, 0)',
   'dark:hi-2': 'rgb(40, 120, 40)',
 };
+// The other colour names as the real palettes have them, so each swatch in a test has its own colour.
+for (const t of ['light', 'dark'] as const)
+  for (const [k, v] of Object.entries(PALETTES[t]))
+    if (/^(ink|hi)-/.test(k))
+      COLORS[`${t}:${k}`] ??=
+        `rgb(${[1, 3, 5].map((i) => Number.parseInt(v.slice(i, i + 2), 16)).join(', ')})`;
 
 export function fakeHost(
   mount: HTMLElement,
@@ -46,7 +62,19 @@ export function fakeHost(
   const cmd = {
     setDraw: vi.fn((on: boolean) => set({ draw: on })),
     setTool: vi.fn((tool: InkState['tool']) => set({ tool })),
-    setColor: vi.fn((color: InkColor) => set({ color })),
+    // With a slot, the bar button keeps the colour, as the tools do (InkConfig.inks).
+    setColor: vi.fn((color: InkColor, slot?: number) => {
+      const inks = [...(s.inks ?? ['ink-1', 'ink-2', 'hi-1'])];
+      if (slot !== undefined) inks[slot] = color;
+      set(slot === undefined ? { color } : { color, inks });
+    }),
+    setWidth: vi.fn((_tool: StrokeTool, width: number) => set({ width })),
+    setEraser: vi.fn((o: { mode?: EraserMode; size?: number }) =>
+      set({
+        ...(o.mode ? { eraserMode: o.mode } : {}),
+        ...(o.size === undefined ? {} : { eraserSize: o.size }),
+      }),
+    ),
     undo: vi.fn(),
     redo: vi.fn(),
     place: vi.fn((id: string | null) => set({ placing: id ?? undefined })),
