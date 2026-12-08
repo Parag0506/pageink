@@ -132,8 +132,16 @@ public enum InkThumb {
 
 /// Stroke colours by semantic name, the same palettes as pageink-core's render/theme.ts.
 public enum InkPalette {
-    static let light: [String: Int] = ["ink-1": 0x1F2A44, "ink-2": 0xD03A2F, "hi-1": 0xFFE14D, "hi-2": 0x8FE3A1]
-    static let dark: [String: Int] = ["ink-1": 0xE8ECF4, "ink-2": 0xFF8A7A, "hi-1": 0x8C7A00, "hi-2": 0x1F7A3C]
+    static let light: [String: Int] = [
+        "ink-1": 0x1F2A44, "ink-2": 0xD03A2F, "ink-3": 0x1F5FD1, "ink-4": 0x1D7A3A,
+        "ink-5": 0x6B3FB5, "ink-6": 0xA85400, "ink-7": 0x6E4A2E, "ink-8": 0xB0207A,
+        "hi-1": 0xFFE14D, "hi-2": 0x8FE3A1, "hi-3": 0xFF9ECF, "hi-4": 0x9FD3FF, "hi-5": 0xFFC078, "hi-6": 0xD4B8FF,
+    ]
+    static let dark: [String: Int] = [
+        "ink-1": 0xE8ECF4, "ink-2": 0xFF8A7A, "ink-3": 0x7FB0FF, "ink-4": 0x6FD38C,
+        "ink-5": 0xC3A3FF, "ink-6": 0xFFB454, "ink-7": 0xC49A78, "ink-8": 0xFF8FD0,
+        "hi-1": 0x8C7A00, "hi-2": 0x1F7A3C, "hi-3": 0x8A2C5C, "hi-4": 0x1F5A8A, "hi-5": 0x8A4A00, "hi-6": 0x5A3A8A,
+    ]
 
     /// The colour as 0xRRGGBB. An unknown name gives the first highlighter or pen colour.
     public static func rgb(_ name: String, hi: Bool, dark night: Bool) -> Int {

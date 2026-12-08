@@ -277,9 +277,15 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // not change. The refs chunk's watch stopped with the viewer: the viewer 119,283 B. A drawn note
   // read whatever the pass's clock says: the viewer 119,278 B. A pointerout that ends no stroke and
   // a pen sample with no pressure that keeps the one before: the tools 90,731 B.
+  // Eight pen and six highlighter colours, the layer drawing the eraser's pieces in a stroke's place,
+  // and the eraser's mode and radius read from the settings took the viewer to 122,810 B, and its
+  // limit rose by the growth, 995 B. The pen and the marker with an options dialog of colour and
+  // size, a width and a colour kept for each tool, and an eraser that cuts a stroke where it passes,
+  // with its options dialog (mode and size), took the tools to 99,151 B, and their limit rose by the
+  // growth, 8,075 B.
   test('the viewer, the tools and the brief fit their budgets', () => {
-    expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
-    expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
+    expect(Buffer.byteLength(loader)).toBeLessThan(122_964);
+    expect(Buffer.byteLength(tools)).toBeLessThan(99_402);
     expect(Buffer.byteLength(brief)).toBeLessThan(66_666);
     expect(Buffer.byteLength(live)).toBeLessThan(8_206);
   });

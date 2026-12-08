@@ -1,10 +1,9 @@
 import type { InkColor, StrokeTool, Theme } from '../types';
 
-export interface Palette {
-  'ink-1': string;
-  'ink-2': string;
-  'hi-1': string;
-  'hi-2': string;
+/** Semantic colour names: 8 for the pen, 6 for the highlighter. */
+export type ColorName = `ink-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}` | `hi-${1 | 2 | 3 | 4 | 5 | 6}`;
+
+export interface Palette extends Record<ColorName, string> {
   lead: string;
   sel: string;
   badgeBg: string;
@@ -17,8 +16,18 @@ export const PALETTES: Record<Theme, Palette> = {
   light: {
     'ink-1': '#1f2a44',
     'ink-2': '#d03a2f',
+    'ink-3': '#1f5fd1',
+    'ink-4': '#1d7a3a',
+    'ink-5': '#6b3fb5',
+    'ink-6': '#a85400',
+    'ink-7': '#6e4a2e',
+    'ink-8': '#b0207a',
     'hi-1': '#ffe14d',
     'hi-2': '#8fe3a1',
+    'hi-3': '#ff9ecf',
+    'hi-4': '#9fd3ff',
+    'hi-5': '#ffc078',
+    'hi-6': '#d4b8ff',
     lead: '#8a8f98',
     sel: '#9a5530',
     badgeBg: '#2f241c',
@@ -28,8 +37,18 @@ export const PALETTES: Record<Theme, Palette> = {
   dark: {
     'ink-1': '#e8ecf4',
     'ink-2': '#ff8a7a',
+    'ink-3': '#7fb0ff',
+    'ink-4': '#6fd38c',
+    'ink-5': '#c3a3ff',
+    'ink-6': '#ffb454',
+    'ink-7': '#c49a78',
+    'ink-8': '#ff8fd0',
     'hi-1': '#8c7a00',
     'hi-2': '#1f7a3c',
+    'hi-3': '#8a2c5c',
+    'hi-4': '#1f5a8a',
+    'hi-5': '#8a4a00',
+    'hi-6': '#5a3a8a',
     lead: '#9aa3b2',
     sel: '#e0a77b',
     badgeBg: '#f3ebdd',
@@ -38,7 +57,7 @@ export const PALETTES: Record<Theme, Palette> = {
   },
 };
 
-const SEMANTIC = new Set(['ink-1', 'ink-2', 'hi-1', 'hi-2']);
+const SEMANTIC = /^(ink-[1-8]|hi-[1-6])$/;
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /**
@@ -48,25 +67,24 @@ const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
  */
 export function realColor(theme: Theme, c: InkColor, tool: StrokeTool): string {
   const p = PALETTES[theme];
-  if (SEMANTIC.has(c)) return p[c as 'ink-1'];
+  if (SEMANTIC.test(c)) return p[c as ColorName];
   if (HEX.test(c)) return c;
   return tool === 'hi' ? p['hi-1'] : p['ink-1'];
 }
 
 /** CSS value used inside the layer, so a theme switch needs no repaint by script. */
 export function varColor(c: InkColor, tool: StrokeTool): string {
-  if (SEMANTIC.has(c)) return `var(--c-${c})`;
+  if (SEMANTIC.test(c)) return `var(--c-${c})`;
   if (HEX.test(c)) return c;
   return tool === 'hi' ? 'var(--c-hi-1)' : 'var(--c-ink-1)';
 }
 
 export function themeVars(t: Theme): Record<string, string> {
   const p = PALETTES[t];
+  const v: Record<string, string> = {};
+  for (const k in p) if (SEMANTIC.test(k)) v[`--c-${k}`] = p[k as ColorName];
   return {
-    '--c-ink-1': p['ink-1'],
-    '--c-ink-2': p['ink-2'],
-    '--c-hi-1': p['hi-1'],
-    '--c-hi-2': p['hi-2'],
+    ...v,
     '--c-lead': p.lead,
     '--c-sel': p.sel,
     '--c-badge-bg': p.badgeBg,

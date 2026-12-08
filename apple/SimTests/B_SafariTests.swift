@@ -104,7 +104,7 @@ final class B_SafariTests: XCTestCase {
   func test03_BarHasTouchSizesAndLeavesControlsFree() throws {
     // Writing wakes the bar. A tiny stroke in the margin keeps the test from waiting on it.
     _ = Page.report()
-    let labels = ["Draw", "One finger writes", "Pen, first colour", "Pen, second colour", "Highlighter", "Eraser", "Lasso", "Undo", "Redo", "More"]
+    let labels = ["Draw", "One finger writes", "Pen", "Marker", "Eraser", "Lasso", "Undo", "Redo", "More"]
     let web = Sim.safari.webViews.firstMatch
     var found: [String: CGRect] = [:]
     _ = waitFor(5) {

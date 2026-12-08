@@ -30,6 +30,8 @@ export function offViewer(
     setDraw: noop,
     setTool: noop,
     setColor: noop,
+    setWidth: noop,
+    setEraser: noop,
     undo: noop,
     redo: noop,
     place: noop,

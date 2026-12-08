@@ -5,9 +5,11 @@ import {
   centre,
   expect,
   inkCentroid,
+  inLayer,
   layerInfo,
   ring,
   stroke,
+  tabId,
   test,
   textBox,
 } from './fixtures';
@@ -69,6 +71,30 @@ test('save as image, notes as Markdown, and copy for chat', async ({ context, or
     )
     .toMatchObject({ types: ['image/png', 'text/plain'], hasTitle: true, hasText: true });
   void clip;
+});
+
+test('a blue pen stroke of the largest size is in the saved image', async ({ context, origin, ext }) => {
+  const page = await context.newPage();
+  await page.goto(`${origin.a}/article.html`);
+  const tab = await tabId(ext, `${origin.a}/*`);
+  await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }), tab);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const open = () => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen');
+  await barClick(page, 'Pen');
+  await expect.poll(open).toBe(true);
+  for (const label of ['Blue', 'Size 5 of 5']) await barClick(page, label);
+  const w = (await textBox(page, 'pomegranate'))!;
+  await stroke(page, ring(centre(w), w.w / 2 + 8, w.h / 2 + 6));
+  await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
+  const ink = (await layerInfo(page))!.notes[0]!.box;
+
+  await barClick(page, 'More');
+  const [img] = await Promise.all([page.waitForEvent('download'), barClick(page, 'Save as image')]);
+  const png = readFileSync((await img.path())!);
+  const area = { x: ink.x - 2, y: ink.y - 2, w: ink.w + 4, h: ink.h + 4 };
+  const seen = await inkCentroid(ext, png, area, { r: 0x1f, g: 0x5f, b: 0xd1, tol: 60 });
+  expect(seen?.n ?? 0).toBeGreaterThan(30);
 });
 
 test('a note on a blank page keeps a thumbnail of at most 8 KB', async ({ context, origin, ext }) => {

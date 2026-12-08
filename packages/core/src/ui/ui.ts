@@ -1,7 +1,9 @@
 import { NAME } from '../brand';
 import { addSheet, rootOf } from '../css';
-import type { CreateUi, InkColor, InkState, Tool, TrayItem, Ui, UiHost } from '../types';
+import { ERASER_DEFAULT, ERASER_SIZES } from '../eraser';
+import type { CreateUi, InkColor, InkState, StrokeTool, Tool, TrayItem, Ui, UiHost } from '../types';
 import { iconNode } from './icons';
+import { coloursOf, ERASER_MODES, eraserSample, type OptTool, SIZES, sizeSample, TOOL_NAME } from './options';
 import { createRoom } from './room';
 import { CSS } from './style';
 import { inkThumb } from './thumb';
@@ -23,8 +25,12 @@ export const resetUiSession = (): void => {
 type Action = (byKey: boolean) => void;
 
 const SHORTCUTS: Record<string, Tool> = { p: 'pen', h: 'hi', e: 'eraser', l: 'lasso' };
-const isInk = (c: InkColor) => c === 'ink-1' || c === 'ink-2';
 const isHi = (c: InkColor) => c.startsWith('hi');
+/** The tool whose colour and width a tool uses: the eraser and the lasso keep the pen's. */
+const inkOf = (t: Tool): StrokeTool => (t === 'hi' ? 'hi' : 'pen');
+const INK_TOOLS: StrokeTool[] = ['pen', 'hi'];
+/** The tools with options to open: a second press on the one in use. */
+const OPT_TOOLS: OptTool[] = ['pen', 'hi', 'eraser'];
 
 function setA(el: Element, name: string, v: string | null): void {
   if (v === null) {
@@ -102,20 +108,26 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   );
   fgB.hidden = true;
   fgB.tabIndex = -1;
-  const pickPen = (c: InkColor) => () => {
-    host.cmd.setTool('pen');
-    host.cmd.setColor(c);
-  };
-  const pen1 = btn('Pen, first colour', 'Pen (P)', '', pickPen('ink-1'), 'swb');
-  const pen2 = btn('Pen, second colour', 'Pen, second colour', '', pickPen('ink-2'), 'swb');
-  const sw1 = mk('span', 'sw');
-  const sw2 = mk('span', 'sw');
-  pen1.append(sw1);
-  pen2.append(sw2);
-  const hiB = btn('Highlighter', 'Highlighter (H)', 'hi', () => pickTool('hi'));
-  const hiSw = mk('span', 'hib');
-  hiB.append(hiSw);
-  const erB = btn('Eraser', 'Eraser (E)', 'eraser', () => pickTool('eraser'));
+  // The pen, the marker and the eraser. The pen and the marker show the colour they write in, and
+  // pressing the tool in use again opens its options in a dialog by the bar: colour and size, or for
+  // the eraser what it takes and how far it reaches.
+  const opt = mk('div', 'pop opt');
+  opt.setAttribute('role', 'dialog');
+  opt.id = 'iu-opt';
+  opt.hidden = true;
+  const toolKeys: Record<OptTool, string> = { pen: 'P', hi: 'H', eraser: 'E' };
+  const tools = {} as Record<OptTool, { b: HTMLButtonElement; sw?: HTMLElement }>;
+  for (const t of OPT_TOOLS) {
+    const name = TOOL_NAME[t];
+    const more = t === 'eraser' ? 'mode and size' : 'colour and size';
+    const b = btn(name, `${name} (${toolKeys[t]}). Press again for ${more}`, t, (k) => toolAct(t, k));
+    const sw = t === 'eraser' ? undefined : mk('span', 'hib');
+    if (sw) b.append(sw);
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.setAttribute('aria-controls', opt.id);
+    tools[t] = { b, sw };
+  }
+  const erB = tools.eraser.b;
   const laB = btn('Lasso', 'Lasso to move, split or join (L)', 'lasso', () => pickTool('lasso'));
   const undoB = btn('Undo', 'Undo (Ctrl Z)', 'undo', () => host.cmd.undo());
   const redoB = btn('Redo', 'Redo (Ctrl Shift Z)', 'redo', () => host.cmd.redo());
@@ -139,9 +151,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     grip,
     drawB,
     sep(),
-    pen1,
-    pen2,
-    hiB,
+    tools.pen.b,
+    tools.hi.b,
     erB,
     laB,
     fgB,
@@ -154,9 +165,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     wn,
   );
   const toolBtns: [HTMLButtonElement, (s: InkState) => boolean][] = [
-    [pen1, (s) => s.tool === 'pen' && s.color === 'ink-1'],
-    [pen2, (s) => s.tool === 'pen' && s.color === 'ink-2'],
-    [hiB, (s) => s.tool === 'hi'],
+    [tools.pen.b, (s) => s.tool === 'pen'],
+    [tools.hi.b, (s) => s.tool === 'hi'],
     [erB, (s) => s.tool === 'eraser'],
     [laB, (s) => s.tool === 'lasso'],
   ];
@@ -250,7 +260,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   const ask = [warn, yes, no];
   menu.append(...main, ...ask);
   menu.hidden = true;
-  bar.append(menu);
+  bar.append(menu, opt);
 
   // Selection actions
   const sel = mk('div', 'pop sel');
@@ -322,12 +332,20 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   // ---------------------------------------------------------------------------
   // Bar behaviour
 
+  // A tool writes in a colour of its own family. Each tool keeps the colour it had, so this only
+  // puts right a colour that came from the other family.
   function pickTool(t: Tool): void {
     host.cmd.setTool(t);
     const c = host.state().color;
-    if (t === 'pen' && !isInk(c)) host.cmd.setColor('ink-1');
-    if (t === 'hi' && !isHi(c)) host.cmd.setColor('hi-1');
+    if (t === 'hi' ? !isHi(c) : t === 'pen' && isHi(c)) host.cmd.setColor(t === 'hi' ? 'hi-1' : 'ink-1');
   }
+
+  // The tool in use opens or closes its options. Any other tool is picked.
+  const toolAct = (t: OptTool, byKey: boolean): void => {
+    if (host.state().tool !== t) pickTool(t);
+    else if (optTool === t) closeOpt(false);
+    else openOpt(t, byKey);
+  };
 
   function nextEdge(): Edge {
     return EDGES[(EDGES.indexOf(edge) + 1) % EDGES.length] as Edge;
@@ -340,6 +358,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     setA(bar, 'aria-orientation', e === 'left' || e === 'right' ? 'vertical' : 'horizontal');
     wake();
     fitRoom();
+    if (optTool) fitOpt();
   }
 
   // Roving focus inside the toolbar: one tab stop, arrows move between buttons.
@@ -354,6 +373,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   let dead = false;
   let menuOpen = false;
   let trayOpen = false;
+  let optTool: OptTool | undefined;
   let hidden = false;
   let hover = false;
   let dragging = false;
@@ -372,6 +392,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   function openMenu(byKey: boolean): void {
     closeTray(false);
+    closeOpt(false);
     menuOpen = true;
     menu.hidden = false;
     agSt.hidden = !ag;
@@ -406,6 +427,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   function openTray(byKey = false, focusId?: string): void {
     closeMenu(false);
+    closeOpt(false);
     trayOpen = true;
     tray.hidden = false;
     setA(trayB, 'aria-expanded', 'true');
@@ -432,6 +454,155 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   }
 
   // ---------------------------------------------------------------------------
+  // Options of a tool. Each radio is rebuilt when the dialog opens and checked from the state.
+
+  const checks = new Map<HTMLButtonElement, (s: InkState) => boolean>();
+
+  function fillOpt(t: OptTool): void {
+    for (const b of opt.querySelectorAll('button')) {
+      actions.delete(b);
+      checks.delete(b);
+    }
+    const group = (label: string, cls = '') => {
+      const g = mk('div', `grp ${cls}`.trim());
+      g.setAttribute('role', 'radiogroup');
+      g.setAttribute('aria-label', label);
+      return g;
+    };
+    const radio = (
+      g: HTMLElement,
+      name: string,
+      cls: string,
+      act: () => void,
+      on: (s: InkState) => boolean,
+      ...kids: Node[]
+    ) => {
+      const b = btn(name, name, '', act, cls);
+      b.setAttribute('role', 'radio');
+      b.tabIndex = -1;
+      b.append(...kids);
+      g.append(b);
+      checks.set(b, on);
+    };
+    if (t === 'eraser') {
+      const modes = group('Mode', 'md');
+      for (const [m, name] of ERASER_MODES)
+        radio(
+          modes,
+          name,
+          'm',
+          () => host.cmd.setEraser({ mode: m }),
+          (s) => (s.eraserMode ?? 'partial') === m,
+          mk('span', '', name),
+        );
+      const sizes = group('Size');
+      for (const [i, r] of ERASER_SIZES.entries())
+        radio(
+          sizes,
+          `Size ${i + 1} of ${ERASER_SIZES.length}`,
+          'z',
+          () => host.cmd.setEraser({ size: r }),
+          (s) => (s.eraserSize ?? ERASER_DEFAULT) === r,
+          eraserSample(doc, r),
+        );
+      opt.replaceChildren(modes, sizes);
+      return;
+    }
+    const colours = group('Colour', t === 'hi' ? 'cs h' : 'cs');
+    for (const [c, name] of coloursOf(t)) {
+      const sw = mk('span', 'sw');
+      sw.dataset.c = c;
+      radio(
+        colours,
+        name,
+        'c',
+        () => host.cmd.setColor(c),
+        (s) => s.color === c,
+        sw,
+      );
+    }
+    const sizes = group('Size');
+    for (const [i, w] of SIZES[t].entries())
+      radio(
+        sizes,
+        `Size ${i + 1} of ${SIZES[t].length}`,
+        'z',
+        () => host.cmd.setWidth(t, w),
+        (s) => s.width === w,
+        sizeSample(doc, t, w),
+      );
+    opt.replaceChildren(colours, sizes);
+  }
+
+  /** Check what the state says, and leave one stop for Tab in each group: the checked one, else the first. */
+  function renderOpt(s: InkState): void {
+    for (const [b, on] of checks) setA(b, 'aria-checked', String(on(s)));
+    for (const g of opt.children) {
+      const rs = [...g.children] as HTMLButtonElement[];
+      const stop = rs.find((r) => r.getAttribute('aria-checked') === 'true') ?? rs[0];
+      for (const r of rs) r.tabIndex = r === stop ? 0 : -1;
+    }
+    for (const sw of opt.querySelectorAll<HTMLElement>('.sw'))
+      sw.style.background = host.cssColor(sw.dataset.c as InkColor, optTool === 'hi' ? 'hi' : 'pen');
+  }
+
+  /** Keep the dialog on the screen: it takes the room beside the bar, or above or below it, and no more. */
+  function fitOpt(): void {
+    const sc = screen();
+    const r = bar.getBoundingClientRect();
+    const side = edge === 'left' || edge === 'right';
+    const room = side ? (edge === 'left' ? sc.r - r.right : r.left - sc.l) : sc.r - sc.l;
+    const high = side ? sc.b - sc.t : edge === 'bottom' ? r.top - sc.t : sc.b - r.bottom;
+    // 8 px of gap to the bar and 8 px to the edge of the screen, or 8 and 8 to the screen's two edges.
+    opt.style.maxWidth = `${Math.max(0, room - (side ? 24 : 16)) * sc.k}px`;
+    opt.style.maxHeight = `${Math.max(0, high - (side ? 16 : 24)) * sc.k}px`;
+  }
+
+  function openOpt(t: OptTool, byKey: boolean): void {
+    closeMenu(false);
+    closeTray(false);
+    optTool = t;
+    fillOpt(t);
+    setA(opt, 'aria-label', `${TOOL_NAME[t]} options`);
+    // Checked before it shows, so no option fades in to its checked look.
+    renderOpt(host.state());
+    opt.hidden = false;
+    setA(tools[t].b, 'aria-expanded', 'true');
+    fitOpt();
+    // Focus moves into the dialog only for keyboard users, so a tap never takes it from the page.
+    if (byKey) (opt.querySelector('[role=radio][tabindex="0"]') as HTMLElement | null)?.focus();
+    wake();
+  }
+
+  function closeOpt(refocus: boolean): void {
+    if (!optTool) return;
+    const b = tools[optTool].b;
+    const had = opt.contains(activeIn());
+    optTool = undefined;
+    opt.hidden = true;
+    setA(b, 'aria-expanded', 'false');
+    if (refocus && had) b.focus();
+    arm();
+  }
+
+  /** Whether an event is on this element. Events from our closed root are aimed at its host. */
+  function within(e: Event, el: Element): boolean {
+    const t = e.target;
+    if (t instanceof Node && el.contains(t)) return true;
+    const sr = rootOf(host.mount);
+    if (!('host' in sr) || t !== sr.host) return false;
+    const at = sr.elementFromPoint((e as MouseEvent).clientX, (e as MouseEvent).clientY);
+    return !!at && el.contains(at);
+  }
+
+  // A press anywhere but the dialog and its own tool button closes it. The press goes on to the page,
+  // so a stroke that starts there is written.
+  const onOutside = (e: Event): void => {
+    if (!optTool || !real(e) || within(e, opt) || within(e, tools[optTool].b)) return;
+    closeOpt(false);
+  };
+
+  // ---------------------------------------------------------------------------
   // Auto hide
 
   function canHide(): boolean {
@@ -443,6 +614,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       s.selected.length === 0 &&
       !menuOpen &&
       !trayOpen &&
+      !optTool &&
       !hover &&
       !dragging &&
       !focusIn
@@ -578,7 +750,9 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   let prev: InkState | undefined;
   let swTheme = '';
-  let hiColor = '';
+  let swKey = '';
+  // The colour each tool writes in. The state has the one in use, so the others are kept from before.
+  const kept: Record<StrokeTool, InkColor> = { pen: 'ink-1', hi: 'hi-1' };
 
   // The bar and tray follow the ink's theme unless the host gives them their own.
   const schemeMq = host.uiTheme === 'auto' ? win.matchMedia?.('(prefers-color-scheme: dark)') : undefined;
@@ -593,13 +767,16 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   function render(s: InkState): void {
     setA(root, 'data-theme', barTheme(s));
-    const hc = isHi(s.color) ? s.color : 'hi-1';
-    if (swTheme !== s.theme || hiColor !== hc) {
+    kept[inkOf(s.tool)] = s.color;
+    const key = `${s.theme} ${INK_TOOLS.map((t) => kept[t]).join(' ')}`;
+    if (swKey !== key) {
+      swKey = key;
+      for (const t of INK_TOOLS)
+        if (tools[t].sw)
+          (tools[t].sw as HTMLElement).style.background = host.cssColor(kept[t], t === 'hi' ? 'hi' : 'pen');
+    }
+    if (swTheme !== s.theme) {
       swTheme = s.theme;
-      hiColor = hc;
-      sw1.style.background = host.cssColor('ink-1', 'pen');
-      sw2.style.background = host.cssColor('ink-2', 'pen');
-      hiSw.style.background = host.cssColor(hc, 'hi');
       // Thumbnails carry theme colours, so they are rebuilt.
       for (const id of [...rows.keys()]) dropRow(id);
       if (trayOpen && prev) fillTray();
@@ -662,6 +839,10 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     note.hidden = !line && !s.memoryOnly;
     if (tip && tip !== prev?.tip) wake();
     if (s.placing && trayOpen) closeTray(false);
+    if (optTool) {
+      if (s.tool !== optTool) closeOpt(false);
+      else renderOpt(s);
+    }
     // Rows are reused, so a refill is cheap. It also picks up waiting notes that are now missing.
     if (trayOpen) fillTray();
 
@@ -760,6 +941,30 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       handled = e;
       return;
     }
+    if (opt.contains(t) && t instanceof HTMLButtonElement) {
+      // Arrows move through a group and choose as they go, like any radio group.
+      const rs = [...(t.parentElement?.children ?? [])];
+      const i = rs.indexOf(t);
+      const n = rs.length;
+      const j =
+        e.key === 'ArrowRight' || e.key === 'ArrowDown'
+          ? (i + 1) % n
+          : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+            ? (i - 1 + n) % n
+            : e.key === 'Home'
+              ? 0
+              : e.key === 'End'
+                ? n - 1
+                : -1;
+      if (j >= 0 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        const r = rs[j] as HTMLButtonElement;
+        r.focus();
+        activate(r, true);
+        handled = e;
+      }
+      return;
+    }
     if (t.parentElement === bar && t instanceof HTMLButtonElement) {
       const bs = barBtns();
       const i = bs.indexOf(t);
@@ -786,6 +991,10 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     }
     if (trayOpen) {
       closeTray(true);
+      return true;
+    }
+    if (optTool) {
+      closeOpt(true);
       return true;
     }
     const s = host.state();
@@ -977,17 +1186,26 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     [grip, 'pointerup', gate(onGripUp as EventListener)],
     [grip, 'pointercancel', gate(onGripUp as EventListener)],
     [doc, 'keydown', gate(onDocKey as EventListener)],
+    [win, 'pointerdown', onOutside, true],
+    [
+      win,
+      'resize',
+      () => {
+        if (optTool) fitOpt();
+      },
+    ],
   ];
   if (schemeMq) ls.push([schemeMq, 'change', () => render(host.state())]);
   // On pages that stop events at the window, the bar still gets them from the front.
   const offFront = host.front
     ? [
+        host.front.on('pointerdown', onOutside),
         host.front.on('pointerdown', fromFront(onDown as EventListener)),
         host.front.on('pointerup', fromFront(onUp as EventListener)),
         host.front.on('click', fromFront(onClick as EventListener)),
       ]
     : [];
-  for (const [t, n, f] of ls) t.addEventListener(n, f);
+  for (const [t, n, f, c] of ls) t.addEventListener(n, f, c);
 
   moveTo(edge);
   setRove(drawB);
@@ -995,6 +1213,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   hdl.setAttribute('aria-hidden', 'true');
   setA(moreB, 'aria-expanded', 'false');
   setA(trayB, 'aria-expanded', 'false');
+  for (const t of OPT_TOOLS) setA(tools[t].b, 'aria-expanded', 'false');
   render(host.state());
   const unsub = host.subscribe(render);
 
@@ -1005,12 +1224,13 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     openTray: (noteId, byKey) => {
       if (!dead) openTray(byKey ?? false, noteId);
     },
+    dismiss: () => closeOpt(false),
     destroy: () => {
       if (dead) return;
       dead = true;
       unsub();
       if (timer !== undefined) clearTimeout(timer);
-      for (const [t, n, f] of ls) t.removeEventListener(n, f);
+      for (const [t, n, f, c] of ls) t.removeEventListener(n, f, c);
       for (const f of offFront) f();
       actions.clear();
       rows.clear();

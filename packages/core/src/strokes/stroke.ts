@@ -46,7 +46,7 @@ export const rebaseStroke: RebaseStroke = (s, dx, dy, scale) => {
 };
 
 /** Largest distance from the centre line to the outline edge. */
-function reach(s: { tool: string; w: number }): number {
+export function reach(s: { tool: string; w: number }): number {
   return s.tool === 'hi' ? s.w / 2 : penRadius(s.w, 1);
 }
 

@@ -131,7 +131,7 @@ export function mountSettings(root: HTMLElement, d: SettingsDeps): () => Promise
         num('pen-w', cfg.penW, 0.5, 12, 0.5, (n) => set({ penW: n })),
       ),
       field(
-        'Highlighter width',
+        'Marker width',
         'hi-w',
         num('hi-w', cfg.hiW, 4, 40, 1, (n) => set({ hiW: n })),
       ),

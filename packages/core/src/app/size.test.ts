@@ -107,10 +107,14 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * as Draw turns on shown by the tools alone, once per page load, for 4 s: view 113,677 B, split
  * view 117,712 B. With the live text chunk loaded at the start for a note whose words say a time
  * of day: view 113,733 B, split view 117,768 B. The limits did not change.
+ * Eight pen and six highlighter colours, the layer drawing the eraser's pieces in a stroke's place,
+ * and the eraser's mode and radius read from the settings took the view to 114,776 B, and its limit
+ * rose by the growth, 967 B. The same took the split view to 119,578 B, and its limit rose by the
+ * growth, 1,007 B.
  */
-export const VIEW_BUDGET = 113_891;
+export const VIEW_BUDGET = 114_858;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
-export const VIEW_SPLIT_BUDGET = 118_683;
+export const VIEW_SPLIT_BUDGET = 119_690;
 /**
  * Measured at 79,969 B once capture gained its optional stroke probe calls. Room at the end of
  * the page for a bar at the bottom edge, a grip drag held inside the screen, and a bar that
@@ -155,8 +159,12 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * for a box that stays on the screen: 90,898 B. The limit did not change. The tip as Draw turns on:
  * once per page load, never on a site with ink or once a choice of who writes is saved, gone after
  * 4 s or at the first tap, scroll or stroke: 90,923 B. The limit did not change.
+ * change. The pen and the marker on the bar with an options dialog of colour and size, a width and a
+ * colour kept for each tool, and an eraser that cuts a stroke where it passes, with its options
+ * dialog (mode and size), the mode and radius in the settings and the ring sized to the radius, took
+ * the tools to 98,689 B, and the limit rose by the growth, 8,031 B.
  */
-export const TOOLS_BUDGET = 90_924;
+export const TOOLS_BUDGET = 98_955;
 /**
  * The ink brief (targets, selectors, source hints, gestures, intents, pictures and text) is a
  * chunk of its own, loaded the first time "Copy for agent" or the agent link needs it. Measured

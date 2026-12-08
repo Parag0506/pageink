@@ -685,7 +685,10 @@ export const createLayer: CreateLayer = (doc, opts) => {
     v.hiG.remove();
     v.penG.remove();
     v.deco.remove();
-    for (const id of v.paths.keys()) pathOf.delete(id);
+    for (const id of v.paths.keys()) {
+      pathOf.delete(id);
+      pieces.delete(id);
+    }
   };
 
   /** Ink box of a view in container coordinates. */
@@ -903,6 +906,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
     for (const [id, p] of v.paths) {
       if (keep.has(id)) continue;
       p.remove();
+      unpiece(id);
       v.paths.delete(id);
       pathOf.delete(id);
     }
@@ -1010,6 +1014,34 @@ export const createLayer: CreateLayer = (doc, opts) => {
     for (const id of hidden) if (!next.has(id)) pathOf.get(id)?.style.removeProperty('display');
     for (const id of next) if (!hidden.has(id)) pathOf.get(id)?.style.setProperty('display', 'none');
     hidden = next;
+  };
+
+  /** Eraser preview outlines, by the stroke they stand in for. */
+  const pieces = new Map<string, SVGPathElement[]>();
+  const unpiece = (id: string): void => {
+    for (const q of pieces.get(id) ?? []) q.remove();
+    pieces.delete(id);
+  };
+  const setPieces = (id: string, ds: string[] | null): void => {
+    unpiece(id);
+    const p = pathOf.get(id);
+    if (!p) return;
+    if (!ds) {
+      if (!hidden.has(id)) p.style.removeProperty('display');
+      return;
+    }
+    p.style.setProperty('display', 'none');
+    // A copy of the stroke's path keeps its fill.
+    const qs = ds.map((d) => {
+      const q = p.cloneNode() as SVGPathElement;
+      q.setAttribute('d', d);
+      q.style.removeProperty('display');
+      q.removeAttribute('data-stroke');
+      q.dataset.piece = id;
+      return q;
+    });
+    p.after(...qs);
+    pieces.set(id, qs);
   };
 
   const setBadge = (count: number, onOpen?: () => void): void => {
@@ -1131,6 +1163,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
     clear,
     setSelected,
     setHidden,
+    setPieces,
     setBadge,
     setHandle,
     setMarkers,

@@ -140,15 +140,26 @@ describe('writing', () => {
     expect(rig.notes()[0]!.mark?.style).toBe('underline');
   });
 
-  test('the eraser removes the strokes it touches, and text marks', async () => {
+  test('the eraser cuts the strokes it passes, takes what it covers, and text marks whole', async () => {
     setPage(articleHtml());
     const rig = await openViewer();
     const cmd = await rig.cmd();
     const id = await writeLoop(rig, textRect(el('p1'), 'Paragraph 1'));
+    const loopId = rig.notes()[0]!.strokes[0]!.id;
     const pl = rig.placed(id)!;
     cmd.setTool('eraser');
+    // Across the middle: the loop's two sides go, its top and bottom stay in the note.
     const y = pl.bbox.y - scrollY + pl.bbox.h / 2;
     await stroke(line([pl.bbox.x - 20, y], [pl.bbox.x + pl.bbox.w + 20, y], 20));
+    await until(() => !rig.notes()[0]?.strokes.some((s) => s.id === loopId), 'cut');
+    expect(rig.notes().map((n) => n.id)).toEqual([id]);
+    expect(rig.notes()[0]!.strokes).toHaveLength(2);
+    // Back and forth over the whole note takes the rest, and the note with it.
+    const rows: [number, number][] = [];
+    const top = pl.bbox.y - scrollY - 10;
+    for (let k = 0; top + k * 8 <= top + pl.bbox.h + 20; k++)
+      rows.push([k % 2 ? pl.bbox.x + pl.bbox.w + 10 : pl.bbox.x - 10, top + k * 8]);
+    await stroke(rows.flatMap((a, k) => (k ? line(rows[k - 1]!, a, 12).slice(1) : [a])));
     await until(() => rig.notes().length === 0, 'erased');
 
     cmd.setTool('hi');
@@ -449,6 +460,115 @@ describe('commands', () => {
     const b = await openViewer();
     await b.cmd();
     expect(b.viewer.state()).toMatchObject({ tool: 'hi', color: 'hi-2' });
+  });
+});
+
+describe('colour and width of each tool', () => {
+  /** A straight line on empty page, at the right of the article. */
+  const free = () => line([660, 300], [860, 300], 20);
+
+  test('a stroke is written in the colour and the width set for its tool', async () => {
+    setPage(articleHtml());
+    const rig = await openViewer();
+    const cmd = await rig.cmd();
+    cmd.setColor('ink-7');
+    cmd.setWidth('pen', 3);
+    await stroke(free());
+    await until(() => rig.notes().length === 1, 'note');
+    expect(rig.notes()[0]!.strokes[0]).toEqual(
+      expect.objectContaining({ tool: 'pen', color: 'ink-7', w: 3 }),
+    );
+    expect(Object.keys(rig.notes()[0]!.strokes[0]!).sort()).toEqual([
+      'color',
+      'd',
+      'id',
+      'pts',
+      't',
+      'tool',
+      'w',
+    ]);
+  });
+
+  test('the colour picked decides the tool: a marker colour picks the marker, an ink colour the pen', async () => {
+    setPage(articleHtml());
+    const rig = await openViewer();
+    const cmd = await rig.cmd();
+    cmd.setColor('ink-5');
+    expect(rig.viewer.state()).toMatchObject({ tool: 'pen', color: 'ink-5' });
+    cmd.setColor('hi-4');
+    expect(rig.viewer.state()).toMatchObject({ tool: 'hi', color: 'hi-4' });
+    cmd.setColor('ink-6');
+    expect(rig.viewer.state()).toMatchObject({ tool: 'pen', color: 'ink-6' });
+    cmd.setColor('#336699');
+    expect(rig.viewer.state()).toMatchObject({ tool: 'pen', color: '#336699' });
+  });
+
+  test('the pen and the marker each remember their own colour', async () => {
+    setPage(articleHtml());
+    const rig = await openViewer();
+    const cmd = await rig.cmd();
+    const color = () => rig.viewer.state().color;
+    expect(color()).toBe('ink-1');
+    cmd.setColor('ink-2');
+    cmd.setTool('hi');
+    expect(color()).toBe('hi-1');
+    cmd.setColor('hi-5');
+    cmd.setTool('pen');
+    expect(color()).toBe('ink-2');
+    cmd.setTool('hi');
+    expect(color()).toBe('hi-5');
+    // The eraser and the lasso leave them be.
+    cmd.setTool('eraser');
+    cmd.setTool('lasso');
+    cmd.setTool('pen');
+    expect(color()).toBe('ink-2');
+  });
+
+  test('setWidth saves the width, and the state shows the width of the tool in use', async () => {
+    setPage(articleHtml());
+    const rig = await openViewer();
+    const cmd = await rig.cmd();
+    expect(rig.viewer.state().width).toBe(2);
+    cmd.setTool('hi');
+    expect(rig.viewer.state().width).toBe(14);
+    cmd.setWidth('hi', 20);
+    expect(rig.viewer.state().width).toBe(20);
+    cmd.setWidth('pen', 5);
+    // The tool in use is the marker, so the state still shows it.
+    expect(rig.viewer.state().width).toBe(20);
+    await expect.poll(() => rig.v!.store.config()).toMatchObject({ hiW: 20, penW: 5 });
+    cmd.setTool('pen');
+    expect(rig.viewer.state().width).toBe(5);
+    // The eraser and the lasso show the pen's.
+    cmd.setTool('lasso');
+    expect(rig.viewer.state().width).toBe(5);
+  });
+
+  test('setWidth ignores a width out of range and a tool that has none, and never throws', async () => {
+    setPage(articleHtml());
+    const rig = await openViewer();
+    const cmd = await rig.cmd();
+    const bad: [unknown, unknown][] = [
+      ['pen', 0],
+      ['pen', 0.05],
+      ['pen', -1],
+      ['pen', Number.NaN],
+      ['pen', Number.POSITIVE_INFINITY],
+      ['pen', 101],
+      ['pen', '3'],
+      ['pen', null],
+      ['hi', 201],
+      ['eraser', 5],
+      ['lasso', 5],
+      ['brush', 5],
+    ];
+    for (const [t, w] of bad) expect(() => cmd.setWidth(t as never, w as never), `${t} ${w}`).not.toThrow();
+    expect(rig.viewer.state().width).toBe(2);
+    expect(rig.v!.config).toMatchObject({ penW: 2, hiW: 14 });
+    // The widest allowed is kept.
+    cmd.setWidth('hi', 200);
+    cmd.setTool('hi');
+    expect(rig.viewer.state().width).toBe(200);
   });
 });
 

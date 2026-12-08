@@ -1,3 +1,4 @@
+import { ERASER_DEFAULT } from '../eraser';
 import { CFG_KEY, hashKey, idxKey, newId } from '../hash';
 import type { CreateStore, InkConfig, KV, PageIdentity, PageRecord, PageSummary, Store } from '../types';
 import { addresses, identityUrls, indexTargets } from './identity';
@@ -15,6 +16,8 @@ export const DEFAULT_CONFIG: Omit<InkConfig, 'device'> = {
   barHideMs: 4000,
   penW: 2,
   hiW: 14,
+  eraserMode: 'partial',
+  eraserR: ERASER_DEFAULT,
   theme: 'auto',
   rememberDraw: true,
   drawOn: [],
