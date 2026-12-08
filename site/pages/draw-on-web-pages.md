@@ -16,7 +16,8 @@ With a pen, such as Apple Pencil, you do not need to turn on Draw. Touch the pag
 
 ## Which drawing tools are there?
 
-- Two pen colours. Press P to pick the pen. Each pen button can hold any of eight colours.
+- A pen, in any of eight colours. Press P to pick it.
+- A red pointer, to show something without writing. Its trail fades by itself.
 - A highlighter, in any of six colours. Press H.
 - An eraser. Press E. It takes whole strokes, or only the part it passes over if you choose that.
 - A lasso to move, split or join notes. Press L.

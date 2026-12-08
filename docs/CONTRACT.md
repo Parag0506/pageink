@@ -216,11 +216,13 @@ createUi: CreateUi
 ```
 Plain DOM inside `host.mount`. No framework. Works with pen, touch, mouse and keyboard.
 Touch targets are at least 44 px on coarse pointers.
-The first and second pen buttons, the highlighter and the eraser, pressed again while pressed (the
-P, H and E keys only pick a tool), open that tool's options in a small dialog beside the bar
-(`ui/opts.ts`, a chunk loaded the first time). The bar keeps its buttons and their order. A pen
-button's options set its colour with `cmd.setColor(color, slot)` and the pen's width with
-`cmd.setWidth`; the highlighter's the same with slot 2; the eraser's call `cmd.setEraser`. The dialog
+The bar's tools are the pen, the pointer, the highlighter, the eraser and the lasso. The pen, the
+highlighter and the eraser, pressed again while pressed (the P, H and E keys only pick a tool), open
+that tool's options in a small dialog beside the bar (`ui/opts.ts`, a chunk loaded the first time).
+The pen's options set its colour with `cmd.setColor(color, 0)` and its width with `cmd.setWidth`;
+the highlighter's the same with slot 2; the eraser's call `cmd.setEraser`. The pointer has none. The
+pen's swatch is one colour: what the pen draws on the top page's theme. Tapping the finger button
+changes nothing on the bar but that button. The dialog
 shows what `state().inks`, `width`, `eraserMode` and `eraserSize` say. It closes on Escape (focus goes
 back to its button), on another press on its button, on a press outside it, when the menu or the tray
 opens and when the tool changes, and the bar does not hide while it is open. `Ui.dismiss()` closes it
@@ -333,12 +335,15 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
 The tools' choices, in `types.ts`:
 
 - `InkCommands.setTool(tool)` picks a tool, with the colour that tool last had in this page session.
-  The pen and the highlighter each remember their own. A page starts with the colour of the first
-  pen button and the highlighter's (`InkConfig.inks`).
+  The pen and the highlighter each remember their own. A page starts with the pen's colour and the
+  highlighter's (`InkConfig.inks`). `pointer` shows a red dot and a trail that fades
+  (`capture/pointer.ts`, a chunk loaded at its first use); its gestures write, keep and send
+  nothing, in the top page or a frame.
 - `InkCommands.setColor(color, slot?)` sets the colour of the tool in use. A colour of the other
   family changes the tool: a `hi-*` colour picks the highlighter, and any other colour picks the pen.
-  With `slot` (0 and 1 the pen buttons, 2 the highlighter) that button keeps the colour, saved in
-  `inks` for every site. A slot that does not fit the colour's family is ignored.
+  With `slot` (0 the pen, 2 the highlighter) that tool keeps the colour, saved in `inks` for every
+  site. Slot 1, the second pen button of 0.2.3 and before, is the pen's. A slot that does not fit
+  the colour's family is ignored.
 - `InkCommands.setWidth(tool, w)` sets the width of the pen or the highlighter. It saves `penW` or
   `hiW` for every site and updates the state. A width out of range (0.1 to 100 for the pen and 0.1
   to 200 for the highlighter, as the settings check) or a tool with no width is ignored. It never
@@ -354,13 +359,24 @@ The tools' choices, in `types.ts`:
 The eraser is a chunk of its own (`app/eraser.ts` with `app/cut.ts` and `strokes/erase.ts`), loaded
 when it is picked or at its first stroke; a pass that began before it was in erases along all its
 samples once it is. In `whole` mode every stroke within its reach goes entire, as one change
-`{ del }`. In `partial` mode it cuts: the part of a stroke within its reach goes and the rest is kept
-as new strokes in the same note, with the stroke's look and time. A text mark goes whole. One pass
+`{ del }`. In `partial` mode it cuts. The eraser's circle is swept from each sample to the next, so a
+fast move takes the same ink as a slow one. The line of a stroke is cut where it comes within the
+radius and the ink's reach at that point's pressure (half the width for the highlighter), between
+two samples as the geometry puts it: the round end of each piece then touches the circle's edge.
+The rest is kept as new strokes in the same note, with the stroke's look and time, however short,
+drawn with no taper where they were cut. A text mark goes whole. One pass
 is one change, `{ addStrokes, del }`, drawn at once with the notes' poses, so one undo and one redo
 take it back and forth. While it moves, each cut stroke is hidden (`Layer.setHidden`) and copies of
 its path with the pieces' outlines stand in its place. The radius is the one in the settings at the
-pen-down. A pen's eraser end (button 5) uses
-the same mode and size, and the ring drawn while erasing has the same radius (`LiveStyle.r`).
+pen-down. A pen's eraser end (button 5), or its barrel button (button 2) held with the tip down,
+uses the same mode and size, and the ring drawn while erasing has the same radius (`LiveStyle.r`).
+The barrel button pressed with the tip off the page swaps the pen and the eraser
+(`CaptureHost.onBarrel`). Apple Pencil's double tap and squeeze reach no web page in Safari.
+
+Wet ink is the stroke it becomes: the live canvas fills the same outline (`strokes/outline.ts`,
+with no end taper) in the same colour at full strength, and the highlighter's mixes with the page
+as the drawn one does. A frame's viewer takes the widths and the eraser's choices from the stored
+settings as the top page's bar saves them.
 
 ## 4. Storage and loading
 
@@ -739,7 +755,7 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
 | `stylusSeen`     | unset                      | iPad Safari sent a stylus touch on this device. For the pan guard only    |
 | `barHideMs`      | 4000                       | The bar hides after this long without ink input                           |
 | `penW`, `hiW`    | 2, 14                      | Pen and highlighter widths                                                |
-| `inks`           | `['ink-1','ink-2','hi-1']` | Colours of the first and second pen buttons and of the highlighter        |
+| `inks`           | `['ink-1','ink-2','hi-1']` | Colours of the pen (0) and the highlighter (2); 1 is no longer read       |
 | `eraserMode`     | `whole`                    | `whole`: whole strokes. `partial`: the part the eraser passes over        |
 | `eraserR`        | 8                          | Eraser radius in CSS px, 2 to 64                                          |
 | `theme`          | `auto`                     | `auto`, `light` or `dark`                                                 |
@@ -841,8 +857,8 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,015 B in Chrome, 3,071 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,282 B in Chrome                                                     |
-| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,301 B in Chrome                                                      |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,318 B in Chrome                                                     |
+| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,714 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
 | Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,869 B in Chrome                                                       |
@@ -854,7 +870,8 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Tool options (`content/opts.js`), minified   | under 5,290 B (`test/stub-size.test.ts`)                                                                                          | 5,262 B in Chrome                                                       |
-| Eraser (`content/eraser.js`), minified       | under 4,200 B (`test/stub-size.test.ts`)                                                                                          | 4,174 B in Chrome                                                       |
+| Eraser (`content/eraser.js`), minified       | under 5,430 B (`test/stub-size.test.ts`)                                                                                          | 5,407 B in Chrome                                                       |
+| Pointer (`content/pointer.js`)               | under 830 B (`test/stub-size.test.ts`)                                                                                            | 812 B in Chrome                                                         |
 | Notes as Markdown (`content/md.js`)          | under 1,120 B (`test/stub-size.test.ts`)                                                                                          | 1,096 B in Chrome                                                       |
 | Site off viewer (`content/off.js`), minified | under 900 B (`test/stub-size.test.ts`)                                                                                            | 803 B in Chrome                                                         |
 | Ink visible after its anchor content exists  | within 50 ms, when the page's first layout allows                                                                                 | `docs/RESULTS.md`, with the page's own time to first paint it           |

@@ -194,14 +194,16 @@ nobody until you connect a cloud, and then only to that provider.
   two fingers scroll. Tap it again and fingers scroll. The choice is kept, so the next time **Draw** turns
   on a finger writes at once. The settings have the same choice. When you turn **Draw** on at a site
   where you have no ink yet, the bar says for a few seconds that fingers scroll. The setting that makes the pen wait for **Draw** changes only the pen.
-- **Tools.** The bar on the page has two pen colours (**P**), a highlighter (**H**), an eraser (**E**), a
+- **Tools.** The bar on the page has a pen (**P**), a pointer, a highlighter (**H**), an eraser (**E**), a
   lasso to move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
   letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.
-- **Colours and sizes.** Press a pen, the highlighter or the eraser on the bar again while it is in
-  use, and its options open beside the bar. A pen button can hold any of eight colours, and the
-  highlighter any of six, each with five sizes. The eraser takes whole strokes, or only the part
-  it passes over if you choose **Part of a stroke**, in five sizes. A device on an older version
-  shows the new colours in the first colour of their kind, until it updates.
+- **Colours and sizes.** Press the pen, the highlighter or the eraser on the bar again while it is
+  in use, and its options open beside the bar. The pen has eight colours, and the highlighter six,
+  each with five sizes. The eraser takes whole strokes, or only the ink under it if you choose
+  **Part of a stroke**, in five sizes. A device on an older version shows the new colours in the
+  first colour of their kind, until it updates.
+- **Pointer.** The red pointer on the bar shows a dot and a short trail where you point, then lets
+  it fade. It writes nothing.
 - **Highlights and underlines.** A straight highlighter or pen line over text becomes a text mark. It is
   redrawn on those words at any width.
 - **Moved notes tray.** If a note loses its words, the tray button on the bar shows a count. Open the
