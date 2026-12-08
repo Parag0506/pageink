@@ -239,11 +239,12 @@ export const BOX_BUDGET = 7_378;
  * player, also when its frame is swapped, and the screen read through the visual viewport when
  * pinched: 14,272 B. With a note on a bar hidden while a transform slides the bar off the screen:
  * 14,403 B. With the box beside a note not on words kept as a reference (k 6) and placing it in
- * another layout, and a note on a box in its slot hidden while that box floats: 15,348 B. The chunk
- * is new and unreleased, so its limit was set once more to what the finished mechanism measures,
- * plus a little.
+ * another layout, and a note on a box in its slot hidden while that box floats: 15,348 B. With words
+ * of content not the page's own no longer placing a note in another layout: 15,487 B. The chunk is
+ * new and unreleased, so its limit was set once more to what the finished mechanism measures, plus
+ * a little.
  */
-export const REFS_BUDGET = 15_358;
+export const REFS_BUDGET = 15_497;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
