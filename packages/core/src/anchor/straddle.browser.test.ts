@@ -437,3 +437,41 @@ describe('round 2: a note that belongs to the floating player, when the site cha
       ).toBe('on the player');
     }, 30_000);
 });
+
+/** What the site may do to the bottom ad after a note on it was written. */
+const BAR_CHANGES: [string, () => void][] = [
+  [
+    'its wrapper emptied to the close column, then filled again',
+    () => {
+      const w = $('#fs-slot-footer-wrapper');
+      const kids = [...w.children];
+      w.replaceChildren(kids.at(-1)!);
+      w.replaceChildren(...kids);
+    },
+  ],
+  ['a taller ad', () => $('#fs-slot-footer-wrapper').style.setProperty('height', '120px')],
+  [
+    'the footer hidden and shown again',
+    () => {
+      const f = $('#fs-sticky-footer');
+      f.style.display = 'none';
+      void f.offsetHeight;
+      f.style.display = '';
+    },
+  ],
+];
+
+describe('round 2: a note that belongs to the bottom ad, when the site changes the ad', () => {
+  for (const [what, change] of BAR_CHANGES)
+    test(`${what}: still drawn at its place on the screen, by the bottom edge`, async () => {
+      const { n, rig } = await writeLoop(LOOPS[1]!);
+      expect(ownerOf(n)).toBe('bar');
+      const d0 = drawn(rig, n.id)!;
+      const s0 = { x: d0.x - scrollX, y: d0.y - scrollY };
+      change();
+      await wait(600);
+      const d1 = drawn(rig, n.id);
+      const off = d1 ? Math.max(Math.abs(d1.x - scrollX - s0.x), Math.abs(d1.y - scrollY - s0.y)) : null;
+      expect(off === null ? 'hidden' : off <= 2 ? 'in place' : `${Math.round(off)} px off`).toBe('in place');
+    }, 30_000);
+});

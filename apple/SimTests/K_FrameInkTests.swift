@@ -902,7 +902,9 @@ final class K_FrameInkTests: XCTestCase {
           let dp = (lt - pt) - (loopTop0 - p0.0)
           let da = at.flatMap { a in p0.1.map { (lt - a) - (loopTop0 - $0) } }
           boxRows.append(String(format: "%+.0f/%@", dp, da.map { String(format: "%+.0f", $0) } ?? "?"))
-          if ink.kept > 0.5 { boxWorst = max(boxWorst, abs(dp), abs(da ?? 0)); boxN += 1 }
+          // Judged against the player, which is read whole in every shot; the ad's top is read from
+          // its own colours, which a pinched view cuts at the screen's bottom, so it is shown only.
+          if ink.kept > 0.5 { boxWorst = max(boxWorst, abs(dp)); boxN += 1 }
         }
         // The page's control strips (clockstraddle.html?controls): each one's top less the lime one's.
         if controls {
@@ -940,7 +942,7 @@ final class K_FrameInkTests: XCTestCase {
       _ = SynthTouches([self.line(CGPoint(x: x, y: 300), CGPoint(x: x, y: 600)).map { NSValue(cgPoint: $0) }], 0.15, Touch.orientation, &error)
     }, 2.5)
     note("straddleshots", "per shot, page moved (median difference) / sticky ad moved (median difference) / player edge moved (median difference) / loop drawn at a shift: its written pixels that are ink less those round it, pt: " + rows.joined(separator: "; "))
-    if local { note("straddleboxes", String(format: "the loop against the player's top / the ad's top, read from each shot, less the same when written, pt (worst %.0f in %d shots): ", boxWorst, boxN) + boxLines.joined(separator: "; ")) }
+    if local { note("straddleboxes", String(format: "the loop against the player's top / the ad's top, read from each shot, less the same when written, pt (worst against the player %.0f in %d shots): ", boxWorst, boxN) + boxLines.joined(separator: "; ")) }
     if controls { note("straddlecontrols", "per shot, the top of the cyan (hung), magenta (hung in a shadow root) and yellow (an overflowing SVG there) strips less the lime one's, pt: " + ctlRows.joined(separator: "; ")) }
     note("straddle", String(format: "loop against the sticky ad: worst %.0f pt in %d of %d shots", worst, measured, total))
     attach(self, "straddle after")
