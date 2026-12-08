@@ -168,6 +168,12 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   // The one bar: in the top page once its tools are in; in a subframe, the guest's link to it.
   let bar: { share(): void } | undefined;
   const guest = top ? undefined : (await barChunk()).guestBar(api, ctx.pen);
+  // In a frame: what ink is on there, from the next pen that goes down on.
+  const refs = Promise.resolve(guest && world().need?.('frefs')).then(() => {
+    const f = world().frefs;
+    f?.watch(document);
+    return f;
+  });
   let shown = 0;
   // The action badge. Sent only when the count changes, so a page that never
   // has ink never wakes the background for it.
@@ -218,11 +224,15 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
       bar?.share();
     },
     ...guest?.hooks,
-    // A gesture made in a frame says what the frame showed then, under the middle of the stroke.
+    // A gesture made in a frame says what the frame showed then, under the middle of the stroke,
+    // and what the ink is on there (./frefs.ts), so the note shows only with that content.
     ...(guest
       ? {
-          onGesture: (g) =>
-            guest.hooks.onGesture!({ ...g, c: hereNow(g.samples[g.samples.length >> 1], g.samples) }),
+          onGesture: (g) => {
+            const c = hereNow(g.samples[g.samples.length >> 1], g.samples);
+            const r = refs.then((f) => f?.at(document, g.samples, c)).catch(() => undefined);
+            return r.then((r) => guest.hooks.onGesture!({ ...g, c: r ? { ...c, r } : c }));
+          },
         }
       : {}),
     ...(top

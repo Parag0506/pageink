@@ -40,6 +40,10 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s stub', (_n, b) => {
     expect(code).not.toContain('Moved notes');
   });
 
+  test('holds nothing of what ink on an app frame is on: that comes only to such a frame', () => {
+    expect(code).not.toContain('frefs');
+  });
+
   test('carries the inlined hash helper', () => {
     expect(code).toContain('2654435761');
     expect(code).toContain('idx:');
@@ -61,6 +65,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   const inframe = read(b.dir, 'content/inframe.js');
   const framed = read(b.dir, 'content/framed.js');
   const watch = read(b.dir, 'content/watch.js');
+  const frefs = read(b.dir, 'content/frefs.js');
   const bar = read(b.dir, 'content/bar.js');
   const off = read(b.dir, 'content/off.js');
   const share = read(b.dir, 'content/share.js');
@@ -76,6 +81,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     'cover.js',
     'eraser.js',
     'framed.js',
+    'frefs.js',
     'front.js',
     'fuzzy.js',
     'inframe.js',
@@ -402,13 +408,26 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // 6,107 B and watch.js, which draws them in that element, to 5,419 B. The palettes of the
     // eight pen colours are made by a call, which a bundle keeps unless it is marked pure: unmarked,
     // watch.js carried them, 5,878 B; marked, 5,419 B. framed.js is 6,111 B with the new colours.
+    // A note on an app frame placed by what it is on in the frame (FrameContent `p`, `n`; Held `i`,
+    // `n`) took framed.js to 7,291 B, and watch.js, which places the drawing of each note and asks
+    // for content/frefs.js, to 6,850 B; both limits were set once more.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(framed)).toBeLessThan(6_140);
+    expect(Buffer.byteLength(framed)).toBeLessThan(7_310);
     // A plain script that needs nothing of PageInk in the frame it goes into.
     expect(watch).not.toContain('globalThis.__ink.loader');
-    expect(Buffer.byteLength(watch)).toBeLessThan(5_450);
+    expect(Buffer.byteLength(watch)).toBeLessThan(6_870);
+  });
+
+  test('what ink on an app frame is on comes in a script of its own, asked for only in such a frame', () => {
+    // content/frefs.ts: the page's anchoring, in the frame. New and unreleased: its limit is what it
+    // measures, plus a little: 42,512 B in Chrome and Safari. Only the frame's viewer and the watch script ask for
+    // it, by name; the stub never does.
+    expect(frefs).not.toContain('globalThis.__ink.loader');
+    expect(loader.match(/need\?\.\(`frefs`\)|need\?\.\("frefs"\)|need\?\.\('frefs'\)/g)?.length ?? 0).toBe(1);
+    expect(watch).toMatch(/frefs/);
+    expect(Buffer.byteLength(frefs)).toBeLessThan(42_530);
   });
 
   test('the viewer asks for the front chunk through the stub, and it fits its budget', () => {

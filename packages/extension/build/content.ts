@@ -250,6 +250,20 @@ export async function buildContent(outDir: string, t: Target, mode = 'production
     },
   });
   files.push('content/watch.js');
+  // What ink on an app frame's content is on, in the frame: the anchoring of the page, in a script
+  // of its own. Only a frame where a pen writes, or that draws notes on its content, asks for it.
+  await build({
+    ...base(t, mode),
+    build: {
+      outDir: resolve(outDir, 'content'),
+      emptyOutDir: false,
+      copyPublicDir: false,
+      minify: true,
+      target: 'es2022',
+      lib: { entry: src('frefs.ts'), formats: ['iife'], name: 'inkFrefs', fileName: () => 'frefs.js' },
+    },
+  });
+  files.push('content/frefs.js');
   // The tools, and the brief they load the first time "Copy for agent" or the agent link needs it.
   const chunks = readdirSync(resolve(tmp, 'chunks'))
     .filter((f) => !f.endsWith('.map'))

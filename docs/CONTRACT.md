@@ -506,10 +506,12 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     theme, as before. On a touch screen a stroke stays with the document it began in, so a loop
     from the frame is one gesture and all of it votes. In Chrome a pen or a mouse that crosses into
     the page makes a second part, which joins the note and keeps the theme the first part got.
-- Older versions and app frame notes: 0.2.3 reads a note on a frame's content (`box.s`, `box.th`)
-  as a note on the frame's box, in the page's colours. A 0.2.3 device that saves the page drops
-  `s` and `th` from the note, which then draws on the frame's box in later versions too (checked
-  against 0.2.3's own store code, `store/frame-records.test.ts`).
+- Older versions and app frame notes: 0.2.3 reads a note on a frame's content (`box.s`, `box.th`,
+  and `box.s.r`) as a note on the frame's box, in the page's colours. A 0.2.3 device that saves the
+  page drops `s` and `th` from the note, which then draws on the frame's box in later versions too
+  (checked against 0.2.3's own store code, `store/frame-records.test.ts`). This build reads every
+  note an older one wrote; a reference that fails the store's check is left out alone, and the
+  note stays on the frame's content.
   - Colours: ink over content of the other theme is drawn in a part of the layer with that theme's
     colours, and the highlighter blends as it does on a page of that theme (multiply on light,
     screen on dark). A dark shell over a light app draws dark ink on the app. The live stroke in a
@@ -573,6 +575,49 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     of 916 px of a list in the app (Chromium, the extension, the real shape); 0 px in a scripted
     and a smooth scroll of a static and a positioned list and across a row (Chromium, WebKit and
     Firefox). Nested scrollers: the innermost under at least half of the stroke.
+  - What the note is on in the frame (`box.s.r`, `FrameRef`, `anchor/frameref.ts`,
+    `content/frefs.ts`). An app can show views in its frame while the top page's address stays
+    the same: it hides one section and shows another (the `hidden` attribute, a style), or puts new
+    content in a mount in place of the old, after a change of the hash or the history in the frame,
+    and scrolls to the top. A note belongs to the content it was written on. At the pen's lift
+    PageInk in the frame describes the ink in its own document with the anchoring of a page (the
+    words under and near it, the block, a picture) and hands it on with the gesture
+    (`FrameContent.r`). The top page keeps it in the note as `s.r`: the anchor, its frame, and its
+    origin in that document then. The frame finds it again by the page's ladder each time its
+    content changes (nodes added, removed or changed, an attribute or a style, the hash or the
+    history, the size of the window or of the document, fonts), in the observer's callback, before
+    the browser paints. It moves its drawing of the note there, scaled as the words are, or hides
+    it while it is not found. It says where each note is (`FrameContent.p`: `[tx, ty, s]`, the
+    move from the place written to the place now, or 0), and the top page places the note there
+    for the tools, and hides it with the frame. A view switched while the pen is down: the note is
+    on what was under the point the pen went down on. The script that does this, `content/frefs.js`,
+    comes only to a frame where a pen writes or that is given notes to draw; never in the stub. A
+    frame that can ask for it shows no note until it has placed it. Repeats follow the page's
+    rules: hidden content holds no words; short words inside a line need the words round them to
+    agree, so they never go to the same words in another view; a line of its own whose whole text
+    is the same in another view is the same block, and the note shows on it there, as on a page.
+  - A note that waits for its view is hidden, as a note in a closed section of a page is: it is not
+    in the Moved notes tray, adds nothing to the tray's count or the badge and leaves no marker, so
+    a switch of views never changes the tray. It stays in the page's count, the library and export.
+    Only a frame that says nothing for 2 s sends its notes to the tray, as before.
+  - Notes written before references (`s` with no `r`, as the build on the owner's iPad wrote them)
+    never show on every view. The frame lays such a note on the content under its ink in the view
+    that shows when that content agrees with what the note was written on: the ink's middle is on
+    the screen, the document reaches that far, the theme painted there is the note's (`th`), and
+    there are words or a block under or near it. The references it makes go to the top page, which
+    keeps them in the note (`FrameContent.n`); from then on the note follows that content. Else the
+    note waits, hidden, and is tried again at each change of the content and each scroll of the
+    frame. No note is deleted.
+  - Rotation, a window resize, a split view width, a text size change: the content's new size
+    reaches the frame's observers after the browser's layout and before its paint, and the note
+    is placed on its words in that frame. Measured as painted, in each frame: five width changes of an
+    app frame whose words wrap again, at most 0.02 px off the words over 15 frames, none hidden
+    (`content/frefs.browser.test.ts`, Chromium, WebKit and Firefox); in the extension (Chromium,
+    the real shape with views, `e2e/app-frame.spec.ts`) a window 1,000 px wide made 620 px and back,
+    the row moved 22 px: 0 frames off its row before and after the page gave the frame its new
+    drawing, 0 px once settled. A switch to another view: hidden in all 8 frames after it (hidden
+    attribute, mount, hash), and a load that starts on another view, 20 of 20 frames hidden, then
+    on its row again with its view.
   - Not followed: a note over a frame PageInk was not in when it was written (no `box.s`): such a note stays on the
     frame's box as before. A note over a frame in a fixed bar keeps the page's colours unless it is
     on the frame's content.
@@ -845,7 +890,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,015 B in Chrome, 3,071 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,282 B in Chrome                                                     |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,599 B in Chrome                                                     |
 | Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,301 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
@@ -853,8 +898,9 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Frame content (`content/framed.js`)          | under 6,140 B (`test/stub-size.test.ts`)                                                                                          | 6,111 B in Chrome                                                       |
-| Frame watch (`content/watch.js`), minified   | under 5,450 B (`test/stub-size.test.ts`)                                                                                          | 5,419 B in Chrome                                                       |
+| Frame content (`content/framed.js`)          | under 7,310 B (`test/stub-size.test.ts`)                                                                                          | 7,291 B in Chrome                                                       |
+| Frame watch (`content/watch.js`), minified   | under 6,870 B (`test/stub-size.test.ts`)                                                                                          | 6,850 B in Chrome                                                       |
+| Frame references (`content/frefs.js`)        | under 42,530 B (`test/stub-size.test.ts`)                                                                                         | 42,512 B in Chrome and Safari                                           |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Tool options (`content/opts.js`), minified   | under 5,290 B (`test/stub-size.test.ts`)                                                                                          | 5,262 B in Chrome                                                       |
@@ -867,6 +913,9 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Long task caused by ink, 200 notes           | none over 50 ms that would be within it without its ink part, or with over 50 ms of ink; ink part of any one task at most 16.7 ms | `docs/RESULTS.md`, beside the page's longest task without the extension |
 
 Sizes are of the release builds. The bench build adds the performance marks: its stub is 3,364 B.
+The frame references (`content/frefs.js`) carry the page's anchoring (describe and the ladder) for
+an app frame: they come only to a frame where a pen writes or that is given notes to draw on its
+content, never with the stub, and never to the top page, which has that code in the viewer.
 The PDF chunk (`content/pdf.js`, in every build) is 3,254 B, and 2,285 B in Safari, which opens the viewer at the top of the tab instead of in a frame. The share chunk holds what the tools do
 now and then: the page's picture, files, the clipboard for chat and a note's thumbnail. The tools
 load it the first time one of these is used, never for a stroke. The tool options, the eraser and

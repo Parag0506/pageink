@@ -53,7 +53,47 @@ const ROWS = Array.from(
  * an app that follows the system's light or dark setting (color-scheme "light dark") with no
  * background of its own, its content on a white box, as generated apps often are.
  */
-const app = (tone: string) => `<!doctype html><html><head><meta charset="utf-8"><style>
+const app = (tone: string) => (tone === 'views' ? viewsApp() : listApp(tone));
+
+/** Made-up rows of one view of the app with views. */
+const viewRows = (v: string, name: string, words: string[]) =>
+  Array.from(
+    { length: 40 },
+    (_, i) =>
+      `<div class="row" id="${v}${i + 1}">${name} row ${i + 1}: ${words[i % words.length]} ${words[(i * 3 + 1) % words.length]}</div>`,
+  ).join('');
+
+/**
+ * An app that shows views without the shell's address changing: a hash change inside its frame
+ * hides one section and shows another (the hidden attribute), or puts a view's HTML into a mount
+ * in place of what was there, then scrolls to the top. Its document scrolls under a sticky header.
+ * `render()` makes the nodes of the view showing again, equal to what they were.
+ */
+const viewsApp = () => `<!doctype html><html><head><meta charset="utf-8"><style>
+html{color-scheme:light}body{margin:0;font:16px/1.4 sans-serif;background:#fff;color:#222}
+header{position:sticky;top:0;height:50px;background:#e8ecf4;display:flex;align-items:center;gap:12px;padding:0 12px;z-index:3}
+.row{height:40px;line-height:40px;padding:0 12px;border-bottom:1px solid #ddd;white-space:nowrap;overflow:hidden}
+</style></head><body><header><a href="#a">Orchard</a><a href="#b">Harbour</a><a href="#c">Ledger</a></header>
+<section id="va"><p id="intro" style="margin:8px 12px">The orchard list keeps every tree by its row, with the fruit it bore last season and the work it needs before the frost, written out in full so that it wraps on a narrow screen and its rows move down as the screen gets narrower.</p>${viewRows('a', 'Orchard', ['plum', 'pear', 'quince', 'medlar', 'damson', 'greengage', 'cobnut'])}</section>
+<section id="vb" hidden>${viewRows('b', 'Harbour', ['mackerel', 'herring', 'skiff', 'mooring', 'lantern', 'net'])}</section>
+<div id="mount"></div>
+<script>
+const LEDGER = ${JSON.stringify(viewRows('c', 'Ledger', ['tally', 'crate', 'barrel', 'sack', 'bale'])).replace(/</g, '\\u003c')};
+function go() {
+  const h = location.hash.slice(1) || 'a';
+  document.getElementById('va').hidden = h !== 'a';
+  document.getElementById('vb').hidden = h !== 'b';
+  document.getElementById('mount').innerHTML = h === 'c' ? LEDGER : '';
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', go);
+go();
+window.render = () => {
+  for (const s of document.querySelectorAll('section:not([hidden]),#mount')) s.innerHTML = s.innerHTML;
+};
+</script></body></html>`;
+
+const listApp = (tone: string) => `<!doctype html><html><head><meta charset="utf-8"><style>
 ${
   tone === 'escroll'
     ? 'html,body{margin:0;height:100%;overflow:hidden}html{color-scheme:light dark}body{font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;height:100vh}#rows{height:calc(100vh - 60px);overflow:auto}'
@@ -115,7 +155,8 @@ function make() {
   f.title = 'app frame';
   f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups');
   const token = Math.random().toString(36).slice(2);
-  f.src = B + '/app/' + token + '/host.html?t=' + token + '&inner=&dark=' + TONE;
+  // The view the app starts on: the shell's own fragment, handed to the frame's address.
+  f.src = B + '/app/' + token + '/host.html?t=' + token + '&inner=&dark=' + TONE + location.hash;
   document.getElementById('box').replaceChildren(f);
 }
 make();
@@ -1835,5 +1876,184 @@ test('app frame, the real shape, a list that scrolls inside the app: the frame d
   expect.soft((r.fling as { moved: number }).moved, 'the fling scrolled the list').toBeGreaterThan(200);
   expect.soft(r.shownTop, 'the page does not draw it').toBe(0);
   expect.soft(r.reloadOnRow as number, 'after reload, on its row').toBeLessThanOrEqual(1);
+  await page.close();
+});
+
+/** The frame of the app with views. */
+async function viewsFrame(page: Page): Promise<Frame> {
+  let found: Frame | null = null;
+  await expect
+    .poll(async () => {
+      for (const f of page.frames())
+        if (
+          f !== page.mainFrame() &&
+          (await f.evaluate(() => !!document.getElementById('va')).catch(() => false))
+        ) {
+          found = f;
+          return true;
+        }
+      return false;
+    })
+    .toBe(true);
+  return found!;
+}
+
+/**
+ * The held ink of the note in each of n frames as painted (read after each frame's paint): its
+ * top less the row's top while both are shown, 'hidden' when the ink is hidden, 'wrong' when the
+ * ink shows while its row does not, and 'gone' once the page gave the frame a newer drawing. `act` runs in the frame first (a hash, or a render).
+ */
+const trackView = (f: Frame, row: string, n: number, act = '') =>
+  f.evaluate(
+    ([id, k, a]) =>
+      new Promise<(number | 'hidden' | 'wrong' | 'gone')[]>((done) => {
+        const w = window as unknown as { __held: Element[]; render(): void };
+        const out: (number | 'hidden' | 'wrong' | 'gone')[] = [];
+        const ch = new MessageChannel();
+        const read = () => {
+          const p = w.__held.find((e) => e.isConnected);
+          const r = document.getElementById(id as string);
+          const ink = !!p && getComputedStyle(p).visibility !== 'hidden';
+          const on = !!r && r.getClientRects().length > 0;
+          out.push(
+            !p
+              ? 'gone'
+              : !ink
+                ? 'hidden'
+                : !on
+                  ? 'wrong'
+                  : Math.round((p!.getBoundingClientRect().top - r!.getBoundingClientRect().top) * 10) / 10,
+          );
+          if (out.length < (k as number)) requestAnimationFrame(() => ch.port2.postMessage(0));
+          else done(out);
+        };
+        ch.port1.onmessage = read;
+        if (a === 'render') w.render();
+        else if (a) location.hash = a as string;
+        requestAnimationFrame(() => ch.port2.postMessage(0));
+      }),
+    [row, n, act] as const,
+  );
+
+test('app frame, the real shape, an app with views: the note shows only with the view it was written on, in every frame, after a reload on another view, and on its row when the width changes', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(180_000);
+  const top = `${A}/shell.html?shape=real&app=views`;
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto(top);
+  await stubDone(page);
+  let f = await viewsFrame(page);
+  await page.waitForTimeout(800);
+  const row = await rowBox(f, 'a6');
+  await stroke(page, ring(mid(row), row.w / 2, row.h / 2 + 4));
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  const s = boxOf((await notesOf(ext, top))[0]) as { s?: { r?: { a: { quote: { exact: string } } } } };
+  const r: Record<string, unknown> = { ref: s?.s?.r?.a.quote.exact ?? null };
+  const base = (await trackView(f, 'a6', 1))[0] as number;
+  r.base = base;
+  // Frames painted in a wrong place: shown on another view, or off its row (hidden counts when it
+  // should show). Frames after the page gave the frame a newer drawing ('gone') are not counted here.
+  const wrong = (xs: (number | string)[], hide: boolean) =>
+    xs.filter(
+      (x) =>
+        x !== 'gone' &&
+        (x === 'wrong' || (hide ? x !== 'hidden' : typeof x !== 'number' || Math.abs(x - base) > 1)),
+    ).length;
+  // Another view by the hash, a view put in the mount, then back.
+  const toB = await trackView(f, 'a6', 8, '#b');
+  r.toB = { wrong: wrong(toB, true), frames: toB };
+  r.toBShownTop = await shownTop(page);
+  const toC = await trackView(f, 'a6', 8, '#c');
+  r.toC = { wrong: wrong(toC, true), frames: toC };
+  const toA = await trackView(f, 'a6', 8, '#a');
+  r.toA = { wrong: wrong(toA.slice(1), false), frames: toA };
+  // The view showing made again with equal nodes: never hidden, never off its row.
+  const again = await trackView(f, 'a6', 8, 'render');
+  r.render = { wrong: wrong(again, false), frames: again };
+  await page.waitForTimeout(600);
+  r.afterShownTop = await shownTop(page);
+  // A reload that starts on another view: the note waits, hidden, and shows when its view does.
+  // Only the hash differs: a load of the page itself, not a move within it.
+  await page.goto('about:blank');
+  await page.goto(`${top}#b`);
+  await stubDone(page);
+  f = await viewsFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(1500);
+  await exposeHeld(page, f);
+  const onB = await trackView(f, 'a6', 20);
+  r.reloadOnB = {
+    wrong: wrong(onB, true),
+    shownTop: await shownTop(page),
+    frames: onB,
+  };
+  const info = await layerInfo(page);
+  r.tray = info?.badge?.text || info?.bar?.tray || '0';
+  const back = await trackView(f, 'a6', 8, '#a');
+  r.reloadBackToA = { wrong: wrong(back.slice(1), false), frames: back };
+  // The width of the frame changes, as on a rotation: the intro wraps and the rows move.
+  const sampling = trackView(f, 'a6', 30);
+  await page.waitForTimeout(50);
+  await page.setViewportSize({ width: 620, height: 900 });
+  const narrow = await sampling;
+  // A path the page replaced since it was found reads as hidden: found again before it settles.
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  const narrowAfter = await trackView(f, 'a6', 20);
+  const rowNow = await rowBox(f, 'a6');
+  r.width = {
+    rowMoved: Math.round(rowNow.y - row.y),
+    wrong: wrong(narrow, false),
+    worst: Math.max(
+      ...[...narrow, ...narrowAfter].map((x) => (typeof x === 'number' ? Math.abs(x - base) : 0)),
+    ),
+    frames: narrow,
+    after: { wrong: wrong(narrowAfter, false), frames: narrowAfter },
+    settled: Math.abs(((await trackView(f, 'a6', 1))[0] as number) - base),
+  };
+  const sampling2 = trackView(f, 'a6', 30);
+  await page.waitForTimeout(50);
+  await page.setViewportSize({ width: 1000, height: 760 });
+  const wide = await sampling2;
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  const wideAfter = await trackView(f, 'a6', 20);
+  r.widthBack = {
+    wrong: wrong(wide, false),
+    frames: wide,
+    after: { wrong: wrong(wideAfter, false), frames: wideAfter },
+    settled: Math.abs(((await trackView(f, 'a6', 1))[0] as number) - base),
+  };
+  console.log(`APPFRAME views ${JSON.stringify(r)}`);
+  test.info().annotations.push({ type: 'views per frame', description: JSON.stringify(r) });
+  expect.soft(r.ref, 'what the ink is on in the app, kept with the note').toContain('Orchard row 6');
+  expect.soft((r.toB as { wrong: number }).wrong, 'frames shown on view B').toBe(0);
+  expect.soft(r.toBShownTop, 'the page does not draw it either').toBe(0);
+  expect.soft((r.toC as { wrong: number }).wrong, 'frames shown on the mounted view').toBe(0);
+  expect.soft((r.toA as { wrong: number }).wrong, 'back on view A, frames off its row').toBe(0);
+  expect.soft((r.render as { wrong: number }).wrong, 'a render of equal nodes, frames hidden or off').toBe(0);
+  expect.soft(r.afterShownTop, 'drawn once').toBe(0);
+  expect.soft((r.reloadOnB as { wrong: number }).wrong, 'after a reload on view B, frames shown').toBe(0);
+  expect
+    .soft((r.reloadOnB as { shownTop: number }).shownTop, 'after a reload on view B, the page draws none')
+    .toBe(0);
+  expect.soft(r.tray, 'a note waiting for its view is not in the tray').toBe('0');
+  expect.soft((r.reloadBackToA as { wrong: number }).wrong, 'then view A: on its row').toBe(0);
+  expect
+    .soft(Math.abs((r.width as { rowMoved: number }).rowMoved), 'the row moved with the width')
+    .toBeGreaterThan(10);
+  expect
+    .soft((r.width as { wrong: number }).wrong, 'frames off its row while the width changed')
+    .toBeLessThanOrEqual(2);
+  expect.soft((r.width as { settled: number }).settled, 'on its row once settled').toBeLessThanOrEqual(1);
+  expect
+    .soft((r.widthBack as { wrong: number }).wrong, 'frames off its row, wider again')
+    .toBeLessThanOrEqual(2);
+  expect.soft((r.widthBack as { settled: number }).settled, 'on its row, wider again').toBeLessThanOrEqual(1);
   await page.close();
 });

@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Note } from '../types';
 import fixture from './frame-notes.fixture.json';
+import onView from './frame-ref-note.fixture.json';
 import inList from './frame-scroller-note.fixture.json';
 import { memoryKV } from './memory';
 import { emptyRecord } from './patch';
@@ -49,5 +50,29 @@ describe('notes over app frames', () => {
     const back = cleanRecord((await kv.get([main]))[main]);
     expect(back).toMatchObject({ problem: undefined, dropped: [], fixed: [] });
     expect(back.rec?.notes.find((n) => n.id === 'frame3')?.anchor.box).toEqual(one[0]!.anchor.box);
+  });
+
+  it('this build reads a note on one view of an app frame with what it is on there, and writes it back whole', async () => {
+    const kv = memoryKV();
+    const one = Object.values(onView) as unknown as Note[];
+    await kv.set({
+      [main]: JSON.parse(JSON.stringify({ ...emptyRecord(id, 'Shell'), updatedAt: 5, notes: one })),
+    });
+    const store = createStore(kv);
+    const rec = await store.load(id);
+    expect(rec!.notes[0]!.anchor.box?.s).toEqual(one[0]!.anchor.box?.s);
+    expect(rec!.notes[0]!.anchor.box?.s?.r?.a.quote.exact).toBe('plum trees');
+    await store.save({ ...rec!, notes: [...rec!.notes, note({ id: 'new3' })] }, id);
+    const back = cleanRecord((await kv.get([main]))[main]);
+    expect(back).toMatchObject({ problem: undefined, dropped: [], fixed: [] });
+    expect(back.rec?.notes.find((n) => n.id === 'frame4')?.anchor.box).toEqual(one[0]!.anchor.box);
+  });
+
+  it('a reference that is not an anchor is left out alone: the note stays on the frame content', () => {
+    const one = JSON.parse(JSON.stringify(Object.values(onView))) as Note[];
+    (one[0]!.anchor.box!.s!.r!.a as { type: string }).type = 'nothing';
+    const r = cleanRecord({ ...emptyRecord(id, 'Shell'), updatedAt: 5, notes: one });
+    expect(r.rec?.notes).toHaveLength(1);
+    expect(r.rec!.notes[0]!.anchor.box?.s).toEqual({ q: [], x: 0, y: 240 });
   });
 });

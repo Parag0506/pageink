@@ -11,7 +11,7 @@ import { page } from 'vitest/browser';
 import { closeAll, drawn, openViewer, type Rig, setPage, settle, until, wait } from '../app/testkit';
 import { PALETTES } from '../render/theme';
 import { memoryKV } from '../store/memory';
-import type { FrameContent, Gesture, Held, HostHooks, KV } from '../types';
+import type { FrameContent, FrameRef, Gesture, Held, HostHooks, KV } from '../types';
 import { majority } from './framed';
 
 beforeAll(async () => {
@@ -502,5 +502,99 @@ describe('ads and players are not app frames', () => {
     const t = await top(memoryKV());
     const n = await writeG(t, from(f, -40), app());
     expect(n.anchor.box?.s).toBeUndefined();
+  });
+});
+
+/** What a frame says its ink is on (FrameRef): an anchor in its own document. Made up here. */
+const REF: FrameRef = {
+  a: {
+    type: 'text',
+    quote: { exact: 'plum trees', prefix: 'The ', suffix: ' along the north wall' },
+    path: { css: '#a1', xpath: '/html/body/p[1]' },
+    pos: { start: 4, end: 14 },
+    hash: 'h1',
+    place: 'on',
+  },
+  f: { w: 80, h: 22, fontPx: 16, viewportW: 500 },
+  x: 16,
+  y: 210,
+};
+
+/** Whether the page draws a note so it can be seen: drawn and not cut to nothing or hidden. */
+const seen = (rig: Rig, id: string): boolean =>
+  !rig.v!.placer.hidden?.().some((n) => n.id === id) && !!rig.v!.placer.get(id) && shown(rig, id);
+
+describe('a note on one view of an app frame', () => {
+  test('the note keeps what the frame says the ink is on, and shows only while the frame finds it', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    const id = await write(t, f, 5, app({ r: REF }));
+    expect(t.rig.notes()[0]!.anchor.box?.s).toEqual({ q: [], x: 0, y: 0, r: REF });
+    const y0 = t.rig.placed(id)!.origin.y;
+    // The frame places it where it was written.
+    t.said()(app({ p: { [id]: [0, 0, 1] } }));
+    await until(() => seen(t.rig, id), 'shown');
+    // The app shows another view: the frame no longer finds it. Hidden on the page too, and not moved.
+    t.said()(app({ p: { [id]: 0 } }));
+    await until(() => !seen(t.rig, id), 'hidden');
+    await settle();
+    expect(t.rig.viewer.state().tray).toBe(0);
+    // The frame is still given its ink, with what it is on and where it was written, to show it again.
+    await until(() => t.given.at(-1)?.d.n?.[id] !== undefined, 'given');
+    const last = t.given.at(-1)!.d;
+    expect(last.i).toEqual([id]);
+    // `w`: where the note's origin was in the frame's document when written.
+    const fr = f.getBoundingClientRect();
+    const w = last.n![id]!.w;
+    expect(last.n![id]).toEqual({ r: REF, th: 'light', w });
+    expect(Math.abs(w[1] - (y0 - fr.top - scrollY))).toBeLessThan(1);
+    // Back, 40 px lower in the frame's document: the page places it there.
+    t.said()(app({ p: { [id]: [0, 40, 1] } }));
+    await until(() => seen(t.rig, id), 'shown again');
+    expect(Math.round(t.rig.placed(id)!.origin.y - y0)).toBe(40);
+  });
+
+  test('after a reload: nothing shown at its old place until the frame finds it', async () => {
+    const f = await shell();
+    const kv = memoryKV();
+    const t = await top(kv);
+    const id = await write(t, f, 5, app({ r: REF }));
+    closeAll();
+    const t2 = await held(kv);
+    await t2.rig.viewer.ready;
+    await t2.rig.cmd();
+    // The frame says where its content is, and that it places notes, none found yet.
+    await until(() => !!t2.said(), 'the frame chunk');
+    t2.said()(app({ p: {} }));
+    await settle();
+    await wait(100);
+    expect(seen(t2.rig, id)).toBe(false);
+    expect(t2.rig.viewer.state().tray).toBe(0);
+    t2.said()(app({ p: { [id]: [0, 0, 1] } }));
+    await until(() => seen(t2.rig, id), 'found');
+  });
+
+  test('a note written before references gets the ones the frame made, kept in the record', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    const id = await write(t, f, 5, app());
+    expect(t.rig.notes()[0]!.anchor.box?.s?.r).toBeUndefined();
+    t.said()(app({ p: { [id]: [0, 0, 1] }, n: { [id]: REF } }));
+    await until(() => t.rig.notes()[0]!.anchor.box?.s?.r !== undefined, 'kept');
+    expect(t.rig.notes()[0]!.anchor.box?.s).toEqual({ q: [], x: 0, y: 0, r: REF });
+    // A reference that is not one is left out.
+    const bad = { ...REF, a: { ...REF.a, type: 'nothing' } } as unknown as FrameRef;
+    const id2 = await write(t, f, 8, app());
+    t.said()(app({ p: { [id2]: [0, 0, 1] }, n: { [id2]: bad } }));
+    await settle();
+    expect(t.rig.notes().find((n) => n.id === id2)!.anchor.box?.s?.r).toBeUndefined();
+  });
+
+  test('a frame that cannot place notes by what they are on: as before, at the place written', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    const id = await write(t, f, 5, app({ r: REF }));
+    t.said()(app());
+    await until(() => seen(t.rig, id), 'shown as written');
   });
 });

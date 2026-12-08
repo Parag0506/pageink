@@ -465,7 +465,7 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
           // A frame whose document the top page can read: its notes follow its words.
           w.useInFrame(resolver, ctx, again);
           // A frame whose PageInk says what it shows: its notes take its colours and follow its content.
-          x.useFramed(resolver, ctx, again, hooks);
+          x.useFramed(resolver, ctx, again, hooks, () => rec, commit);
         }
         void show();
       },
