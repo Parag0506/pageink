@@ -369,6 +369,33 @@ test('P16 a note on a city clock saved before its words were known as live, alon
   out.check();
 });
 
+test('P17 the clocks tick past minute changes while the ad row changes: ads swap places, a banner comes and goes, a block comes above the slots and their section is built again', async ({
+  context,
+  written,
+  origin,
+}) => {
+  // The owner saw notes on the city clocks blink once when the page's ad row changed. Every frame
+  // of three loads, each through several minute changes of the clocks and every change of the
+  // row, at the same time and apart.
+  test.setTimeout(budget(180_000));
+  const all: LabCfg = {
+    tick: true,
+    swap: 2500,
+    banner: { at: 1200, h: 90, off: 6000 },
+    inner: { at: 3500, h: 81 },
+    rerender: 8000,
+  };
+  await rows('P17', { context, written, origin }, [
+    { label: 'all changes apart, load 1', cfg: all, ms: 12_000 },
+    { label: 'all changes apart, load 2', cfg: all, ms: 12_000 },
+    {
+      label: 'row built again on a minute change',
+      cfg: { tick: true, swap: 2000, rerender: 2000, banner: { at: 2000, h: 90 } },
+      ms: 8000,
+    },
+  ]);
+});
+
 test('G01 the section that held the notes is removed: only then they go to the tray, with markers', async ({
   context,
   written,

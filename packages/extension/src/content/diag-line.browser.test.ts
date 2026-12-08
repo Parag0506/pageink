@@ -19,7 +19,13 @@ import {
   stroke,
   textRect,
 } from '../../../core/src/app/testkit';
-import { ipadPen, type PenPoint, swipeAlong, touchEmulation } from '../../../core/src/capture/testkit';
+import {
+  ipadPen,
+  ipadPenLive,
+  type PenPoint,
+  swipeAlong,
+  touchEmulation,
+} from '../../../core/src/capture/testkit';
 import { until } from '../../../core/src/testkit';
 import type { Api } from '../api';
 import type { DiagRecord } from './diag';
@@ -162,4 +168,68 @@ test('says for each stroke what the browser sent and what PageInk made of it, an
   const again = startLine(window, fakeApi(), 'abc1234', false)!;
   await until(() => again.text().includes('strokes: 1) pen '), 'the kept stroke after a load');
   expect(again.text()).toContain('no touches yet');
+});
+
+test('says how the wet ink of a pen stroke handed over to its note: frames with both, how far apart, the zoom and the paths of a note', async () => {
+  closeAll();
+  setPage(articleHtml(12));
+  const probe = createProbe(window, (p: StrokeProbe) =>
+    diag.record({ ...p, where: 'page', id: '', page: '', at: 0 } as DiagRecord),
+  );
+  const rig = await openViewer(memoryKV({ cfg: saved }), { hooks: { probe, onState: (s) => diag.state(s) } });
+  (await rig.cmd()).setDraw(true);
+  await settle();
+  const r = textRect(document.getElementById('p2')!, 'Paragraph 2');
+  const oval = (p: number): PenPoint[] =>
+    Array.from({ length: 60 }, (_, i) => {
+      const a = (i / 60) * Math.PI * 2;
+      return {
+        x: r.left + r.width / 2 + (r.width / 2 + 16) * Math.cos(a),
+        y: r.top + r.height / 2 + 18 * Math.sin(a),
+        p,
+      };
+    });
+  // The newest stroke, told by its pressure: older strokes of the file are on the line too.
+  const hand = (p: string) =>
+    diag
+      .text()
+      .match(
+        new RegExp(`strokes: 1\\) pen [^|]* p${p}-${p} [^|]* wet(\\d+)f off([\\d.]+) z([\\d.]+) paths(\\d+)`),
+      );
+  await ipadPenLive(oval(0.4));
+  await settle();
+  await until(() => !!hand('.40') && rig.notes().length === 1, 'the hand-over on the line');
+  const [both, off, z, paths] = hand('.40')!.slice(1, 5).map(Number);
+  // A clean hand-over: a frame or two with both, on each other, one path.
+  expect(both).toBeLessThanOrEqual(4);
+  expect(off, diag.text()).toBeLessThanOrEqual(1);
+  expect(z).toBe(1);
+  expect(paths).toBe(1);
+
+  // A note drawn twice, 30 px apart, right after its lift: the line says so.
+  const root = rig.v!.layer.root;
+  const seen = new Set(root.querySelectorAll('g[data-note]'));
+  const watch = new MutationObserver(() => {
+    for (const g of root.querySelectorAll('g[data-note]')) {
+      if (seen.has(g) || g.querySelectorAll('path').length !== 1) continue;
+      seen.add(g);
+      const twin = g.querySelector('path')!.cloneNode() as SVGPathElement;
+      twin.setAttribute('transform', 'translate(30 0)');
+      g.append(twin);
+    }
+  });
+  watch.observe(root, { childList: true, subtree: true });
+  // Long enough after the first that the second is a note of its own.
+  await new Promise((go) => setTimeout(go, 1700));
+  try {
+    await ipadPenLive(oval(0.5).map((q) => ({ ...q, y: q.y + 120 })));
+    await settle();
+    await until(() => (hand('.50')?.[4] ?? '1') === '2', 'the second path on the line');
+    expect(rig.notes()).toHaveLength(2);
+    expect(Number(hand('.50')![2])).toBeGreaterThan(20);
+  } finally {
+    watch.disconnect();
+    // The made-up twins go, so the check that each note is drawn once sees the real layer.
+    for (const t of root.querySelectorAll('path[transform="translate(30 0)"]')) t.remove();
+  }
 });

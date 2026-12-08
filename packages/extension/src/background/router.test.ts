@@ -382,4 +382,35 @@ describe('the connect screen messages', () => {
     expect(await route(d, { ink: 'pdfTake', url: 'https://papers.test/b.pdf' }, viewer(7))).toBeUndefined();
     expect(await route(d, { ink: 'pdfTake', url }, onPdf)).toBeUndefined();
   });
+
+  test('a large PDF is kept and taken in parts, in order, and only when it is all there', async () => {
+    const f = fakeApi();
+    const d = { api: f.api, syncer };
+    const url = 'https://papers.test/big.pdf';
+    const onPdf = { tab: { id: 9, url, windowId: 2 }, frameId: 0, url } as never;
+    const viewer = {
+      tab: { id: 9, url: `chrome-extension://abc/pdf.html#src=${encodeURIComponent(url)}`, windowId: 2 },
+      frameId: 0,
+      url: `chrome-extension://abc/pdf.html#src=${encodeURIComponent(url)}`,
+    } as never;
+    const keep = (data: string, part: number, parts: number) =>
+      route(d, { ink: 'pdfKeep', url, data, part, parts }, onPdf);
+    // A part out of order, or past the count, is refused.
+    expect(await keep('BBBB', 1, 3)).toBe(false);
+    expect(await keep('AAAA', 3, 3)).toBe(false);
+    expect(await keep('AAAA', 0, 3)).toBe(true);
+    expect(await keep('BBBB', 1, 3)).toBe(true);
+    // Not all there yet: nothing to take.
+    expect(await route(d, { ink: 'pdfTake', url, part: 0 }, viewer)).toBeUndefined();
+    expect(await keep('CC==', 2, 3)).toBe(true);
+    expect(await route(d, { ink: 'pdfTake', url, part: 0 }, viewer)).toEqual({ data: 'AAAA', parts: 3 });
+    expect(await route(d, { ink: 'pdfTake', url, part: 2 }, viewer)).toEqual({ data: 'CC==', parts: 3 });
+    expect(await route(d, { ink: 'pdfTake', url, part: 3 }, viewer)).toBeUndefined();
+    // Asked for the whole as one, a PDF in parts gives nothing: the viewer asks by parts.
+    expect(await route(d, { ink: 'pdfTake', url }, viewer)).toBeUndefined();
+    // Part 0 starts it anew, as a reload of the PDF address does.
+    expect(await keep('DDDD', 0, 1)).toBe(true);
+    expect(await route(d, { ink: 'pdfTake', url, part: 0 }, viewer)).toEqual({ data: 'DDDD', parts: 1 });
+    expect(await route(d, { ink: 'pdfTake', url }, viewer)).toBe('DDDD');
+  });
 });

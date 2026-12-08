@@ -12,10 +12,11 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { localKV } from '../adapters/kv';
 import type { Api } from '../api';
 import { probeFor } from '../content/diag';
+import { startLine } from '../content/diag-line';
 import type { ToBackground } from '../messages';
 import { showCheckBack } from './check-back';
 import { pageOfAnchor, stepZoom } from './geometry';
-import { bytesFrom, type FromViewer, fromBase64, originOf, sourceOf } from './handoff';
+import { bytesFrom, type FromViewer, fromParts, originOf, sourceOf } from './handoff';
 import { arxivHtml, fileTitle, pdfIdentity } from './identity';
 import { openPdf } from './pdfjs';
 import { printWithInk, watchMenuPrint } from './print';
@@ -72,6 +73,9 @@ export function startApp(deps: AppDeps): PdfApp {
 
   // The device check opened this viewer: a sure way back to it. Diagnostics builds only.
   if (__INK_DIAG__) showCheckBack(doc, bar, win.location.search);
+  // The diagnostics line, as on web pages, so a stroke in the viewer reads on it too. Started
+  // before the ink viewer makes its layer, so the line finds the wet ink.
+  if (__INK_DIAG__) startLine(win, api, __INK_DIAG_BUILD__, true, true);
 
   // The bar sits in the top layer, above the ink, so ink never draws over it.
   try {
@@ -355,18 +359,33 @@ export function startApp(deps: AppDeps): PdfApp {
     // loads again and hands them over anew. Once per address in a row, so a refusal cannot loop.
     say('Opening…');
     const again = 'ink-pdf-again';
-    void (api.runtime.sendMessage({ ink: 'pdfTake', url: src } satisfies ToBackground) as Promise<unknown>)
+    // The parts one by one: a large PDF in one message never arrived.
+    const take = async (): Promise<string[] | undefined> => {
+      const out: string[] = [];
+      for (let part = 0, n = 1; part < n; part++) {
+        const r = (await api.runtime.sendMessage({
+          ink: 'pdfTake',
+          url: src,
+          part,
+        } satisfies ToBackground)) as { data?: unknown; parts?: unknown } | undefined;
+        if (typeof r?.data !== 'string' || typeof r.parts !== 'number') return undefined;
+        out.push(r.data);
+        n = r.parts;
+      }
+      return out;
+    };
+    void take()
       .catch(() => undefined)
       .then((data) => {
         let tried: string | null = null;
         try {
           tried = win.sessionStorage.getItem(again);
-          if (typeof data === 'string') win.sessionStorage.removeItem(again);
+          if (data) win.sessionStorage.removeItem(again);
           else win.sessionStorage.setItem(again, src);
         } catch {
           // No session storage: the address is tried once more all the same.
         }
-        if (typeof data === 'string') return open(fromBase64(data), { url: src });
+        if (data) return open(fromParts(data), { url: src });
         if (tried === src) return say(`This PDF could not be opened here. Open it again from its page.`);
         win.location.replace(src);
       });

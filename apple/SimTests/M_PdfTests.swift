@@ -325,4 +325,65 @@ final class M_PdfTests: XCTestCase {
     }
     writeZoomReload(URL(string: "https://arxiv.org/pdf/1706.03762")!, line: 1, tag: "arxiv")
   }
+
+  /// What the tab shows when a PDF did not open in the viewer: the viewer with no pages, or
+  /// Safari's own PDF view with or without the button that offers the viewer.
+  func stateNow() -> String {
+    let s = Shot()
+    if Self.viewerShown(s) { return "the viewer with no pages" }
+    let offer = Sim.safari.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open in'")).firstMatch
+    return offer.exists ? "Safari's PDF view with the button \(offer.label)" : "Safari's PDF view, no button"
+  }
+
+  /// Opens url and waits until the viewer shows the PDF's text. The seconds it took, or nil.
+  func opens(_ url: URL, within t: TimeInterval) -> TimeInterval? {
+    let start = Date()
+    Sim.safari.open(url)
+    let ok = waitFor(t, poll: 1) {
+      let s = Shot()
+      return Self.viewerShown(s) && s.textCount(in: CGRect(x: 60, y: 220, width: 700, height: 600)) > 150
+    }
+    return ok ? Date().timeIntervalSince(start) : nil
+  }
+
+  /// Large PDFs, a PDF address that redirects and one that needs the site's cookie. The bytes go
+  /// from the page to the viewer through the background, so each size must open in the viewer,
+  /// and the 20 MB one again on a reload. run.sh samples the memory of the simulator's processes
+  /// meanwhile (M-mem.txt).
+  func test03_LargeMovedAndCookiePdfs() throws {
+    // Each size is tried and said, also after one fails.
+    continueAfterFailure = true
+    freshSite()
+    var rows: [String] = []
+    for mb in [5, 20, 60] {
+      let t = opens(Sim.url("big-\(mb).pdf"), within: 120)
+      attach(self, "big-\(mb)")
+      rows.append("\(mb) MB \(t.map { String(format: "%.1f s", $0) } ?? "not opened: \(stateNow())")")
+      XCTAssertNotNil(t, "The \(mb) MB PDF did not open in \(Sim.name)'s viewer within 120 s")
+      if mb == 20, t != nil {
+        Toolbar.show()
+        let start = Date()
+        let reload = Sim.safari.buttons["ReloadButton"]
+        if reload.exists && reload.isHittable { reload.tap() } else { Sim.safari.open(Sim.url("big-20.pdf")) }
+        Thread.sleep(forTimeInterval: 2)
+        let back = waitFor(120, poll: 1) {
+          let s = Shot()
+          return Self.viewerShown(s) && s.textCount(in: CGRect(x: 60, y: 220, width: 700, height: 600)) > 150
+        }
+        rows.append("20 MB reload \(back ? String(format: "%.1f s", Date().timeIntervalSince(start)) : "not opened")")
+        XCTAssertTrue(back, "The 20 MB PDF did not open again on a reload")
+      }
+    }
+    let moved = opens(Sim.url("moved.pdf"), within: 45)
+    attach(self, "moved")
+    rows.append("redirected \(moved.map { String(format: "%.1f s", $0) } ?? "not opened")")
+    XCTAssertNotNil(moved, "A PDF address that redirects did not open in the viewer")
+    Page.open("cookie.html")
+    Thread.sleep(forTimeInterval: 1)
+    let cookie = opens(Sim.url("cookie.pdf"), within: 45)
+    attach(self, "cookie")
+    rows.append("with the site's cookie \(cookie.map { String(format: "%.1f s", $0) } ?? "not opened")")
+    XCTAssertNotNil(cookie, "A PDF that needs the site's cookie did not open in the viewer")
+    note("pdf-sizes", rows.joined(separator: "; "))
+  }
 }

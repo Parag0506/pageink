@@ -154,6 +154,7 @@ One test per row. The id starts the test's title.
 | P14 | a block comes inside the slots' section, right above them, after the notes first show (from a page with a map)  | page   |
 | P15 | the page scrolls down and back while a note sits on the bar fixed to the bottom of the screen                   | page   |
 | P16 | a city clock note saved with no live part, alone with the plain note, while the clocks tick                     | page   |
+| P17 | clocks tick past minute changes while ads swap, a banner comes and goes, the slots are rebuilt                  | page   |
 | G01 | the section that held the notes is removed: only then they go to the tray with markers                          | page   |
 | W01 | writing: a cold pen stroke over an ad, a finger and a mouse with Draw on, a warm pen                            | edit   |
 | W02 | pen and mouse strokes across the edge of an ad frame, into it and out of it, Draw off and on                    | edit   |

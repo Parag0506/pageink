@@ -5,7 +5,10 @@
  *   tsx apple/sim/serve.ts <port>
  *
  * Pages come from apple/sim/pages, then from the extension's e2e pages. /paper.pdf is a small
- * text PDF made by the e2e helper, so no binary file sits in the repository. A POST to /place,
+ * text PDF made by the e2e helper, so no binary file sits in the repository. /big-5.pdf,
+ * /big-20.pdf and /big-60.pdf are the same paper filled out to that many MB, made on first ask.
+ * /moved.pdf redirects to /paper-moved.pdf, and /cookie.pdf is served only with the cookie that
+ * /cookie.html sets, as a site that needs a sign-in does. A POST to /place,
  * from placelog.html, keeps a diagnostics build's placing decisions in apple/build/sim.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,6 +24,16 @@ const TYPES: Record<string, string> = {
   '.css': 'text/css',
 };
 const pdf = makePdf({ pages: paperPages(3, 'sim'), title: 'Simulator test paper' });
+const big = new Map<number, Buffer>();
+const bigPdf = (mb: number): Buffer => {
+  let b = big.get(mb);
+  if (!b) {
+    b = makePdf({ pages: paperPages(3, 'sim'), title: `Simulator test paper of ${mb} MB`, pad: mb * 1024 * 1024 });
+    big.set(mb, b);
+  }
+  return b;
+};
+const pdfHead = (b: Buffer) => ({ 'content-type': 'application/pdf', 'content-length': String(b.length) });
 /** Where the run keeps its logs (sim/run.sh). */
 const logs = resolve(import.meta.dirname, '../build/sim');
 
@@ -39,7 +52,31 @@ createServer((req, res) => {
     });
     return;
   }
-  if (path === '/paper.pdf') {
+  if (path === '/paper.pdf' || path === '/paper-moved.pdf') {
+    res.writeHead(200, { ...base, 'content-type': 'application/pdf' }).end(pdf);
+    return;
+  }
+  const size = /^\/big-(5|20|60)\.pdf$/.exec(path);
+  if (size) {
+    const b = bigPdf(Number(size[1]));
+    res.writeHead(200, { ...base, ...pdfHead(b) }).end(b);
+    return;
+  }
+  if (path === '/moved.pdf') {
+    res.writeHead(302, { ...base, location: '/paper-moved.pdf' }).end();
+    return;
+  }
+  if (path === '/cookie.html') {
+    res
+      .writeHead(200, { ...base, 'content-type': 'text/html; charset=utf-8', 'set-cookie': 'inkpdf=1; Path=/; SameSite=Lax' })
+      .end('<!doctype html><title>Signed in</title><p>Signed in. <a href="/cookie.pdf">The paper</a></p>');
+    return;
+  }
+  if (path === '/cookie.pdf') {
+    if (!/(^|;\s*)inkpdf=1/.test(req.headers.cookie ?? '')) {
+      res.writeHead(403, { ...base, 'content-type': 'text/plain' }).end('sign in first');
+      return;
+    }
     res.writeHead(200, { ...base, 'content-type': 'application/pdf' }).end(pdf);
     return;
   }

@@ -1,8 +1,9 @@
 // Test helpers for the app folder: fixture pages, pen input (real through CDP in
 // Chromium, built by hand elsewhere), and a viewer whose internals the test can read.
 
+import { expect } from 'vitest';
 import { LAYER_TAG } from '../brand';
-import { fromTest, type Kind, mouseInput, STEP_MS } from '../capture/testkit';
+import { fromTest, type Kind, mouseInput, type PenPoint, STEP_MS } from '../capture/testkit';
 import { memoryKV } from '../store/memory';
 import { frame, quiet, until } from '../testkit';
 import type { InkCommands, KV, Note, Placed, Rect, Viewer, ViewerInternals, ViewerOptions } from '../types';
@@ -52,7 +53,7 @@ export async function stroke(
  * two frames after, so it never blinks out, and never longer, or the reader sees it twice wherever
  * the note is placed apart from it. Before the note is drawn it stays, so nothing goes blank.
  */
-const LIVE_FRAMES = 4;
+export const LIVE_FRAMES = 4;
 /** Strokes begun so far: the wet ink of a stroke begun after another is that stroke's. */
 let strokes = 0;
 /** Strokes whose wet ink stayed longer, with the frames it stayed. */
@@ -312,3 +313,168 @@ export function drawnOn(rig: Rig, id: string, r: DOMRect | Rect, slack = 4): boo
   const box = 'left' in r ? toDocRect(r as DOMRect) : (r as Rect);
   return !!d && centreIn(d, box, slack);
 }
+
+// ---- every frame of a stroke ----------------------------------------------------------
+//
+// shown.browser.test.ts and the PDF viewer's test record every frame of a Pencil stroke: the wet
+// ink on the capture layer and every drawn path of every note, and judge them by one rule.
+
+/** How far the wet ink and the drawn note may lie apart in a frame that shows both, CSS px. */
+export const SAME_PX = 1;
+
+export interface Box {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+}
+export interface Shot {
+  /** Ink on the capture layer, client px, or null. */
+  wet: Box | null;
+  /** Drawn paths of every note, client px, or null. */
+  ink: Box | null;
+  paths: number;
+  strokes: number;
+  notes: number;
+}
+
+const union = (a: Box | null, b: Box): Box =>
+  a ? { l: Math.min(a.l, b.l), t: Math.min(a.t, b.t), r: Math.max(a.r, b.r), b: Math.max(a.b, b.b) } : b;
+export const fmt = (b: Box | null) =>
+  b ? `${b.l.toFixed(1)},${b.t.toFixed(1)} ${(b.r - b.l).toFixed(1)}x${(b.b - b.t).toFixed(1)}` : 'none';
+export const apart = (a: Box, b: Box) =>
+  Math.max(Math.abs(a.l - b.l), Math.abs(a.t - b.t), Math.abs(a.r - b.r), Math.abs(a.b - b.b));
+
+/** The box of the inked pixels of the capture layer's canvases, in client px. */
+export function wetBox(root: ShadowRoot): Box | null {
+  let out: Box | null = null;
+  for (const c of root.querySelectorAll('canvas')) {
+    if (!c.width || !c.height) continue;
+    const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data;
+    if (!d) continue;
+    let x0 = c.width;
+    let y0 = c.height;
+    let x1 = -1;
+    let y1 = -1;
+    for (let y = 0; y < c.height; y++) {
+      const row = y * c.width * 4;
+      for (let x = 0; x < c.width; x++) {
+        // Light edges of the antialiasing are left out: the note's path box has no such fringe.
+        if (d[row + x * 4 + 3]! < 64) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < 0) continue;
+    const r = c.getBoundingClientRect();
+    const kx = r.width / c.width;
+    const ky = r.height / c.height;
+    out = union(out, {
+      l: r.left + x0 * kx,
+      t: r.top + y0 * ky,
+      r: r.left + (x1 + 1) * kx,
+      b: r.top + (y1 + 1) * ky,
+    });
+  }
+  return out;
+}
+
+/** What one frame shows. */
+export function shot(rig: Rig): Shot {
+  const root = rig.v!.layer.root;
+  let ink: Box | null = null;
+  let paths = 0;
+  for (const p of root.querySelectorAll('g[data-note] path')) {
+    const r = p.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) continue;
+    paths++;
+    ink = union(ink, { l: r.left, t: r.top, r: r.right, b: r.bottom });
+  }
+  const notes = rig.notes();
+  return {
+    wet: wetBox(root),
+    ink,
+    paths,
+    strokes: notes.reduce((k, n) => k + (n.kind === 'ink' ? n.strokes.length : 1), 0),
+    notes: notes.length,
+  };
+}
+
+/** Record every frame while `run` writes and until the page is quiet. */
+export async function record(rig: Rig, run: () => Promise<unknown>): Promise<Shot[]> {
+  const shots: Shot[] = [];
+  let on = true;
+  const loop = (async () => {
+    while (on) {
+      await frame();
+      shots.push(shot(rig));
+    }
+  })();
+  await run();
+  await until(() => rig.notes().length > 0, 'the note');
+  await settle();
+  for (let i = 0; i < 10; i++) await frame();
+  on = false;
+  await loop;
+  return shots;
+}
+
+/**
+ * The rule for one stroke: never more paths than strokes; the wet ink and the note together at
+ * most LIVE_FRAMES frames, and on each other in those frames; nothing blank once ink showed; the
+ * note at the end where the wet ink was before it was drawn.
+ */
+export function judge(
+  shots: Shot[],
+  label: string,
+  o: { parts?: number; predicted?: boolean } = {},
+): { both: number; gap: number; wet: Box | null; ink: Box | null } {
+  const parts = o.parts ?? 1;
+  const lines: string[] = [];
+  let both = 0;
+  let gap = 0;
+  let showed = false;
+  let lastWet: Box | null = null;
+  let allWet: Box | null = null;
+  shots.forEach((s, i) => {
+    if (s.paths > s.strokes) lines.push(`frame ${i}: ${s.paths} paths for ${s.strokes} strokes`);
+    if (s.wet && !s.ink) lastWet = s.wet;
+    if (s.wet) allWet = union(allWet, s.wet);
+    if (s.wet && s.ink) {
+      const d = apart(s.wet, s.ink);
+      // The wet ink covers the drawn note: the same ink twice, which is the hand-over.
+      const over = apart(union(s.wet, s.ink), s.wet) <= SAME_PX;
+      if (parts === 1 || over) {
+        both++;
+        gap = Math.max(gap, d);
+        // With one stroke the two must be the same ink. A press in parts may show the next part
+        // beside the one handed over, as long as the wet ink holds all of the drawn.
+        if (parts === 1 && d > SAME_PX)
+          lines.push(`frame ${i}: wet ${fmt(s.wet)} and drawn ${fmt(s.ink)} apart`);
+      }
+    }
+    if (s.wet || s.ink) showed = true;
+    else if (showed) lines.push(`frame ${i}: nothing shown`);
+  });
+  if (both > LIVE_FRAMES * parts) lines.push(`wet ink and the note both shown ${both} frames`);
+  const end = shots[shots.length - 1];
+  if (!end?.ink) lines.push('no note drawn at the end');
+  if (end?.wet) lines.push(`wet ink left at the end: ${fmt(end.wet)}`);
+  const was: Box | null = parts === 1 ? lastWet : allWet;
+  if (!o.predicted && end?.ink && was && apart(end.ink, was) > SAME_PX)
+    lines.push(`the note ends at ${fmt(end.ink)}, the wet ink was at ${fmt(was)}`);
+  expect(lines, `${label}\n${lines.slice(0, 8).join('\n')}`).toEqual([]);
+  return { both, gap, wet: was, ink: end?.ink ?? null };
+}
+
+export const oval = (r: DOMRect, n: number, pad = 30): PenPoint[] =>
+  Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2.05;
+    return {
+      x: r.left + r.width / 2 + (r.width / 2 + pad) * Math.cos(a),
+      y: r.top + r.height / 2 + (r.height / 2 + pad * 0.66) * Math.sin(a),
+      p: 0.2 + 0.4 * Math.abs(Math.sin(a * 3)),
+    };
+  });

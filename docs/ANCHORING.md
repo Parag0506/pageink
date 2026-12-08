@@ -218,6 +218,11 @@ scale factor (`place/`). For text and block anchors the factor is the anchor ele
 over its size when the note was written, so notes grow with zoom and reader font size. For media it is
 the element's width now over then. Viewport notes are not scaled.
 
+Words on one line that is set to the centre or the right grow and shrink round that point, as a
+clock's digits do in a proportional face. A text anchor found on such a line keeps that point: its
+origin moves along the line by half (centre) or all (right) of the change in the words' width since
+the note was written (its `frame.w` times the scale).
+
 Layout reads are done for all notes in one pass and writes in the next, so placement never makes the page
 lay out twice. A pass runs right after the browser's own layout, from a resize observation, so its reads
 never force a layout and its ink is painted in the same frame. Each pass stops reading after about 6 ms;

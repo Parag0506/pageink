@@ -19,6 +19,11 @@ export interface PdfSpec {
   /** Size of single pages, by index from 0, when it differs from w and h. */
   sizes?: Record<number, { w: number; h: number }>;
   /** Link areas. rect is in PDF points from the bottom left. A link has a web address or a page to go to. */
+  /**
+   * Bytes of filler in an object no page uses, so the file is as large as a scanned paper while
+   * PDF.js reads no more than the text. Deterministic, like the rest.
+   */
+  pad?: number;
   links?: {
     page: number;
     rect: [number, number, number, number];
@@ -67,6 +72,18 @@ export function makePdf(spec: PdfSpec): Buffer {
     objs[kids[i]! - 1] =
       `<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R${list} >>`;
   });
+  if (spec.pad) {
+    let fill = '';
+    let x = 1;
+    const chunk: string[] = [];
+    for (let i = 0; i < 65536; i++) {
+      x = (x * 1103515245 + 12345) >>> 0;
+      chunk.push(String.fromCharCode(x >>> 24));
+    }
+    const block = chunk.join('');
+    fill = block.repeat(Math.ceil(spec.pad / block.length)).slice(0, spec.pad);
+    add(`<< /Length ${spec.pad} >>\nstream\n${fill}\nendstream`);
+  }
   objs[catalog - 1] = `<< /Type /Catalog /Pages ${pages} 0 R >>`;
   objs[pages - 1] =
     `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;

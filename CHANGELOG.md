@@ -81,6 +81,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   on and where. A pen on an app inside a page PageInk is not allowed on is told so where it wrote.
   With Draw on over a large app PageInk is not allowed in, the note says that ink stays on the page
   and how to allow the app's site.
+- In Safari a large PDF opens in PageInk's viewer. Its bytes now go from the page to the viewer in
+  parts; a PDF of 60 MB in one piece never arrived, and the tab stayed on Safari's own view.
+- A note round a clock that is set to the centre or the right of the page stays round it when the
+  clock's digits take another width. It moved with the clock's start, by half or all of the change.
 
 ## 0.2.3 (2026-12-07)
 

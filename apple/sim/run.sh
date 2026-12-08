@@ -11,11 +11,13 @@
 # writes on a bar fixed to the bottom of the screen and on a sticky banner, and measures in shots
 # taken during a scroll, a fling and the bounce at the top how far each note is from its bar. Phase M
 # opens a served PDF address, which the extension's viewer takes over, writes on it with a
-# finger, zooms in and reloads. Phase N shows apps in frames of another site, sandboxed with scripts
-# only, with their own origin, not sandboxed, through inline, blob and written inner frames, and one
-# made late: whether the stub runs in each, the first strokes over three of them, and a note
-# following the app's own scroll. Phase O opens the options of the first pen and of the eraser from
-# the bar, writes a thick blue line, cuts it with the eraser that cuts and reloads. Phase I turns Safari's "Hide Tab Bar While Scrolling" on, checks that the popup is still
+# finger, zooms in and reloads, then opens PDFs of 5, 20 and 60 MB, one whose address redirects
+# and one that needs the site's cookie, and keeps the most memory each of the simulator's
+# processes used meanwhile (M-mem.txt). Phase N shows apps in frames of another site, sandboxed
+# with scripts only, with their own origin, not sandboxed, through inline, blob and written inner
+# frames, and one made late: whether the stub runs in each, the first strokes over three of them,
+# and a note following the app's own scroll. Phase O opens the options of the first pen and of the
+# eraser from the bar, writes a thick blue line, cuts it with the eraser that cuts and reloads. Phase I turns Safari's "Hide Tab Bar While Scrolling" on, checks that the popup is still
 # reached after Safari shrinks its toolbar, and turns it off again. Phase E sets All Websites to
 # Ask, checks what the popup and the app say, and sets it back to Allow. At the end it deletes
 # the simulator.
@@ -161,6 +163,26 @@ phase() {
     -collect-test-diagnostics never test-without-building > "$out/$name.log" 2>&1
 }
 
+# The resident memory of this simulator's own processes, each second while a phase runs: the
+# most each process reached, in MB, largest first. Only the processes under this simulator's
+# launchd_sim count, so another simulator on the Mac is left out.
+mem_watch() {
+  local file="$1" root
+  root="$(pgrep -f "launchd_sim .*/Devices/$id/" | head -1)"
+  [ -n "$root" ] || return 0
+  while :; do
+    ps -axo pid=,ppid=,rss=,comm= | awk -v root="$root" '{pid[NR]=$1; pp[NR]=$2; rss[NR]=$3; c=$4; for(i=5;i<=NF;i++)c=c" "$i; cm[NR]=c}
+      END{keep[root]=1; ch=1; while(ch){ch=0; for(i=1;i<=NR;i++) if(keep[pp[i]] && !keep[pid[i]]){keep[pid[i]]=1; ch=1}}
+      for(i=1;i<=NR;i++) if(keep[pid[i]]) {n=cm[i]; sub(/.*\//,"",n); print pid[i], rss[i], n}}' >> "$file.raw"
+    sleep 1
+  done
+}
+mem_sum() {
+  [ -f "$1.raw" ] || return 0
+  awk '{n=$3; for(i=4;i<=NF;i++)n=n" "$i; k=n" ("$1")"; if($2>m[k])m[k]=$2} END{for(k in m) printf "%.0f MB %s\n", m[k]/1024, k}' "$1.raw" | sort -rn | head -12 > "$1"
+  rm -f "$1.raw"
+}
+
 # Whether this build carries cloud client ids: the Sync screen test expects "Not set up in
 # this build." without them.
 cloud_ids=0
@@ -214,7 +236,13 @@ elif [ $status -eq 0 ]; then
   # A PDF address in the extension's viewer, on a served PDF. The real arXiv PDF only when asked for.
   if [ -z "$only" ] || [ "$only" = M ]; then
     xcrun simctl terminate "$id" com.apple.mobilesafari > /dev/null 2>&1 || true
+    mem_watch "$out/M-mem.txt" &
+    watcher=$!
     phase M_PdfTests || status=1
+    kill "$watcher" 2>/dev/null || true
+    wait "$watcher" 2>/dev/null || true
+    mem_sum "$out/M-mem.txt"
+    [ -f "$out/M-mem.txt" ] && { echo "Most memory of the simulator's processes in phase M:"; cat "$out/M-mem.txt"; }
   fi
   # Apps in frames of another site, on a served page.
   if [ -z "$only" ] || [ "$only" = N ]; then
