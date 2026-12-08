@@ -432,7 +432,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // above. The eraser and Markdown leaving the tools made room there for the options: the tools
   // 90,358 B, the viewer, with the new colours, 119,326 B. No other limit changed. The layer sets
   // its attributes through one helper: the viewer 118,593 B. The limit did not change. With ink on
-  // the content of app frames joined: the viewer 121,113 B, the tools 90,301 B.
+  // the content of app frames joined: the viewer 121,113 B, the tools 90,301 B. With notes on
+  // centred and right-set clocks joined: the viewer 121,266 B.
   test('the tools ask for the options, the eraser and Markdown on first use', () => {
     const limits: Record<string, number> = { opts: 5_290, eraser: 4_200, md: 1_120 };
     for (const [n, code] of Object.entries(later)) {

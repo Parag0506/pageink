@@ -112,7 +112,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * split view 117,917 B. The limits did not change. The layer sets its attributes through one
  * helper, with an object of them, and its svg boxes through the one that sets a rect: view
  * 113,119 B, split view 117,175 B. The limits did not change. With ink on the content of app
- * frames joined: view 113,273 B, split view 117,335 B. The limits did not change.
+ * frames joined: view 113,273 B, split view 117,335 B. The limits did not change. With notes on
+ * centred and right-set clocks joined: view 113,426 B, split view 117,488 B. The limits did not
+ * change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
