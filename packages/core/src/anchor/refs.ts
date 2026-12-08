@@ -966,10 +966,10 @@ export function useRefs(
         });
       }
     if (edge) out.push(edge);
-    // Not on words, in the page's flow: the box right beside the ink, as a video in its slot, on
+    // Not tied to words, in the page's flow: the box right beside the ink, as a video in its slot, on
     // the nearer side, when the ink reaches it or comes within 120 px of it on its rows and lies
     // mostly off it (`k` 6).
-    if (!home && (a.type !== 'text' || a.place !== 'on')) {
+    if (!home && a.type !== 'text') {
       let best: [number, Element, string] | null = null;
       for (const b of doc.querySelectorAll(BOXES)) {
         const r = docRect(b);
@@ -1105,8 +1105,14 @@ export function useRefs(
       // shape for now (a slot with no room yet), and new ones measured now could be wrong later.
       // A note by a screen edge is not renewed: that edge is always found, and a reference on its
       // bar is missing only while the bar is not there, where new ones would be measured on the
-      // page under it.
-      if (!grown && a.refs && (locate(a).length === a.refs.length || a.refs.some((f) => f.k === 4))) continue;
+      // page under it. Nor is a note with a box beside it (k 6): that box, an ad or a player in
+      // its slot, is missing only until it comes in, and the page round it has another shape till then.
+      if (
+        !grown &&
+        a.refs &&
+        (locate(a).length === a.refs.length || a.refs.some((f) => f.k === 4 || f.k === 6))
+      )
+        continue;
       const refs = pick(b, p.origin, a);
       if (refs.length) update.push({ ...n, anchor: { ...a, refs } });
     }

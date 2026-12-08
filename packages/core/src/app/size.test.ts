@@ -205,10 +205,11 @@ export const LIVE_BUDGET = 8_202;
  * change. A box that floats passed over for a note written in the page's flow, and a layer in a
  * fixed box of its own not counted for a box under it: 7,045 B. A box that grew or shrank evenly in
  * another layout placing its note at its scale, and a note on a box in its slot hidden while the box
- * floats in another layout: 7,368 B. The chunk is new and unreleased, so its limit was set to what
- * it measures, plus about 10 B.
+ * floats in another layout: 7,368 B. With those rules held only when the window has another width
+ * than when the note was written: 7,447 B. The chunk is new and unreleased, so its limit was set to
+ * what it measures, plus about 10 B.
  */
-export const BOX_BUDGET = 7_378;
+export const BOX_BUDGET = 7_457;
 /**
  * References round notes that are not on words (anchor/refs.ts). A chunk of its own, loaded
  * together with the live text chunk. Measured at 3,241 B. With the placing by references in it, a

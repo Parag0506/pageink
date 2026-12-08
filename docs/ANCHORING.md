@@ -158,9 +158,12 @@ because it was found.
    anchor is on words of content that is not the page's own and not a box, as a player's ticking
    timer next to the empty page the note is in, is placed by its references, not by those words:
    they go where the player goes, and on the clock site after a turn such a note followed the timer
-   into the floating player and hung off its corner. A note not on words written right beside a box
-   in the page's flow (within 120 px on its rows) keeps that box as a reference, `k` 6, and in another
-   layout is placed beside it at its scale. Ink
+   into the floating player and hung off its corner. A note that is not a text note, written right beside a
+   box in the page's flow (within 120 px on its rows), keeps that box as a reference, `k` 6, and in
+   another layout is placed beside it at its scale. Such a note is not renewed while that box is
+   missing: an ad or a player comes in late, and the page round it has another shape till then. The
+   box rules for another layout (a look-alike box of the same shape, a floating copy) hold only when
+   the window has another width than when the note was written. Ink
    over a frame is the page's and is found this way over the frame element (FORMAT "Frames"). A note an
    earlier version wrote inside a frame is found the same way; its words are the frame's, so it never
    goes on the top page's words. One ladder: words, then live text, then the box, then the tray.

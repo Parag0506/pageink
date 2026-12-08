@@ -694,7 +694,7 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
   note on a floating player placed by the player, the screen read through the visual viewport, and
   a note on a bar hidden while a transform slides the bar off the screen, and the box beside a note
   not on words kept as a reference that places it in another layout.
-  The box chunk stays under 7,378 B in core and 7,409 B as `content/box.js`.
+  The box chunk stays under 7,457 B in core and 7,488 B as `content/box.js`.
   The approximate search
   (`content/fuzzy.js`, `anchor/fuzzy.ts`) comes with them. It left the viewer to make room, and stays
   under 3,160 B in core and 3,210 B as `content/fuzzy.js`. So do the words in a frame
@@ -850,7 +850,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
 | Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,869 B in Chrome                                                       |
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
-| Boxes (`content/box.js`), minified           | under 7,409 B (`test/stub-size.test.ts`)                                                                                          | 7,399 B in Chrome                                                       |
+| Boxes (`content/box.js`), minified           | under 7,488 B (`test/stub-size.test.ts`)                                                                                          | 7,478 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Frame content (`content/framed.js`)          | under 6,140 B (`test/stub-size.test.ts`)                                                                                          | 6,111 B in Chrome                                                       |
 | Frame watch (`content/watch.js`), minified   | under 5,450 B (`test/stub-size.test.ts`)                                                                                          | 5,419 B in Chrome                                                       |

@@ -480,6 +480,8 @@ type Memo = {
  * picture after its own ladder.
  */
 export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
+  /** True for a note written in another layout: another window width. */
+  let turned = false;
   const place = (b: BoxAnchor, memo: Memo, inFrame: boolean): Resolved | null => {
     const climb = inFrame || FOREIGN.has(b.up[0]!.tag);
     // A box from outside the page is placed by the page's own part round it when that is there,
@@ -518,7 +520,7 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
     // as a site sizes its ads and its player with the screen: the box places the note at its new
     // scale, wherever the page round it put it. The page's own part round it took another shape,
     // so its own place says nothing of where the box went. Not a copy of the box that floats.
-    const z = !even && k && climb && Math.abs(w - L.w) > SAME_PX ? find(ctx, b, false) : null;
+    const z = !even && k && climb && turned && Math.abs(w - L.w) > SAME_PX ? find(ctx, b, false) : null;
     if (z && !z.k) {
       const L0 = b.up[0]!;
       const q = z.el.getBoundingClientRect();
@@ -582,8 +584,9 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
     if (clips.length) out.clips = clips;
     return out;
   };
-  return (a, _f, ladder, memo) => {
+  return (a, f, ladder, memo) => {
     const m = memo as Memo;
+    turned = Math.abs((ctx.doc.defaultView?.innerWidth ?? f.viewportW) - f.viewportW) > 1;
     if (top && a.frame) return a.frame.box ? place(a.frame.box, m, true) : null;
     const b = a.box;
     if (!b?.up.length) return ladder();

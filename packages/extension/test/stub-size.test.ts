@@ -304,10 +304,10 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // its message check and its frame path answer are shorter: 3,046 B, and 3,061 B in Safari. A
   // box that floats passed over for a note written in the page's flow, and a layer in a fixed box
   // of its own not counted for a box under it: box.js 7,076 B. A box that grew or shrank evenly in
-  // another layout placing its note: 7,399 B. The chunk is unreleased, so its limit was set to what
-  // it measures, plus about 10 B.
+  // another layout placing its note: 7,399 B. With those rules held only when the window has another
+  // width: 7,478 B. The chunk is unreleased, so its limit was set to what it measures, plus about 10 B.
   test('the box, bar and off chunks fit their budgets', () => {
-    expect(Buffer.byteLength(box)).toBeLessThan(7_409);
+    expect(Buffer.byteLength(box)).toBeLessThan(7_488);
     expect(Buffer.byteLength(bar)).toBeLessThan(3_000);
     expect(Buffer.byteLength(off)).toBeLessThan(900);
     // The frames show no bar: the bar chunk carries none of the bar's words.
