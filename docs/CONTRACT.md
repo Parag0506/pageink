@@ -448,6 +448,19 @@ it has `frame.box`, once the box chunk is in; others wait in the tray.
   document is and its scroll (`box.s`), when at least half the ink is over the frame: a note that
   reaches from the page onto a frame stays with the page and is never cut to it. Over a frame PageInk is not in, the frame element's own
   background gives the theme when it paints one; with none, the page's theme stands.
+  - One theme per note, by vote. The chunk takes the same 49 points of the ink's box as the owner
+    rule. Each point votes with what is painted under it: over the frame, the theme the frame said
+    (else its element's own background); elsewhere the first opaque background, else the page's
+    theme. The larger share wins and a tie goes to the page's theme, as in 0.2.3. A loop that starts
+    on a dark player and runs mostly over a white page is dark ink and stays seen; a stroke all over
+    the dark player is light ink. A note with no point over the frame's own colours keeps the page's
+    theme, as before. On a touch screen a stroke stays with the document it began in, so a loop
+    from the frame is one gesture and all of it votes. In Chrome a pen or a mouse that crosses into
+    the page makes a second part, which joins the note and keeps the theme the first part got.
+- Older versions and app frame notes: 0.2.3 reads a note on a frame's content (`box.s`, `box.th`)
+  as a note on the frame's box, in the page's colours. A 0.2.3 device that saves the page drops
+  `s` and `th` from the note, which then draws on the frame's box in later versions too (checked
+  against 0.2.3's own store code, `store/frame-records.test.ts`).
   - Colours: ink over content of the other theme is drawn in a part of the layer with that theme's
     colours, and the highlighter blends as it does on a page of that theme (multiply on light,
     screen on dark). A dark shell over a light app draws dark ink on the app. The live stroke in a
@@ -765,7 +778,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Frame content (`content/framed.js`)          | under 5,570 B (`test/stub-size.test.ts`)                                                                                          | 5,547 B in Chrome                                                       |
+| Frame content (`content/framed.js`)          | under 5,870 B (`test/stub-size.test.ts`)                                                                                          | 5,842 B in Chrome                                                       |
 | Frame watch (`content/watch.js`), minified   | under 3,400 B (`test/stub-size.test.ts`)                                                                                          | 3,376 B in Chrome                                                       |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |

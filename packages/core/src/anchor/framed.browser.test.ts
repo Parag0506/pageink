@@ -12,6 +12,7 @@ import { closeAll, drawn, openViewer, type Rig, setPage, settle, until, wait } f
 import { PALETTES } from '../render/theme';
 import { memoryKV } from '../store/memory';
 import type { FrameContent, Gesture, Held, HostHooks, KV } from '../types';
+import { majority } from './framed';
 
 beforeAll(async () => {
   await page.viewport(1000, 800);
@@ -386,5 +387,83 @@ describe('ink a frame draws on its own content', () => {
     cmd.gesture!(across(f, 5, 0, 'eraser'));
     await until(() => !t.rig.notes().some((n) => n.id === id), 'erased');
     await until(() => t.given.at(-1)!.d.g.length === 0, 'no ink held');
+  });
+});
+
+/** A stroke 220 px wide across row 5 of the frame, starting `before` px left of the frame's edge. */
+function from(f: HTMLIFrameElement, before: number): Gesture {
+  const r = f.getBoundingClientRect();
+  const y = r.top + scrollY + 5 * 40 + 20;
+  const t = performance.now();
+  const samples = Array.from({ length: 12 }, (_, i) => ({
+    x: r.left - before + i * 20,
+    y: y + (i % 2) * 6,
+    p: 0.5,
+    t: t + i * 8,
+  }));
+  return { tool: 'pen', pointerType: 'pen', samples, t0: t, t1: t + 88 };
+}
+
+async function writeG(t: Awaited<ReturnType<typeof top>>, g: Gesture, c: FrameContent) {
+  const cmd = await t.rig.cmd();
+  await until(() => !!t.said(), 'the frame chunk');
+  const n = t.rig.notes().length;
+  t.said()(c);
+  cmd.gesture!(g);
+  await until(() => t.rig.notes().length === n + 1, 'the note');
+  await settle();
+  return t.rig.notes()[n]!;
+}
+
+describe('one theme for a note, by vote of what is painted under it', () => {
+  test('all over a dark app: the dark theme (light ink)', async () => {
+    const f = await shell({ shell: '#ffffff', app: '#16181d' });
+    const t = await top(memoryKV());
+    const n = await writeG(t, from(f, -40), app({ t: 'dark' }));
+    expect(n.anchor.box?.th).toBe('dark');
+  });
+
+  test('all over a light app: the light theme (dark ink)', async () => {
+    const f = await shell();
+    const t = await top(memoryKV());
+    const n = await writeG(t, from(f, -40), app());
+    expect(n.anchor.box?.th).toBe('light');
+  });
+
+  test('60 % over a dark app and 40 % over the white page: the dark theme', async () => {
+    const f = await shell({ shell: '#ffffff', app: '#16181d' });
+    const t = await top(memoryKV());
+    const n = await writeG(t, from(f, 88), app({ t: 'dark' }));
+    expect(n.anchor.box?.th ?? 'light').toBe('dark');
+  });
+
+  test('a loop that starts on a dark app, 60 % over the white page: dark ink, seen on the page', async () => {
+    const f = await shell({ shell: '#ffffff', app: '#16181d' });
+    const t = await top(memoryKV());
+    const n = await writeG(t, from(f, 132), app({ t: 'dark' }));
+    expect(n.anchor.box?.th ?? 'light').toBe('light');
+    await until(() => fill(t.rig, n.id) === rgb(PALETTES.light['ink-1']), 'dark ink');
+  });
+
+  test('a tie goes to the page theme', () => {
+    expect(majority(20, 20, 'dark')).toBe('dark');
+    expect(majority(20, 20, 'light')).toBe('light');
+    expect(majority(24, 25, 'light')).toBe('dark');
+    expect(majority(25, 24, 'dark')).toBe('light');
+  });
+
+  test('a frame with no background over a white page, its app light: dark ink', async () => {
+    const f = await shell({ shell: '#ffffff', frameBg: 'transparent' });
+    const t = await top(memoryKV());
+    const n = await writeG(t, from(f, -40), app());
+    expect(n.anchor.box?.th).toBe('light');
+  });
+
+  test('a frame with no background over a dark shell, its app on a white box: still dark ink on the app', async () => {
+    const f = await shell({ frameBg: 'transparent' });
+    const t = await top(memoryKV());
+    const n = await writeG(t, from(f, -40), app());
+    expect(n.anchor.box?.th).toBe('light');
+    await until(() => fill(t.rig, n.id) === rgb(PALETTES.light['ink-1']), 'dark ink on the white app');
   });
 });

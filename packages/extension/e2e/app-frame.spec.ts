@@ -1595,3 +1595,41 @@ test('app frame no extension gets into: with Draw on the page says what to turn 
     );
   await page.close();
 });
+
+test('app frame pen colour: a loop that starts on a dark app and runs mostly over the white page is dark ink, seen on the page', async ({
+  context,
+  ext,
+}) => {
+  const top = `${A}/shell.html?tone=light&app=dark&sandbox=allow-scripts%20allow-same-origin%20allow-forms`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const y = fb.y + 140;
+  const n0 = (await notesOf(ext, top)).length;
+  // A finger that writes, with Draw on: it stays with the document it went down in, as a pen does
+  // on an iPad, so the whole loop is one gesture of the app frame.
+  const { cfg } = await readStorage(ext, ['cfg']);
+  await seedStorage(ext, { cfg: { ...(cfg as object), touchDraw: 'finger' } });
+  await setDraw(ext, await tabId(ext, `${A}/shell.html*`), true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await page.waitForTimeout(400);
+  // From 40 px inside the dark app, out over the shell's white side panel and back: most of it on the page.
+  await touch(page, [
+    [
+      ...line({ x: fb.x + 40, y }, { x: fb.x - 220, y: y + 30 }, 8),
+      ...line({ x: fb.x - 220, y: y + 30 }, { x: fb.x + 30, y: y + 60 }, 8),
+    ],
+  ]);
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBeGreaterThan(n0);
+  await page.waitForTimeout(800);
+  const notes = await notesOf(ext, top);
+  const c = (await inkColours(page))!;
+  const r = { th: notes.map((n) => boxOf(n)?.th ?? null), strokes: c.strokes, lum: c.strokes.map(lum) };
+  console.log(`APPFRAME loop over page ${JSON.stringify(r)}`);
+  for (const l of r.lum) expect.soft(l!, 'dark ink on the white page').toBeLessThan(0.3);
+  expect.soft(r.th.includes('dark'), 'no note took the dark app theme').toBe(false);
+  await page.close();
+});

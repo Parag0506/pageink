@@ -65,6 +65,10 @@ type Part = InkPart & {
   hk?: boolean;
 };
 
+/** The theme with more votes, light then dark; a tie goes to the page's own theme, as before. */
+export const majority = (light: number, dark: number, page: Theme): Theme =>
+  dark > light ? 'dark' : light > dark ? 'light' : page;
+
 export function useFramed(
   resolver: Resolver,
   ctx: AnchorContext,
@@ -224,14 +228,31 @@ export function useFramed(
     let c = latest.get(placeOf(el.contentWindow));
     // Only while it is still what that frame's document said last.
     if (c && heard.get(winAt(c.q)!) !== c) c = undefined;
-    const th = c?.t ?? bgTheme(el);
-    if (!th) return d;
+    const v = win.scrollX;
+    const u = win.scrollY;
+    // One theme for the whole note, by vote: 49 points of the ink's box, as the owner rule takes
+    // them, each with what is painted under it. Over this frame, the frame's theme as it said, else
+    // its element's own background; elsewhere the first opaque background, else the page's theme.
+    const n = [0, 0];
+    let seen = false;
+    for (let i = 0; i < 49; i++) {
+      let t: Theme | undefined;
+      for (const e of doc.elementsFromPoint(
+        box.x - v + (box.w * ((i % 7) + 0.5)) / 7,
+        box.y - u + (box.h * (((i / 7) | 0) + 0.5)) / 7,
+      )) {
+        t = e === el ? (c?.t ?? bgTheme(e)) : bgTheme(e);
+        if (e === el && t) seen = true;
+        if (t) break;
+      }
+      n[(t ?? ctx.layer?.()?.theme()) === 'dark' ? 1 : 0]!++;
+    }
+    if (!seen) return d;
+    const th = majority(n[0]!, n[1]!, ctx.layer?.()?.theme() ?? 'light');
     const nb = { ...b!, th };
     // On the content only when at least half the ink is over the frame: a note that reaches from
     // the page onto a frame stays with the page, and is never cut to the frame.
     const r = el.getBoundingClientRect();
-    const v = win.scrollX;
-    const u = win.scrollY;
     const ow = Math.min(box.x + box.w, r.right + v) - Math.max(box.x, r.left + v);
     const oh = Math.min(box.y + box.h, r.bottom + u) - Math.max(box.y, r.top + u);
     if (c?.s && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h) nb.s = { q: c.q.slice(1), x: c.x, y: c.y };

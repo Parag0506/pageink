@@ -574,8 +574,16 @@ final class K_FrameInkTests: XCTestCase {
     Thread.sleep(forTimeInterval: 3)
     let slotBoxes = [boxOf(edge), boxOf(inside)].map { $0.insetBy(dx: -30, dy: -30) }
     let shot0 = Shot()
-    let c0 = slotBoxes.map { shot0.inkCenter(in: $0) }
+    let c0 = slotBoxes.map { shot0.anyInkCenter(in: $0) }
     XCTAssertTrue(c0.allSatisfy { $0 != nil }, "The ink in the slot was not drawn")
+    // A note takes one theme, by what is painted under most of its ink. The loop inside the dark
+    // player is light ink; it must stand out from the player under it.
+    let lightIn = shot0.lightInkCount(in: slotBoxes[1])
+    let darkIn = shot0.inkCount(in: slotBoxes[1])
+    let under = shot0.meanLuminance(in: slotBoxes[1])
+    note("floattheme", "loop in the player: \(lightIn) px light ink, \(darkIn) px dark ink, the player under it at luminance \(String(format: "%.2f", under)); edge stroke: \(shot0.lightInkCount(in: slotBoxes[0])) px light, \(shot0.inkCount(in: slotBoxes[0])) px dark")
+    XCTAssertGreaterThan(lightIn, darkIn, "The loop in the dark player did not take the player's theme")
+    XCTAssertLessThan(under, 0.45, "The player under the light ink is not dark, so the light ink would not show")
     attach(self, "float written in the slot")
     let tap = { (label: String) in
       let b = Sim.safari.webViews.buttons[label].firstMatch
@@ -585,14 +593,14 @@ final class K_FrameInkTests: XCTestCase {
     tap("Scroll to end")
     guard let r2 = Page.report(within: 10, where: { $0.values["float"] == "1" }), let fv = onScreen(r2, "vid") else { return XCTFail("the player did not float") }
     Thread.sleep(forTimeInterval: 1.5)
-    let onFloat = Shot().inkCount(in: fv)
+    let onFloat = Shot().anyInkCount(in: fv)
     attach(self, "float past the slot")
     // A note on the floating player.
     let own = circle(CGPoint(x: fv.midX, y: fv.midY), 50, 25)
     try path(own)
     Thread.sleep(forTimeInterval: 3)
     let ownBox = boxOf(own).insetBy(dx: -30, dy: -30)
-    let f0 = Shot().inkCenter(in: ownBox)
+    let f0 = Shot().anyInkCenter(in: ownBox)
     XCTAssertNotNil(f0, "The ink on the floating player was not drawn")
     attach(self, "float written on the floating player")
     // Back at the top: the player is in its slot, the slot's ink is at its place, and the note on
@@ -601,21 +609,21 @@ final class K_FrameInkTests: XCTestCase {
     _ = Page.report(within: 10, where: inSlot)
     Thread.sleep(forTimeInterval: 1.5)
     let shot1 = Shot()
-    let moved = zip(c0, slotBoxes.map { shot1.inkCenter(in: $0) }).map { a, b in
+    let moved = zip(c0, slotBoxes.map { shot1.anyInkCenter(in: $0) }).map { a, b in
       a.flatMap { a in b.map { b in hypot(b.x - a.x, b.y - a.y) } } ?? 99
     }
-    let ownAtTop = shot1.inkCount(in: ownBox.intersection(Sim.safari.frame).insetBy(dx: 20, dy: 20))
+    let ownAtTop = shot1.anyInkCount(in: ownBox.intersection(Sim.safari.frame).insetBy(dx: 20, dy: 20))
     attach(self, "float back at the top")
     // Past it again, and a reload there: the browser keeps the place, the player floats at once.
     tap("Scroll to end")
     _ = Page.report(within: 10, where: { $0.values["float"] == "1" })
     Thread.sleep(forTimeInterval: 1.5)
-    let f1 = Shot().inkCenter(in: ownBox)
+    let f1 = Shot().anyInkCenter(in: ownBox)
     let old = Page.report()?.values["load"]
     Page.reload()
     let r3 = Page.report(within: 20, where: { $0.values["load"] != old && $0.values["float"] == "1" })
     Thread.sleep(forTimeInterval: 2)
-    let f2 = Shot().inkCenter(in: ownBox)
+    let f2 = Shot().anyInkCenter(in: ownBox)
     attach(self, "float reload past the slot")
     let dist = { (a: CGPoint?, b: CGPoint?) -> Double in a.flatMap { a in b.map { b in Double(hypot(b.x - a.x, b.y - a.y)) } } ?? 99 }
     let notes = Popup.notes()
@@ -688,5 +696,58 @@ final class K_FrameInkTests: XCTestCase {
     Thread.sleep(forTimeInterval: 5)
     note("floatreload", players())
     attach(self, "float reload")
+  }
+}
+
+extension Shot {
+  /// Light ink, the dark theme's pen (#e8ecf4): near white with a little blue, unlike the grey of
+  /// the player's ball (#ddd).
+  static func isLightInk(_ c: (Int, Int, Int)) -> Bool {
+    let (r, g, b) = c
+    return r >= 215 && g >= 215 && b - r >= 6
+  }
+
+  func lightInkCount(in rect: CGRect) -> Int {
+    var n = 0
+    for y in stride(from: rect.minY, through: rect.maxY, by: 1) {
+      for x in stride(from: rect.minX, through: rect.maxX, by: 1) {
+        if let (px, py) = pixel(CGPoint(x: x, y: y)), let c = rgb(px, py), Shot.isLightInk(c) { n += 1 }
+      }
+    }
+    return n
+  }
+
+  /// The ink of either theme.
+  func anyInkCount(in rect: CGRect) -> Int { inkCount(in: rect) + lightInkCount(in: rect) }
+
+  /// The middle of the ink of either theme in a rectangle, or nil with none.
+  func anyInkCenter(in rect: CGRect) -> CGPoint? {
+    var n: CGFloat = 0
+    var sx: CGFloat = 0
+    var sy: CGFloat = 0
+    for y in stride(from: rect.minY, through: rect.maxY, by: 1) {
+      for x in stride(from: rect.minX, through: rect.maxX, by: 1) {
+        if let (px, py) = pixel(CGPoint(x: x, y: y)), let c = rgb(px, py), Shot.isInk(c) || Shot.isLightInk(c) {
+          n += 1
+          sx += x
+          sy += y
+        }
+      }
+    }
+    return n > 0 ? CGPoint(x: sx / n, y: sy / n) : nil
+  }
+
+  /// The mean relative luminance of what is in a rectangle, ink of either theme left out.
+  func meanLuminance(in rect: CGRect) -> CGFloat {
+    var n: CGFloat = 0
+    var sum: CGFloat = 0
+    for y in stride(from: rect.minY, through: rect.maxY, by: 2) {
+      for x in stride(from: rect.minX, through: rect.maxX, by: 2) {
+        guard let (px, py) = pixel(CGPoint(x: x, y: y)), let c = rgb(px, py), !Shot.isInk(c), !Shot.isLightInk(c) else { continue }
+        sum += (0.2126 * CGFloat(c.0) + 0.7152 * CGFloat(c.1) + 0.0722 * CGFloat(c.2)) / 255
+        n += 1
+      }
+    }
+    return n > 0 ? sum / n : 1
   }
 }

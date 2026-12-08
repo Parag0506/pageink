@@ -252,8 +252,9 @@ export const SHARE_BUDGET = 3_590;
  * pass and the box part's `s` and `th` in the store's checks. The limits did not change.
  * Giving each frame the ink of its notes to draw on its own content, so the browser moves it with
  * that content, took the chunk to 5,502 B; still unreleased, the limit was set once more.
+ * One theme per note by a vote of 49 points took it to 5,808 B; the limit was set once more.
  */
-export const FRAMED_BUDGET = 5_530;
+export const FRAMED_BUDGET = 5_830;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
