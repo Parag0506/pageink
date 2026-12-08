@@ -210,13 +210,16 @@ createUi: CreateUi
 ```
 Plain DOM inside `host.mount`. No framework. Works with pen, touch, mouse and keyboard.
 Touch targets are at least 44 px on coarse pointers.
-The bar has a button for the pen and the marker. Pressed again while its tool is in use (the P and H
-keys only pick a tool), a button opens a small dialog of that tool's colour and size. The dialog sets
-them through `cmd.setColor` and `cmd.setWidth`, and shows what `state().color` and `state().width` say.
-It closes on Escape, on a press outside it, when the tool changes and when the bar hides.
-`Ui.dismiss()` closes it too: the tools call it as a stroke begins, because capture stops that press
-and the bar never sees it. It does nothing when no dialog is open. The bar hides after `barHideMs` and
-returns on `wake()`.
+The first and second pen buttons, the highlighter and the eraser, pressed again while pressed (the
+P, H and E keys only pick a tool), open that tool's options in a small dialog beside the bar
+(`ui/opts.ts`, a chunk loaded the first time). The bar keeps its buttons and their order. A pen
+button's options set its colour with `cmd.setColor(color, slot)` and the pen's width with
+`cmd.setWidth`; the highlighter's the same with slot 2; the eraser's call `cmd.setEraser`. The dialog
+shows what `state().inks`, `width`, `eraserMode` and `eraserSize` say. It closes on Escape (focus goes
+back to its button), on another press on its button, on a press outside it, when the menu or the tray
+opens and when the tool changes, and the bar does not hide while it is open. `Ui.dismiss()` closes it
+too: the tools call it as a stroke begins, because capture stops that press and the bar never sees
+it. It does nothing when no dialog is open. The bar hides after `barHideMs` and returns on `wake()`.
 The bar is fixed to one edge by style rules alone, so it stays on screen through rotation and
 resize. The grip moves it to another edge, and a drag is held inside the screen. The one node
 outside `host.mount` is `.iu-room` (`room.ts`), an empty box beside the mount in the same shadow
@@ -319,33 +322,37 @@ and an undo step in the order of all changes. `onTools` hands a host the command
 in. In the top document, a note an earlier version wrote inside a frame is placed over its frame when
 it has `frame.box`, once the box chunk is in; others wait in the tray.
 
-The writing tools are the pen and the marker, which is the highlighter: `Tool` is `pen`, `hi`,
-`eraser` or `lasso`. Commands and state, in `types.ts`:
+The tools' choices, in `types.ts`:
 
 - `InkCommands.setTool(tool)` picks a tool, with the colour that tool last had in this page session.
-  The pen and the marker each remember their own.
-- `InkCommands.setColor(color)` sets the colour of the tool in use. A colour of the other family changes
-  the tool: a `hi-*` colour picks the marker, and any other colour picks the pen.
-- `InkCommands.setWidth(tool, w)` sets the width of the pen or the marker. It saves `penW` or `hiW` to
-  the settings for every site and updates the state. A width out of range (0.1 to 100 for the pen and
-  0.1 to 200 for the marker, as the settings check) or a tool with no width is ignored. It never
+  The pen and the highlighter each remember their own. A page starts with the colour of the first
+  pen button and the highlighter's (`InkConfig.inks`).
+- `InkCommands.setColor(color, slot?)` sets the colour of the tool in use. A colour of the other
+  family changes the tool: a `hi-*` colour picks the highlighter, and any other colour picks the pen.
+  With `slot` (0 and 1 the pen buttons, 2 the highlighter) that button keeps the colour, saved in
+  `inks` for every site. A slot that does not fit the colour's family is ignored.
+- `InkCommands.setWidth(tool, w)` sets the width of the pen or the highlighter. It saves `penW` or
+  `hiW` for every site and updates the state. A width out of range (0.1 to 100 for the pen and 0.1
+  to 200 for the highlighter, as the settings check) or a tool with no width is ignored. It never
   throws.
-- `InkState.width` is the width of the tool in use. The pen's is shown for the eraser and the lasso.
-  It is absent until the tools are loaded.
-- `InkCommands.setEraser({ mode?, size? })` sets what the eraser takes and its radius. `mode` is `partial`
-  (the default) or `whole`; `size` is the radius in CSS px, 2 to 64 (default 8; the bar offers 4, 8, 14,
-  22 and 32). It saves `eraserMode` and `eraserR` to the settings for every site and updates
-  `InkState.eraserMode` and `InkState.eraserSize`. A mode that is not one of the two is ignored, and so
-  is a size out of range or not a number. It never throws. The embed handle's `eraser({ mode, size })`
-  calls it.
+- `InkCommands.setEraser({ mode?, size? })` sets what the eraser takes and its radius. `mode` is
+  `whole` (the default) or `partial`; `size` is the radius in CSS px, 2 to 64 (default 8; the bar
+  offers 4, 8, 14, 22 and 32). It saves `eraserMode` and `eraserR` for every site. A mode that is
+  not one of the two is ignored, and so is a size out of range or not a number. It never throws.
+  The embed handle's `width(tool, w)` and `eraser({ mode, size })` call these two.
+- `InkState.inks`, `width` (the tool in use; the pen's for the eraser and the lasso), `eraserMode`
+  and `eraserSize` are there once the tools are in.
 
-In `partial` mode the eraser cuts: the part of a stroke within its reach goes and the rest is kept as new strokes in the
-same note, with the stroke's look and time (`splitStroke` in `strokes/erase.ts`). A text mark goes
-whole. One pass is one change, `{ addStrokes, del }`, so one undo and one redo take it back and forth.
-While it moves, `Layer.setPieces(strokeId, d)` shows a stroke's pieces in its place. In `whole` mode
-every stroke within its reach goes entire, as one change `{ del }`, and the cutting code does not run.
-The radius is the one in the settings at the pen-down. A pen's eraser end (button 5) uses the same
-mode and size, and the ring drawn while erasing has the same radius (`LiveStyle.r`).
+The eraser is a chunk of its own (`app/eraser.ts` with `app/cut.ts` and `strokes/erase.ts`), loaded
+when it is picked or at its first stroke; a pass that began before it was in erases along all its
+samples once it is. In `whole` mode every stroke within its reach goes entire, as one change
+`{ del }`. In `partial` mode it cuts: the part of a stroke within its reach goes and the rest is kept
+as new strokes in the same note, with the stroke's look and time. A text mark goes whole. One pass
+is one change, `{ addStrokes, del }`, drawn at once with the notes' poses, so one undo and one redo
+take it back and forth. While it moves, each cut stroke is hidden (`Layer.setHidden`) and copies of
+its path with the pieces' outlines stand in its place. The radius is the one in the settings at the
+pen-down. A pen's eraser end (button 5) uses
+the same mode and size, and the ring drawn while erasing has the same radius (`LiveStyle.r`).
 
 ## 4. Storage and loading
 
@@ -586,28 +593,29 @@ mode and size, and the ring drawn while erasing has the same radius (`LiveStyle.
 
 `cfg` holds `InkConfig` (`types.ts`). Only fields that differ from the defaults are stored.
 
-| Field            | Default   | Meaning                                                                      |
-| ---------------- | --------- | ---------------------------------------------------------------------------- |
-| `device`         | random    | Id of this install, made on the first read                                   |
-| `off`            | `[]`      | Hosts where ink is switched off                                              |
-| `modifier`       | `Alt`     | Key that makes a mouse draw: `Alt`, `Control`, `Meta` or `none`              |
-| `penReady`       | build     | Hold stylus touches back before the tools load. On for iPad Safari           |
-| `penNeedsToggle` | false     | The pen writes only while draw mode is on                                    |
-| `rememberDraw`   | true      | Keep draw mode on for a site once the reader switched it on there            |
-| `drawOn`         | `[]`      | Hosts where draw mode was left on                                            |
-| `touchDraw`      | `auto`    | Fingers with Draw on: `finger`, one finger writes. Any other: they scroll    |
-| `stylusSeen`     | unset     | iPad Safari sent a stylus touch on this device. For the pan guard only       |
-| `barHideMs`      | 4000      | The bar hides after this long without ink input                              |
-| `penW`, `hiW`    | 2, 14     | Pen and highlighter (marker) widths                                          |
-| `eraserMode`     | `partial` | `partial`: the eraser takes the part it passes over. `whole`: whole strokes  |
-| `eraserR`        | 8         | Eraser radius in CSS px. A value out of 2 to 64 is pulled to the nearest end |
-| `theme`          | `auto`    | `auto`, `light` or `dark`                                                    |
-| `thumbs`         | true      | Save a small picture with notes written on blank areas                       |
-| `privateKeep`    | false     | Keep ink written in private windows                                          |
-| `hinted`         | unset     | The one-time hint after the first ink was shown                              |
-| `pdf`            | true      | Open PDFs in the bundled viewer (extension only)                             |
-| `folder`         | unset     | Name of the connected backup folder (the place itself is `dest`)             |
-| `lastSync`       | unset     | Time of the last folder sync                                                 |
+| Field            | Default                    | Meaning                                                                   |
+| ---------------- | -------------------------- | ------------------------------------------------------------------------- |
+| `device`         | random                     | Id of this install, made on the first read                                |
+| `off`            | `[]`                       | Hosts where ink is switched off                                           |
+| `modifier`       | `Alt`                      | Key that makes a mouse draw: `Alt`, `Control`, `Meta` or `none`           |
+| `penReady`       | build                      | Hold stylus touches back before the tools load. On for iPad Safari        |
+| `penNeedsToggle` | false                      | The pen writes only while draw mode is on                                 |
+| `rememberDraw`   | true                       | Keep draw mode on for a site once the reader switched it on there         |
+| `drawOn`         | `[]`                       | Hosts where draw mode was left on                                         |
+| `touchDraw`      | `auto`                     | Fingers with Draw on: `finger`, one finger writes. Any other: they scroll |
+| `stylusSeen`     | unset                      | iPad Safari sent a stylus touch on this device. For the pan guard only    |
+| `barHideMs`      | 4000                       | The bar hides after this long without ink input                           |
+| `penW`, `hiW`    | 2, 14                      | Pen and highlighter widths                                                |
+| `inks`           | `['ink-1','ink-2','hi-1']` | Colours of the first and second pen buttons and of the highlighter        |
+| `eraserMode`     | `whole`                    | `whole`: whole strokes. `partial`: the part the eraser passes over        |
+| `eraserR`        | 8                          | Eraser radius in CSS px, 2 to 64                                          |
+| `theme`          | `auto`                     | `auto`, `light` or `dark`                                                 |
+| `thumbs`         | true                       | Save a small picture with notes written on blank areas                    |
+| `privateKeep`    | false                      | Keep ink written in private windows                                       |
+| `hinted`         | unset                      | The one-time hint after the first ink was shown                           |
+| `pdf`            | true                       | Open PDFs in the bundled viewer (extension only)                          |
+| `folder`         | unset                      | Name of the connected backup folder (the place itself is `dest`)          |
+| `lastSync`       | unset                      | Time of the last folder sync                                              |
 
 Every field is checked on read (`cleanConfig`). A field that fails is left out and its default applies.
 
@@ -700,8 +708,8 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,015 B in Chrome, 3,071 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 119,210 B in Chrome                                                     |
-| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,778 B in Chrome                                                      |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 119,326 B in Chrome                                                     |
+| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,279 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
 | Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,869 B in Chrome                                                       |
@@ -709,7 +717,10 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
-| Site off viewer (`content/off.js`), minified | under 900 B (`test/stub-size.test.ts`)                                                                                            | 780 B (482 B gzip) in Chrome                                            |
+| Tool options (`content/opts.js`), minified   | under 5,290 B (`test/stub-size.test.ts`)                                                                                          | 5,261 B in Chrome                                                       |
+| Eraser (`content/eraser.js`), minified       | under 4,200 B (`test/stub-size.test.ts`)                                                                                          | 4,174 B in Chrome                                                       |
+| Notes as Markdown (`content/md.js`)          | under 1,120 B (`test/stub-size.test.ts`)                                                                                          | 1,096 B in Chrome                                                       |
+| Site off viewer (`content/off.js`), minified | under 900 B (`test/stub-size.test.ts`)                                                                                            | 803 B in Chrome                                                         |
 | Ink visible after its anchor content exists  | within 50 ms, when the page's first layout allows                                                                                 | `docs/RESULTS.md`, with the page's own time to first paint it           |
 | Ink visible after its content's first paint  | same frame, or within one frame (16.7 ms), in every case                                                                          | `docs/RESULTS.md`                                                       |
 | Script on scroll, normal pages               | none                                                                                                                              | `docs/RESULTS.md`                                                       |
@@ -718,7 +729,10 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 Sizes are of the release builds. The bench build adds the performance marks: its stub is 3,364 B.
 The PDF chunk (`content/pdf.js`, in every build) is 3,254 B, and 2,285 B in Safari, which opens the viewer at the top of the tab instead of in a frame. The share chunk holds what the tools do
 now and then: the page's picture, files, the clipboard for chat and a note's thumbnail. The tools
-load it the first time one of these is used, never for a stroke. The library's own view bundle has its
+load it the first time one of these is used, never for a stroke. The tool options, the eraser and
+notes as Markdown are chunks the tools load the same way: the options the first time a tool button is
+pressed again, the eraser when it is picked or at its first stroke, Markdown at the first save. The
+library's own view bundle has its
 budget in `packages/core/src/app/size.test.ts`.
 
 ## 6. Decisions that fill gaps in DESIGN

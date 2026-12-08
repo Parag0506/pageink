@@ -194,17 +194,15 @@ nobody until you connect a cloud, and then only to that provider.
   two fingers scroll. Tap it again and fingers scroll. The choice is kept, so the next time **Draw** turns
   on a finger writes at once. The settings have the same choice. When you turn **Draw** on at a site
   where you have no ink yet, the bar says for a few seconds that fingers scroll. The setting that makes the pen wait for **Draw** changes only the pen.
-- **Tools.** The bar on the page has a pen (**P**), a marker (**H**), an eraser (**E**), a lasso to
-  move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The eraser
-  takes only the ink it passes over: a stroke it crosses is cut there, and what is left on either
-  side stays. A text mark goes whole. One undo brings back all a pass of the eraser took. Press the
-  Eraser button again to choose **Whole stroke**, which takes every stroke it touches entire, and a
-  size from 4 to 32 px. The letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.
-- **Colour and size.** Press the button of the tool in use on the bar again and a small dialog opens
-  (the keys only pick a tool). The pen has eight colours, the marker six. Each has five sizes, and
-  each tool keeps its own colour and size. The sizes are also set in the settings. A device on an
-  older version shows the new colours in the first colour of their kind, until it updates.
-- **Highlights and underlines.** A straight marker or pen line over text becomes a text mark. It is
+- **Tools.** The bar on the page has two pen colours (**P**), a highlighter (**H**), an eraser (**E**), a
+  lasso to move, split or join notes (**L**), and undo and redo (**Ctrl+Z**, **Ctrl+Shift+Z**). The
+  letter keys work while Draw is on. The bar hides after a few seconds and comes back when you write.
+- **Colours and sizes.** Press a pen, the highlighter or the eraser on the bar again while it is in
+  use, and its options open beside the bar. A pen button can hold any of eight colours, and the
+  highlighter any of six, each with five sizes. The eraser takes whole strokes, or only the part
+  it passes over if you choose **Part of a stroke**, in five sizes. A device on an older version
+  shows the new colours in the first colour of their kind, until it updates.
+- **Highlights and underlines.** A straight highlighter or pen line over text becomes a text mark. It is
   redrawn on those words at any width.
 - **Moved notes tray.** If a note loses its words, the tray button on the bar shows a count. Open the
   tray to see the note and its saved words, choose **Place**, then tap where it belongs.

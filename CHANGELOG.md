@@ -5,33 +5,34 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
-- The eraser has options. Press the Eraser button on the bar again and a dialog opens, built like
-  the pen's: a Mode of Partial (the default, which takes only the part it passes over) or Whole
-  stroke (every stroke it touches goes, all of it, as before this version), and five sizes, a radius
-  of 4, 8 (the default), 14, 22 or 32 px. The size sets the reach, the ring that follows the eraser
-  and the preview while it moves. The pen's eraser end uses the same choice. Both are kept in the
-  settings (`eraserMode`, `eraserR`) for every site, and a setting from an older version reads as
-  Partial and 8 px. `setEraser({ mode, size })` and the embed handle's `eraser({ mode, size })` set
-  them from code, and the state shows `eraserMode` and `eraserSize`.
-- The bar's pen, marker and eraser icons are the project's earlier drawings again, and the three
-  lie the same way, tip at the lower left. The pen is the pencil Draw has: the colour bar under it
-  tells the two apart.
-- The eraser takes only the ink it passes over. A stroke it crosses is cut there and the rest of it
-  stays, on both sides, with its colour, width, pressure and time. Leftovers shorter than the eraser
-  go too, and a text mark still goes whole. While the eraser moves the page shows what will be left.
-  One undo brings back everything one pass took, and one redo takes it again. The pieces are
-  ordinary strokes, so the record format does not change and an older version shows them as they
-  are.
-- Two writing tools on the bar: the pen (P) and the marker (H). The marker is the highlighter under
-  a new name. The second pen colour button is gone, because the colours moved into the tool's own
-  dialog. Press the button of the tool in use on the bar again and the dialog opens, with its
-  colours and five sizes. Each tool keeps its own colour and size, and `setWidth` and the embed
-  handle's `width` set the size from code. The highlighter width in the settings is now the Marker
-  width.
+- Each tool on the bar has options. Press the first pen, the second pen, the highlighter or the
+  eraser again while it is in use, and a small panel opens beside the bar. The bar keeps its
+  buttons, in their places, and a press on a tool that is not in use still just picks it. The
+  panel closes with Escape, with another press on the same button, with a press outside it, when a
+  stroke starts and when the tool changes. Thanks to samruddhisj26 (#7).
 - Eight pen colours and six highlighter colours, each with a light and a dark value: blue, green,
   purple, orange, brown and magenta ink, and pink, blue, orange and purple highlighters join the
-  first four, which keep their values. The Safari app draws them in its thumbnails. A build from
-  before them draws the new names as `ink-1` or `hi-1`.
+  first four, which keep their values. A colour chosen in a pen button's panel is that button's
+  colour from then on, for every site, so the two pen buttons can hold any two colours. The
+  highlighter keeps its own. The Safari app draws the new colours in its thumbnails.
+- Five sizes for the pen and five for the highlighter, in the same panel. They are the widths the
+  settings page already had, so a size chosen on the bar shows there too.
+- The eraser can take only the part of a stroke it passes over. Its panel has **Whole stroke**,
+  which stays the default, and **Part of a stroke**, and five sizes. In that mode a stroke the
+  eraser crosses is cut there, and the rest stays on both sides, with its colour, width, pressure
+  and time. A text mark still goes whole. While the eraser moves the page shows what will be left.
+  One undo brings back all that one pass took. The pieces are ordinary strokes, so nothing new is
+  stored and an older version shows them as they are. The pen's eraser end uses the same choice.
+- A note in a new colour shows in an older version in the first pen colour or the first
+  highlighter colour, at its own width, until that device updates. Notes from every older version
+  look as they did.
+- `setColor(color, slot)`, `setWidth(tool, w)` and `setEraser({ mode, size })` set these from code,
+  and the state shows `inks`, `width`, `eraserMode` and `eraserSize`. The embed handle has
+  `width()` and `eraser()`.
+- The panels, the eraser and notes as Markdown each load the first time they are needed, so writing
+  with the pen loads less than before. The eraser loads when it is picked, so it is in before it
+  touches the page; the eraser end of a pen loads it at its first stroke, and that stroke erases
+  as soon as it is in.
 
 ## 0.2.3 (2026-12-07)
 
