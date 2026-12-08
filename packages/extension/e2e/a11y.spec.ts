@@ -233,7 +233,8 @@ for (const [scheme, file] of [
       expect(dialog?.small).toBe(0);
       // For review, when asked for: the bar with these options open.
       const shot = shotPath(`options-${scheme}-${tool.replace(/\W+/g, '-').toLowerCase()}`);
-      if (shot) await page.screenshot({ path: shot });
+      // After the bar's colour change has run its course (0.18 s).
+      if (shot) await page.waitForTimeout(400).then(() => page.screenshot({ path: shot }));
       await page.keyboard.press('Escape');
       await expect.poll(open).toBe(false);
     }
