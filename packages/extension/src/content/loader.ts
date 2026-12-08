@@ -298,10 +298,9 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
 
   badge(total(v, v.state()));
   // The layer, its bar and its ink stay where a person can see and reach them (./front.ts).
-  void frontChunk().then(
-    (f) => !ended && stops.push(f.keepFront(document)),
-    () => {},
-  );
+  void frontChunk()
+    .then((f) => !ended && stops.push(f.keepFront(document)))
+    .catch(() => {});
   stops.push(
     watchNavigation(window, () => {
       void v.reload().then(() => badge(total(v, v.state())));
