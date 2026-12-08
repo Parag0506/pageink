@@ -233,3 +233,65 @@ test('says how the wet ink of a pen stroke handed over to its note: frames with 
     for (const t of root.querySelectorAll('path[transform="translate(30 0)"]')) t.remove();
   }
 });
+
+test('a note an app frame draws on its own content reads one path, and the page drawing it as well reads two', async () => {
+  closeAll();
+  setPage(articleHtml(12));
+  const probe = createProbe(window, (p: StrokeProbe) =>
+    diag.record({ ...p, where: 'page', id: '', page: '', at: 0 } as DiagRecord),
+  );
+  const rig = await openViewer(memoryKV({ cfg: saved }), { hooks: { probe, onState: (s) => diag.state(s) } });
+  (await rig.cmd()).setDraw(true);
+  await settle();
+  const r = textRect(document.getElementById('p2')!, 'Paragraph 2');
+  const oval = (p: number, dy: number): PenPoint[] =>
+    Array.from({ length: 60 }, (_, i) => {
+      const a = (i / 60) * Math.PI * 2;
+      return {
+        x: r.left + r.width / 2 + (r.width / 2 + 16) * Math.cos(a),
+        y: r.top + dy + r.height / 2 + 18 * Math.sin(a),
+        p,
+      };
+    });
+  const paths = (p: string) =>
+    diag
+      .text()
+      .match(
+        new RegExp(`strokes: 1\\) pen [^|]* p${p}-${p} [^|]* wet\\d+f off[\\d.]+ z[\\d.]+ paths(\\d+)`),
+      )?.[1];
+  const root = rig.v!.layer.root;
+  const seen = new Set(root.querySelectorAll('g[data-note]'));
+  // As the frame chunk does once the app frame says it draws the note on its own content: the
+  // page's drawing stays in the layer, hidden. With `twice`, the page shows a copy of it as well.
+  let twice = false;
+  const copies: SVGGElement[] = [];
+  const watch = new MutationObserver(() => {
+    for (const g of root.querySelectorAll<SVGGElement>('g[data-note]')) {
+      if (seen.has(g) || !g.querySelector('path')) continue;
+      seen.add(g);
+      if (twice) {
+        const copy = g.cloneNode(true) as SVGGElement;
+        seen.add(copy);
+        copies.push(copy);
+        g.after(copy);
+      }
+      g.style.visibility = 'hidden';
+    }
+  });
+  watch.observe(root, { childList: true, subtree: true });
+  try {
+    await ipadPenLive(oval(0.6, 0));
+    await settle();
+    await until(() => paths('.60') !== undefined, 'the hand-over on the line');
+    expect(paths('.60'), diag.text()).toBe('1');
+    twice = true;
+    await new Promise((go) => setTimeout(go, 1700));
+    await ipadPenLive(oval(0.7, 120));
+    await settle();
+    await until(() => paths('.70') === '2', 'the page drawing it as well reads two');
+  } finally {
+    watch.disconnect();
+    // The made-up copies go, so the check that each note is drawn once sees the real layer.
+    for (const c of copies) c.remove();
+  }
+});
