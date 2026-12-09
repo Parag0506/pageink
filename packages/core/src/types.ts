@@ -807,11 +807,6 @@ export interface Layer {
   setTheme(t: Theme | 'auto'): void;
   /** Real colour for a semantic colour in the current theme. */
   cssColor(c: InkColor, tool: StrokeTool): string;
-  /**
-   * Set by the frame chunk (anchor/framed.ts) when the page shows ink on content of the other theme
-   * too, as a frame does: that theme. The bar's swatches then show both colours.
-   */
-  mix?: Theme;
   /** Create or update the drawing of an ink note. */
   drawNote(note: Note, pose: NotePose): void;
   /** Create or update a text mark from the client rects of its range, document space. */
@@ -1254,8 +1249,6 @@ export interface UiHost {
   cmd: InkCommands;
   tray(): TrayItem[];
   cssColor(c: InkColor, tool: StrokeTool): string;
-  /** The other theme the page shows ink on, when it shows content of both (Layer.mix). */
-  mix?(): Theme | undefined;
   barHideMs: number;
   /** Leave the "ink off for this site" entry out of the menu. */
   hideSiteOff?: boolean;

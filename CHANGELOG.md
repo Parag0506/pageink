@@ -18,8 +18,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   size. A text note keeps its place by its words, as before.
 - After a turn, a note in the empty page under a row of city clocks keeps its place under the row
   when the clocks are put in again. It was placed from the top of the page's section for a while,
-  48 px lower in portrait on a copy of the clock site. Across, it keeps its share of the row's width, so a loop
-  written in the empty page near the video stays off the video in portrait.
+  48 px lower in portrait on a copy of the clock site. Across, it keeps its share of the row's
+  width, so a loop written in the empty page near the video stays off the video in portrait.
 - After a turn, a loop round a city clock in a row a script built stays on that clock. It was placed
   from the line above the row, measured at the wider width, and lay past the page's right side.
   No note lies past the page's sides after the window takes another width.
@@ -28,7 +28,6 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - After a turn, a note beside a video does not go to the tray while the player floats in a corner
   and swaps its frame: it is hidden with the slot it was written beside, or placed by the page's
   content round it.
-
 - A stroke drawn across a note PageInk shows on the page is on the page under it. Before, it
   could be tied to the note and vanish with it.
 - Ink on an app shown in a frame of another site passes under the app's own sticky header and
@@ -47,7 +46,6 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - Notes written on such an app before this change never show on every view. Each is laid on the
   content under it the first time a view that agrees with it shows, and follows that content from
   then on; until then it waits. None is deleted.
-
 - The note that says what to allow no longer shows for ads, video players or other small or
   floating frames. It shows only for an app frame that fills at least half of the window.
 - Selected ink moves with the pen or a finger. A press anywhere inside the selection's outline, or
@@ -60,7 +58,6 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - Join and Split are gone from the selection's bar. They changed nothing anyone could see. For the
   library, `InkCommands.joinSelected`, `InkCommands.splitSelected` and `joinNotes` from
   `pageink-core/notes` are removed.
-
 - A note written across a floating video player and the ad bar under it by a version before 0.2.3
   stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on
   the player alone and scrolled with the page on every load; it now gets the screen edge new ink
@@ -121,8 +118,7 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   page with a light app in a frame drew near white ink on the app; it now draws dark ink there, and
   the highlighter blends as on a light page. A light page with a dark app draws light ink on it. The
   colour stays with the note on every load. Over a frame PageInk cannot get into, the frame's own
-  background decides. On such a page the bar's pen and highlighter swatches show both colours, one
-  half each.
+  background decides.
 - A note written on an app whose content scrolls inside its frame stays on that content. It moves
   with the app's scroll, is cut to the frame's box, comes back on the same content after a reload
   wherever the app is scrolled, and follows the frame when the page's layout moves or widens it, in

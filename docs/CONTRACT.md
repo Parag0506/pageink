@@ -249,7 +249,7 @@ intersection observers, never on scroll, and it changes no box or style of the p
 
 ```
 pickNote: PickNote    lassoSelect: LassoSelect    createHistory: CreateHistory
-moveNote: MoveNote    splitNote: SplitNote        joinNotes: JoinNotes
+moveNote: MoveNote    splitNote: SplitNote
 ```
 
 ### store/  (imports: nothing)
@@ -554,8 +554,8 @@ settings as the top page's bar saves them.
     colours, and the highlighter blends as it does on a page of that theme (multiply on light,
     screen on dark). A dark shell over a light app draws dark ink on the app. The live stroke in a
     frame is drawn by the frame's own layer, in the theme painted at the frame's middle when its
-    viewer starts, so it is the colour the note keeps. Once the page shows ink on content of both themes, the bar's pen and highlighter swatches
-    show both colours, one half each (`Layer.mix`).
+    viewer starts, so it is the colour the note keeps. The bar's pen and highlighter swatches show one
+    solid colour each, the one the pen draws on the top page, whatever the frames show.
   - Content: a note with `box.s` is on the frame's content. It is drawn in a part of the layer of its
     own, one per frame document: a box at the frame's content box that cuts what it holds, with a
     surface in it that the document's scroll moves. The top frame asks the background

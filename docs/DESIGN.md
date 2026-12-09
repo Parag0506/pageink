@@ -245,8 +245,8 @@ the re-anchoring.
 - **Mouse and trackpad:** draw while the toggle is on, or while a modifier key is held.
 - **Tools:** pen, pointer, highlighter, eraser by stroke, lasso to select and move ink, undo
   and redo. The pointer shows a red dot and a trail that fades in about a second, like the laser
-  pointers of note apps, and writes nothing. The pen, the highlighter or the eraser pressed again while it is in use opens
-  its options beside the bar (ui/opts.ts, a chunk loaded on first use): eight pen colours or six
+  pointers of note apps, and writes nothing. The pen, the highlighter or the eraser pressed again
+  while it is in use opens its options beside the bar (ui/opts.ts, a chunk loaded on first use): eight pen colours or six
   highlighter colours and five sizes, or what the eraser takes and five sizes. The bar never changes
   shape for them. A colour is stored as its name, so each theme draws it in its own value.
 - **The eraser can cut.** Its options have Whole stroke, the default and the eraser of 0.2, and Part

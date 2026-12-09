@@ -157,13 +157,7 @@ export function useFramed(
     for (let i = 0; i < win.frames.length; i++) if (win.frames[i] === w) return i;
     return -1;
   };
-  /** The page shows ink on content of this theme: the bar's swatches show its colours too when it is the other. */
-  const mix = (t: Theme): void => {
-    const lay = ctx.layer?.();
-    if (lay && t !== lay.theme()) lay.mix = t;
-  };
   const paint = (p: Part, t: Theme): void => {
-    mix(t);
     if (p.t === t) return;
     p.t = t;
     for (const e of p.els) for (const [k, v] of Object.entries(themeVars(t))) e.style.setProperty(k, v);
@@ -265,7 +259,6 @@ export function useFramed(
     const was = heard.get(w);
     heard.set(w, c);
     latest.set(c.q[0]!, c);
-    mix(c.t);
     for (const p of parts.values())
       if (p.w === w) {
         shift(p, c);

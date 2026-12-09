@@ -235,7 +235,7 @@ final class M_PdfTests: XCTestCase {
     guard let bar = Self.barIcons(before: before, after: after), bar.icons.count >= 9 else {
       return XCTFail("\(tag): the ink bar did not show after a tap on its handle")
     }
-    // Grip, Draw, two pens, highlighter, eraser, lasso, finger: Draw is the second icon and
+    // Grip, Draw, pen, pointer, highlighter, eraser, lasso, finger: Draw is the second icon and
     // the finger the eighth, 285 points to its right (44 point buttons, 2 point gaps, a divider).
     var draw = CGPoint(x: bar.icons[1], y: bar.y)
     var finger = CGPoint(x: bar.icons[7], y: bar.y)

@@ -369,7 +369,7 @@ const CONFIG: Record<string, Check> = {
   barHideMs: num(0, 36e5),
   penW: num(0.1, 100),
   hiW: num(0.1, 200),
-  // The colours of the two pen buttons and the highlighter's, the eraser's mode and its radius.
+  // The colours of the pen and the highlighter (slot 1 is no longer read), the eraser's mode and its radius.
   inks: list(color, 3),
   eraserMode: oneOf('whole', 'partial'),
   eraserR: num(2, 64),
