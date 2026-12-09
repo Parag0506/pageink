@@ -197,6 +197,7 @@ One test per row. The id starts the test's title.
 | V25 | the same on the sticky bar's ad: one note, kept showing as V19                                                  | float  |
 | V26 | a note on the video frame in its slot, the screen turned: on the video at its new size, back after              | turn   |
 | V27 | the same, turned, the player floating at another size: at its slot or not drawn, never on the player            | turn   |
+| O01 | a stroke over PageInk's own note: the page's, never tied to it, scrolls with the page after it goes             | joined |
 
 ### Players that float
 
@@ -223,6 +224,10 @@ pick blue in the first pen's options, write as V09 and V19 do, then cut the note
 eraser set to **Part of a stroke** while the player floats: the pieces stay one note, in blue, with
 the same anchor, and are measured as V09 and V19 are. The probe keeps a sample when what it
 reads changed, so a state holds until the next sample; the 300 ms after each switch are left out.
+O01 (`ad-notes-ours.spec.ts`) writes over a copy of PageInk's own note, fixed at the top of the
+stack. The rule that leaves PageInk's own elements out is the viewer's, which the frames work
+changes, so the row runs on the joined code only, with `INK_JOINED=1`; elsewhere it is skipped.
+
 V26 and V27 (`ad-notes-turn.spec.ts`) turn the screen: the lab's `turn` option puts the video
 frame at the right of its column and makes it 0.8 times as big below 900 px. V26 writes on the
 video in its slot at 1,000 px, turns to 760 and back, and measures the note against the video in
