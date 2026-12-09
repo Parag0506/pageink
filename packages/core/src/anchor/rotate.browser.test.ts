@@ -303,7 +303,32 @@ describe('the iPad turned, then the page scrolled down until the player floats',
         !!d && d.x < p.x + p.w + 40 && d.x + d.w > p.x - 40 && d.y < p.y + p.h + 40 && d.y + d.h > p.y - 40
       );
     }).length;
-    const tray = !!rig.v?.placer.unplaced().some((u) => u.id === n.id);
+    // While it floats the player swaps its frame, as the clock site's does: for a while there is no
+    // frame, then one of no size, then the new one. No note goes to the tray meanwhile.
+    const trays = new Set<string>();
+    const look = () => {
+      for (const m of notes) if (rig.v?.placer.unplaced().some((u) => u.id === m.id)) trays.add(m.id);
+    };
+    look();
+    // And the page's content after the row changes, as the clock site's list of zones does: the
+    // references left above the note (the row of city clocks and the block round all) no longer
+    // agree in this layout, the clock above them being smaller.
+    for (const p of $('#time_section > div:nth-of-type(4)').children) p.textContent += ' now';
+    await wait(400);
+    look();
+    const pl = $('.pbs__player');
+    pl.querySelector('iframe')!.remove();
+    await wait(400);
+    look();
+    const f2 = document.createElement('iframe');
+    f2.style.cssText = 'width:0;height:0;border:0';
+    pl.append(f2);
+    await wait(400);
+    look();
+    f2.style.cssText = '';
+    await wait(400);
+    look();
+    const tray = trays.size ? notes.map((m) => trays.has(m.id)) : false;
     console.log(
       `FLOAT ${JSON.stringify(seen)} ${JSON.stringify([notes[2]!, notes[4]!].map((m) => [drawn(rig, m.id), rig.placed(m.id)?.method, rig.placed(m.id)?.origin]))} ${JSON.stringify(box('.pbs__player'))}`,
     );

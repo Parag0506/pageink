@@ -783,8 +783,16 @@ export function useRefs(
     )
       return r;
     // Hidden with the page's own content its anchor is on; content not the page's own does not
-    // hide it.
-    if (!r && !pin && (lay || (held(a) && resolver.hidden?.(a)))) return null;
+    // hide it. In another layout, a note not on a box whose words are not found now but whose
+    // element is there and is not the page's own block in its column (a player's timer while the
+    // player swaps its frame) is placed by its references, the nearest first, as when the words
+    // are found.
+    if (
+      !r &&
+      !pin &&
+      (lay ? !e || held(a, e) || !!a.box || a.type === 'media' : held(a) && resolver.hidden?.(a))
+    )
+      return null;
     return byRefs(a, f, pin && lay) ?? r;
   };
   resolver.use?.(() => (a, f, ladder) => pin(a, place(a, f, ladder())));
@@ -793,7 +801,11 @@ export function useRefs(
   resolver.hidden = (a) => {
     const e = resolvePath(ctx, a.path).next().value;
     const h = e && a.refs?.some((x) => x.k === 4) && flow(e);
+    const g = a.refs?.find((x) => x.k === 6);
+    const s = g && q(g.css);
     // A note on a box written in its slot, while that box floats: hidden with the slot, not gone.
+    // So is a note beside such a box while the box is not in its slot (it floats, or is gone for a
+    // while): the slot and the note beside it are then off the screen.
     return (
       hid?.(a) ??
       (afloat(a)
@@ -802,7 +814,9 @@ export function useRefs(
           ? h
           : a.refs && a.box && e && afloatAt(e)
             ? e
-            : null)
+            : g && !(s && beside(s, g))
+              ? (s ?? doc.documentElement)
+              : null)
     );
   };
   // The quick rung too. When it does not decide, a note on content that is not the page's own, or

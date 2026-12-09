@@ -16,6 +16,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   player and hung off its corner.
 - After a turn, a drawing written right beside a video or an ad keeps its place beside it, at its
   size. A text note keeps its place by its words, as before.
+- After a turn, a note beside a video does not go to the tray while the player floats in a corner
+  and swaps its frame: it is hidden with the slot it was written beside, or placed by the page's
+  content round it.
 
 - A note written across a floating video player and the ad bar under it by a version before 0.2.3
   stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on
