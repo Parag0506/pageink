@@ -168,12 +168,12 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
   // The one bar: in the top page once its tools are in; in a subframe, the guest's link to it.
   let bar: { share(): void } | undefined;
   const guest = top ? undefined : (await barChunk()).guestBar(api, ctx.pen);
-  // In a frame: what ink is on there, from the next pen that goes down on.
-  const refs = Promise.resolve(guest && world().need?.('frefs')).then(() => {
-    const f = world().frefs;
-    f?.watch(document);
-    return f;
-  });
+  // In a frame: what ink is on there (./frefs.ts), asked for now and used once it is in.
+  if (guest)
+    void world()
+      .need?.('frefs')
+      ?.then(() => world().frefs?.watch(document))
+      .catch(() => {});
   let shown = 0;
   // The action badge. Sent only when the count changes, so a page that never
   // has ink never wakes the background for it.
@@ -225,13 +225,19 @@ export async function start(ctx: LoaderStart): Promise<Viewer> {
     },
     ...guest?.hooks,
     // A gesture made in a frame says what the frame showed then, under the middle of the stroke,
-    // and what the ink is on there (./frefs.ts), so the note shows only with that content.
+    // and what the ink is on there once ./frefs.ts is in. It goes on at once, in this task: a
+    // gesture that waited for that script would be placed where the page has scrolled to by then.
     ...(guest
       ? {
           onGesture: (g) => {
             const c = hereNow(g.samples[g.samples.length >> 1], g.samples);
-            const r = refs.then((f) => f?.at(document, g.samples, c)).catch(() => undefined);
-            return r.then((r) => guest.hooks.onGesture!({ ...g, c: r ? { ...c, r } : c }));
+            let r: FrameContent['r'];
+            try {
+              r = world().frefs?.at(document, g.samples, c);
+            } catch {
+              // No reference: the note is laid on its content later, as one written before them.
+            }
+            return guest.hooks.onGesture!({ ...g, c: r ? { ...c, r } : c });
           },
         }
       : {}),

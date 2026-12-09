@@ -656,6 +656,10 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     (a join, a split, a lasso move) has no word from the frame: it is on what the nearest note the
     frame shows there is on, where that is now, so it stays with the view it was made on. The script that does this, `content/frefs.js`,
     comes only to a frame where a pen writes or that is given notes to draw; never in the stub. A
+    gesture never waits for it: it goes on to the bar at the pen's lift, in the same task, with
+    its reference when the script is in, else without one, and such a note is then laid on its
+    content as a note written before references is. (A gesture that waited for the script was
+    placed where the page had scrolled to by then: a loop from a floating player to a sticky ad.) A
     frame that can ask for it shows no note until it has placed it. Repeats follow the page's
     rules: hidden content holds no words; short words inside a line need the words round them to
     agree, so they never go to the same words in another view; a line of its own whose whole text
