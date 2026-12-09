@@ -545,7 +545,7 @@ export function useRefs(
     return null;
   };
   ctx.floats = (e) => !!afloatAt(e);
-  const locate = (a: Anchor): [number, number, Element, AnchorRef][] => {
+  const locate = (a: Anchor, share?: boolean): [number, number, Element, AnchorRef][] => {
     const gs: [number, number, Element, AnchorRef][] = [];
     for (const f of a.refs!) {
       if (f.k === 4) {
@@ -561,13 +561,17 @@ export function useRefs(
         continue;
       }
       const bottom = f.k === 1 || f.k === 3;
-      if (r && r.w + r.h && has(el, f)) gs.push([across(r, f), r.y + (bottom ? r.h : 0) + f.y!, el, f]);
+      if (r && r.w + r.h && has(el, f))
+        gs.push([share ? across(r, f) : r.x + f.x!, r.y + (bottom ? r.h : 0) + f.y!, el, f]);
     }
     return gs;
   };
   /**
-   * The x a block gives (`w` its width when written): over it, at its width now, so a note keeps
-   * its share of a row that took another width; past one of its sides, from that side.
+   * The x a block gives (`w` its width when written) to a note whose words are a player's or an
+   * ad's, as the clock site's timer: over the block, at its width now, so the note keeps its share
+   * of a row that took another width, where the player and the ad keep to its sides; past one of
+   * its sides, from that side. Other notes keep their x from the block's left edge, as the page's
+   * own content does.
    */
   const across = (r: Rect, f: AnchorRef): number => {
     const x = f.x!;
@@ -600,7 +604,11 @@ export function useRefs(
    */
   const byRefs = (a: Anchor, f: NoteFrame, screenOnly?: boolean): Resolved | null => {
     // In another layout only a screen edge tells: the others were measured in the layout written in.
-    const all = locate(a).filter((g) => !screenOnly || g[3].k === 4);
+    const e0 = resolvePath(ctx, a.path).next().value;
+    const fe = e0 && foreign(e0);
+    const all = locate(a, !!fe && (fe.matches(BOXES) || !!fe.querySelector(BOXES))).filter(
+      (g) => !screenOnly || g[3].k === 4,
+    );
     // The block after (`k` 5) is in the order only when it was kept before the column.
     const c = a.refs!.findIndex((g) => g.k === 2);
     const gs = all.filter(
@@ -615,8 +623,8 @@ export function useRefs(
     if (!x || !y) return null;
     // The blocks before and after the content, and the block before the column: when the place
     // found is not over the content and one of them is, by more than 2 px apart, that one wins.
-    const e = resolvePath(ctx, a.path).next().value;
-    if (e && foreign(e)) {
+    const e = e0;
+    if (e && fe) {
       const r = docRect(e);
       const over = (g: [number, number, ...unknown[]]): boolean => {
         const cx = g[0] + f.w / 2 - r.x;
@@ -808,10 +816,22 @@ export function useRefs(
     // In another layout an anchor found on content not the page's own stands only for a box (a
     // frame, a video): words a player or an ad keeps, as a player's ticking timer, go where that
     // content goes, into a player that floats, and the note with them.
-    // In another layout a note on a box that is not there (an ad the site leaves out at this width)
-    // waits for it, hidden, not in the tray: the place round it was measured in the layout it was
-    // written in. It is back on the box when the box is (CONTRACT).
-    if (lay && !pin && a.box && (!r || (r.method === 'box' && r.el.localName !== a.box.up[0]?.tag))) {
+    // In another layout a note on a box that is not there (an ad the site leaves out at this width:
+    // its path finds nothing, and only the stable element round it places the note) waits for it,
+    // hidden, not in the tray: that place
+    // was measured in the layout it was written in. It is back on the box when the box is (CONTRACT).
+    const sl = a.box?.n ? a.box.up[a.box.n] : null;
+    if (
+      lay &&
+      !pin &&
+      a.box &&
+      (!r ||
+        (r.method === 'box' &&
+          !!sl &&
+          r.el.localName === sl.tag &&
+          (!sl.id || r.el.id === sl.id) &&
+          !resolvePath(ctx, a.box.path).next().value))
+    ) {
       off.add(a);
       return null;
     }

@@ -174,10 +174,12 @@ because it was found.
    them too: two rows alike, and its path may have found the other. In another layout a note whose
    anchor is found on its own element, the page's or content a script put in that holds no box,
    in the page's flow, is placed by that element, as a loop round a city clock in a row a script
-   built. A block reference keeps the block's width (`w`): in another layout the note's anchor
-   keeps its share of the block's width, so a loop in the empty page under the row of city clocks,
-   written 250 px left of the video, stays in the empty page in portrait instead of on the video.
-   And after a width change no note lies past the page's sides: the placer moves it in. In another layout, a note not on a box
+   built. A block reference keeps the block's width (`w`): in another layout a note whose words
+   are a player's or an ad's keeps its anchor's share of the block's width, so a loop in the empty
+   page under the row of city clocks, written 250 px left of the video, stays in the empty page in
+   portrait instead of on the video. Other notes keep their x from the block's left edge, as the
+   page's own content does. And after a width change no note lies mostly past the page's sides: the
+   placer moves it in; one that only reaches over a side stays with what it is round. In another layout, a note not on a box
    whose words are not found now, their element gone or not the page's own block in its column (a
    player's timer while the player swaps its frame or is built again), is placed by its
    references, the nearest first, as when the words are found. The

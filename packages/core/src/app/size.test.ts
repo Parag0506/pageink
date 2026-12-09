@@ -116,7 +116,7 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * centred and right-set clocks joined: view 113,426 B, split view 117,488 B. The limits did not
  * change. The placer holding document.fonts, whose listeners WebKit drops with an unheld script
  * object: view 113,438 B. With the placer keeping a note inside the page's sides after a width
- * change, and the store reading a block's steady words: 113,688 B. The limit did not change.
+ * change, and the store reading a block's steady words: 113,710 B. The limit did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -246,10 +246,11 @@ export const BOX_BUDGET = 7_457;
  * beside a box that is not in its slot hidden, and such words not found placing it by its
  * references: 15,607 B. With a note beside a box not in its slot in another layout hidden
  * there: 15,587 B. With a block found by its steady words, a note on its own element in the page's flow
- * placed by it, and a note on a box that is not there hidden in another layout: 16,104 B. With a block's width kept, an x over it at its width now: 16,198 B. The chunk is new and unreleased, so its limit was set once more to what the
+ * placed by it, and a note on a box that is not there hidden in another layout: 16,104 B. With a block's width kept, an x over it at its width now: 16,198 B. With that share only for a note on a player's or an
+ * ad's words, and a box note hidden only when its path finds nothing: 16,351 B. The chunk is new and unreleased, so its limit was set once more to what the
  * finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 16_210;
+export const REFS_BUDGET = 16_365;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
