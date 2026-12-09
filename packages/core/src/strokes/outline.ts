@@ -105,11 +105,13 @@ export function reach(s: { tool: string; w: number }): number {
 
 /**
  * Variable width pen outline. Ported from a version proven on iPad with a Pencil:
- * a light three tap smoothing, offset edges along the normal, short tapers and
- * round caps. Tapers go by distance, not by sample count, so dense coalesced
- * samples taper the same as sparse ones.
+ * a light three tap smoothing, offset edges along the normal, a short taper at the start and
+ * round caps. The taper goes by distance, not by sample count, so dense coalesced samples taper
+ * the same as sparse ones. The end has no taper of its own, only the pen's pressure: a stroke
+ * still being drawn is the same as the stroke it becomes, up to where the pen is. With `cut` the
+ * start is where the eraser cut a stroke: no taper there either, the pressure is kept as it was.
  */
-export function penPort(samples: Sample[], w: number): Seg[] {
+export function penPort(samples: Sample[], w: number, cut = false): Seg[] {
   const pts = thin(samples, Math.min(1, w / 4));
   const n = pts.length;
   if (!n) return [];
@@ -141,8 +143,7 @@ export function penPort(samples: Sample[], w: number): Seg[] {
     const len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len;
     const ny = dx / len;
-    const edge = Math.min(run[i] ?? 0, total - (run[i] ?? 0));
-    const taper = Math.min(1, 0.55 + (0.45 * edge) / taperLen);
+    const taper = cut ? 1 : Math.min(1, 0.55 + (0.45 * (run[i] ?? 0)) / taperLen);
     const r = penRadius(w, (s[i] as P3)[2]) * taper;
     const c = s[i] as P3;
     L.push([c[0] + nx * r, c[1] + ny * r]);
@@ -153,8 +154,8 @@ export function penPort(samples: Sample[], w: number): Seg[] {
   const start = s[0] as P3;
   const nE = N[n - 1] as [number, number];
   const n0 = N[0] as [number, number];
-  const rEnd = penRadius(w, end[2]) * 0.55;
-  const r0 = penRadius(w, start[2]) * 0.55;
+  const rEnd = penRadius(w, end[2]);
+  const r0 = penRadius(w, start[2]) * (cut ? 1 : 0.55);
   const L0 = L[0] as [number, number];
   const segs: Seg[] = [{ c: 'M', p: [L0[0], L0[1]] }];
   chain(simp2(L), segs);
@@ -235,9 +236,10 @@ export function hiBand(samples: Sample[], w: number): Seg[] {
  */
 export const PEN_OUTLINE: 'port' | 'freehand' = 'port';
 
-export function outlineSegs(samples: Sample[], style: { tool: 'pen' | 'hi'; w: number }): Seg[] {
+/** `cut`: the samples start where the eraser cut a stroke (penPort). */
+export function outlineSegs(samples: Sample[], style: { tool: 'pen' | 'hi'; w: number }, cut = false): Seg[] {
   if (style.tool === 'hi') return hiBand(samples, style.w);
-  return PEN_OUTLINE === 'port' ? penPort(samples, style.w) : penFreehand(samples, style.w);
+  return PEN_OUTLINE === 'port' ? penPort(samples, style.w, cut) : penFreehand(samples, style.w);
 }
 
 export const outline: Outline = (samples, style) => writePath(outlineSegs(samples, style));

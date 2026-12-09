@@ -14,7 +14,7 @@ import { createStore } from '../store/store';
 import { cleanRecord } from '../store/validate';
 import { decodePts } from '../strokes/codec';
 import { makeStroke } from '../strokes/stroke';
-import { withinBudget } from '../testkit';
+import { unzoom, withinBudget, zoomModel, zoomTo } from '../testkit';
 import type { Note, PageRecord, Rect, Sample, Stroke } from '../types';
 import { cutter } from './cut';
 import {
@@ -312,7 +312,15 @@ describe('the eraser preview', () => {
       const pieces = (id: string) => [...l.root.querySelectorAll<SVGPathElement>(`path[data-piece="${id}"]`)];
       const hit = new Set<string>();
       const c = cutter({ layer: l, placer }, hit, newId);
-      c.add('n1', line, { x: 50, y: 50 }, 4);
+      c.add(
+        'n1',
+        line,
+        [
+          { x: 50, y: 50 },
+          { x: 50, y: 50 },
+        ],
+        4,
+      );
       c.show();
       expect(path(line.id).style.display).toBe('none');
       expect(pieces(line.id)).toHaveLength(2);
@@ -325,7 +333,15 @@ describe('the eraser preview', () => {
       // A centre that misses the other stroke leaves it alone.
       expect(path(box.id).style.display).toBe('');
       // A second centre cuts it again, from the stroke as written: three pieces.
-      c.add('n1', line, { x: 30, y: 50 }, 4);
+      c.add(
+        'n1',
+        line,
+        [
+          { x: 30, y: 50 },
+          { x: 30, y: 50 },
+        ],
+        4,
+      );
       c.show();
       expect(pieces(line.id)).toHaveLength(3);
       const [patch] = c.end();
@@ -336,7 +352,15 @@ describe('the eraser preview', () => {
       c.done();
       expect(pieces(line.id)).toHaveLength(0);
       // The export draws what the record holds, never the preview.
-      c.add('n1', line, { x: 50, y: 50 }, 4);
+      c.add(
+        'n1',
+        line,
+        [
+          { x: 50, y: 50 },
+          { x: 50, y: 50 },
+        ],
+        4,
+      );
       c.show();
       const svg = l.toSVG({ x: 0, y: 0, w: 200, h: 200 });
       expect(svg).toContain(box.d);
@@ -666,6 +690,38 @@ describe('the eraser mode and size', () => {
     await until(() => rig.notes().length === 0, 'taken whole by the 32 px reach of the eraser end');
     expect(x0).toBeLessThan(end);
   });
+
+  test("the pen's barrel button swaps the pen and the eraser, and held while the tip writes, erases", async () => {
+    const { rig, cmd, y, s1 } = await written();
+    cmd.setTool('pen');
+    cmd.setEraser({ mode: 'whole', size: 32 });
+    await settle();
+    const end = Math.max(...clientXs(rig, rig.notes()[0]!.id, s1));
+    const x = end + 24;
+    // The barrel button is button 2. Pressed with the tip off the page, it comes alone.
+    const barrel = () => {
+      synthMouse('mouseMoved', x, y - 60, 'pen', {});
+      synthMouse('mousePressed', x, y - 60, 'pen', { force: 0, button: 2, buttons: 2 });
+      synthMouse('mouseReleased', x, y - 60, 'pen', { button: 2 });
+    };
+    barrel();
+    await until(() => rig.viewer.state().tool === 'eraser', 'the eraser after one press');
+    barrel();
+    await until(() => rig.viewer.state().tool === 'pen', 'the pen again after a second press');
+    expect(rig.notes()[0]!.strokes).toHaveLength(1);
+    // The tip down with the barrel held erases, with the tool still the pen.
+    await settle();
+    synthMouse('mousePressed', x, y - 60, 'pen', { force: 0.5, button: 0, buttons: 3 });
+    for (const [mx, my] of line([x, y - 60], [x, y + 60], 16).slice(1)) {
+      await frame();
+      synthMouse('mouseMoved', mx, my, 'pen', { down: true, force: 0.6, buttons: 3 });
+    }
+    await frame();
+    synthMouse('mouseReleased', x, y + 60, 'pen', {});
+    await settle();
+    expect(rig.viewer.state().tool).toBe('pen');
+    expect(rig.notes().flatMap((n) => n.strokes)).toHaveLength(0);
+  });
 });
 
 describe('the eraser options in the bar', () => {
@@ -783,3 +839,88 @@ function gapBetween(rig: Rig, noteId: string): number {
     .sort((a, b) => a[0]! - b[0]!) as [number[], number[]];
   return Math.min(...r) - Math.max(...l);
 }
+
+describe('the eraser that cuts takes just what lies under its circle', () => {
+  let dpr: PropertyDescriptor | undefined;
+  const setDpr = (r: number): void => {
+    dpr ??= Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => r });
+  };
+  afterEach(() => {
+    unzoom();
+    if (dpr) Object.defineProperty(window, 'devicePixelRatio', dpr);
+    else delete (window as { devicePixelRatio?: number }).devicePixelRatio;
+    dpr = undefined;
+  });
+
+  /** Every drawn stroke filled on a canvas as the screen shows it, read in client px. */
+  function drawnInk(rig: Rig): (x: number, y: number) => boolean {
+    const k = 4;
+    const c = document.createElement('canvas');
+    c.width = innerWidth * k;
+    c.height = innerHeight * k;
+    const g = c.getContext('2d')!;
+    for (const p of rig.v!.layer.root.querySelectorAll<SVGPathElement>('path[data-stroke]')) {
+      const m = p.getScreenCTM()!;
+      g.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k);
+      g.fill(new Path2D(p.getAttribute('d')!));
+    }
+    const data = g.getImageData(0, 0, c.width, c.height).data;
+    return (x, y) => (data[(Math.round(y * k) * c.width + Math.round(x * k)) * 4 + 3] ?? 0) > 127;
+  }
+
+  for (const zoom of [1, 1.22])
+    for (const w of [2, 5])
+      for (const size of [4, 22, 32])
+        test(`pinch zoom ${zoom}, pen size ${w}, eraser radius ${size}: the cut ends on the circle, fast or slow`, async () => {
+          setPage('<p id="t">A short line of text.</p><div id="blank" style="height:700px"></div>');
+          setDpr(2);
+          zoomModel();
+          if (zoom !== 1) zoomTo(zoom, 0, 0);
+          const rig = await openViewer();
+          const cmd = await rig.cmd();
+          cmd.setWidth('pen', w);
+          await settle();
+          const b = document.getElementById('blank')!.getBoundingClientRect();
+          const y = b.top + 200;
+          const x0 = b.left + 60;
+          // A straight line where there are no words, so it stays a drawing.
+          await stroke(line([x0, y], [x0 + 400, y], 100), 'pen');
+          await until(() => rig.notes().length === 1, 'written');
+          await settle();
+          cmd.setEraser({ mode: 'partial', size });
+          cmd.setTool('eraser');
+          const cx = x0 + 200;
+          // A fast pass: two samples far apart, across the line.
+          await stroke(line([cx, y - size - 40], [cx, y + size + 40], 1), 'pen');
+          await until(() => rig.notes()[0]!.strokes.length === 2, 'cut');
+          await settle();
+          // The pieces in order along the line: a note may keep them in either order.
+          const pieces = () =>
+            rig
+              .notes()[0]!
+              .strokes.map((s) => s.pts)
+              .sort((a, b) => a[0]! - b[0]!);
+          const fast = pieces();
+          const ink = drawnInk(rig);
+          // Along the line, the ink ends on the circle's edge on each side, within 1 px.
+          let l = cx;
+          while (l > x0 && !ink(l, y)) l -= 0.25;
+          let r = cx;
+          while (r < x0 + 400 && !ink(r, y)) r += 0.25;
+          expect(Math.abs(cx - l - size), `left edge at ${l}`).toBeLessThanOrEqual(1);
+          expect(Math.abs(r - cx - size), `right edge at ${r}`).toBeLessThanOrEqual(1);
+          // Nothing inside the circle, anywhere across the line.
+          for (let dy = -w; dy <= w; dy += 0.5)
+            for (let dx = -size + 1; dx <= size - 1; dx += 0.5)
+              if (Math.hypot(dx, dy) < size - 1) expect(ink(cx + dx, y + dy), `${dx},${dy}`).toBe(false);
+          // The pieces keep the stroke's width, and a slow pass over the same path takes the same ink.
+          for (const s of rig.notes()[0]!.strokes) expect(s.w).toBe(w);
+          cmd.undo();
+          await until(() => rig.notes()[0]!.strokes.length === 1, 'undone');
+          await settle();
+          await stroke(line([cx, y - size - 40], [cx, y + size + 40], 80), 'pen');
+          await until(() => rig.notes()[0]!.strokes.length === 2, 'cut slowly');
+          expect(pieces()).toEqual(fast);
+        });
+});

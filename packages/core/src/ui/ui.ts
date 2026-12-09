@@ -1,6 +1,5 @@
 import { NAME } from '../brand';
 import { addSheet, rootOf } from '../css';
-import { realColor } from '../render/theme';
 import type { CreateUi, InkColor, InkState, StrokeTool, Tool, TrayItem, Ui, UiHost } from '../types';
 import { iconNode } from './icons';
 import type { Opts } from './opts';
@@ -114,23 +113,19 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   );
   fgB.hidden = true;
   fgB.tabIndex = -1;
-  const pickPen = (i: number) => () => {
-    host.cmd.setTool('pen');
-    host.cmd.setColor(inkOf(host.state(), i));
-  };
-  const pen1 = btn('Pen, first colour', 'Pen (P)', '', pickPen(0), 'swb');
-  const pen2 = btn('Pen, second colour', 'Pen, second colour', '', pickPen(1), 'swb');
+  const pen1 = btn('Pen', 'Pen (P)', '', () => pickTool('pen'), 'swb');
   const sw1 = mk('span', 'sw');
-  const sw2 = mk('span', 'sw');
   pen1.append(sw1);
-  pen2.append(sw2);
+  // The pointer: a red dot with a short trail where the pen goes. It writes nothing.
+  const ptrB = btn('Pointer', 'Pointer, writes nothing', 'pointer', () => pickTool('pointer'), 'ptr');
   const hiB = btn('Highlighter', 'Highlighter (H)', 'hi', () => pickTool('hi'));
   const hiSw = mk('span', 'hib');
   hiB.append(hiSw);
   const erB = btn('Eraser', 'Eraser (E)', 'eraser', () => pickTool('eraser'));
-  // Pressed again while its tool is in use, each of these opens that tool's options.
-  const optBs = [pen1, pen2, hiB, erB];
-  for (const b of optBs) {
+  // Pressed again while its tool is in use, each of these opens that tool's options. The pointer has
+  // none; it keeps its place in the list, where the options of the second pen were.
+  const optBs = [pen1, ptrB, hiB, erB];
+  for (const b of [pen1, hiB, erB]) {
     const pick = actions.get(b) as Action;
     actions.set(b, (k) => (b.getAttribute('aria-pressed') === 'true' ? toggleOpt(b, k) : pick(k)));
     b.title += '. Press again for options';
@@ -159,7 +154,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     drawB,
     sep(),
     pen1,
-    pen2,
+    ptrB,
     hiB,
     erB,
     laB,
@@ -173,8 +168,8 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     wn,
   );
   const toolBtns: [HTMLButtonElement, (s: InkState) => boolean][] = [
-    [pen1, (s) => s.tool === 'pen' && s.color === inkOf(s, 0)],
-    [pen2, (s) => s.tool === 'pen' && s.color === inkOf(s, 1)],
+    [pen1, (s) => s.tool === 'pen'],
+    [ptrB, (s) => s.tool === 'pointer'],
     [hiB, (s) => s.tool === 'hi'],
     [erB, (s) => s.tool === 'eraser'],
     [laB, (s) => s.tool === 'lasso'],
@@ -633,19 +628,15 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   function render(s: InkState): void {
     setA(root, 'data-theme', barTheme(s));
     const hc = isHi(s.color) ? s.color : inkOf(s, 2);
-    const mx = host.mix?.();
-    const key = [s.theme, mx, inkOf(s, 0), inkOf(s, 1), hc].join();
+    const pc = s.tool === 'pen' ? s.color : inkOf(s, 0);
+    const key = [s.theme, pc, hc].join();
     if (swKey !== key) {
       swKey = key;
-      // On a page that shows ink on content of the other theme too, as an app in a frame: the
-      // colour the pen draws on each, one half each.
+      // One solid colour each: what the pen draws on the top page's theme, frames or not.
       const sw = (e: HTMLElement, c: InkColor, t: StrokeTool): void => {
-        const a = host.cssColor(c, t);
-        e.style.background =
-          mx && mx !== s.theme ? `linear-gradient(135deg,${a} 50%,${realColor(mx, c, t)} 50%)` : a;
+        e.style.background = host.cssColor(c, t);
       };
-      sw(sw1, inkOf(s, 0), 'pen');
-      sw(sw2, inkOf(s, 1), 'pen');
+      sw(sw1, pc, 'pen');
       sw(hiSw, hc, 'hi');
       // Thumbnails carry theme colours, so they are rebuilt.
       for (const id of [...rows.keys()]) dropRow(id);
@@ -657,7 +648,6 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
       drawB.title = s.fingers
         ? 'Draw: one finger writes (Esc to stop)'
         : 'Draw: fingers scroll (Esc to stop)';
-    setA(drawB, 'data-fingers', s.touch && s.draw && s.fingers ? '' : null);
     fgB.hidden = !s.touch;
     setA(fgB, 'aria-pressed', String(!!s.fingers));
     fgB.title = s.fingers

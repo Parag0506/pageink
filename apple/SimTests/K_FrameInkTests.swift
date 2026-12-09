@@ -666,8 +666,25 @@ final class K_FrameInkTests: XCTestCase {
       if b.exists { b.tap() }
     }
     // Past the slot: the player floats in the corner. No ink of the slot is on it.
+    let endB = Sim.safari.webViews.buttons["Scroll to end"].firstMatch
+    let endAt = endB.exists ? "\(endB.frame) hittable \(endB.isHittable)" : "missing"
     tap("Scroll to end")
-    guard let r2 = Page.report(within: 10, where: { $0.values["float"] == "1" }), let fv = onScreen(r2, "vid") else { return XCTFail("the player did not float") }
+    // A report read just after the jump to the end can carry the float with a frame of the report
+    // line that maps to no point on the screen (seen once, with the page saying all that it says in a
+    // pass): wait for a report that places the player too.
+    let r2 = Page.report(within: 10, where: { $0.values["float"] == "1" && self.onScreen($0, "vid") != nil })
+    guard let r2, let fv = onScreen(r2, "vid") else {
+      attach(self, "float did not float")
+      let last = Page.report()
+      let r = last?.values ?? [:]
+      if let last { note("floatframe", "report frame \(last.frame), vid \(String(describing: last.rect("vid")))") }
+      let said = r.keys.sorted().map { "\($0)=\(r[$0]!)" }.joined(separator: " ")
+      let bar = ["Draw", "Pen", "Pointer", "Highlighter", "Eraser", "One finger writes"].map { l -> String in
+        let b = Sim.safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", l)).firstMatch
+        return b.exists ? "\(l):\(b.value ?? "-")@\(Int(b.frame.minX)),\(Int(b.frame.minY))" : "\(l):none"
+      }.joined(separator: " ")
+      return XCTFail("the player did not float; End button \(endAt); bar \(bar); page: \(said)")
+    }
     Thread.sleep(forTimeInterval: 1.5)
     let onFloat = Shot().anyInkCount(in: fv)
     attach(self, "float past the slot")

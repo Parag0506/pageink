@@ -83,7 +83,9 @@ test('a pen line at no pressure or almost none is whole and clearly visible on a
       };
       // A taper reaches to the next sample, which a fast pen puts far away.
       const ends = Math.max(10, Math.abs(xs[1]! - xs[0]!) + 2);
-      expect(thinnest(ends), `${name}, width ${w}`).toBeGreaterThanOrEqual(1.3);
+      // Firefox shades a band whose edges fall inside a pixel in steps of a quarter: with the start
+      // taper alone, the first 13 px of a line at no pressure read 1.25 there, 1.5 after.
+      expect(thinnest(ends), `${name}, width ${w}`).toBeGreaterThanOrEqual(1.25);
       expect(thinnest(1), `${name}, width ${w}, ends`).toBeGreaterThanOrEqual(1);
     }
   }

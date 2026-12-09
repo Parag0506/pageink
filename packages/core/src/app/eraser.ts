@@ -4,7 +4,17 @@
  * along all of them. It takes whole strokes, or with InkConfig.eraserMode `partial` only the part
  * it passes over (app/cut.ts). Text marks go whole. One pass is one change.
  */
-import type { HitStroke, InkConfig, Note, Patch, Point, Rect, Sample, ViewerInternals } from '../types';
+import type {
+  HitStroke,
+  InkConfig,
+  Note,
+  Patch,
+  Point,
+  Rect,
+  Sample,
+  Stroke,
+  ViewerInternals,
+} from '../types';
 import { type Cutter, cutter } from './cut';
 
 /** What the tools give the eraser. Code they share comes in here, so this chunk imports none of it. */
@@ -19,6 +29,8 @@ export interface EraserHost {
   /** Wipe the live canvas. */
   clear(): void;
   hit: HitStroke;
+  /** A stroke's box, in its note's units. */
+  box(s: Stroke): Rect;
   id(): string;
   timing?(name: string, ms: number): void;
 }
@@ -50,6 +62,8 @@ interface Pass {
   byId: Map<string, Note>;
   r: number;
   cut?: Cutter;
+  /** Stroke boxes, read once a pass. */
+  boxes?: Map<Stroke, Rect>;
 }
 
 export function makeEraser(h: EraserHost): Eraser {
@@ -88,13 +102,47 @@ export function makeEraser(h: EraserHost): Eraser {
         if (rs.some((r) => inside(r, p, e.r / 2))) e.hit.add(n.id);
         continue;
       }
-      const local = v.placer.toLocal(pl.id, p);
+      // The eraser that cuts takes strokes by the circle swept between samples (sweep).
+      const local = e.cut ? null : v.placer.toLocal(pl.id, p);
       if (!local) continue;
       const r = e.r / pl.scale;
+      for (const s of n.strokes) if (!e.hit.has(s.id) && h.hit(s, local, r)) e.hit.add(s.id);
+    }
+  };
+
+  /**
+   * The eraser that cuts, from sample a to sample b: the circle swept between them, in each note
+   * it comes near, given to the strokes whose box it reaches.
+   */
+  const sweep = (e: Pass, cut: Cutter, a: Point, b: Point): void => {
+    const x0 = Math.min(a.x, b.x) - e.r;
+    const x1 = Math.max(a.x, b.x) + e.r;
+    const y0 = Math.min(a.y, b.y) - e.r;
+    const y1 = Math.max(a.y, b.y) + e.r;
+    for (const pl of v.placer.all()) {
+      const q = pl.bbox;
+      if (q.x > x1 || q.x + q.w < x0 || q.y > y1 || q.y + q.h < y0) continue;
+      const n = e.byId.get(pl.id);
+      if (!n || n.kind === 'textmark') continue;
+      const la = v.placer.toLocal(pl.id, a);
+      const lb = v.placer.toLocal(pl.id, b);
+      if (!la || !lb) continue;
+      const r = e.r / pl.scale;
+      e.boxes ??= new Map();
       for (const s of n.strokes) {
-        if (e.hit.has(s.id) || !h.hit(s, local, r)) continue;
-        if (e.cut) e.cut.add(n.id, s, local, r);
-        else e.hit.add(s.id);
+        let sb = e.boxes.get(s);
+        if (!sb) {
+          sb = h.box(s);
+          e.boxes.set(s, sb);
+        }
+        if (
+          sb.x > Math.max(la.x, lb.x) + r ||
+          sb.x + sb.w < Math.min(la.x, lb.x) - r ||
+          sb.y > Math.max(la.y, lb.y) + r ||
+          sb.y + sb.h < Math.min(la.y, lb.y) - r
+        )
+          continue;
+        cut.add(n.id, s, [la, lb], r);
       }
     }
   };
@@ -105,7 +153,8 @@ export function makeEraser(h: EraserHost): Eraser {
     for (let i = e.done; i < samples.length; i++) {
       const b = samples[i]!;
       const a = samples[i - 1] ?? b;
-      // Fill gaps of fast moves so a thin stroke is not skipped.
+      if (e.cut) sweep(e, e.cut, a, b);
+      // Fill gaps of fast moves so a thin stroke is not skipped, and a text mark is reached.
       const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (e.r / 2)));
       for (let k = 1; k <= steps; k++) {
         const f = k / steps;

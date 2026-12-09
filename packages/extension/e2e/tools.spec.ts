@@ -181,8 +181,8 @@ test('the options of a pen button set its colour and the pen size for the next s
   await page.goto(`${origin.a}/article.html`);
   await drawOn(page, ext, origin.a);
   // The first pen is in use, so pressing it again opens its options.
-  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
-  await barClick(page, 'Pen, first colour');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen');
+  await barClick(page, 'Pen');
   await expect.poll(() => optsOpen(page)).toBe(true);
   expect(await checkedOpts(page)).toEqual(['Navy', 'Medium']);
   for (const label of ['Blue', 'Thick']) await barClick(page, label);
@@ -196,7 +196,7 @@ test('the options of a pen button set its colour and the pen size for the next s
     .poll(async () => (await readStorage(ext, ['cfg'])).cfg)
     .toMatchObject({ inks: ['ink-3', 'ink-2', 'hi-1'], penW: 3 });
   // Open again: a stroke on the page closes them, and it is written with the choices.
-  await barClick(page, 'Pen, first colour');
+  await barClick(page, 'Pen');
   await expect.poll(() => optsOpen(page)).toBe(true);
   const w = (await textBox(page, 'Borrowdale'))!;
   await stroke(page, ring(centre(w), w.w / 2 + 8, w.h / 2 + 6));
@@ -218,7 +218,7 @@ test('the options of a pen button set its colour and the pen size for the next s
   await page.reload();
   await expect.poll(async () => (await layerInfo(page))?.notes.length).toBe(1);
   await drawOn(page, ext, origin.a);
-  await barClick(page, 'Pen, first colour');
+  await barClick(page, 'Pen');
   await expect.poll(() => optsOpen(page)).toBe(true);
   expect(await checkedOpts(page)).toEqual(['Blue', 'Thick']);
 });
@@ -318,14 +318,14 @@ test('the options of a tool show within 100 ms of the press once loaded', async 
     return ms;
   };
   // The first time, the chunk of the options comes from the background.
-  const first = await timed('Pen, first colour');
+  const first = await timed('Pen');
   const w = (await textBox(page, 'Borrowdale'))!;
   await page.keyboard.press('Escape');
   await stroke(page, ring(centre(w), w.w / 2 + 8, w.h / 2 + 6));
   await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
   const warm: number[] = [];
   for (let i = 0; i < 5; i++) {
-    warm.push(await timed('Pen, first colour'));
+    warm.push(await timed('Pen'));
     await page.keyboard.press('Escape');
     await expect.poll(() => optsOpen(page)).toBe(false);
   }
@@ -334,4 +334,32 @@ test('the options of a tool show within 100 ms of the press once loaded', async 
     `options shown after the press: first ${first.toFixed(1)} ms, then ${warm.map((x) => x.toFixed(1)).join(', ')} ms`,
   );
   expect(warm[2]!).toBeLessThan(100);
+});
+
+test('the pointer shows where it goes and writes nothing: no note, no undo, nothing stored', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`${origin.a}/article.html`);
+  await drawOn(page, ext, origin.a);
+  await barClick(page, 'Pointer');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pointer');
+  const before = JSON.stringify(await readStorage(ext));
+  const w = (await textBox(page, 'Borrowdale'))!;
+  await stroke(page, ring(centre(w), w.w / 2 + 8, w.h / 2 + 6));
+  await page.waitForTimeout(1500);
+  expect((await layerInfo(page))?.notes).toEqual([]);
+  expect(await allNotes(ext)).toEqual([]);
+  expect(JSON.stringify(await readStorage(ext))).toBe(before);
+  expect(
+    await inLayer(page, (root) =>
+      root.querySelector<HTMLElement>('.iu button[aria-label="Undo"]')?.getAttribute('aria-disabled'),
+    ),
+  ).toBe('true');
+  // Pressed again, it opens no options.
+  await barClick(page, 'Pointer');
+  await page.waitForTimeout(400);
+  expect(await optsOpen(page)).not.toBe(true);
 });

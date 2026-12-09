@@ -298,6 +298,7 @@ describe('Safari and older browsers', () => {
       'share',
       'opts',
       'eraser',
+      'pointer',
       'md',
       'live',
       'box',

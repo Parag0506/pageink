@@ -12,7 +12,7 @@ import type { EraserMode, InkColor, InkState, StrokeTool, UiHost } from '../type
 export interface OptsHost {
   host: UiHost;
   bar: HTMLElement;
-  /** The buttons that open options: first pen, second pen, highlighter, eraser. */
+  /** The bar's buttons by slot: the pen, the pointer (no options), the highlighter, the eraser. */
   btns: HTMLButtonElement[];
   btn(
     label: string,

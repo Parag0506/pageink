@@ -89,6 +89,7 @@ export function fakeHost(
     copyForAgent: p(),
     print: vi.fn(),
     setSiteOff: vi.fn((off: boolean) => set({ off })),
+    setTouchDraw: vi.fn(),
   };
   const host: FakeHost = {
     mount,

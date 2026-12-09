@@ -115,8 +115,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * frames joined: view 113,273 B, split view 117,335 B. The limits did not change. With notes on
  * centred and right-set clocks joined: view 113,426 B, split view 117,488 B. The limits did not
  * change. The placer holding document.fonts, whose listeners WebKit drops with an unheld script
- * object: view 113,438 B. With the placer keeping a note inside the page's sides after a width
- * change, and the store reading a block's steady words: 113,710 B. The limit did not change.
+ * object: view 113,438 B. The limit did not change. With the placer keeping a note inside the page's
+ * sides after a width change, and the store reading a block's steady words: 113,710 B. Wet ink of the
+ * stroke's width from the first sample, the highlighter blended as drawn, and a frame that takes the
+ * bar's sizes as they change: view 113,474 B, split view 117,552 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -168,7 +170,9 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * pressed again opens its options from a chunk of their own, the bar's colours kept in the settings,
  * the eraser's radius and mode: 90,533 B. To make room, the eraser and notes as Markdown went to
  * chunks of their own, which the tools load on first use. The limit did not change. With ink on
- * the content of app frames joined: 90,522 B. The limit did not change.
+ * the content of app frames joined: 90,522 B. The limit did not change. The pointer in place of
+ * the second pen, the pen's barrel button and the swatches in one colour: 90,896 B. The limit did
+ * not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**
@@ -281,15 +285,20 @@ export const OPTS_BUDGET = 5_200;
  * The eraser (app/eraser.ts), with the eraser that cuts (app/cut.ts and strokes/erase.ts): a chunk
  * of its own, which the tools load when the eraser is picked, or at its first stroke. Measured at
  * 4,109 B. It took the eraser out of the tools, which load it when it is picked, to make room for
- * the options.
+ * the options. The cut that ends on the circle, swept between samples, made it 5,342 B.
  */
-export const ERASER_BUDGET = 4_130;
+export const ERASER_BUDGET = 5_370;
 /**
  * Notes as Markdown (store/md.ts), which the tools load the first time "Save notes as
  * Markdown" is used. It went to a chunk of its own to make room in the tools for the options of a
  * tool. Measured at 1,021 B.
  */
 export const MD_BUDGET = 1_040;
+/**
+ * The pointer's red dot and fading trail (capture/pointer.ts), which the live canvas loads the
+ * first time the pointer is used. It writes nothing. Measured at 727 B.
+ */
+export const POINTER_BUDGET = 750;
 /**
  * Ink on a frame's content (anchor/framed.ts): the colours of what is under ink over a frame, and
  * notes that follow a frame's own scroll, cut to its box. New and unreleased: the limit is set to
@@ -350,6 +359,7 @@ const LATER: Record<string, RegExp> = {
   share: /app[\\/]share\.ts$/,
   opts: /ui[\\/]opts\.ts$/,
   eraser: /app[\\/](eraser|cut)\.ts$|strokes[\\/]erase\.ts$/,
+  pointer: /capture[\\/]pointer\.ts$/,
   md: /store[\\/]md\.ts$/,
 };
 const isFramed = (id: string) => id === '../anchor/framed' || /[\\/]anchor[\\/]framed(\.ts)?$/.test(id);
@@ -462,7 +472,7 @@ describe('chunks', () => {
     const gz = tools.reduce((n, c) => n + c.gz, 0);
     const briefSize = brief.reduce((n, c) => n + c.size, 0);
     console.info(
-      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, share ${share[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes, inframe ${inframe[0]!.size} bytes, opts ${first.opts!.size} bytes, eraser ${first.eraser!.size} bytes, md ${first.md!.size} bytes, framed ${framed[0]!.size} bytes`,
+      `split build: view ${viewSize} bytes, tools ${size} bytes minified (${gz} gzipped), brief ${briefSize} bytes, live ${live[0]!.size} bytes, box ${box[0]!.size} bytes, share ${share[0]!.size} bytes, refs ${refs[0]!.size} bytes, off ${off[0]!.size} bytes, fuzzy ${fuzzy[0]!.size} bytes, inframe ${inframe[0]!.size} bytes, opts ${first.opts!.size} bytes, eraser ${first.eraser!.size} bytes, pointer ${first.pointer!.size} bytes, md ${first.md!.size} bytes, framed ${framed[0]!.size} bytes`,
     );
     expect(viewSize).toBeLessThan(VIEW_SPLIT_BUDGET);
     expect(size).toBeLessThan(TOOLS_BUDGET);
@@ -475,6 +485,7 @@ describe('chunks', () => {
     expect(share[0]!.size).toBeLessThan(SHARE_BUDGET);
     expect(first.opts!.size).toBeLessThan(OPTS_BUDGET);
     expect(first.eraser!.size).toBeLessThan(ERASER_BUDGET);
+    expect(first.pointer!.size).toBeLessThan(POINTER_BUDGET);
     expect(first.md!.size).toBeLessThan(MD_BUDGET);
     expect(framed[0]!.size).toBeLessThan(FRAMED_BUDGET);
   }, 60_000);

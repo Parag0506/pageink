@@ -250,7 +250,7 @@ async function ownRow(
   if (o.cut) {
     // The first pen writes in blue, a colour of the tool options.
     await setDraw(ext, page, f.origin, true);
-    await pick('Pen, first colour', 'Blue');
+    await pick('Pen', 'Blue');
     await setDraw(ext, page, f.origin, false);
   }
   let id: string;
@@ -300,7 +300,7 @@ async function ownRow(
     expect(colours, 'the pieces keep the colour').toEqual(['ink-3']);
     expect(now.length, 'still one note, no new one').toBe(count);
     expect(JSON.stringify(cut.anchor), 'the same owner').toBe(JSON.stringify(was.anchor));
-    await pick('Pen, first colour', 'Navy');
+    await pick('Pen', 'Navy');
     await setDraw(ext, page, f.origin, false);
     await scrollNear(page, pastOf(kind));
     await page.waitForTimeout(800);

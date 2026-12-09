@@ -84,15 +84,15 @@ test('in forced colours the pressed tools show a border and the pen swatches kee
       const s = getComputedStyle(el);
       return `${s.borderTopStyle} ${s.borderTopWidth}`;
     };
-    const sw = (label: string) => getComputedStyle(b(label).querySelector('.sw')!).backgroundColor;
+    const sw = (label: string, cls: string) => getComputedStyle(b(label).querySelector(cls)!).backgroundColor;
     return {
       draw: edge(b('Draw')),
-      pen: edge(b('Pen, first colour')),
+      pen: edge(b('Pen')),
       eraser: edge(b('Eraser')),
-      swatches: new Set([sw('Pen, first colour'), sw('Pen, second colour')]).size,
+      swatches: new Set([sw('Pen', '.sw'), sw('Highlighter', '.hib')]).size,
     };
   });
-  // Draw and the first pen are pressed; the eraser is not.
+  // Draw and the pen are pressed; the eraser is not. The pen and the highlighter keep their colours.
   expect(look).toEqual({ draw: 'solid 2px', pen: 'solid 2px', eraser: 'none 0px', swatches: 2 });
 });
 
@@ -124,7 +124,7 @@ test('in forced colours the checked options of a tool show a border and their sw
     });
   const open = () => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
   // The first pen is in use: pressed again, it opens its options.
-  await barClick(page, 'Pen, first colour');
+  await barClick(page, 'Pen');
   await expect.poll(open).toBe(true);
   expect(await read()).toEqual({ checked: ['solid 2px', 'solid 2px'], unchecked: ['none 0px'], colours: 8 });
   await page.keyboard.press('Escape');
@@ -158,8 +158,7 @@ for (const [scheme, file] of [
     await expect.poll(async () => (await layerInfo(page))?.theme).toBe(scheme);
     const open = () => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false);
     for (const [tool, name] of [
-      ['Pen, first colour', 'Pen'],
-      ['Pen, second colour', 'Pen'],
+      ['Pen', 'Pen'],
       ['Highlighter', 'Highlighter'],
       ['Eraser', 'Eraser'],
     ] as const) {

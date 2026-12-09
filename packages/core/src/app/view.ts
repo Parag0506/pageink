@@ -210,7 +210,9 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
     void store.config().then(
       (c) => {
         if (!opts.config?.device) config.device = c.device;
-        for (const k of ['touchDraw', 'stylusSeen'] as const)
+        // The pen's and the highlighter's widths and the eraser's choices too: a frame's viewer
+        // draws wet ink and erases with what the bar in the top page chose.
+        for (const k of ['touchDraw', 'stylusSeen', 'penW', 'hiW', 'eraserR', 'eraserMode'] as const)
           if (!opts.config || !(k in opts.config)) (config as unknown as Record<string, unknown>)[k] = c[k];
         if (!destroyed) setState(who());
       },

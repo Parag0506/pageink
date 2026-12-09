@@ -63,22 +63,37 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - On a page pinched to about twice its size, a note on a floating player or an ad bar fixed to the
   bottom of the screen is held by the bottom edge, as the player and the bar are. It was taken for
   one on the top edge and jumped off the player while the view moved.
-- Each tool on the bar has options. Press the first pen, the second pen, the highlighter or the
-  eraser again while it is in use, and a small panel opens beside the bar. The bar keeps its
+- Each tool on the bar has options. Press the pen, the highlighter or the eraser again while it is
+  in use, and a small panel opens beside the bar. The bar keeps its
   buttons, in their places, and a press on a tool that is not in use still just picks it. The
   panel closes with Escape, with another press on the same button, with a press outside it, when a
   stroke starts and when the tool changes. Thanks to samruddhisj26 (#7).
 - Eight pen colours and six highlighter colours, each with a light and a dark value: blue, green,
   purple, orange, brown and magenta ink, and pink, blue, orange and purple highlighters join the
-  first four, which keep their values. A colour chosen in a pen button's panel is that button's
-  colour from then on, for every site, so the two pen buttons can hold any two colours. The
-  highlighter keeps its own. The Safari app draws the new colours in its thumbnails.
+  first four, which keep their values. A colour chosen in the pen's panel is the pen's colour from
+  then on, for every site, and the highlighter keeps its own. The Safari app draws the new colours
+  in its thumbnails.
+- The second pen button is now the pointer: a red dot where the pen or the finger is, with a short
+  glowing trail that stays a moment and fades by itself. It writes nothing and keeps nothing: no
+  note, no undo step, nothing saved, exported or sent to the agent link. It works over frames and in
+  the PDF viewer. Red is still one of the pen's colours, and a note written in red stays red.
+- Wet ink is the stroke it becomes. While the pen moves, the ink has the size, the colour and the
+  pressure it keeps after the lift; it used to be drawn thinner and paler until then, and in a frame
+  it kept the size the frame had when it opened. The end of a stroke has no taper of its own now,
+  only the pen's pressure, so nothing changes at the lift.
+- Tapping the finger button on the bar changes that button only. The Draw button used to get a
+  bar under it, and on a page with an app in a frame the pen's swatch showed two colours. It shows
+  one, the colour the pen draws on the page.
+- A pen's barrel button, as on a Surface Pen or an S Pen, swaps the pen and the eraser when pressed
+  with the tip off the page. With the tip on the page and the button held, the pen erases, as with
+  its eraser end.
 - Five sizes for the pen and five for the highlighter, in the same panel. They are the widths the
   settings page already had, so a size chosen on the bar shows there too.
 - The eraser can take only the part of a stroke it passes over. Its panel has **Whole stroke**,
-  which stays the default, and **Part of a stroke**, and five sizes. In that mode a stroke the
-  eraser crosses is cut there, and the rest stays on both sides, with its colour, width, pressure
-  and time. A text mark still goes whole. While the eraser moves the page shows what will be left.
+  which stays the default, and **Part of a stroke**, and five sizes. In that mode the eraser takes
+  just the ink under its circle: a stroke it crosses is cut where the circle's edge meets the ink,
+  however fast it moves, and the rest stays on both sides, with its colour, width, pressure and
+  time, however short. The ring that follows the eraser is its true size. A text mark still goes whole. While the eraser moves the page shows what will be left.
   One undo brings back all that one pass took. The pieces are ordinary strokes, so nothing new is
   stored and an older version shows them as they are. The pen's eraser end uses the same choice.
 - A note in a new colour shows in an older version in the first pen colour or the first

@@ -25,6 +25,12 @@ interface Shown {
 const ERASER_RING = 8;
 
 /**
+ * Paints the pointer's dot and trail: capture/pointer.ts, a chunk loaded the first time the pointer
+ * is used. True while any of it still shows.
+ */
+let trail: typeof import('./pointer').paintTrail | undefined;
+
+/**
  * Most backing pixels the zoom may add to one canvas. Safari refuses a canvas of more than about
  * 16.7 million. A canvas at the device pixel ratio is never made smaller than that ratio by this.
  */
@@ -73,6 +79,9 @@ export class LiveCanvas {
    * zoom, by a transform, a filter or containment. The next fit then places the canvas again.
    */
   private readonly root: MutationObserver | null;
+  /** The trail of a pointer that was lifted, while it fades. */
+  private glow: Sample[] | null = null;
+  private raf = 0;
 
   constructor(
     private readonly win: Window,
@@ -172,6 +181,9 @@ export class LiveCanvas {
   /** Paint the gesture in progress. predicted samples are drawn but never kept. */
   draw(tool: Tool, style: LiveStyle, pts: Sample[], predicted: Sample[]): void {
     this.shown = { tool, style, pts, predicted };
+    // The highlighter mixes with the page under it as the drawn one does (render/layer.ts), so the
+    // words show through in the same colour, live and after.
+    this.el.style.mixBlendMode = tool === 'hi' ? 'var(--hi-blend,multiply)' : '';
     this.listen(true);
     // The view moved since the last fit, by a scroll or before its event came.
     if (this.view() !== this.seen) this.fit();
@@ -184,6 +196,15 @@ export class LiveCanvas {
     this.wipe();
     this.redrawDone();
     const all = predicted.length ? pts.concat(predicted) : pts;
+    if (tool === 'pointer') {
+      if (!trail)
+        void import('./pointer').then((m) => {
+          trail = m.paintTrail;
+          this.again();
+        });
+      else if (trail(ctx, all, performance.now(), true)) this.again();
+      return;
+    }
     if (!all.length) return;
     if (tool === 'eraser') {
       const p = all[all.length - 1] as Sample;
@@ -214,14 +235,27 @@ export class LiveCanvas {
     this.fill(new Path2D(outline(all, style)), style);
   }
 
-  /** Keep the finished stroke painted until clear(). */
+  /** Keep the finished stroke painted until clear(). The pointer's trail fades by itself. */
   finish(tool: Tool, style: LiveStyle, pts: Sample[]): void {
     this.shown = null;
     if (tool === 'pen' || tool === 'hi') {
       if (pts.length) this.done.push({ path: new Path2D(outline(pts, style)), style });
     }
+    if (tool === 'pointer') this.glow = pts;
     this.wipe();
     this.redrawDone();
+  }
+
+  /** Paint again in the next frame, while the pointer's trail fades. */
+  private again(): void {
+    this.raf ||= this.win.requestAnimationFrame(() => {
+      this.raf = 0;
+      if (this.shown) this.paint(this.shown);
+      else {
+        this.wipe();
+        this.redrawDone();
+      }
+    });
   }
 
   /** Drop everything. */
@@ -254,8 +288,6 @@ export class LiveCanvas {
     if (!ctx) return;
     ctx.save();
     ctx.fillStyle = style.color;
-    // The highlighter shows the text under it while live, like the committed one.
-    if (style.tool === 'hi') ctx.globalAlpha = 0.4;
     ctx.fill(path);
     ctx.restore();
   }
@@ -272,5 +304,9 @@ export class LiveCanvas {
 
   private redrawDone(): void {
     for (const d of this.done) this.fill(d.path, d.style);
+    const ctx = this.ctx;
+    if (!this.glow || !ctx) return;
+    if (trail?.(ctx, this.glow, performance.now(), false)) this.again();
+    else this.glow = null;
   }
 }

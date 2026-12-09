@@ -173,8 +173,12 @@ test("the one bar's pen, eraser, Draw, Undo and Redo work inside every frame", a
   await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
   const mouse = { kind: 'mouse' as const };
 
-  // Red on the top bar, then a mouse stroke in the cross-origin frame: the stroke is red.
-  await barClick(page, 'Pen, second colour');
+  // Red from the pen's options on the top bar, then a mouse stroke in the cross-origin frame: the
+  // stroke is red.
+  await barClick(page, 'Pen');
+  await page.waitForTimeout(300);
+  await barClick(page, 'Red');
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   await stroke(page, scribble(await boxOf(page, '#cross')), mouse);
   await expect.poll(async () => await over(page, 'cross')).toBe(1);
@@ -198,7 +202,7 @@ test("the one bar's pen, eraser, Draw, Undo and Redo work inside every frame", a
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(0);
 
   // Strokes in the top page, the same-origin frame and the cross-origin frame, in that order.
-  await barClick(page, 'Pen, first colour');
+  await barClick(page, 'Pen');
   await page.waitForTimeout(300);
   const out = (await textBox(page, 'Writing on this line'))!;
   await stroke(page, ring(centre(out), out.w / 2 + 6, out.h / 2 + 6), mouse);
@@ -273,4 +277,66 @@ test('the finger button on the bar reaches a frame', async ({ context, origin, e
   await finger();
   await expect.poll(async () => await over(page, 'cross')).toBe(1);
   await framesShowNothing(page);
+});
+
+test('in a frame of another site, the pointer writes nothing and the eraser that cuts takes just the ink under its circle', async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = `${origin.a}/bar.html?ads=${encodeURIComponent(origin.b)}&cross=${encodeURIComponent(`${origin.b}/child.html`)}`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await framesReady(page);
+  const tab = await tabId(ext, `${origin.a}/bar.html*`);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  const mouse = { kind: 'mouse' as const };
+  const cb = await boxOf(page, '#cross');
+  const y = cb.y + cb.h / 2;
+  const wave = Array.from({ length: 41 }, (_, i) => ({
+    x: cb.x + 40 + i * ((cb.w - 80) / 40),
+    y: y + 6 * Math.sin(i / 3),
+  }));
+
+  // The pointer over the frame: nothing is written or kept.
+  const before = JSON.stringify(await readStorage(ext));
+  await barClick(page, 'Pointer');
+  await page.waitForTimeout(300);
+  await stroke(page, wave, mouse);
+  await page.waitForTimeout(1500);
+  expect(await notesOf(ext, top)).toEqual([]);
+  expect(JSON.stringify(await readStorage(ext))).toBe(before);
+
+  // A pen line across the frame, then the eraser that cuts at Large down its middle.
+  await barClick(page, 'Pen');
+  await page.waitForTimeout(300);
+  await stroke(page, wave, mouse);
+  await expect.poll(async () => (await notesOf(ext, top)).length).toBe(1);
+  await barClick(page, 'Eraser');
+  await page.waitForTimeout(300);
+  await barClick(page, 'Eraser');
+  await expect
+    .poll(() => inLayer(page, (root) => root.querySelector<HTMLElement>('.iu .opt')?.hidden === false))
+    .toBe(true);
+  for (const label of ['Part of a stroke', 'Large']) await barClick(page, label);
+  // Escape would end Draw; the options close at the next stroke on the page.
+  await page.waitForTimeout(300);
+  const mid = cb.x + cb.w / 2;
+  await stroke(page, line({ x: mid, y: y - 40 }, { x: mid, y: y + 40 }, 2), mouse);
+  await expect.poll(async () => (await notesOf(ext, top))[0]?.strokes.length).toBe(2);
+  const [a, b] = ((await notesOf(ext, top))[0]!.strokes as unknown as { pts: number[] }[]).map((s) => {
+    const xs: number[] = [];
+    let x = 0;
+    for (let i = 0; i < s.pts.length; i += 3) {
+      x += s.pts[i]!;
+      xs.push(x / 10);
+    }
+    return xs;
+  }) as [number[], number[]];
+  const [l, r] = a[0]! < b[0]! ? [a, b] : [b, a];
+  // Each piece's line ends the radius and the ink's reach from the pass: its round end touches the
+  // circle. A mouse writes at pressure 0.5: the reach of a pen of width 2 there is 0.825.
+  const gap = Math.min(...r) - Math.max(...l);
+  expect(Math.abs(gap - 2 * (22 + 0.825))).toBeLessThanOrEqual(2);
 });

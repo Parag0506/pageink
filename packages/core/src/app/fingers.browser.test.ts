@@ -135,7 +135,8 @@ describe('the rule, in every combination', () => {
       // The tip shows only where no choice of who writes is saved (tip.browser.test.ts).
       await settle();
       expect(rig.viewer.state().tip).toBe(c.touchDraw ? undefined : SCROLL_TIP);
-      expect(q(rig, 'button.draw').hasAttribute('data-fingers')).toBe(writes);
+      // Draw looks the same whoever writes: only the finger button shows the choice.
+      expect(q(rig, 'button.draw').hasAttribute('data-fingers')).toBe(false);
       expect(q(rig, 'button.draw').title).toBe(
         writes ? 'Draw: one finger writes (Esc to stop)' : 'Draw: fingers scroll (Esc to stop)',
       );

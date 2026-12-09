@@ -243,8 +243,9 @@ the re-anchoring.
   say in who writes.
 - **Windows and Android pens:** draw without the toggle, like the Pencil.
 - **Mouse and trackpad:** draw while the toggle is on, or while a modifier key is held.
-- **Tools:** pen (two colour buttons), highlighter, eraser by stroke, lasso to move, split or join notes,
-  undo and redo. A pen button, the highlighter or the eraser pressed again while it is in use opens
+- **Tools:** pen, pointer, highlighter, eraser by stroke, lasso to move, split or join notes, undo
+  and redo. The pointer shows a red dot and a trail that fades in about a second, like the laser
+  pointers of note apps, and writes nothing. The pen, the highlighter or the eraser pressed again while it is in use opens
   its options beside the bar (ui/opts.ts, a chunk loaded on first use): eight pen colours or six
   highlighter colours and five sizes, or what the eraser takes and five sizes. The bar never changes
   shape for them. A colour is stored as its name, so each theme draws it in its own value.

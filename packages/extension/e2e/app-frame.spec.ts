@@ -1538,9 +1538,9 @@ test('app frame, the real shape: a colour from the pen options and the eraser th
   await page.waitForTimeout(800);
   const tab = await tabId(ext, `${A}/shell.html*`);
   await setDraw(ext, tab, true);
-  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen, first colour');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen');
   // The first pen, pressed again, opens its options: blue.
-  await barClick(page, 'Pen, first colour');
+  await barClick(page, 'Pen');
   await barClick(page, 'Blue');
   await page.keyboard.press('Escape');
   // The pen writes over the app with Draw off, as a pen does: the app frame hands the stroke on.

@@ -726,7 +726,7 @@ test('a red pen ring and a wide highlighter ring on a PDF stay through a reload 
   // Near the top of the page, so both rings are inside the window. A ring stays ink.
   const at = (f: number): Pt => ({ x: p.x + p.w * 0.5, y: p.y + p.w * f });
 
-  await pick('Pen, first colour', 'Red');
+  await pick('Pen', 'Red');
   await stroke(page, ring(at(0.15), p.w * 0.15, 12));
   await pick('Highlighter', 'Extra thick');
   await stroke(page, ring(at(0.3), p.w * 0.15, 12));
@@ -787,7 +787,7 @@ test('in the PDF viewer, a blue pen ring is cut by the eraser set to part of a s
   };
   const p = await pageBox(v, 2);
   const c: Pt = { x: p.x + p.w * 0.5, y: p.y + p.w * 0.2 };
-  await pick('Pen, first colour', 'Blue');
+  await pick('Pen', 'Blue');
   await stroke(page, ring(c, p.w * 0.15, 14));
   await expect.poll(async () => (await allNotes(ext)).length).toBe(1);
   const strokes = async () => (await allNotes(ext))[0]?.strokes as unknown as Stored[] | undefined;
