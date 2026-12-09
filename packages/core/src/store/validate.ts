@@ -190,6 +190,7 @@ const note = obj<Note>({
         'k?': num(1, 6),
         'e?': str(2, /^(?:[tb][lcr]|[lr])$/),
         'w?': num(0),
+        't?': str(128),
         'f?': num(1, 1),
         's?': num(1, 1),
       }),

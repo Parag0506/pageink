@@ -165,7 +165,17 @@ because it was found.
    In another layout, while that box is not in its slot (it floats, or the player that holds it is
    built again) the note is hidden, not in the tray: the slot and the note beside it are off the
    screen, and the references round it, measured in the layout written in, could put it on the box.
-   In the layout written in, with the section that held both gone, the note goes to the tray. In another layout, a note not on a box
+   In the layout written in, with the section that held both gone, the note goes to the tray.
+   The same rule holds for a note on a box: in another layout, while its box is not there (an ad
+   the site leaves out at that width), it is hidden and waits, not in the tray, and is back on the
+   box when the box is. A block reference is found by its words with every digit as 0, else by its
+   steady words (every word it draws but those with a digit), as a row of city clocks the site
+   puts in again each minute; never by its steady words when a block of its kind beside it has
+   them too: two rows alike, and its path may have found the other. In another layout a note whose
+   anchor is found on its own element, the page's or content a script put in that holds no box,
+   in the page's flow, is placed by that element, as a loop round a city clock in a row a script
+   built. And after a width change no note lies past the page's sides: a place measured from a
+   block's left edge in a wider layout can put it there, and the placer moves it in. In another layout, a note not on a box
    whose words are not found now, their element gone or not the page's own block in its column (a
    player's timer while the player swaps its frame or is built again), is placed by its
    references, the nearest first, as when the words are found. The

@@ -34,7 +34,7 @@ describe('references', () => {
     const kinds: AnchorRef[] = [
       { css: '#pair', h: 'a1', x: 0, y: 0, k: 2 },
       { css: '#pairsec > p:nth-of-type(2)', h: 'b2', x: 0, y: 12, k: 3 },
-      { css: '#side > p', h: 'c3', x: 0, y: 6, k: 1 },
+      { css: '#side > p', h: 'c3', x: 0, y: 6, k: 1, t: 'd5e6f7' },
       { css: '#slot > div > iframe', h: '', x: -120, y: 40, k: 6, e: 'r', w: 400 },
     ];
     const rec = {
@@ -44,6 +44,17 @@ describe('references', () => {
     const c = cleanRecord(JSON.parse(JSON.stringify(rec)));
     expect(c.fixed).toEqual([]);
     expect(c.rec?.notes[0]?.anchor.refs).toEqual(kinds);
+  });
+
+  it('a field this build does not name is left out and the reference kept, as 0.2.3 reads the steady words (t)', () => {
+    const rec = {
+      ...emptyRecord(id, 't'),
+      notes: [
+        note({ id: 'z1', anchor: { ...anchor(), refs: [{ ...refs[0]!, k: 1, zz: 'later' }] as never } }),
+      ],
+    };
+    const c = cleanRecord(JSON.parse(JSON.stringify(rec)));
+    expect(c.rec?.notes[0]?.anchor.refs).toEqual([{ ...refs[0]!, k: 1 }]);
   });
 
   it('a screen edge (k 4) and the block after (k 5) are kept; an edge that is not one is dropped', () => {

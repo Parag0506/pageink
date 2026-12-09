@@ -174,6 +174,13 @@ export interface AnchorRef {
   /** For `k` 6, the box's width when written, CSS px. */
   w?: number;
   /**
+   * For a block (`k` 1, 3, 5 or left out), the hash of its steady words: every word it draws, but
+   * those with a digit. It is found by them when the hash of its words misses because some of them
+   * tick (a row of city clocks put in again each minute), unless a block of its kind beside it has
+   * them too. Left out when it has none, and in notes written before.
+   */
+  t?: string;
+  /**
    * With `k` 4, 1 when what the note is on floats: held off the screen's top and bottom edges, as
    * a player in a corner while its slot is out of view. The note is shown only while it floats.
    */

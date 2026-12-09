@@ -31,6 +31,8 @@ import {
 import { shapeCut } from './shape';
 
 /** Layout reads in one pass stop after this long; the rest go to idle time. */
+/** How far a pen's edge may lie over the page's side, CSS px. */
+const NEAR_EDGE = 6;
 const READ_BUDGET_MS = 6;
 /** Time the quick rung may spend on one note's blocks in a pass; past it, the full ladder decides. */
 const LOCAL_MS = 1;
@@ -1539,12 +1541,27 @@ export const createPlacer: CreatePlacer = (host) => {
         e.known = undefined;
         k = undefined;
       }
-      const origin = k
+      let origin = k
         ? k.at && at
           ? { x: k.origin.x + at.x - k.at.x, y: k.origin.y + at.y - k.at.y }
           : k.origin
         : r.origin;
       const scale = k?.scale ?? r.scale;
+      // After the window took another width no note lies past the page's sides: a place measured
+      // in the layout it was written in can put it there. Notes read for docking are docked inside.
+      if (
+        !room &&
+        e.local &&
+        !r.pinned &&
+        !r.scroller &&
+        !r.part &&
+        Math.abs(winW - e.note.frame.viewportW) > 1
+      ) {
+        const b = placeBox(e.local, origin, scale);
+        const dx = Math.max(-b.x, Math.min(0, Math.max(docW, r.box.x + r.box.w) - b.x - b.w));
+        // A pen's edge over the side, as ink written at the page's edge, stays.
+        if (Math.abs(dx) > NEAR_EDGE) origin = { x: origin.x + dx, y: origin.y };
+      }
       const pose: NotePose = { origin, scale, ...base };
       if (room && e.local) {
         // Where it was written, as long as that is inside the page and its ink is on no content.

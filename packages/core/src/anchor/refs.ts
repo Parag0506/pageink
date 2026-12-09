@@ -242,7 +242,32 @@ export function useRefs(
    */
   const has = (el: Element, f: AnchorRef): boolean => {
     for (const h of refKeys(el, f.k === 2)) if (h === f.h) return true;
-    return false;
+    // A block whose words tick, as a row of city clocks the site puts in again each minute, is
+    // known by its steady words, when no block of its kind beside it has them too: two alike, and
+    // the path may have found the other.
+    const t = f.t;
+    return (
+      !!t &&
+      steady(el) === t &&
+      ![...(el.parentElement?.children ?? [])].some(
+        (s) => s !== el && s.localName === el.localName && steady(s) === t,
+      )
+    );
+  };
+  /**
+   * A block's steady words (AnchorRef.t), hashed: every word it draws, its own or put in late, but
+   * those with a digit, which tick. Empty when it has none.
+   */
+  const steady = (el: Element): string => {
+    const w = doc.createTreeWalker(el, 4);
+    let s = '';
+    for (let n = w.nextNode(); n; n = w.nextNode())
+      if (n.parentElement?.getClientRects().length) s += ` ${(n as Text).data}`;
+    s = fold(s)
+      .split(/\s+/)
+      .filter((x) => x && !/\d/.test(x))
+      .join(' ');
+    return s && hash(s);
   };
   /**
    * The screen, in document space: the box fixed elements are laid out in. A bar pinned to it
@@ -774,6 +799,14 @@ export function useRefs(
     // In another layout an anchor found on content not the page's own stands only for a box (a
     // frame, a video): words a player or an ad keeps, as a player's ticking timer, go where that
     // content goes, into a player that floats, and the note with them.
+    // In another layout a note on a box that is not there (an ad the site leaves out at this width)
+    // waits for it, hidden, not in the tray: the place round it was measured in the layout it was
+    // written in. It is back on the box when the box is (CONTRACT).
+    if (lay && !pin && a.box && (!r || (r.method === 'box' && r.el.localName !== a.box.up[0]?.tag))) {
+      off.add(a);
+      return null;
+    }
+    const fe = e && foreign(e);
     const other = !e || !foreign(e) || a.type === 'media' || !!a.box || r?.el === e;
     const mine = r && (!foreign(r.el) || a.type === 'media' || !!a.box);
     if (
@@ -781,7 +814,13 @@ export function useRefs(
       (r.pinned || r.scroller
         ? held(a, e) || (lay && !pin && !!mine && other)
         : lay
-          ? !pin && (!e || (foreign(e) && (a.type === 'media' || !!a.box)) || held(a, e))
+          ? !pin &&
+            (!e ||
+              (foreign(e) && (a.type === 'media' || !!a.box)) ||
+              held(a, e) ||
+              // Its own element, put in by a script but holding no box, in the page's flow, as a
+              // city clock in a row the site builds: it is laid out as the page's own is.
+              (r.el === e && !!fe && !fe.matches(BOXES) && !fe.querySelector(BOXES) && !floats(e)))
           : held(a, a.live || r.method === 'live' ? r.el : e) && !foreign(r.el))
     )
       return r;
@@ -978,12 +1017,14 @@ export function useRefs(
       if (e && ok(e)) {
         const r = docRect(e);
         const f = e === b ? 1 : e === col ? 2 : e === p ? 3 : e === n ? 5 : 0;
+        const t = f !== 2 && steady(e);
         out.push({
           css: pathOf(e).css,
           h: refKeys(e, f === 2).next().value!,
           x: r1(o.x - r.x),
           y: r1(o.y - r.y - (f === 1 || f === 3 ? r.h : 0)),
           ...(f && { k: f as 1 | 2 | 3 | 5 }),
+          ...(t && { t }),
           ...(lifted && { s: 1 as const }),
         });
       }

@@ -139,6 +139,12 @@ not decide and the anchor's element is there and the page's own, the full ladder
 once the page has loaded, and to give a note written over a box before the box chunk came its box
 part. The view hands it the hash of words and the box chunk; with the box chunk it also sends a note
 that only its references place, whose own part of the page is gone (`sectionGone`), to the tray.
+In another layout than the one a note was written in (the window took another width), a note
+whose box is not there (an ad the site leaves out at that width), or beside a box that is not in
+its slot, is hidden and waits: not in the tray, no marker. It is back on the box when the box is,
+as after turning back. In the layout it was written in, a box gone with its section still sends
+it to the tray. After a width change no placed note lies past the page's sides: the placer moves
+it in (placer `pass`, the pose of a note that is not docked).
 For a note on fixed or sticky content it adds `Resolved.part`: an `InkPart` it builds in the layer
 through `Layer.part` (the layer from `ctx.layer`), a surface fixed to the screen edge the bar is
 pinned to or one sticky as the element is, which the browser keeps with the bar while the page
@@ -679,7 +685,7 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them, unless a note is on
   fixed or sticky content (`PlacerHost.onPinned`). The refs chunk stays
-  under 15,600 B in core and 15,662 B as `content/refs.js`: new and unreleased, its limit was set once
+  under 16,120 B in core and 16,182 B as `content/refs.js`: new and unreleased, its limit was set once
   more to what the finished mechanism measures, plus a little, after it took on notes over content a
   script builds before the page is first seen, joined strokes, rows, bars and scrolling areas,
   notes on live text left to the live step, with that step's element held to the anchor's rule, and
@@ -844,7 +850,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,015 B in Chrome, 3,071 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,282 B in Chrome                                                     |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,532 B in Chrome                                                     |
 | Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,301 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
