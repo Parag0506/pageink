@@ -26,6 +26,8 @@ import {
 const ourNote = (p: Page) =>
   p.evaluate(() => {
     const host = document.createElement('ink-note');
+    // The mark of everything of ours, as tell.ts sets it (OURS in pageink-core/brand).
+    host.setAttribute('data-ink', '');
     host.style.cssText =
       'all:initial;position:fixed;z-index:2147483647;max-width:280px;right:64px;top:40%;display:block';
     const box = document.createElement('div');
