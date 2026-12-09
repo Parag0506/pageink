@@ -639,7 +639,10 @@ export const attachTools: AttachTools = (v) => {
    * goes up as a gesture with no samples.
    */
   const barrel = (): void => {
-    if (guest) return up({ samples: [] } as unknown as Gesture);
+    if (guest) {
+      up({ samples: [] } as unknown as Gesture);
+      return;
+    }
     const t = v.state().tool;
     if (t !== 'eraser') back = t;
     cmd.setTool(t === 'eraser' ? back : 'eraser');
