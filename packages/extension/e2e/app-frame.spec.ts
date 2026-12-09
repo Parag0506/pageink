@@ -54,7 +54,8 @@ const ROWS = Array.from(
  * background of its own, its content on a white box, as generated apps often are. `bars`: that
  * app with a sticky header of its own (`#hd`, 50 px, opaque, no z-index), a bar fixed to the
  * bottom, from 120 px of each side (`#ft`, 48 px, opaque, z-index 4), and a red mark
- * along the left edge of row 3, drawn inside the row so its layout does not change.
+ * along the left edge of row 3, drawn inside the row so its layout does not change. `late`: that
+ * app's header 300 px down, under an intro, so it sticks only after 300 px of scroll; no bottom bar.
  */
 const app = (tone: string) => (tone === 'views' ? viewsApp() : listApp(tone));
 
@@ -100,14 +101,14 @@ const listApp = (tone: string) => `<!doctype html><html><head><meta charset="utf
 ${
   tone === 'escroll'
     ? 'html,body{margin:0;height:100%;overflow:hidden}html{color-scheme:light dark}body{font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;height:100vh}#rows{height:calc(100vh - 60px);overflow:auto}'
-    : tone === 'wrap' || tone === 'bars'
+    : tone === 'wrap' || tone === 'bars' || tone === 'late'
       ? 'html{color-scheme:light dark}body{margin:0;font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;min-height:100vh}' +
-        '#hd{position:sticky;top:0;height:50px;line-height:50px;padding:0 12px;background:#e6e6e6}#ft{position:fixed;left:120px;right:120px;bottom:0;height:48px;background:#dddddd;z-index:4}#r3{box-shadow:inset 8px 0 #f00}'
+        '#hd{position:sticky;top:0;height:50px;line-height:50px;padding:0 12px;background:#e6e6e6}#ft{position:fixed;left:120px;right:120px;bottom:0;height:48px;background:#dddddd;z-index:4}#r3{box-shadow:inset 8px 0 #f00}#intro{height:300px}'
       : `html{color-scheme:${tone === '1' ? 'dark' : 'light'}}body{margin:0;font:16px/1.4 sans-serif;background:${tone === '1' ? '#16181d;color:#ddd' : '#f4f6fb'}}`
 }
 .top{padding:10px;display:flex;gap:8px;align-items:center}
 .row{height:40px;line-height:40px;padding:0 12px;border-bottom:1px solid #ddd}
-</style></head><body><div id="wrap">${tone === 'bars' ? '<div id="hd">App header</div>' : ''}<div class="top"><button id="btn">Add</button><input id="field" placeholder="Type"><span id="count">0</span></div>
+</style></head><body><div id="wrap">${tone === 'late' ? '<div id="intro">Intro</div>' : ''}${tone === 'bars' || tone === 'late' ? '<div id="hd">App header</div>' : ''}<div class="top"><button id="btn">Add</button><input id="field" placeholder="Type"><span id="count">0</span></div>
 <div id="rows">${ROWS}</div></div>${tone === 'bars' ? '<div id="ft">Composer</div>' : ''}
 <script>
 window.taps = 0;
@@ -2356,5 +2357,107 @@ test('app frame, the real shape, an app with a sticky header and a bar at the bo
     .soft(Math.max(...oh.d) - Math.min(...oh.d), 'the note on the header: px it moved against the header')
     .toBeLessThanOrEqual(0.5);
   expect.soft(oh.moved, 'the content scrolled').toBeGreaterThan(300);
+  await page.close();
+});
+
+test('app frame, the real shape, an app whose sticky header sticks after 300 px: the note passes under it in every frame of the scroll in which it sticks', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(180_000);
+  const top = `${A}/shell.html?shape=real&app=late`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  // Row 3 is below the header, which is 300 px down and not stuck.
+  const row = await rowBox(f, 'r3');
+  await lineRow(page, ext, top, f, 'r3');
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  const fill = (await heldFills(f))[0] ?? '';
+  const c = (fill.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const vw = page.viewportSize()!.width;
+  const frames: string[] = [];
+  await page.screencast.start({
+    size: page.viewportSize()!,
+    quality: 100,
+    onFrame: (x) => {
+      frames.push(x.data.toString('base64'));
+    },
+  });
+  try {
+    // The app's own script scrolls it 6 px in each of its animation frames, 100 frames: the header
+    // sticks at 300 px and row 3 passes under it.
+    await f.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          let i = 0;
+          const tick = () => {
+            scrollTo(0, ++i * 6);
+            if (i < 100) requestAnimationFrame(tick);
+            else done();
+          };
+          requestAnimationFrame(tick);
+        }),
+    );
+    await page.waitForTimeout(300);
+  } finally {
+    await page.screencast.stop();
+  }
+  const moved = await f.evaluate(() => scrollY);
+  // In each frame: the header's rows, by its grey at the frame's left edge, and the ink in them.
+  const shots = await page.evaluate(
+    async ([all, w, b, k, x0, x1]) => {
+      const out: { band: number; over: number; top: number }[] = [];
+      for (const b64 of all) {
+        const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+        const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+        const cv = new OffscreenCanvas(bmp.width, bmp.height);
+        const g = cv.getContext('2d', { willReadFrequently: true })!;
+        g.drawImage(bmp, 0, 0);
+        const s = bmp.width / w;
+        const px = (x: number, y: number) =>
+          g.getImageData(Math.round((b.x + x) * s), Math.round((b.y + y) * s), 1, 1).data;
+        const grey = (d: Uint8ClampedArray) => d.every((v, i) => i > 2 || Math.abs(v - 230) <= 8);
+        const isInk = (d: Uint8ClampedArray) =>
+          d[0]! + d[1]! + d[2]! < 560 && d[2]! - d[0]! >= 10 && d[2]! - d[1]! >= 5 && d[2]! > k[2]! - 40;
+        // The header: the first run of its grey down the frame's left edge. Ink in its rows, right
+        // of its words, in the ink's columns.
+        let top = -1;
+        let band = 0;
+        for (let y = 1; y < b.height - 1 && (top < 0 || grey(px(10, y))); y++)
+          if (grey(px(10, y))) {
+            if (top < 0) top = y;
+            band++;
+          }
+        let over = 0;
+        for (let y = top + 3; top >= 0 && y < top + band - 3; y++)
+          for (let x = x0; x < x1; x += 2) if (isInk(px(x, y))) over++;
+        out.push({ band, over, top });
+      }
+      return out;
+    },
+    [frames, vw, fb, c, Math.max(140, row.x - fb.x + 30), row.x - fb.x + row.w - 30] as const,
+  );
+  const r = {
+    fill,
+    moved,
+    frames: shots.length,
+    withHeader: shots.filter((x) => x.band >= 40).length,
+    overHeader: shots.filter((x) => x.band >= 40 && x.over > 0).length,
+    most: Math.max(0, ...shots.map((x) => x.over)),
+    per: shots.map((x) => `${x.top}:${x.over}`).join(' '),
+  };
+  console.log(`APPFRAME late header ${JSON.stringify(r)}`);
+  test.info().annotations.push({ type: 'late header per frame', description: JSON.stringify(r) });
+  expect.soft(c.length, 'the ink colour is read').toBe(3);
+  expect.soft(r.moved, 'scrolled').toBe(600);
+  expect.soft(r.withHeader, 'frames that show the header').toBeGreaterThan(20);
+  expect.soft(r.overHeader, 'frames with ink over the header').toBe(0);
   await page.close();
 });
