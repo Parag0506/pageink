@@ -5,6 +5,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- Ink on an app shown in a frame of another site passes under the app's own sticky header and
+  its bars fixed to the top or bottom, as the app's content does, while the app scrolls. It used
+  to be drawn over them. A bar narrower than the screen, as a box to type in at the bottom, hides
+  only the ink under it. A note written on such a bar stays on the bar and moves with it.
 - A note on an app shown in a frame of another site belongs to the view it was written on. When
   the app shows another view in its frame (a hidden section, new content in place of the old, a
   hash change), the note hides at once and comes back with its view, also after a reload that

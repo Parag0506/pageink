@@ -8,6 +8,7 @@
 
 import type { Held } from 'pageink-core/types';
 import { afterEach, expect, test } from 'vitest';
+import { shown } from '../../../core/src/testkit';
 import { drawHeld, holder } from './held';
 import { scrollerAt } from './here';
 
@@ -87,7 +88,7 @@ test('the held ink stays on its row in every frame of a scripted scroll and a sm
   expect(moved).toBeGreaterThan(200);
 });
 
-test('the held ink goes over the app sticky header, and no pointer reaches it', async () => {
+test('the held ink lies in boxes that no pointer reaches, the highlighter under the pen and blending', async () => {
   const f = await app();
   const d = f.contentDocument!;
   drawHeld(d, ink(210));
@@ -96,14 +97,260 @@ test('the held ink goes over the app sticky header, and no pointer reaches it', 
   await raf(w);
   const hosts = [...d.documentElement.children].filter((e) => e.localName.endsWith('-held'));
   expect(hosts).toHaveLength(2);
-  for (const h of hosts) {
-    expect(Number(w.getComputedStyle(h).zIndex)).toBeGreaterThan(10);
-    expect(w.getComputedStyle(h).pointerEvents).toBe('none');
-  }
+  for (const h of hosts) expect(w.getComputedStyle(h).pointerEvents).toBe('none');
   // The highlighter's box blends, under the pen's.
   expect(w.getComputedStyle(hosts[0]!).mixBlendMode).toBe('multiply');
-  // Ink at y 10 of the frame lies over the header: the header is still what a pointer finds there.
+  // Ink at y 10 of the frame lies under the header: the header is still what a pointer finds there.
   expect(d.elementFromPoint(100, 20)?.className).toBe('top');
+});
+
+// ---- the app's own bars -----------------------------------------------------------------
+//
+// Ink on the app's content passes under the app's sticky and fixed bars, as the content does,
+// in every animation frame. Read from what the browser shows (a screencast frame, `shown`), so
+// a fault in how the browser puts its layers together shows too.
+
+const RED = '#e00000';
+const isRed = (c: number[]) => c[0]! > 170 && c[1]! < 90 && c[2]! < 90;
+
+/**
+ * An app frame 400 by 300 whose document scrolls: a sticky header 50 px high (`#hd`, no z-index
+ * unless `z`), rows of 40 px, and a bar fixed to the bottom, 200 px wide from x 100, 40 px high
+ * (`#ft`, z-index 5), each with an opaque background; rows on white.
+ */
+async function barApp(z = ''): Promise<HTMLIFrameElement> {
+  const f = document.createElement('iframe');
+  f.style.cssText = 'width:400px;height:300px;border:0;display:block';
+  const loaded = new Promise((r) => f.addEventListener('load', r, { once: true }));
+  f.srcdoc =
+    `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-a'">` +
+    `<style nonce="a">html,body{margin:0;background:#fff}#hd{position:sticky;top:0;height:50px;background:#333;${z ? `z-index:${z}` : ''}}` +
+    `.row{height:40px}#ft{position:fixed;left:100px;width:200px;bottom:0;height:40px;background:#9ab;z-index:5}</style>` +
+    `<div id="hd">App header</div>${ROWS}<div id="ft">Composer</div>`;
+  document.body.append(f);
+  await loaded;
+  return f;
+}
+
+/** A red pen stroke 200 by 20 at document point (40, y) of the frame, and more at (40, y2). */
+const redInk = (ys: number[], v = 1, e?: string): Held => ({
+  v,
+  b: 'multiply',
+  ...(e ? { e } : {}),
+  g: ys.map((y) => [0, `translate(40 ${y})`, [RED, 'M0 0L200 0L200 20L0 20Z']] as Held['g'][number]),
+});
+
+/** Red pixels the browser shows in a box of the frame's screen, one sample per 2 px. */
+async function redIn(f: HTMLIFrameElement, x: number, y: number, w: number, h: number): Promise<number> {
+  const at = await shown();
+  const o = f.getBoundingClientRect();
+  let n = 0;
+  for (let j = y + 1; j < y + h; j += 2)
+    for (let i = x + 1; i < x + w; i += 2) if (isRed(at(o.left + i, o.top + j))) n++;
+  return n;
+}
+
+/** The top and bottom of the red the browser shows in a column of the frame, above y 200, or null. */
+async function redSpan(f: HTMLIFrameElement, x: number): Promise<[number, number] | null> {
+  const at = await shown();
+  const o = f.getBoundingClientRect();
+  let t = -1;
+  let b = -1;
+  for (let j = 0; j < 200; j++)
+    if (isRed(at(o.left + x, o.top + j + 0.5))) {
+      if (t < 0) t = j;
+      b = j + 1;
+    }
+  return t < 0 ? null : [t, b];
+}
+
+/** The shadow roots the frame's elements get from now on, closed ones too. */
+const rootsOf = (w: Window): ShadowRoot[] => {
+  const out: ShadowRoot[] = [];
+  const E = (w as unknown as { Element: typeof Element }).Element.prototype;
+  const own = E.attachShadow;
+  E.attachShadow = function (this: Element, o: ShadowRootInit) {
+    const r = own.call(this, o);
+    out.push(r);
+    return r;
+  };
+  return out;
+};
+
+test('ink on the app content passes under its sticky header and its fixed bottom bar: as shown, at each step of a scroll', async () => {
+  const f = await barApp();
+  const d = f.contentDocument!;
+  const w = f.contentWindow!;
+  // Row 5 starts at 50 + 4 * 40 = 210; row 12 at 490.
+  holder(d)(redInk([210, 490]));
+  await raf(w);
+  await raf(w);
+  const over: number[] = [];
+  const off: number[] = [];
+  const steps: number[] = [];
+  for (let s = 120; s <= 280; s += 10) {
+    w.scrollTo(0, s);
+    await raf(w);
+    await raf(w);
+    steps.push(s);
+    // The header's band, left of the bottom bar's columns: red there is ink over the header.
+    over.push(await redIn(f, 0, 0, 400, 50));
+    // The first stroke as shown, in the column at x 60, against its row.
+    const sp = await redSpan(f, 60);
+    const r5 = d.getElementById('r5')!.getBoundingClientRect();
+    if (sp && r5.top + 20 > 52) off.push(Math.abs(sp[1] - Math.min(r5.top + 20, 300)));
+  }
+  // The second stroke at the bottom, 270 to 290 on the screen: under the bar's columns (x 100 to
+  // 300) none shows, beside it (x 40 to 100) it does.
+  w.scrollTo(0, 220);
+  await raf(w);
+  await raf(w);
+  const under = await redIn(f, 100, 262, 140, 38);
+  const beside = await redIn(f, 40, 262, 60, 38);
+  console.log(
+    `under the app bars: red over the header per step ${JSON.stringify(over)} at ${JSON.stringify(steps)}; stroke end off its row ${JSON.stringify(off)} px; bottom bar: ${under} under, ${beside} beside`,
+  );
+  expect(
+    over.filter((n) => n > 0),
+    'steps with ink shown over the header',
+  ).toEqual([]);
+  expect(Math.max(...off), 'the ink as shown, off its row').toBeLessThanOrEqual(1);
+  expect(off.length).toBeGreaterThan(5);
+  expect(under, 'ink shown over the bottom bar').toBe(0);
+  expect(beside, 'ink beside the bottom bar').toBeGreaterThan(20);
+});
+
+test('ink on the app content passes under its sticky header in every animation frame of a smooth scroll, on its row', async () => {
+  const f = await barApp();
+  const d = f.contentDocument!;
+  const w = f.contentWindow!;
+  const roots = rootsOf(w);
+  holder(d)(redInk([210]));
+  await raf(w);
+  const path = () =>
+    roots
+      .flatMap((r) => [...r.querySelectorAll('path')])
+      .find((p) => p.getAttribute('fill') === RED && p.isConnected)!;
+  const hd0 = d.getElementById('hd')!.getBoundingClientRect().top;
+  w.scrollTo({ top: 400, behavior: 'smooth' });
+  const off: number[] = [];
+  const hd: number[] = [];
+  for (let i = 0; i < 60; i++) {
+    await raf(w);
+    off.push(
+      Math.round(
+        Math.abs(path().getBoundingClientRect().top - d.getElementById('r5')!.getBoundingClientRect().top) *
+          10,
+      ) / 10,
+    );
+    hd.push(d.getElementById('hd')!.getBoundingClientRect().top - hd0);
+  }
+  // At rest under the header: none of it shows there.
+  w.scrollTo(0, 180);
+  await raf(w);
+  await raf(w);
+  const over = await redIn(f, 0, 0, 400, 50);
+  console.log(
+    `smooth scroll to ${w.scrollY}: ink off its row per frame ${JSON.stringify([...new Set(off)])} px; header moved ${JSON.stringify([...new Set(hd)])}; red over the header at rest ${over}`,
+  );
+  expect(Math.max(...off)).toBeLessThanOrEqual(0.5);
+  expect([...new Set(hd)]).toEqual([0]);
+  expect(w.scrollY).toBe(180);
+  expect(over).toBe(0);
+});
+
+test('a note written on the app header stays on the header as the content scrolls', async () => {
+  document.body.innerHTML =
+    '<div id="hd" style="position:sticky;top:0;height:50px;background:#333;z-index:1"></div>' +
+    `<div style="height:3000px">${ROWS}</div>`;
+  const hd = document.getElementById('hd')!;
+  const h = hd.getBoundingClientRect();
+  // A stroke along the header.
+  const pts = Array.from({ length: 10 }, (_, i) => ({ x: h.left + 20 + i * 15, y: h.top + 25 }));
+  const e = scrollerAt(pts[5]!, pts);
+  expect(e, 'the stroke is on the header').toBeDefined();
+  const roots = rootsOf(window);
+  const hold = holder(document);
+  hold({
+    v: 1,
+    b: 'multiply',
+    e: e!,
+    g: [[0, `translate(${h.left + 20} ${h.top + scrollY + 15})`, [RED, 'M0 0L150 0L150 20L0 20Z']]],
+  });
+  await raf(window);
+  const p = roots
+    .flatMap((r) => [...r.querySelectorAll('path')])
+    .find((x) => x.getAttribute('fill') === RED)!;
+  const gap: number[] = [];
+  for (let i = 0; i < 30; i++) {
+    await raf(window);
+    scrollBy(0, 12);
+    await raf(window);
+    gap.push(Math.round((p.getBoundingClientRect().top - hd.getBoundingClientRect().top) * 10) / 10);
+  }
+  const moved = scrollY;
+  scrollTo(0, 0);
+  // The holder puts its boxes back on this page when the header goes: a newer drawing with no ink.
+  hold({ v: 2, b: 'multiply', g: [] });
+  console.log(
+    `note on the header: ink top less header top ${JSON.stringify([...new Set(gap)])} over ${moved} px`,
+  );
+  expect(moved).toBeGreaterThan(300);
+  expect([...new Set(gap)]).toEqual([15]);
+});
+
+test('without scroll timelines, the held ink goes under bars that have a z-index, and stays on its row', async () => {
+  const f = await barApp('10');
+  const d = f.contentDocument!;
+  const w = f.contentWindow!;
+  // As in a browser that has no scroll timelines.
+  delete (w as unknown as { ScrollTimeline?: unknown }).ScrollTimeline;
+  holder(d)(redInk([210, 490]));
+  const over: number[] = [];
+  for (const s of [160, 190, 220]) {
+    w.scrollTo(0, s);
+    await raf(w);
+    await raf(w);
+    over.push(await redIn(f, 0, 0, 400, 50));
+  }
+  w.scrollTo(0, 220);
+  await raf(w);
+  await raf(w);
+  const under = await redIn(f, 100, 262, 140, 38);
+  const beside = await redIn(f, 40, 262, 60, 38);
+  console.log(
+    `no scroll timelines: red over the header ${JSON.stringify(over)}; bottom bar ${under} under, ${beside} beside`,
+  );
+  expect(over).toEqual([0, 0, 0]);
+  expect(under).toBe(0);
+  expect(beside).toBeGreaterThan(20);
+  void d;
+});
+
+test('ink in a list that scrolls inside the app passes under the list sticky header', async () => {
+  const f = document.createElement('iframe');
+  f.style.cssText = 'width:400px;height:300px;border:0;display:block';
+  const loaded = new Promise((r) => f.addEventListener('load', r, { once: true }));
+  f.srcdoc =
+    `<!doctype html><style>html,body{margin:0;height:100%;overflow:hidden;background:#fff}.top{height:50px}` +
+    `#list{height:250px;overflow:auto}#lh{position:sticky;top:0;height:40px;background:#333;z-index:1}.row{height:40px}</style>` +
+    `<div class="top">App header</div><div id="list"><div id="lh">List header</div>${ROWS}</div>`;
+  document.body.append(f);
+  await loaded;
+  const d = f.contentDocument!;
+  const list = d.getElementById('list')!;
+  const e = keyFor(d, 'list');
+  // Row 5 is at 40 + 160 = 200 in the list's content, 250 in the document.
+  holder(d)(redInk([250], 1, e));
+  const over: number[] = [];
+  for (const s of [180, 195, 210]) {
+    list.scrollTop = s;
+    await raf(f.contentWindow!);
+    await raf(f.contentWindow!);
+    over.push(await redIn(f, 0, 50, 400, 40));
+  }
+  console.log(`list sticky header: red over it ${JSON.stringify(over)}`);
+  expect(over).toEqual([0, 0, 0]);
 });
 
 test('the held ink comes back when the app removes it or a script writes a new document', async () => {

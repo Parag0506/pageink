@@ -53,7 +53,7 @@
       const marks = (n) => performance.getEntriesByName(n).length;
       setInterval(() => {
         const parts = ['report', 'me=' + rect(out), 'stub=' + marks('ink:stub'), 'rf=' + rect(f)];
-        parts.push('sy=' + (app ? app.sy : '-'), 'mk=' + (app ? app.mk : '-'), 'astub=' + (app ? app.stub : '-'));
+        parts.push('sy=' + (app ? app.sy : '-'), 'mk=' + (app ? app.mk : '-'), 'astub=' + (app ? app.stub : '-'), 'st=' + (app ? app.st : '-'));
         if (views) parts.push('view=' + (app ? app.view : '-'), 'la=' + (app ? app.la : '-'), 'lb=' + (app ? app.lb : '-'));
         parts.push('layers=' + document.querySelectorAll('ink-layer').length, 'end');
         out.textContent = parts.join(' ');
