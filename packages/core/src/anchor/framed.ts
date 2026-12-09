@@ -101,8 +101,8 @@ export function useFramed(
   const win = doc.defaultView!;
   /**
    * Notes the frame shows now, by id: the frame element, the note's origin on the page, what it is
-   * on and where the frame found it. A note the page writes itself on that content (a join, a
-   * split, a move) is on what the nearest of them is on.
+   * on and where the frame found it. A note the page writes itself on that content (ink a lasso
+   * moved there) is on what the nearest of them is on.
    */
   const shown = new Map<string, { el: Element; x: number; y: number; r: FrameRef; m: Move }>();
   /** Where the frame last placed each note, so the tools keep it there while it waits. */
@@ -350,9 +350,9 @@ export function useFramed(
     for (let x: Element | null = el; x && !pin; x = x.parentElement)
       pin = /fixed|sticky/.test(win.getComputedStyle(x).position);
     if ((c?.s || c?.e) && !pin && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h) {
-      // Ink a frame wrote says what it is on there. Ink the page writes itself on that content (a
-      // join, a split, a move of notes the frame shows) is on what the nearest note shown there is
-      // on, where that is now: so it stays with the view it was made on.
+      // Ink a frame wrote says what it is on there. Ink the page writes itself on that content (ink
+      // a lasso moved there) is on what the nearest note shown there is on, where that is now: so it
+      // stays with the view it was made on.
       let ref = c.r;
       if (!ref) {
         const cx = box.x + box.w / 2;

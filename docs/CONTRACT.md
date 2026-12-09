@@ -691,8 +691,8 @@ settings as the top page's bar saves them.
     move from the place written to the place now, or 0), and the top page places the note there
     for the tools, and hides it with the frame. A view switched while the pen is down: the note is
     on what was under the point the pen went down on. Ink the page writes itself on that content
-    (a join, a split, a lasso move) has no word from the frame: it is on what the nearest note the
-    frame shows there is on, where that is now, so it stays with the view it was made on. The script that does this, `content/frefs.js`,
+    (a lasso move) has no word from the frame: it is on what the nearest note the frame shows there
+    is on, where that is now, so it stays with the view it was made on. The script that does this, `content/frefs.js`,
     comes only to a frame where a pen writes or that is given notes to draw; never in the stub. A
     gesture never waits for it: it goes on to the bar at the pen's lift, in the same task, with
     its reference when the script is in, else without one, and such a note is then laid on its
