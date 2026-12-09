@@ -136,6 +136,19 @@ function setRect(r: Element, x: number, y: number, w: number, h: number): void {
   attrs(r, { x: n1(x), y: n1(y), width: n1(Math.max(0, w)), height: n1(Math.max(0, h)) });
 }
 
+/** Sets the same transform on each element. */
+function setTf(t: string, ...els: Element[]): void {
+  for (const el of els) el.setAttribute('transform', t);
+}
+
+/** The transform that moves back by an offset. */
+const back = (o: Point): string => `translate(${n1(-o.x)} ${n1(-o.y)})`;
+
+/** Sets each style property in CSS px, in the order given. */
+function px(el: ElementCSSInlineStyle, a: Record<string, number>): void {
+  for (const k in a) el.style.setProperty(k, `${n1(a[k] as number)}px`);
+}
+
 /** A host with its own shadow root and surfaces: the page layer, or one in the top layer. */
 interface Plane {
   host: HTMLElement;
@@ -277,8 +290,10 @@ export const createLayer: CreateLayer = (doc, opts) => {
   badge.hidden = true;
   ui.append(badge);
   let badgeOpen: (() => void) | undefined;
-  const onBadge = (): void => badgeOpen?.();
-  badge.addEventListener('click', onBadge);
+  // The listeners on the layer's own parts, and on the colour scheme, end with it.
+  const stop = new AbortController();
+  const own = { signal: stop.signal };
+  badge.addEventListener('click', () => badgeOpen?.(), own);
   let handle: HTMLButtonElement | null = null;
   // Markers sit in document space, so the browser scrolls them with the page.
   const marks = doc.createElement('div');
@@ -290,7 +305,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
     const b = (e.target as Element | null)?.closest?.('button.mk') as HTMLButtonElement | null;
     if (b?.dataset.note) markOpen?.(b.dataset.note, e.detail === 0);
   };
-  marks.addEventListener('click', onMark);
+  marks.addEventListener('click', onMark, own);
   // Markers of notes with no room beside their words, and the one popover that shows such a note.
   const docks = doc.createElement('div');
   docks.className = 'dks';
@@ -480,13 +495,9 @@ export const createLayer: CreateLayer = (doc, opts) => {
       // Document surfaces cancel their own offset, for pages that
       // position <html> or give it a margin.
       for (const pl of [main, ...tops()]) {
-        const t = `translate(${n1(-pl.off.x)} ${n1(-pl.off.y)})`;
-        attrs(pl.hiDoc.g, { transform: t });
-        attrs(pl.penDoc.g, { transform: t });
+        setTf(back(pl.off), pl.hiDoc.g, pl.penDoc.g);
         // Pinned surfaces draw in client coordinates from where they really start.
-        const f = `translate(${n1(-pl.fix.x)} ${n1(-pl.fix.y)})`;
-        attrs(pl.hiFix.g, { transform: f });
-        attrs(pl.penFix.g, { transform: f });
+        setTf(back(pl.fix), pl.hiFix.g, pl.penFix.g);
       }
       viewDirty = false;
     }
@@ -496,7 +507,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
     if (mode === 'auto') applyTheme(detectTheme(doc));
   };
   const mq = win.matchMedia?.('(prefers-color-scheme: dark)');
-  mq?.addEventListener?.('change', onScheme);
+  mq?.addEventListener?.('change', onScheme, own);
   // While the page loads, or before its first paint, reading its colours would force a style pass
   // ahead of the page's own, and hold back that paint. The first placement reads them after
   // layout and applies them before any ink is drawn.
@@ -519,9 +530,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
     sv.box = box;
     sv.scroll = { x: sc.x, y: sc.y };
     for (const svg of [sv.hiSvg, sv.penSvg]) setRect(svg, box.x, box.y, box.w, box.h);
-    const t = `translate(${n1(-sc.x)} ${n1(-sc.y)})`;
-    attrs(sv.hi, { transform: t });
-    attrs(sv.pen, { transform: t });
+    setTf(back(sc), sv.hi, sv.pen);
   };
 
   const buildScroller = (pinned: boolean, top: boolean): ScrollerView => {
@@ -724,22 +733,14 @@ export const createLayer: CreateLayer = (doc, opts) => {
     if (sb) {
       // A press anywhere inside the outline, or this close round it for a finger, takes the
       // selection (tools.ts).
-      const g = svgEl(doc, 'rect', {
-        class: 'grab',
-        x: n1(sb.x - GRAB),
-        y: n1(sb.y - GRAB),
-        width: n1(sb.w + 2 * GRAB),
-        height: n1(sb.h + 2 * GRAB),
-      });
-      const r = svgEl(doc, 'rect', {
-        class: 'sel',
-        x: n1(sb.x - 4),
-        y: n1(sb.y - 4),
-        width: n1(sb.w + 8),
-        height: n1(sb.h + 8),
-        rx: '4',
-      });
-      v.deco.append(g, r);
+      const pad = (cls: string, p: number): SVGRectElement => {
+        const r = svgEl(doc, 'rect', { class: cls });
+        setRect(r, sb.x - p, sb.y - p, sb.w + 2 * p, sb.h + 2 * p);
+        return r;
+      };
+      const r = pad('sel', 4);
+      r.setAttribute('rx', '4');
+      v.deco.append(pad('grab', GRAB), r);
     }
   };
 
@@ -806,8 +807,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       m.y + m.h + ph + 6 > win.scrollY + win.innerHeight && m.y - ph - 6 >= win.scrollY
         ? m.y - ph - 6
         : m.y + m.h + 6;
-    pop.style.setProperty('left', `${n1(x - main.off.x)}px`);
-    pop.style.setProperty('top', `${n1(y - main.off.y)}px`);
+    px(pop, { left: x - main.off.x, top: y - main.off.y });
     pop.hidden = false;
     popId = v.note.id;
     v.dk?.setAttribute('aria-expanded', 'true');
@@ -839,9 +839,9 @@ export const createLayer: CreateLayer = (doc, opts) => {
     }
   };
   const DK_EVENTS = ['pointerover', 'pointerout', 'click', 'keydown', 'focusout'];
-  for (const t of DK_EVENTS) docks.addEventListener(t, onDk);
-  pop.addEventListener('pointerenter', holdPop);
-  pop.addEventListener('pointerleave', hideSoon);
+  for (const t of DK_EVENTS) docks.addEventListener(t, onDk, own);
+  pop.addEventListener('pointerenter', holdPop, own);
+  pop.addEventListener('pointerleave', hideSoon, own);
 
   /** Show the note as ink, or folded into its marker. */
   const fold = (v: NoteView, m: Rect | undefined): void => {
@@ -866,13 +866,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       b.append(doc.createElement('i'));
       docks.append(b);
     }
-    for (const [k, val] of [
-      ['left', m.x - main.off.x],
-      ['top', m.y - main.off.y],
-      ['width', m.w],
-      ['height', m.h],
-    ] as const)
-      b.style.setProperty(k, `${n1(val)}px`);
+    px(b, { left: m.x - main.off.x, top: m.y - main.off.y, width: m.w, height: m.h });
     if (popId === v.note.id) {
       popId = '';
       openPop(v, popPinned);
@@ -896,9 +890,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
     v.note = note;
     v.at = toC(c, pose.origin);
     v.scale = pose.scale;
-    const tf = transformOf(v.at, v.scale);
-    attrs(v.hiG, { transform: tf });
-    attrs(v.penG, { transform: tf });
+    setTf(transformOf(v.at, v.scale), v.hiG, v.penG);
 
     // Strokes never change once written, so only adds and removes matter.
     const keep = new Set<string>();
@@ -1081,8 +1073,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       }
       // Kept inside the page, so a marker never makes the page taller.
       const y = Math.min(Math.max(0, it.relY * h - MARK_H / 2), Math.max(0, h - MARK_H));
-      b.style.setProperty('left', `${n1(x)}px`);
-      b.style.setProperty('top', `${n1(y - hostOff.y)}px`);
+      px(b, { left: x, top: y - hostOff.y });
       next.push(b);
     }
     marks.replaceChildren(...next);
@@ -1159,13 +1150,8 @@ export const createLayer: CreateLayer = (doc, opts) => {
     destroy() {
       dropTop();
       handle?.remove();
-      marks.removeEventListener('click', onMark);
       closePop();
-      for (const t of DK_EVENTS) docks.removeEventListener(t, onDk);
-      pop.removeEventListener('pointerenter', holdPop);
-      pop.removeEventListener('pointerleave', hideSoon);
-      mq?.removeEventListener?.('change', onScheme);
-      badge.removeEventListener('click', onBadge);
+      stop.abort();
       stopScreen?.();
       clear();
       for (const sv of scrollers.values()) {
@@ -1197,9 +1183,7 @@ export const createLayer: CreateLayer = (doc, opts) => {
       const sv = scrollers.get(el);
       if (!sv) return;
       sv.scroll = { x: sc.x, y: sc.y };
-      const t = `translate(${n1(-sc.x)} ${n1(-sc.y)})`;
-      attrs(sv.hi, { transform: t });
-      attrs(sv.pen, { transform: t });
+      setTf(back(sc), sv.hi, sv.pen);
     },
     drawn: () => [...views.keys()],
     hold(on: boolean) {

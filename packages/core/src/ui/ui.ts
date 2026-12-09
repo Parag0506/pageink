@@ -29,6 +29,11 @@ const isHi = (c: InkColor) => c.startsWith('hi');
 export const INKS: InkColor[] = ['ink-1', 'ink-2', 'hi-1'];
 const inkOf = (s: InkState, i: number): InkColor => s.inks?.[i] ?? INKS[i]!;
 
+/** Sets each attribute in the order given. */
+function attrs(el: Element, a: Record<string, string>): void {
+  for (const k in a) el.setAttribute(k, a[k] as string);
+}
+
 function setA(el: Element, name: string, v: string | null): void {
   if (v === null) {
     if (el.hasAttribute(name)) el.removeAttribute(name);
@@ -89,7 +94,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   ): HTMLButtonElement => {
     const b = mk('button', cls);
     b.type = 'button';
-    b.setAttribute('aria-label', label);
+    attrs(b, { 'aria-label': label });
     b.title = title;
     if (ic) b.append(iconNode(doc, ic));
     if (text) b.append(mk('span', '', text));
@@ -98,12 +103,11 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   };
 
   const root = mk('div', 'iu');
-  root.setAttribute('data-edge', edge);
+  attrs(root, { 'data-edge': edge });
 
   // Bar
   const bar = mk('div', 'bar');
-  bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', `${NAME} tools`);
+  attrs(bar, { role: 'toolbar', 'aria-label': `${NAME} tools` });
   const grip = btn('Move the bar', 'Drag to another edge', 'grip', () => moveTo(nextEdge()), 'grip');
   const drawB = btn('Draw', 'Draw (Esc to stop)', 'draw', () => host.cmd.setDraw(!host.state().draw), 'draw');
   // On a touch screen: one tap lets one finger write with Draw on, and one more lets fingers scroll.
@@ -135,19 +139,19 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   const redoB = btn('Redo', 'Redo (Ctrl Shift Z)', 'redo', () => host.cmd.redo());
   const trayB = btn('Moved notes', 'Moved notes', 'tray', (k) => toggleTray(k));
   const cnt = mk('span', 'cnt');
-  cnt.setAttribute('aria-hidden', 'true');
+  attrs(cnt, { 'aria-hidden': 'true' });
   trayB.append(cnt);
-  trayB.setAttribute('aria-haspopup', 'dialog');
+  attrs(trayB, { 'aria-haspopup': 'dialog' });
   const moreB = btn('More', 'More', 'more', (k) => (menuOpen ? closeMenu(false) : openMenu(k)));
-  moreB.setAttribute('aria-haspopup', 'menu');
+  attrs(moreB, { 'aria-haspopup': 'menu' });
   const sep = () => {
     const s = mk('span', 'sep');
-    s.setAttribute('aria-hidden', 'true');
+    attrs(s, { 'aria-hidden': 'true' });
     return s;
   };
   // A quiet mark for a problem such as a failed save. The text is in its label and tooltip.
   const wn = mk('span', 'wn', '!');
-  wn.setAttribute('role', 'status');
+  attrs(wn, { role: 'status' });
   wn.hidden = true;
   bar.append(
     grip,
@@ -177,10 +181,9 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   // More menu, with a confirm step for clearing the page.
   const menu = mk('div', 'pop menu');
-  menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', 'More');
+  attrs(menu, { role: 'menu', 'aria-label': 'More' });
   menu.id = 'iu-menu';
-  moreB.setAttribute('aria-controls', menu.id);
+  attrs(moreB, { 'aria-controls': menu.id });
   const run = (f: () => unknown) => () => {
     closeMenu(true);
     void Promise.resolve()
@@ -189,7 +192,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   };
   const mItem = (text: string, ic: string, act: Action, cls = '') => {
     const b = btn(text, text, ic, act, cls, text);
-    b.setAttribute('role', 'menuitem');
+    attrs(b, { role: 'menuitem' });
     b.tabIndex = -1;
     return b;
   };
@@ -210,7 +213,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   );
   const agB = btn('', '', 'agent', (k) => (menuOpen ? closeMenu(false) : openMenu(k)), 'ag');
   agB.append(mk('i', 'dot'));
-  agB.setAttribute('aria-haspopup', 'menu');
+  attrs(agB, { 'aria-haspopup': 'menu' });
   const main = [
     mItem(
       'Save as image',
@@ -259,7 +262,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     run(() => host.cmd.clearPage()),
     'bad',
   );
-  yes.setAttribute('aria-describedby', warn.id);
+  attrs(yes, { 'aria-describedby': warn.id });
   const no = mItem('Cancel', 'close', () => confirmClear(false));
   const ask = [warn, yes, no];
   menu.append(...main, ...ask);
@@ -268,8 +271,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   // Selection actions
   const sel = mk('div', 'pop sel');
-  sel.setAttribute('role', 'toolbar');
-  sel.setAttribute('aria-label', 'Selection');
+  attrs(sel, { role: 'toolbar', 'aria-label': 'Selection' });
   sel.append(
     btn(
       'Delete',
@@ -289,7 +291,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   // A quiet second line says when nothing is saved, in a private window.
   const note = mk('div', 'pop note');
   const noteMsg = mk('p', 'msg');
-  noteMsg.setAttribute('role', 'status');
+  attrs(noteMsg, { role: 'status' });
   const notePv = mk('p', 'pv', 'Not saved in private windows');
   note.append(noteMsg, notePv);
   note.hidden = true;
@@ -301,10 +303,9 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   // Tray panel
   const tray = mk('div', 'tray');
-  tray.setAttribute('role', 'dialog');
-  tray.setAttribute('aria-label', 'Moved notes');
+  attrs(tray, { role: 'dialog', 'aria-label': 'Moved notes' });
   tray.id = 'iu-tray';
-  trayB.setAttribute('aria-controls', tray.id);
+  attrs(trayB, { 'aria-controls': tray.id });
   const hd = mk('div', 'hd');
   const trayClose = btn('Close', 'Close', 'close', () => closeTray(true));
   hd.append(mk('h2', '', 'Moved notes'), trayClose);
@@ -319,7 +320,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
 
   // Placing banner
   const ban = mk('div', 'ban');
-  ban.setAttribute('role', 'status');
+  attrs(ban, { role: 'status' });
   ban.append(
     mk('span', '', 'Tap where this note belongs'),
     btn('Cancel', 'Cancel', '', () => host.cmd.place(null), 'pri', 'Cancel'),
@@ -519,8 +520,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   function row(it: TrayItem): HTMLLIElement {
     const li = mk('li');
     const pic = mk('div', 'pic');
-    pic.setAttribute('role', 'img');
-    pic.setAttribute('aria-label', 'Picture of the note');
+    attrs(pic, { role: 'img', 'aria-label': 'Picture of the note' });
     if (it.thumb && /^data:image\//i.test(it.thumb)) {
       // Only inline data images. A remote address would be a network read.
       const img = mk('img');
@@ -1025,7 +1025,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   moveTo(edge);
   setRove(drawB);
   hdl.tabIndex = -1;
-  hdl.setAttribute('aria-hidden', 'true');
+  attrs(hdl, { 'aria-hidden': 'true' });
   expanded(moreB, false);
   expanded(trayB, false);
   render(host.state());

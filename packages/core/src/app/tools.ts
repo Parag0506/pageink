@@ -995,12 +995,6 @@ export const attachTools: AttachTools = (v) => {
         ...(v.opts.agent ? { agent: v.opts.agent } : {}),
       });
 
-  win.addEventListener('pointerdown', onTapDown, true);
-  // A wheel listener on the window is passive in every browser.
-  win.addEventListener('wheel', dismissTip, true);
-  win.addEventListener('pointerup', onTapUp, true);
-  win.addEventListener('click', onClick, true);
-
   // ---- moving the selection --------------------------------------------------------------
   // A press inside the selection's outline, with room round it for a finger (layer.ts, the grab
   // area), holds the selection: it moves with the pointer in every frame, at the offset where it
@@ -1078,11 +1072,22 @@ export const attachTools: AttachTools = (v) => {
     if (e.cancelable && (held || (e.target as Element).classList?.contains('grab'))) e.preventDefault();
   };
   const HELD = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
-  const quiet = { capture: true, passive: false };
-  win.addEventListener('pointerdown', onGrab, true);
+  // The listeners this chunk keeps end with it.
+  const stop = new AbortController();
+  const { signal } = stop;
+  const quiet = { capture: true, passive: false, signal };
+  // A wheel listener on the window is passive in every browser.
+  for (const [t, f] of [
+    ['pointerdown', onTapDown],
+    ['wheel', dismissTip],
+    ['pointerup', onTapUp],
+    ['click', onClick],
+    ['pointerdown', onGrab],
+    ...HELD.map((t) => [t, onHeld]),
+    ['keydown', onKey],
+  ] as [string, EventListener][])
+    win.addEventListener(t, f, { capture: true, signal });
   layer.root.addEventListener('touchstart', noPan, quiet);
-  for (const t of HELD) win.addEventListener(t, onHeld, true);
-  win.addEventListener('keydown', onKey, true);
   // The same handlers through the front, for pages that stop events at the window.
   // Each one acts once per tap, so seeing an event twice changes nothing.
   const front = v.opts.front;
@@ -1115,15 +1120,8 @@ export const attachTools: AttachTools = (v) => {
       dead = true;
       offSwap();
       clearTimeout(tipT);
-      win.removeEventListener('pointerdown', onTapDown, true);
-      win.removeEventListener('wheel', dismissTip, true);
-      win.removeEventListener('pointerup', onTapUp, true);
-      win.removeEventListener('click', onClick, true);
       letGo();
-      win.removeEventListener('pointerdown', onGrab, true);
-      layer.root.removeEventListener('touchstart', noPan, quiet);
-      for (const t of HELD) win.removeEventListener(t, onHeld, true);
-      win.removeEventListener('keydown', onKey, true);
+      stop.abort();
       for (const f of offFront) f();
       capture.destroy();
       ui.destroy();
