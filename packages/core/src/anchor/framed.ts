@@ -212,8 +212,12 @@ export function useFramed(
           }
         }
     // While a note is selected the frame draws none of them, but it is still told what each is on,
-    // so it goes on finding them and the page keeps showing them where it does.
+    // so it goes on finding them and the page keeps showing them where it does. So is a note the
+    // page draws elsewhere for a while, as one a lasso holds and moves: the frame does not lose it,
+    // so the page does not hide it under the pen.
     if (sel) g = i = [];
+    const live = new Set(record?.().notes.map((x) => x.id));
+    for (const [id, x] of p.n ?? []) if (live.has(id)) nn[id] ??= x;
     const s = JSON.stringify([g, nn]);
     if (s === p.hs) return;
     p.hs = s;
@@ -576,7 +580,10 @@ export function useFramed(
     const tx = q.left + win.scrollX + L.x * L.w - (at.x - s.x) - o.x;
     const ty = q.top + win.scrollY + L.y * L.h - (at.y - s.y) - o.y;
     const r2 = (v: number) => Math.round(v * 100) / 100;
-    if (id) p.n.set(id, { ...(s.r ? { r: s.r } : {}), ...(b.th ? { th: b.th } : {}), w: [r2(tx), r2(ty)] });
+    if (id) {
+      p.n.set(id, { ...(s.r ? { r: s.r } : {}), ...(b.th ? { th: b.th } : {}), w: [r2(tx), r2(ty)] });
+      for (const o of parts.values()) if (o !== p) o.n?.delete(id);
+    }
     const out: Resolved = {
       origin: { x: o.x + k[0] + k[2] * tx, y: o.y + k[1] + k[2] * ty },
       scale: k[2],
