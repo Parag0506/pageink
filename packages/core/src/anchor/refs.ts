@@ -804,8 +804,9 @@ export function useRefs(
     const g = a.refs?.find((x) => x.k === 6);
     const s = g && q(g.css);
     // A note on a box written in its slot, while that box floats: hidden with the slot, not gone.
-    // So is a note beside such a box while the box is not in its slot (it floats, or is gone for a
-    // while): the slot and the note beside it are then off the screen.
+    // So is a note beside such a box while the box is not in its slot (it floats, or its holder,
+    // as a player, swaps it): the slot and the note beside it are then off the screen. With its
+    // holder gone too, as with the section that held both, the note goes to the tray.
     return (
       hid?.(a) ??
       (afloat(a)
@@ -815,7 +816,7 @@ export function useRefs(
           : a.refs && a.box && e && afloatAt(e)
             ? e
             : g && !(s && beside(s, g))
-              ? (s ?? doc.documentElement)
+              ? (s ?? q(g.css.replace(/ > [^>]+$/, '')))
               : null)
     );
   };
