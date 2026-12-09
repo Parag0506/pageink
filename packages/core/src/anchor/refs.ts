@@ -242,7 +242,32 @@ export function useRefs(
    */
   const has = (el: Element, f: AnchorRef): boolean => {
     for (const h of refKeys(el, f.k === 2)) if (h === f.h) return true;
-    return false;
+    // A block whose words tick, as a row of city clocks the site puts in again each minute, is
+    // known by its steady words, when no block of its kind beside it has them too: two alike, and
+    // the path may have found the other.
+    const t = f.t;
+    return (
+      !!t &&
+      steady(el) === t &&
+      ![...(el.parentElement?.children ?? [])].some(
+        (s) => s !== el && s.localName === el.localName && steady(s) === t,
+      )
+    );
+  };
+  /**
+   * A block's steady words (AnchorRef.t), hashed: every word it draws, its own or put in late, but
+   * those with a digit, which tick. Empty when it has none.
+   */
+  const steady = (el: Element): string => {
+    const w = doc.createTreeWalker(el, 4);
+    let s = '';
+    for (let n = w.nextNode(); n; n = w.nextNode())
+      if (n.parentElement?.getClientRects().length) s += ` ${(n as Text).data}`;
+    s = fold(s)
+      .split(/\s+/)
+      .filter((x) => x && !/\d/.test(x))
+      .join(' ');
+    return s && hash(s);
   };
   /**
    * The screen, in document space: the box fixed elements are laid out in. A bar pinned to it
@@ -520,7 +545,7 @@ export function useRefs(
     return null;
   };
   ctx.floats = (e) => !!afloatAt(e);
-  const locate = (a: Anchor): [number, number, Element, AnchorRef][] => {
+  const locate = (a: Anchor, share?: boolean): [number, number, Element, AnchorRef][] => {
     const gs: [number, number, Element, AnchorRef][] = [];
     for (const f of a.refs!) {
       if (f.k === 4) {
@@ -530,10 +555,39 @@ export function useRefs(
       }
       const el = q(f.css);
       const r = el && docRect(el);
+      if (f.k === 6) {
+        const p = el && beside(el, f);
+        if (p) gs.push([p.x, p.y, el!, f]);
+        continue;
+      }
       const bottom = f.k === 1 || f.k === 3;
-      if (r && r.w + r.h && has(el, f)) gs.push([r.x + f.x!, r.y + (bottom ? r.h : 0) + f.y!, el, f]);
+      if (r && r.w + r.h && has(el, f))
+        gs.push([share ? across(r, f) : r.x + f.x!, r.y + (bottom ? r.h : 0) + f.y!, el, f]);
     }
     return gs;
+  };
+  /**
+   * The x a block gives (`w` its width when written) to a note whose words are a player's or an
+   * ad's, as the clock site's timer: over the block, at its width now, so the note keeps its share
+   * of a row that took another width, where the player and the ad keep to its sides; past one of
+   * its sides, from that side. Other notes keep their x from the block's left edge, as the page's
+   * own content does.
+   */
+  const across = (r: Rect, f: AnchorRef): number => {
+    const x = f.x!;
+    const w = f.w;
+    return !w || r.w === w || x < 0 ? r.x + x : x > w ? r.x + r.w + x - w : r.x + (x * r.w) / w;
+  };
+  /**
+   * The origin a box beside the ink gives (`k` 6): from its near edge and its top, at the box's
+   * size now. Null when the box has no size, or is not in the page's flow (it floats).
+   */
+  const beside = (el: Element, f: AnchorRef): Point | null => {
+    const r = docRect(el);
+    const h = flow(el);
+    if (!r.w || !r.h || !f.w || (h && /fixed|sticky/.test(win.getComputedStyle(h).position))) return null;
+    const s = r.w / f.w;
+    return { x: (f.e === 'r' ? r.x : r.x + r.w) + f.x! * s, y: r.y + f.y! * s };
   };
   /**
    * On each axis the first reference found that tells it. They are kept in the order of the flow:
@@ -550,10 +604,16 @@ export function useRefs(
    */
   const byRefs = (a: Anchor, f: NoteFrame, screenOnly?: boolean): Resolved | null => {
     // In another layout only a screen edge tells: the others were measured in the layout written in.
-    const all = locate(a).filter((g) => !screenOnly || g[3].k === 4);
+    const e0 = resolvePath(ctx, a.path).next().value;
+    const fe = e0 && foreign(e0);
+    const all = locate(a, !!fe && (fe.matches(BOXES) || !!fe.querySelector(BOXES))).filter(
+      (g) => !screenOnly || g[3].k === 4,
+    );
     // The block after (`k` 5) is in the order only when it was kept before the column.
     const c = a.refs!.findIndex((g) => g.k === 2);
-    const gs = all.filter((g) => g[3].k !== 3 && (g[3].k !== 5 || c < 0 || a.refs!.indexOf(g[3]) < c));
+    const gs = all.filter(
+      (g) => g[3].k !== 3 && g[3].k !== 6 && (g[3].k !== 5 || c < 0 || a.refs!.indexOf(g[3]) < c),
+    );
     // By a screen edge, that edge places it: the bar on it changes with its ad (its wrapper grows,
     // shrinks to a close button, is swapped for one of another width or hidden), and the edge does
     // not. Its other references, inside the bar, were the order before the edge was kept.
@@ -563,8 +623,8 @@ export function useRefs(
     if (!x || !y) return null;
     // The blocks before and after the content, and the block before the column: when the place
     // found is not over the content and one of them is, by more than 2 px apart, that one wins.
-    const e = resolvePath(ctx, a.path).next().value;
-    if (e && foreign(e)) {
+    const e = e0;
+    if (e && fe) {
       const r = docRect(e);
       const over = (g: [number, number, ...unknown[]]): boolean => {
         const cx = g[0] + f.w / 2 - r.x;
@@ -637,7 +697,10 @@ export function useRefs(
    * with it. On a fixed or sticky bar or in a scrolling area, an anchor found stands, and the
    * references there place it when it is not.
    */
+  /** Notes beside a box that is not in its slot now, in another layout: hidden, not in the tray. */
+  const off = new WeakSet<Anchor>();
   const place = (a: Anchor, f: NoteFrame, r: Resolved | null): Resolved | null => {
+    off.delete(a);
     // Found by its own element, or by what is round it when that is gone (a slot's place): only
     // the first is the anchor found on the page's own content. A note on live text is held by the
     // live text step on the node it was seen on, also where the page moved that node, as a
@@ -733,18 +796,81 @@ export function useRefs(
       return byRefs(a, f, true) ?? r;
     }
     const lay = moved(f, r && !foreign(r.el) ? r.scale : 1);
+    // In another layout, a note not on words that was written right beside a box of the page's
+    // flow, as a loop next to a video in its slot, keeps its place beside that box: sites size
+    // and move their ads and players with the screen, and the blocks round them take another
+    // width, so offsets from those blocks no longer say where the note was.
+    const sb = lay && !pin && r?.method !== 'box' && a.refs.find((g) => g.k === 6);
+    const sel = sb && q(sb.css);
+    const sp = sel && beside(sel, sb);
+    // The ink keeps its size with the box beside it, as it does on a box that grew or shrank.
+    if (sp)
+      return {
+        origin: sp,
+        scale: docRect(sel).w / sb.w!,
+        box: docRect(sel),
+        el: sel,
+        method: 'refs',
+        score: 0.5,
+      };
+    // In another layout an anchor found on content not the page's own stands only for a box (a
+    // frame, a video): words a player or an ad keeps, as a player's ticking timer, go where that
+    // content goes, into a player that floats, and the note with them.
+    // In another layout a note on a box that is not there (an ad the site leaves out at this width:
+    // its path finds nothing, and only the stable element round it places the note) waits for it,
+    // hidden, not in the tray: that place
+    // was measured in the layout it was written in. It is back on the box when the box is (CONTRACT).
+    const sl = a.box?.n ? a.box.up[a.box.n] : null;
+    if (
+      lay &&
+      !pin &&
+      a.box &&
+      (!r ||
+        (r.method === 'box' &&
+          !!sl &&
+          r.el.localName === sl.tag &&
+          (!sl.id || r.el.id === sl.id) &&
+          !resolvePath(ctx, a.box.path).next().value))
+    ) {
+      off.add(a);
+      return null;
+    }
+    const fe = e && foreign(e);
+    const other = !e || !foreign(e) || a.type === 'media' || !!a.box || r?.el === e;
+    const mine = r && (!foreign(r.el) || a.type === 'media' || !!a.box);
     if (
       r &&
       (r.pinned || r.scroller
-        ? held(a, e) || (lay && !pin)
+        ? held(a, e) || (lay && !pin && !!mine && other)
         : lay
-          ? !pin && (!e || foreign(e) || held(a, e))
+          ? !pin &&
+            (!e ||
+              (foreign(e) && (a.type === 'media' || !!a.box)) ||
+              held(a, e) ||
+              // Its own element, put in by a script but holding no box, in the page's flow, as a
+              // city clock in a row the site builds: it is laid out as the page's own is.
+              (r.el === e && !!fe && !fe.matches(BOXES) && !fe.querySelector(BOXES) && !floats(e)))
           : held(a, a.live || r.method === 'live' ? r.el : e) && !foreign(r.el))
     )
       return r;
+    // In another layout a note written beside a box is placed beside it, or hidden while that box
+    // is not in its slot (it floats, or the player that holds it is built again): the references
+    // round it were measured in the layout written in, and could put it on the box.
+    if (sb) {
+      off.add(a);
+      return null;
+    }
     // Hidden with the page's own content its anchor is on; content not the page's own does not
-    // hide it.
-    if (!r && !pin && (lay || (held(a) && resolver.hidden?.(a)))) return null;
+    // hide it. In another layout, a note not on a box whose words are not found now, their element
+    // gone or not the page's own block in its column (a player's timer while the player swaps its
+    // frame or is built again), is placed by its references, the nearest first, as when the words
+    // are found.
+    if (
+      !r &&
+      !pin &&
+      (lay ? (!!e && held(a, e)) || !!a.box || a.type === 'media' : held(a) && resolver.hidden?.(a))
+    )
+      return null;
     return byRefs(a, f, pin && lay) ?? r;
   };
   resolver.use?.(() => (a, f, ladder) => pin(a, place(a, f, ladder())));
@@ -753,7 +879,21 @@ export function useRefs(
   resolver.hidden = (a) => {
     const e = resolvePath(ctx, a.path).next().value;
     const h = e && a.refs?.some((x) => x.k === 4) && flow(e);
-    return hid?.(a) ?? (afloat(a) ? (e ?? doc.documentElement) : h && fixed(h) && slidOff(h) ? h : null);
+    // A note on a box written in its slot, while that box floats: hidden with the slot, not gone.
+    // So is a note beside such a box in another layout while the box is not in its slot: the slot
+    // and the note beside it are then off the screen.
+    return (
+      hid?.(a) ??
+      (afloat(a)
+        ? (e ?? doc.documentElement)
+        : h && fixed(h) && slidOff(h)
+          ? h
+          : a.refs && a.box && e && afloatAt(e)
+            ? e
+            : off.has(a)
+              ? doc.documentElement
+              : null)
+    );
   };
   // The quick rung too. When it does not decide, a note on content that is not the page's own, or
   // whose element is gone, is placed by its references now; any other goes on to the full ladder.
@@ -906,16 +1046,49 @@ export function useRefs(
       if (e && ok(e)) {
         const r = docRect(e);
         const f = e === b ? 1 : e === col ? 2 : e === p ? 3 : e === n ? 5 : 0;
+        const t = f !== 2 && steady(e);
         out.push({
           css: pathOf(e).css,
           h: refKeys(e, f === 2).next().value!,
           x: r1(o.x - r.x),
           y: r1(o.y - r.y - (f === 1 || f === 3 ? r.h : 0)),
+          w: r1(r.w),
           ...(f && { k: f as 1 | 2 | 3 | 5 }),
+          ...(t && { t }),
           ...(lifted && { s: 1 as const }),
         });
       }
     if (edge) out.push(edge);
+    // Not tied to words, in the page's flow: the box right beside the ink, as a video in its slot, on
+    // the nearer side, when the ink reaches it or comes within 120 px of it on its rows and lies
+    // mostly off it (`k` 6).
+    if (!home && a.type !== 'text') {
+      let best: [number, Element, string] | null = null;
+      for (const b of doc.querySelectorAll(BOXES)) {
+        const r = docRect(b);
+        const h = flow(b);
+        if (!r.w || !r.h || (h && /fixed|sticky/.test(win.getComputedStyle(h).position))) continue;
+        if (r.y >= box.y + box.h || r.y + r.h <= box.y) continue;
+        const cx = box.x + box.w / 2;
+        if (cx >= r.x && cx <= r.x + r.w) continue;
+        const side = cx < r.x ? 'r' : 'l';
+        const gap = side === 'r' ? r.x - box.x - box.w : box.x - r.x - r.w;
+        if (gap <= 120 && (!best || gap < best[0])) best = [gap, b, side];
+      }
+      const c = best && pathOf(best[1]).css;
+      if (best && c && c.length <= 8192 && q(c) === best[1]) {
+        const r = docRect(best[1]);
+        out.push({
+          css: c,
+          h: '',
+          x: r1(o.x - (best[2] === 'r' ? r.x : r.x + r.w)),
+          y: r1(o.y - r.y),
+          k: 6,
+          e: best[2],
+          w: r1(r.w),
+        });
+      }
+    }
     return out;
   };
 
@@ -1025,8 +1198,14 @@ export function useRefs(
       // shape for now (a slot with no room yet), and new ones measured now could be wrong later.
       // A note by a screen edge is not renewed: that edge is always found, and a reference on its
       // bar is missing only while the bar is not there, where new ones would be measured on the
-      // page under it.
-      if (!grown && a.refs && (locate(a).length === a.refs.length || a.refs.some((f) => f.k === 4))) continue;
+      // page under it. Nor is a note with a box beside it (k 6): that box, an ad or a player in
+      // its slot, is missing only until it comes in, and the page round it has another shape till then.
+      if (
+        !grown &&
+        a.refs &&
+        (locate(a).length === a.refs.length || a.refs.some((f) => f.k === 4 || f.k === 6))
+      )
+        continue;
       const refs = pick(b, p.origin, a);
       if (refs.length) update.push({ ...n, anchor: { ...a, refs } });
     }

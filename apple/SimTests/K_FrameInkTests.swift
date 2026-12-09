@@ -1054,6 +1054,125 @@ final class K_FrameInkTests: XCTestCase {
     }
   }
 
+  /// Notes written the way the owner wrote them on the clock site in landscape, then the iPad turned
+  /// to portrait, back to landscape, and portrait again scrolled down until the player floats. The
+  /// strokes: a loop round the big clock, one round the first city clock, a loop in the empty page
+  /// below it, a loop across the video's left edge mostly on the video, one across it mostly on the
+  /// page, and a stroke from the empty page down over the bottom ad. Shots of each state are kept,
+  /// and with the diagnostics build the placing log says per note what placed it and where. Only
+  /// when asked (INK_SIM_K_TEST=test08_Rotation); the page is time.is or INK_K_PAGE.
+  func test08_Rotation() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard env["INK_K_ASKED"] == "1" else { throw XCTSkip("Runs only when asked for with INK_SIM_K_TEST") }
+    let page = env["INK_K_PAGE"] ?? ""
+    let url = page.isEmpty ? URL(string: "https://time.is/")! : Sim.url(page.replacingOccurrences(of: "PORT", with: "\(Sim.port)"))
+    let web = Sim.safari.webViews.firstMatch
+    XCUIDevice.shared.orientation = .landscapeLeft
+    Thread.sleep(forTimeInterval: 2)
+    Page.currentPath = nil
+    Sim.safari.open(url)
+    // The city clock is the highest link that begins with its city; the plain names are far below.
+    let tiles = web.links.matching(NSPredicate(format: "label BEGINSWITH 'Tokyo'"))
+    guard tiles.firstMatch.waitForExistence(timeout: 30) else { throw XCTSkip("\(url) did not load") }
+    Thread.sleep(forTimeInterval: 5)
+    let tile = { () -> CGRect? in tiles.allElementsBoundByIndex.map(\.frame).filter { $0.width > 0 }.min { $0.minY < $1.minY } }
+    // A finger's slow scroll that ends held, so the page does not run on.
+    let scroll = { (d: CGFloat) in
+      let pts = (0...20).map { i in CGPoint(x: 60, y: 900 - d * CGFloat(i) / 20) } + Array(repeating: CGPoint(x: 60, y: 900 - d), count: 8)
+      var error: NSError?
+      _ = SynthTouches([pts.map { NSValue(cgPoint: $0) }], 1.6, Touch.orientation, &error)
+      Thread.sleep(forTimeInterval: 2)
+    }
+    let rect = { (r: CGRect?) in r.map { "\(Int($0.minX)),\(Int($0.minY)),\(Int($0.width)),\(Int($0.height))" } ?? "none" }
+    let boxes = { () -> (clock: CGRect?, city: CGRect?, ad: CGRect?, video: CGRect?, bar: CGRect?) in
+      let screen = Sim.safari.frame
+      let shown = { (r: CGRect) -> Bool in r.width > 0 && r.height > 0 && r.maxY > 0 && r.minY < screen.height }
+      let digits = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9:]$")).allElementsBoundByIndex
+        .map(\.frame).filter { shown($0) && $0.height > 60 }
+      let clock = digits.isEmpty ? nil : digits.reduce(CGRect.null) { $0.union($1) }
+      let c = tile()
+      let frames = web.descendants(matching: .any).matching(NSPredicate(format: "label == 'Advertisement'")).allElementsBoundByIndex.map(\.frame).filter(shown)
+      let videos = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'Video Player'")).allElementsBoundByIndex.map(\.frame).filter(shown)
+      let bar = frames.first { $0.maxY >= screen.height - 4 && $0.width >= 500 }
+      let ad = frames.filter { $0.minX < 60 && $0.width >= 250 && $0.width <= 360 && $0.minY > (c?.maxY ?? 0) }.min { $0.minY < $1.minY }
+      let video = videos.first { $0.minY > (c?.maxY ?? 0) && $0.midX > screen.width / 2 }
+      return (clock, c, ad, video, bar)
+    }
+    // As on the owner's iPad, the city clocks near the top of the screen and the ads under them:
+    // a finger scrolls the page up, Draw being off.
+    for _ in 0..<6 {
+      guard let t = tile(), t.minY > 420 else { break }
+      scroll(min(600, t.minY - 300))
+    }
+    Thread.sleep(forTimeInterval: 2)
+    var b = boxes()
+    note("rotlayout", "landscape \(Sim.safari.frame.size): clock \(rect(b.clock)) city \(rect(b.city)) ad \(rect(b.ad)) video \(rect(b.video)) bar \(rect(b.bar))")
+    guard Popup.setDraw(true), Fingers.write() else { throw XCTSkip("Draw could not be turned on") }
+    b = boxes()
+    guard let c = b.city, let v = b.video else {
+      note("rotation", "not on the first screen: clock \(rect(b.clock)) city \(rect(b.city)) video \(rect(b.video))")
+      throw XCTSkip("The clock, a city clock or the video was not on the first screen")
+    }
+    var written: [String] = []
+    // Synthesized touches in landscape land rotated: each point is given in the screen's portrait
+    // points, as the screenshot is, with the portrait orientation.
+    let portraitW = Shot().pw
+    let write = { (name: String, pts: [CGPoint]) in
+      let q = pts.map { CGPoint(x: portraitW - $0.y, y: $0.x) }
+      var error: NSError?
+      if !SynthTouches([q.map { NSValue(cgPoint: $0) }], 0.9, 1, &error) { XCTFail("\(name): \(error?.localizedDescription ?? "")") }
+      Thread.sleep(forTimeInterval: 3)
+      let xs = pts.map(\.x), ys = pts.map(\.y)
+      let r = CGRect(x: xs.min()! - 10, y: ys.min()! - 10, width: xs.max()! - xs.min()! + 20, height: ys.max()! - ys.min()! + 20)
+      written.append("\(name) at \(rect(r)) ink \(Shot().inkCount(in: r))")
+    }
+    if let clock = b.clock { write("clock", circle(CGPoint(x: clock.midX, y: clock.midY), clock.width / 2 + 30, clock.height / 2 + 20)) }
+    // The words above the city clocks (the date line), a loop round its middle.
+    write("date words", circle(CGPoint(x: c.midX - 120, y: c.minY - 30), 90, 18))
+    write("city", circle(CGPoint(x: c.midX, y: c.midY), c.width / 2 + 10, c.height / 2 + 10))
+    let gapX = ((b.ad?.maxX ?? (v.minX - 400)) + v.minX) / 2
+    write("gap", circle(CGPoint(x: gapX, y: c.maxY + 50), 45, 30))
+    write("video mostly", circle(CGPoint(x: v.minX + 40, y: v.midY), 70, 40))
+    write("video edge, mostly page", circle(CGPoint(x: v.minX - 50, y: v.maxY - 40), 70, 35))
+    if let bar = b.bar {
+      write("down to the bar", line(CGPoint(x: gapX - 40, y: v.maxY - 30), CGPoint(x: gapX + 20, y: bar.minY + 30)))
+    }
+    note("rotwritten", "notes in the order written: \(written.joined(separator: ", "))")
+    attach(self, "rotation 1 landscape written")
+    XCTAssertTrue(Fingers.set(false), "Fingers scroll could not be chosen")
+    XCUIDevice.shared.orientation = .portrait
+    Thread.sleep(forTimeInterval: 5)
+    b = boxes()
+    note("rotlayout2", "portrait \(Sim.safari.frame.size): clock \(rect(b.clock)) city \(rect(b.city)) ad \(rect(b.ad)) video \(rect(b.video)) bar \(rect(b.bar))")
+    attach(self, "rotation 2 portrait")
+    XCUIDevice.shared.orientation = .landscapeLeft
+    Thread.sleep(forTimeInterval: 5)
+    attach(self, "rotation 3 landscape again")
+    XCUIDevice.shared.orientation = .portrait
+    Thread.sleep(forTimeInterval: 4)
+    for _ in 0..<3 { web.swipeUp(velocity: .slow) }
+    Thread.sleep(forTimeInterval: 4)
+    b = boxes()
+    note("rotlayout3", "portrait scrolled: video \(rect(b.video)) bar \(rect(b.bar))")
+    attach(self, "rotation 4 portrait scrolled")
+    for _ in 0..<2 { web.swipeUp(velocity: .slow) }
+    Thread.sleep(forTimeInterval: 3)
+    attach(self, "rotation 5 portrait scrolled further")
+    if env["INK_DIAG"] == "1" {
+      Page.open("placelog.html")
+      let saved = Sim.safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'place entries='")).firstMatch
+      _ = waitFor(15) { saved.exists && saved.label.contains("saved=yes") }
+      note("rotplacelog", saved.exists ? saved.label : "the log page did not answer")
+      Page.currentPath = nil
+      Sim.safari.open(url)
+      _ = tiles.firstMatch.waitForExistence(timeout: 30)
+      Thread.sleep(forTimeInterval: 3)
+    }
+    XCTAssertTrue(Popup.setDraw(true))
+    XCTAssertTrue(clearPage(), "Clear page was not found on the bar")
+    XCTAssertTrue(Popup.setDraw(false))
+  }
+
   /// What the page does with its video player when its slot scrolls out of view, from Safari's
   /// accessibility tree: each video player and ad frame with its place in the tree (the line of
   /// the tree it is on and how deep), its size and where it is on the screen. At the top, scrolled

@@ -480,6 +480,8 @@ type Memo = {
  * picture after its own ladder.
  */
 export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
+  /** True for a note written in another layout: another window width. */
+  let turned = false;
   const place = (b: BoxAnchor, memo: Memo, inFrame: boolean): Resolved | null => {
     const climb = inFrame || FOREIGN.has(b.up[0]!.tag);
     // A box from outside the page is placed by the page's own part round it when that is there,
@@ -507,10 +509,31 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
     // its place on the page, measured from the nearest level, this one or one above it, that kept
     // its size: the slot, its wrappers, the stable part of the page round them.
     // A side of no size makes the ratio 0 or not a number, which is never the same shape.
-    const even = Math.abs((w * L.h) / (h * L.w) - 1) < EVEN;
-    const k2 = even ? w / L.w : 1;
+    // The element and its box that the result names: the level found, or the box itself below.
+    let at = el;
+    let rr = r;
+    let even = Math.abs((w * L.h) / (h * L.w) - 1) < EVEN;
+    let k2 = even ? w / L.w : 1;
     let ox = x + L.x * L.w * k2;
     let oy = y + L.y * L.h * k2;
+    // Another layout (a turn of the device, another window width) scaled the box itself evenly,
+    // as a site sizes its ads and its player with the screen: the box places the note at its new
+    // scale, wherever the page round it put it. The page's own part round it took another shape,
+    // so its own place says nothing of where the box went. Not a copy of the box that floats.
+    const z = !even && k && climb && turned && Math.abs(w - L.w) > SAME_PX ? find(ctx, b, false) : null;
+    if (z && !z.k) {
+      const L0 = b.up[0]!;
+      const q = z.el.getBoundingClientRect();
+      const c0 = cornerOf(z.el);
+      if (q.width > 0 && q.height > 0 && Math.abs((q.width * L0.h) / (q.height * L0.w) - 1) < EVEN) {
+        even = true;
+        k2 = q.width / L0.w;
+        ox = c0[0] + L0.x * L0.w * k2;
+        oy = c0[1] + L0.y * L0.h * k2;
+        at = z.el;
+        rr = q;
+      }
+    }
     if (!even) {
       // The page round the box took another layout (another width, a zoom, a turn): the box or a
       // wrapper that kept its width, where the page put it now, places the note.
@@ -529,32 +552,41 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
         kept = true;
         break;
       }
-      // The player floats and no level left in the page kept its size: the slot's place is not known.
-      if (!kept && hit.f) return null;
+      // The player floats and no level left in the page kept its size: the slot's place is not known,
+      // and the floating copy is not where the note was written.
+      if (
+        !kept &&
+        (hit.f ||
+          (climb &&
+            Math.abs(w - L.w) > SAME_PX &&
+            [...resolvePath(ctx, b.path)].some((e) => ctx.floats?.(e))))
+      )
+        return null;
     }
     const out: Resolved = {
       origin: { x: ox + v.sx, y: oy + v.sy },
       scale: k2,
-      box: { x: r.left + v.sx, y: r.top + v.sy, w: r.width, h: r.height },
-      el,
+      box: { x: rr.left + v.sx, y: rr.top + v.sy, w: rr.width, h: rr.height },
+      el: at,
       method: 'box',
       score: 0.6,
     };
     // A level that scrolls its content holds the note in that content: the box was inside it.
     const s =
-      c[2] && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+      at === el && c[2] && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
         ? el
-        : memo.scroller(el);
+        : memo.scroller(at);
     if (s) out.scroller = s;
-    if (memo.pinned(el)) out.pinned = true;
+    if (memo.pinned(at)) out.pinned = true;
     // A box folded away for now, as a slot between two ads, leaves the note shown where it was:
     // a note never goes and comes back as ads are swapped.
-    const clips = memo.clips(el);
+    const clips = memo.clips(at);
     if (clips.length) out.clips = clips;
     return out;
   };
-  return (a, _f, ladder, memo) => {
+  return (a, f, ladder, memo) => {
     const m = memo as Memo;
+    turned = Math.abs((ctx.doc.defaultView?.innerWidth ?? f.viewportW) - f.viewportW) > 1;
     if (top && a.frame) return a.frame.box ? place(a.frame.box, m, true) : null;
     const b = a.box;
     if (!b?.up.length) return ladder();

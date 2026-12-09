@@ -139,6 +139,14 @@ not decide and the anchor's element is there and the page's own, the full ladder
 once the page has loaded, and to give a note written over a box before the box chunk came its box
 part. The view hands it the hash of words and the box chunk; with the box chunk it also sends a note
 that only its references place, whose own part of the page is gone (`sectionGone`), to the tray.
+In another layout than the one a note was written in (the window took another width), a note
+whose box is not there (an ad the site leaves out at that width), or beside a box that is not in
+its slot, is hidden and waits: not in the tray, no marker. It is back on the box when the box is,
+as after turning back. Not there means its path finds nothing and only the stable element round
+it places the note. In the layout it was written in, a box gone with its section still sends it
+to the tray. After a width change no placed note lies mostly past the page's sides (its scroll
+width): the placer moves it in (placer `pass`, the pose of a note that is not docked). A note that
+only reaches over a side, as a ring round content by the side, stays with that content.
 For a note on fixed or sticky content it adds `Resolved.part`: an `InkPart` it builds in the layer
 through `Layer.part` (the layer from `ctx.layer`), a surface fixed to the screen edge the bar is
 pinned to or one sticky as the element is, which the browser keeps with the bar while the page
@@ -162,7 +170,9 @@ element (`Anchor.frame.box`) and never through the ladder: its words are the fra
 tied to it. Two candidates that agree as well are a guess, and a guess is null. The ink scales only with
 a box of the same shape (within 4%), as with the page's width, a turn or a zoom. A box of another shape
 or size, as a slot that serves another ad, keeps the ink at its own size and place, measured from the
-nearest level that kept its width: the box, a wrapper or the stable ancestor above them. A box of no
+nearest level that kept its width: the box, a wrapper or the stable ancestor above them. In another
+layout, a box that grew or shrank evenly places its note at its new scale before the stable ancestor
+does, and a note on a box in its slot is not shown while that box floats. A box of no
 size, or gone while its slot is there, leaves the note shown where it was: a note never goes and comes
 back while ads are swapped. The quick path rung leaves notes on boxes to this step. `frameBoxOf` and
 `frameAt` remain for notes written before.
@@ -677,7 +687,7 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them, unless a note is on
   fixed or sticky content (`PlacerHost.onPinned`). The refs chunk stays
-  under 14,413 B in core and 14,476 B as `content/refs.js`: new and unreleased, its limit was set once
+  under 16,365 B in core and 16,430 B as `content/refs.js`: new and unreleased, its limit was set once
   more to what the finished mechanism measures, plus a little, after it took on notes over content a
   script builds before the page is first seen, joined strokes, rows, bars and scrolling areas,
   notes on live text left to the live step, with that step's element held to the anchor's rule, and
@@ -690,8 +700,9 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
   a box that stays on the screen, a banner sticky at the bottom with its notes saved before, and a
   note saved before references on a player while it floated, given the references of new ink, a
   note on a floating player placed by the player, the screen read through the visual viewport, and
-  a note on a bar hidden while a transform slides the bar off the screen.
-  The box chunk stays under 7,055 B in core and 7,086 B as `content/box.js`.
+  a note on a bar hidden while a transform slides the bar off the screen, and the box beside a note
+  not on words kept as a reference that places it in another layout.
+  The box chunk stays under 7,457 B in core and 7,488 B as `content/box.js`.
   The approximate search
   (`content/fuzzy.js`, `anchor/fuzzy.ts`) comes with them. It left the viewer to make room, and stays
   under 3,160 B in core and 3,210 B as `content/fuzzy.js`. So do the words in a frame
@@ -841,13 +852,13 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,015 B in Chrome, 3,071 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,282 B in Chrome                                                     |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,554 B in Chrome                                                     |
 | Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,301 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
 | Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,869 B in Chrome                                                       |
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
-| Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
+| Boxes (`content/box.js`), minified           | under 7,488 B (`test/stub-size.test.ts`)                                                                                          | 7,478 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Frame content (`content/framed.js`)          | under 6,140 B (`test/stub-size.test.ts`)                                                                                          | 6,111 B in Chrome                                                       |
 | Frame watch (`content/watch.js`), minified   | under 5,450 B (`test/stub-size.test.ts`)                                                                                          | 5,419 B in Chrome                                                       |

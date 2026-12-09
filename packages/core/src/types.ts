@@ -159,14 +159,31 @@ export interface AnchorRef {
    * the note's content is the first thing in its column, the page's own block right before the
    * column, y from its bottom edge. 4: the screen edge the fixed bar the note is on is pinned to,
    * which `e` names, css ":root" and h empty. 5: the page's own block right after the note's
-   * content in its column, y from its top edge. Left out: as written before, y from the top edge.
+   * content in its column, y from its top edge. 6: for a note not on words, the box (a frame, a video,
+   * a canvas, an embed or an object) in the page's flow right beside its ink, on the side `e` names,
+   * x from that box's near edge and y from its top edge, both in the box's size when written (`w`).
+   * Left out: as written before, y from the top edge.
    */
-  k?: 1 | 2 | 3 | 4 | 5;
+  k?: 1 | 2 | 3 | 4 | 5 | 6;
   /**
    * For `k` 4, the point of the screen x and y are measured from: "t" or "b", its top or bottom
-   * edge, then "l", "c" or "r", its left edge, its middle or its right edge.
+   * edge, then "l", "c" or "r", its left edge, its middle or its right edge. For `k` 6, "l" or "r":
+   * the box is to the left or to the right of the ink.
    */
   e?: string;
+  /**
+   * The element's width when written, CSS px. For `k` 6, the box's: `x` and `y` scale with it. For
+   * a block, an `x` over it scales with its width now, one past a side is kept from that side.
+   * Left out in notes written before.
+   */
+  w?: number;
+  /**
+   * For a block (`k` 1, 3, 5 or left out), the hash of its steady words: every word it draws, but
+   * those with a digit. It is found by them when the hash of its words misses because some of them
+   * tick (a row of city clocks put in again each minute), unless a block of its kind beside it has
+   * them too. Left out when it has none, and in notes written before.
+   */
+  t?: string;
   /**
    * With `k` 4, 1 when what the note is on floats: held off the screen's top and bottom edges, as
    * a player in a corner while its slot is out of view. The note is shown only while it floats.

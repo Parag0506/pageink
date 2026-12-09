@@ -115,7 +115,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * frames joined: view 113,273 B, split view 117,335 B. The limits did not change. With notes on
  * centred and right-set clocks joined: view 113,426 B, split view 117,488 B. The limits did not
  * change. The placer holding document.fonts, whose listeners WebKit drops with an unheld script
- * object: view 113,438 B. The limit did not change.
+ * object: view 113,438 B. With the placer keeping a note inside the page's sides after a width
+ * change, and the store reading a block's steady words: 113,710 B. The limit did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -203,10 +204,13 @@ export const LIVE_BUDGET = 8_202;
  * with where a box sits in the text moved to the view: 6,666 B. The box or a wrapper that kept its
  * width placing the note when the page round the box takes another width: 6,737 B. The limit did not
  * change. A box that floats passed over for a note written in the page's flow, and a layer in a
- * fixed box of its own not counted for a box under it: 7,045 B. The chunk is new and unreleased, so
- * its limit was set to what it measures, plus about 10 B.
+ * fixed box of its own not counted for a box under it: 7,045 B. A box that grew or shrank evenly in
+ * another layout placing its note at its scale, and a note on a box in its slot hidden while the box
+ * floats in another layout: 7,368 B. With those rules held only when the window has another width
+ * than when the note was written: 7,447 B. The chunk is new and unreleased, so its limit was set to
+ * what it measures, plus about 10 B.
  */
-export const BOX_BUDGET = 7_055;
+export const BOX_BUDGET = 7_457;
 /**
  * References round notes that are not on words (anchor/refs.ts). A chunk of its own, loaded
  * together with the live text chunk. Measured at 3,241 B. With the placing by references in it, a
@@ -236,10 +240,17 @@ export const BOX_BUDGET = 7_055;
  * given the references of new ink there: 13,846 B. With a note on a floating player placed by the
  * player, also when its frame is swapped, and the screen read through the visual viewport when
  * pinched: 14,272 B. With a note on a bar hidden while a transform slides the bar off the screen:
- * 14,403 B. The chunk is new and unreleased, so its limit was set once more to what the finished
- * mechanism measures, plus a little.
+ * 14,403 B. With the box beside a note not on words kept as a reference (k 6) and placing it in
+ * another layout, and a note on a box in its slot hidden while that box floats: 15,348 B. With words
+ * of content not the page's own no longer placing a note in another layout: 15,487 B. With a note
+ * beside a box that is not in its slot hidden, and such words not found placing it by its
+ * references: 15,607 B. With a note beside a box not in its slot in another layout hidden
+ * there: 15,587 B. With a block found by its steady words, a note on its own element in the page's flow
+ * placed by it, and a note on a box that is not there hidden in another layout: 16,104 B. With a block's width kept, an x over it at its width now: 16,198 B. With that share only for a note on a player's or an
+ * ad's words, and a box note hidden only when its path finds nothing: 16,351 B. The chunk is new and unreleased, so its limit was set once more to what the
+ * finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 14_413;
+export const REFS_BUDGET = 16_365;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was

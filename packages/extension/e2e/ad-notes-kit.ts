@@ -167,6 +167,8 @@ export type LabCfg = {
   rail?: { at?: number; drop?: boolean };
   silent?: string;
   float?: { kind?: FloatKind; swap?: number };
+  /** Below 900 px wide the video frame is 0.8 times as big (lab.js, turn). */
+  turn?: boolean;
   band?: boolean;
 };
 /** How the lab floats a player when its slot scrolls out of view (lab.js). */

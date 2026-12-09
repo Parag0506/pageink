@@ -323,7 +323,16 @@ export function placeLog(
       let path = '';
       try {
         const el = document.querySelector((n.anchor as { path?: { css?: string } }).path?.css ?? '');
-        path = el ? ` path el ${nameOf(el)}` : ' path el none';
+        // The element and the ones round it up to the body, with their boxes: how the page
+        // holds what the note is on, structure only.
+        const up: string[] = [];
+        for (let e = el; e && e !== document.body && up.length < 8; e = e.parentElement) {
+          const r = e.getBoundingClientRect();
+          up.push(
+            `${nameOf(e)} ${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left + scrollX)},${Math.round(r.top + scrollY)}`,
+          );
+        }
+        path = el ? ` path el ${up.join(' < ')}` : ' path el none';
       } catch {}
       fresh.push({
         at: Date.now(),

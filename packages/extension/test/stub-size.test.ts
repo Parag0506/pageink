@@ -303,10 +303,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // change. The stub can load the tools in the top frame when a pen writes in a frame; to make room
   // its message check and its frame path answer are shorter: 3,046 B, and 3,061 B in Safari. A
   // box that floats passed over for a note written in the page's flow, and a layer in a fixed box
-  // of its own not counted for a box under it: box.js 7,076 B. The chunk is unreleased, so its
-  // limit was set to what it measures, plus about 10 B.
+  // of its own not counted for a box under it: box.js 7,076 B. A box that grew or shrank evenly in
+  // another layout placing its note: 7,399 B. With those rules held only when the window has another
+  // width: 7,478 B. The chunk is unreleased, so its limit was set to what it measures, plus about 10 B.
   test('the box, bar and off chunks fit their budgets', () => {
-    expect(Buffer.byteLength(box)).toBeLessThan(7_086);
+    expect(Buffer.byteLength(box)).toBeLessThan(7_488);
     expect(Buffer.byteLength(bar)).toBeLessThan(3_000);
     expect(Buffer.byteLength(off)).toBeLessThan(900);
     // The frames show no bar: the bar chunk carries none of the bar's words.
@@ -357,14 +358,21 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // note whose words say a time of day: the viewer 119,210 B. With a note saved before references
   // on a player while it floated given the references of new ink there: 13,909 B. With a note on a
   // floating player placed by the player and the screen read through the visual viewport: 14,335 B.
-  // With a note on a bar hidden while a transform slides the bar off the screen: 14,466 B.
+  // With a note on a bar hidden while a transform slides the bar off the screen: 14,466 B. With the
+  // box beside a note not on words kept as a reference (k 6): 15,411 B. With words of content not
+  // the page's own no longer placing a note in another layout: 15,550 B. With a note beside a box
+  // not in its slot hidden, and such words not found placing it by its references: 15,670 B. With a note
+  // beside a box not in its slot in another layout hidden there: 15,650 B. With a block found by
+  // its steady words, a note on its own element placed by it, a box note waiting: 16,167 B. With a block's
+  // width kept, an x over it at its width now: 16,261 B. Narrowed to a
+  // player's or an ad's words, a box note hidden only when its path finds nothing: 16,414 B.
   // The chunk is new and unreleased, so its limit was set once more to what the finished mechanism
   // measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(14_476);
+    expect(Buffer.byteLength(refs)).toBeLessThan(16_430);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it

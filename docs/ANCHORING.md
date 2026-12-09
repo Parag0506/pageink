@@ -145,7 +145,46 @@ because it was found.
    from outside the page that is gone for good lets the note climb to the wrapper or the stable section
    that is left, at the same place. The ink scales only with a box of the same shape; a box that
    shows other content, or none, keeps the ink at its own size where it was on the page. A box of no
-   size leaves its note shown where it was: a note never goes and comes back as ads are swapped. Ink
+   size leaves its note shown where it was: a note never goes and comes back as ads are swapped. When
+   the page takes another layout (the device turned, another window width) and the box itself grew
+   or shrank evenly, as a site sizes its ads and its player with the screen, the box places the note
+   at its new scale, wherever the page put it: the stable part round it took another shape, so its
+   place says nothing of where the box went. On the clock site the player in its slot is 400 by 225
+   in landscape and 349 by 197 in portrait; a loop written mostly on it was placed at its landscape
+   distance from that stable part, and in portrait lay 225 px off the player, on the ad to its left
+   on the owner's iPad. In another layout than the one it was written in, a note on a box in its slot
+   is not drawn while the box floats: no level left in the page kept its size, so where the slot is
+   is not known, and the floating copy is not what it was written on. In another layout a note whose
+   anchor is on words of content that is not the page's own and not a box, as a player's ticking
+   timer next to the empty page the note is in, is placed by its references, not by those words:
+   they go where the player goes, and on the clock site after a turn such a note followed the timer
+   into the floating player and hung off its corner. A note that is not a text note, written right beside a
+   box in the page's flow (within 120 px on its rows), keeps that box as a reference, `k` 6, and in
+   another layout is placed beside it at its scale. Such a note is not renewed while that box is
+   missing: an ad or a player comes in late, and the page round it has another shape till then.
+   In another layout, while that box is not in its slot (it floats, or the player that holds it is
+   built again) the note is hidden, not in the tray: the slot and the note beside it are off the
+   screen, and the references round it, measured in the layout written in, could put it on the box.
+   In the layout written in, with the section that held both gone, the note goes to the tray.
+   The same rule holds for a note on a box: in another layout, while its box is not there (an ad
+   the site leaves out at that width), it is hidden and waits, not in the tray, and is back on the
+   box when the box is. A block reference is found by its words with every digit as 0, else by its
+   steady words (every word it draws but those with a digit), as a row of city clocks the site
+   puts in again each minute; never by its steady words when a block of its kind beside it has
+   them too: two rows alike, and its path may have found the other. In another layout a note whose
+   anchor is found on its own element, the page's or content a script put in that holds no box,
+   in the page's flow, is placed by that element, as a loop round a city clock in a row a script
+   built. A block reference keeps the block's width (`w`): in another layout a note whose words
+   are a player's or an ad's keeps its anchor's share of the block's width, so a loop in the empty
+   page under the row of city clocks, written 250 px left of the video, stays in the empty page in
+   portrait instead of on the video. Other notes keep their x from the block's left edge, as the
+   page's own content does. And after a width change no note lies mostly past the page's sides: the
+   placer moves it in; one that only reaches over a side stays with what it is round. In another layout, a note not on a box
+   whose words are not found now, their element gone or not the page's own block in its column (a
+   player's timer while the player swaps its frame or is built again), is placed by its
+   references, the nearest first, as when the words are found. The
+   box rules for another layout (a look-alike box of the same shape, a floating copy) hold only when
+   the window has another width than when the note was written. Ink
    over a frame is the page's and is found this way over the frame element (FORMAT "Frames"). A note an
    earlier version wrote inside a frame is found the same way; its words are the frame's, so it never
    goes on the top page's words. One ladder: words, then live text, then the box, then the tray.
