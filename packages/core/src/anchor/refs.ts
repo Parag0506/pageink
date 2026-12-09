@@ -655,7 +655,10 @@ export function useRefs(
    * with it. On a fixed or sticky bar or in a scrolling area, an anchor found stands, and the
    * references there place it when it is not.
    */
+  /** Notes beside a box that is not in its slot now, in another layout: hidden, not in the tray. */
+  const off = new WeakSet<Anchor>();
   const place = (a: Anchor, f: NoteFrame, r: Resolved | null): Resolved | null => {
+    off.delete(a);
     // Found by its own element, or by what is round it when that is gone (a slot's place): only
     // the first is the anchor found on the page's own content. A note on live text is held by the
     // live text step on the node it was seen on, also where the page moved that node, as a
@@ -782,15 +785,22 @@ export function useRefs(
           : held(a, a.live || r.method === 'live' ? r.el : e) && !foreign(r.el))
     )
       return r;
+    // In another layout a note written beside a box is placed beside it, or hidden while that box
+    // is not in its slot (it floats, or the player that holds it is built again): the references
+    // round it were measured in the layout written in, and could put it on the box.
+    if (sb) {
+      off.add(a);
+      return null;
+    }
     // Hidden with the page's own content its anchor is on; content not the page's own does not
-    // hide it. In another layout, a note not on a box whose words are not found now but whose
-    // element is there and is not the page's own block in its column (a player's timer while the
-    // player swaps its frame) is placed by its references, the nearest first, as when the words
+    // hide it. In another layout, a note not on a box whose words are not found now, their element
+    // gone or not the page's own block in its column (a player's timer while the player swaps its
+    // frame or is built again), is placed by its references, the nearest first, as when the words
     // are found.
     if (
       !r &&
       !pin &&
-      (lay ? !e || held(a, e) || !!a.box || a.type === 'media' : held(a) && resolver.hidden?.(a))
+      (lay ? (!!e && held(a, e)) || !!a.box || a.type === 'media' : held(a) && resolver.hidden?.(a))
     )
       return null;
     return byRefs(a, f, pin && lay) ?? r;
@@ -801,12 +811,9 @@ export function useRefs(
   resolver.hidden = (a) => {
     const e = resolvePath(ctx, a.path).next().value;
     const h = e && a.refs?.some((x) => x.k === 4) && flow(e);
-    const g = a.refs?.find((x) => x.k === 6);
-    const s = g && q(g.css);
     // A note on a box written in its slot, while that box floats: hidden with the slot, not gone.
-    // So is a note beside such a box while the box is not in its slot (it floats, or its holder,
-    // as a player, swaps it): the slot and the note beside it are then off the screen. With its
-    // holder gone too, as with the section that held both, the note goes to the tray.
+    // So is a note beside such a box in another layout while the box is not in its slot: the slot
+    // and the note beside it are then off the screen.
     return (
       hid?.(a) ??
       (afloat(a)
@@ -815,8 +822,8 @@ export function useRefs(
           ? h
           : a.refs && a.box && e && afloatAt(e)
             ? e
-            : g && !(s && beside(s, g))
-              ? (s ?? q(g.css.replace(/ > [^>]+$/, '')))
+            : off.has(a)
+              ? doc.documentElement
               : null)
     );
   };

@@ -361,14 +361,15 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // With a note on a bar hidden while a transform slides the bar off the screen: 14,466 B. With the
   // box beside a note not on words kept as a reference (k 6): 15,411 B. With words of content not
   // the page's own no longer placing a note in another layout: 15,550 B. With a note beside a box
-  // not in its slot hidden, and such words not found placing it by its references: 15,670 B.
+  // not in its slot hidden, and such words not found placing it by its references: 15,670 B. With a note
+  // beside a box not in its slot in another layout hidden there: 15,650 B.
   // The chunk is new and unreleased, so its limit was set once more to what the finished mechanism
   // measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(15_680);
+    expect(Buffer.byteLength(refs)).toBeLessThan(15_662);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it

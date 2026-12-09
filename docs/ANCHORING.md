@@ -162,12 +162,13 @@ because it was found.
    box in the page's flow (within 120 px on its rows), keeps that box as a reference, `k` 6, and in
    another layout is placed beside it at its scale. Such a note is not renewed while that box is
    missing: an ad or a player comes in late, and the page round it has another shape till then.
-   While that box is not in its slot (it floats, or its holder, as a player, swaps it) the note is
-   hidden, not in the tray: the slot and the note beside it are off the screen. With the holder gone
-   too, as with the section that held both, the note goes to the tray. In another layout, a note whose
-   words are not found now but whose element is there and is not the page's own block in its
-   column (a player's timer while the player swaps its frame) is placed by its references, the
-   nearest first, as when the words are found. The
+   In another layout, while that box is not in its slot (it floats, or the player that holds it is
+   built again) the note is hidden, not in the tray: the slot and the note beside it are off the
+   screen, and the references round it, measured in the layout written in, could put it on the box.
+   In the layout written in, with the section that held both gone, the note goes to the tray. In another layout, a note not on a box
+   whose words are not found now, their element gone or not the page's own block in its column (a
+   player's timer while the player swaps its frame or is built again), is placed by its
+   references, the nearest first, as when the words are found. The
    box rules for another layout (a look-alike box of the same shape, a floating copy) hold only when
    the window has another width than when the note was written. Ink
    over a frame is the page's and is found this way over the frame element (FORMAT "Frames"). A note an

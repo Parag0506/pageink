@@ -328,6 +328,14 @@ describe('the iPad turned, then the page scrolled down until the player floats',
     f2.style.cssText = '';
     await wait(400);
     look();
+    // Then the player is built again outside its slot, as the clock site's is, its timer gone.
+    const fresh = document.createElement('div');
+    fresh.className = 'pbs__player float';
+    fresh.innerHTML = '<iframe title="Video Player"></iframe>';
+    pl.remove();
+    document.body.append(fresh);
+    await wait(400);
+    look();
     const tray = trays.size ? notes.map((m) => trays.has(m.id)) : false;
     console.log(
       `FLOAT ${JSON.stringify(seen)} ${JSON.stringify([notes[2]!, notes[4]!].map((m) => [drawn(rig, m.id), rig.placed(m.id)?.method, rig.placed(m.id)?.origin]))} ${JSON.stringify(box('.pbs__player'))}`,
