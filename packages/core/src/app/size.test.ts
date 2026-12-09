@@ -119,6 +119,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * sides after a width change, and the store reading a block's steady words: 113,710 B. Wet ink of the
  * stroke's width from the first sample, the highlighter blended as drawn, and a frame that takes the
  * bar's sizes as they change: view 113,474 B, split view 117,552 B. The limits did not change.
+ * All four joined with the lasso that moves ink, the frames' references and the turn rules, made
+ * shorter (helpers for transforms, styles and rectangles, one abort signal for the layer's
+ * listeners): view 113,569 B, split view 117,695 B. The limits did not change.
  */
 export const VIEW_BUDGET = 113_891;
 /** The view as the browser loads it from a split build: the entry and the shared chunks it imports. */
@@ -172,7 +175,9 @@ export const VIEW_SPLIT_BUDGET = 118_683;
  * chunks of their own, which the tools load on first use. The limit did not change. With ink on
  * the content of app frames joined: 90,522 B. The limit did not change. The pointer in place of
  * the second pen, the pen's barrel button and the swatches in one colour: 90,896 B. The limit did
- * not change.
+ * not change. Joined with the lasso that moves ink and the barrel button that the bar swaps for a
+ * frame, made shorter (one listener table and abort signal, one attribute helper in the bar):
+ * 90,803 B. The limit did not change.
  */
 export const TOOLS_BUDGET = 90_924;
 /**
@@ -314,10 +319,11 @@ export const POINTER_BUDGET = 750;
  * does not, with the references the frame makes for notes written before them kept, took it to
  * 7,286 B; still unreleased, the limit was set once more. Notes the frame keeps finding while
  * one is selected, and ink the page writes on the content (a move) on what the nearest shown note
- * is on: 7,691 B; the limit was set once more. Asking the frames what they show when a lasso move
- * starts: FRAMED_MEASURED B.
+ * is on: 7,691 B; the limit was set once more. Joined with the lasso that moves ink (asking the
+ * frames what they show when a move starts, and a part that keeps telling its frame about a note the
+ * lasso holds) and without the swatch's second theme: 7,886 B; the limit was set once more.
  */
-export const FRAMED_BUDGET = 7_720;
+export const FRAMED_BUDGET = 7_905;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

@@ -295,7 +295,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // code the viewer shares for the tools: the viewer 119,280 B, the tools 90,747 B. Those limits did
   // not change. The refs chunk's watch stopped with the viewer: the viewer 119,283 B. A drawn note
   // read whatever the pass's clock says: the viewer 119,278 B. A pointerout that ends no stroke and
-  // a pen sample with no pressure that keeps the one before: the tools 90,731 B.
+  // a pen sample with no pressure that keeps the one before: the tools 90,731 B. The turn rules,
+  // the frames' references, the pointer and wet ink, and the lasso that moves ink, joined and made
+  // shorter: the viewer 121,704 B, the tools 90,601 B. The limits did not change.
   test('the viewer, the tools and the brief fit their budgets', () => {
     expect(Buffer.byteLength(loader)).toBeLessThan(121_969);
     expect(Buffer.byteLength(tools)).toBeLessThan(91_327);
@@ -427,11 +429,12 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // its scroll timelines, the z-index rule, notes on a bar) took watch.js to 10,038 B. The mark
     // of ours on the frame's ink boxes, and the gesture sent at the lift, took it to 10,224 B.
     // Asking the frames what they show when a lasso move starts, so a note dropped on a frame's
-    // content is tied to it: framed.js FRAMED_MEASURED B.
+    // content is tied to it, a part that keeps telling its frame about a note the lasso holds, and
+    // no second theme for the swatches: framed.js 7,891 B; the limit was set once more.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(framed)).toBeLessThan(7_720);
+    expect(Buffer.byteLength(framed)).toBeLessThan(7_910);
     // A plain script that needs nothing of PageInk in the frame it goes into.
     expect(watch).not.toContain('globalThis.__ink.loader');
     expect(Buffer.byteLength(watch)).toBeLessThan(10_245);
