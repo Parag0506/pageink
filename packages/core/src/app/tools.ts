@@ -633,6 +633,17 @@ export const attachTools: AttachTools = (v) => {
     };
     void hooks.onGesture?.(g).then(done, done);
   };
+  /**
+   * The pen's barrel button swaps the pen and the eraser, and back to the tool before. In a frame the
+   * top page's bar swaps them and sends the tool back, so the bar and the frame agree: the button
+   * goes up as a gesture with no samples.
+   */
+  const barrel = (): void => {
+    if (guest) return up({ samples: [] } as unknown as Gesture);
+    const t = v.state().tool;
+    if (t !== 'eraser') back = t;
+    cmd.setTool(t === 'eraser' ? back : 'eraser');
+  };
   const on = {
     onStart(g: { tool: Tool; pointerType: PointerKind; at: Point }) {
       lastKind = g.pointerType;
@@ -721,12 +732,7 @@ export const attachTools: AttachTools = (v) => {
     ...(ignore ? { ignore: (el: Element) => ignore(el) } : {}),
     ...on,
     onPenNear: () => ui.wake(),
-    // The pen's barrel button swaps the pen and the eraser, and back to the tool before.
-    onBarrel() {
-      const t = v.state().tool;
-      if (t !== 'eraser') back = t;
-      cmd.setTool(t === 'eraser' ? back : 'eraser');
-    },
+    onBarrel: barrel,
     ...(hooks.onArrive ? { onArrive: hooks.onArrive } : {}),
   });
 
@@ -953,6 +959,7 @@ export const attachTools: AttachTools = (v) => {
     },
     setSiteOff,
     gesture(g) {
+      if (!g.samples[0]) return barrel();
       on.onStart({ ...g, at: g.samples[0]! });
       on.onMove(g);
       on.onEnd(g);

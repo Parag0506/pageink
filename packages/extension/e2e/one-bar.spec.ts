@@ -340,3 +340,83 @@ test('in a frame of another site, the pointer writes nothing and the eraser that
   const gap = Math.min(...r) - Math.max(...l);
   expect(Math.abs(gap - 2 * (22 + 0.825))).toBeLessThanOrEqual(2);
 });
+
+/** The pen's barrel button pressed and let go with the tip off the screen, at a point of the top page. */
+async function barrel(page: Page, p: { x: number; y: number }): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const base = { pointerType: 'pen', x: p.x, y: p.y, clickCount: 1 };
+  const send = (o: object) => cdp.send('Input.dispatchMouseEvent', { ...base, ...o } as never);
+  await send({ type: 'mouseMoved', button: 'none', buttons: 0 });
+  await send({ type: 'mousePressed', button: 'right', buttons: 2, force: 0 });
+  await send({ type: 'mouseReleased', button: 'right', buttons: 0 });
+  await cdp.detach();
+}
+
+test("the pen's barrel button in a frame and in the top page: the one bar shows the tool it swapped to, and the next stroke does what the bar shows", async ({
+  context,
+  origin,
+  ext,
+}) => {
+  const top = `${origin.a}/bar.html?cross=${encodeURIComponent(`${origin.b}/child.html`)}`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await framesReady(page);
+  const tab = await tabId(ext, `${origin.a}/bar.html*`);
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen');
+  const tool = async () => (await layerInfo(page))?.bar?.tool;
+  const count = async () => (await notesOf(ext, top)).length;
+  const cb = await boxOf(page, '#cross');
+  const across = (b: Box) =>
+    line({ x: b.x + 30, y: b.y + b.h / 2 }, { x: b.x + b.w - 30, y: b.y + b.h / 2 }, 3);
+  // A pen note in the frame: the frame's tools are in.
+  await stroke(page, scribble(cb));
+  await expect.poll(count).toBe(1);
+  await page.waitForTimeout(500);
+  const r: Record<string, unknown> = {};
+  // In the frame, off the ink: the pen and the eraser swap.
+  await barrel(page, { x: cb.x + 40, y: cb.y + 24 });
+  await page.waitForTimeout(800);
+  r.frame1 = await tool();
+  // The frame's next stroke, across its note.
+  await stroke(page, across(cb));
+  await page.waitForTimeout(1500);
+  r.frame1Notes = await count();
+  r.frame1After = await tool();
+  // Pressed again: back to the pen, and the next stroke in the frame writes.
+  await barrel(page, { x: cb.x + 40, y: cb.y + 24 });
+  await page.waitForTimeout(800);
+  r.frame2 = await tool();
+  await stroke(page, scribble(cb, 40));
+  await page.waitForTimeout(1500);
+  r.frame2Notes = await count();
+  // In the top page: a note on its line, the barrel button, a stroke across that note.
+  const out = (await textBox(page, 'Writing on this line'))!;
+  await stroke(page, ring(centre(out), out.w / 2 + 6, out.h / 2 + 6));
+  await expect.poll(count).toBe((r.frame2Notes as number) + 1);
+  const n0 = await count();
+  await barrel(page, { x: out.x + 20, y: out.y + out.h + 30 });
+  await page.waitForTimeout(800);
+  r.top1 = await tool();
+  await stroke(
+    page,
+    line({ x: out.x - 10, y: out.y + out.h / 2 }, { x: out.x + out.w + 10, y: out.y + out.h / 2 }, 3),
+  );
+  await page.waitForTimeout(1500);
+  r.top1Erased = n0 - (await count());
+  await barrel(page, { x: out.x + 20, y: out.y + out.h + 30 });
+  await page.waitForTimeout(800);
+  r.top2 = await tool();
+  console.log(`ONEBAR barrel ${JSON.stringify(r)}`);
+  expect(r).toEqual({
+    frame1: 'Eraser',
+    frame1Notes: 0,
+    frame1After: 'Eraser',
+    frame2: 'Pen',
+    frame2Notes: 1,
+    top1: 'Eraser',
+    top1Erased: 1,
+    top2: 'Pen',
+  });
+  await framesShowNothing(page);
+});
