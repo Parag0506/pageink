@@ -154,9 +154,10 @@ final class O_ToolOptionsTests: XCTestCase {
     XCTAssertTrue(kept, "After a reload the cut blue line is not as it was (under \(after.under), left \(after.l), right \(after.r))")
     note("options", "pen options: Blue, Extra thick; \(drawn.count) blue points; eraser options: Part of a stroke, Large; after the pass \(l) blue points left of it, \(rr) right, \(under) under it; after a reload \(after.l), \(after.r) and \(after.under)")
 
-    // Leave the settings as a new device has them: the first pen in its first colour, the
-    // eraser taking whole strokes, fingers scrolling and Draw off.
+    // Leave the page with no ink, and the settings as a new device has them: the first pen in its
+    // first colour, the eraser taking whole strokes, fingers scrolling and Draw off.
     _ = Popup.setDraw(true)
+    if Self.tap("More") && Self.tap("Clear page") { Self.tap("Remove") }
     if Self.options(of: "Eraser", first: "Whole stroke") {
       Self.tap("Whole stroke")
       Self.tap("Small")
@@ -298,6 +299,9 @@ final class O_ToolOptionsTests: XCTestCase {
       return after.n > 100 && abs(after.box.minY - (line.box.minY + dy)) <= 4
     }
     XCTAssertTrue(moved, "After the lift the ink is at \(after.box.integral), not 200 pt below \(line.box.integral)")
+    // Only the line moved: the page had no other ink near it (test01 clears its own).
+    XCTAssertTrue(abs(after.box.minX - line.box.minX) <= 4 && abs(after.box.width - line.box.width) <= 4,
+      "After the lift the ink is \(after.box.integral), not the line's \(line.box.integral) moved down")
     Page.reload()
     Page.showWords()
     var back = (box: CGRect.null, n: 0)
