@@ -402,10 +402,12 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // 6,107 B and watch.js, which draws them in that element, to 5,419 B. The palettes of the
     // eight pen colours are made by a call, which a bundle keeps unless it is marked pure: unmarked,
     // watch.js carried them, 5,878 B; marked, 5,419 B. framed.js is 6,111 B with the new colours.
+    // Asking the frames what they show when a lasso move starts, so a note dropped on a frame's
+    // content is tied to it, took framed.js to 6,238 B; the limit was set once more.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(framed)).toBeLessThan(6_140);
+    expect(Buffer.byteLength(framed)).toBeLessThan(6_260);
     // A plain script that needs nothing of PageInk in the frame it goes into.
     expect(watch).not.toContain('globalThis.__ink.loader');
     expect(Buffer.byteLength(watch)).toBeLessThan(5_450);

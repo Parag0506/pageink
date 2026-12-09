@@ -290,8 +290,9 @@ export const MD_BUDGET = 1_040;
  * that content, took the chunk to 5,502 B; still unreleased, the limit was set once more.
  * One theme per note by a vote of 49 points took it to 5,808 B; the limit was set once more.
  * Notes in an element of the frame that scrolls (a part for each scroller) took it to 6,073 B.
+ * Asking the frames what they show when a lasso move starts took it to 6,204 B.
  */
-export const FRAMED_BUDGET = 6_100;
+export const FRAMED_BUDGET = 6_225;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

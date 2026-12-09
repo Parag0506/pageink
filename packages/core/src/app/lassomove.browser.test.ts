@@ -254,6 +254,39 @@ describe('moving a lasso selection', () => {
     expect(inkOf(rig, strokes)!.t).toBeCloseTo(box.t, 0);
   });
 
+  test('a lasso that crossed a frame edge comes in parts from each document, in any order: the whole loop selects', async () => {
+    setPage(articleHtml());
+    const rig = await openViewer();
+    const one = await oneNote(rig);
+    const cmd = await rig.cmd();
+    cmd.setTool('lasso');
+    // Round the note in three parts, as a frame, the page and the frame again send them. No part
+    // goes round the note alone.
+    const t0 = performance.now();
+    const pts = loop(
+      { left: one.box.l, top: one.box.t, width: one.box.r - one.box.l, height: one.box.b - one.box.t },
+      20,
+    ).map(([x, y], i) => ({ x: x + scrollX, y: y + scrollY, p: 0.5, t: t0 + i * 8 }));
+    const part = (a: number, b: number) => ({
+      tool: 'lasso' as const,
+      pointerType: 'pen' as const,
+      samples: pts.slice(a, b),
+      t0: pts[a]!.t,
+      t1: pts[b - 1]!.t,
+      part: true as const,
+    });
+    cmd.gesture!(part(8, 16));
+    cmd.gesture!(part(0, 8));
+    cmd.gesture!(part(16, pts.length));
+    await settle();
+    expect(rig.viewer.state().selected).toEqual([one.id]);
+    // A loop drawn later starts again: one part of it alone selects nothing.
+    const later = pts.map((p) => ({ ...p, t: p.t + 5000 }));
+    cmd.gesture!({ ...part(0, 8), samples: later.slice(0, 8), t0: later[0]!.t, t1: later[7]!.t });
+    await settle();
+    expect(rig.viewer.state().selected).toEqual([]);
+  });
+
   test('a second finger during the move puts the selection back, for the fingers to scroll or zoom', async () => {
     setPage(articleHtml());
     const rig = await openViewer();

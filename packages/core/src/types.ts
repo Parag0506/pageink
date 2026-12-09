@@ -563,6 +563,11 @@ export interface AnchorContext {
   patch?(nodes: readonly Node[]): boolean;
   /** The viewer's layer, once made: the refs chunk builds the parts that keep notes on bars in it. */
   layer?(): Layer | null;
+  /**
+   * Set by the frame chunk (anchor/framed.ts): asks the page's frames that have said nothing yet
+   * to say what they show, so ink moved onto a frame's content is tied to it (`boxed`).
+   */
+  frames?(): void;
 }
 
 export interface Described {

@@ -201,6 +201,14 @@ export function useFramed(
     if (was) later();
     else refresh();
   });
+  // A lasso move may end on a frame no ink was written on yet: the frames at the ends of the tree
+  // (the documents a reader sees) say what they show, as each one would with a gesture made there.
+  const go = (w: Window, q: number[]): void => {
+    const n = w.length;
+    if (!n && q[0]! >= 0 && !heard.has(w)) watch?.(q);
+    for (let i = 0; i < n && q.length < 3; i++) go(w[i]!, [...q, i]);
+  };
+  ctx.frames = () => go(win, []);
   // A frame that loads another page has another document: what it said is no longer so.
   doc.addEventListener(
     'load',

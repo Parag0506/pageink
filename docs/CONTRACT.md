@@ -338,7 +338,9 @@ with the event) and draws nothing. While it is held the selected ink, and its ou
 every animation frame at the pointer's travel since the press, also while the page scrolls; on the
 lift it is saved once, anchored again by what is under it there, as one undo step. A press that does
 not move, a pointercancel, Escape or a second finger put it back and save nothing. A press outside
-the grab area starts a new lasso.
+the grab area starts a new lasso. When a move starts, the framed chunk asks each frame that has said
+nothing yet to say what it shows (`AnchorContext.frames`, through `HostHooks.onFrames`), so ink
+dropped on a frame's content is tied to that content (`box.s`) as new ink written there is.
 
 The tools' choices, in `types.ts`:
 
@@ -632,8 +634,10 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
   `performance.timeOrigin` with each gesture (`o`), so the top page dates each part when it was
   made, not when it came, and parts that come a second or more apart still join. A part that began
   held or ended where the pointer went on (`Gesture.part`) and that follows its other part within
-  50 ms joins that part's undo step, so one Undo takes the whole stroke. A lasso is never cut: it
-  starts no part in another document, and it closes at its lift where it began. When the same
+  50 ms joins that part's undo step, so one Undo takes the whole stroke. A lasso that crosses a
+  frame's edge comes in parts the same way. The top page puts parts that follow each other within
+  50 ms back together in time order, whatever order they came in, and selects what the whole loop
+  goes round. When the same
   pointer next goes down there, an open stroke that moved ends at its last move; one that never
   moved is the held move Chrome may send just before a pointerdown, and is dropped. A subframe hands
   each sample on as its point on the frame's screen (`clientX`, `clientY`), so a frame whose page
@@ -859,7 +863,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Frame content (`content/framed.js`)          | under 6,140 B (`test/stub-size.test.ts`)                                                                                          | 6,111 B in Chrome                                                       |
+| Frame content (`content/framed.js`)          | under 6,260 B (`test/stub-size.test.ts`)                                                                                          | 6,238 B in Chrome                                                       |
 | Frame watch (`content/watch.js`), minified   | under 5,450 B (`test/stub-size.test.ts`)                                                                                          | 5,419 B in Chrome                                                       |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |

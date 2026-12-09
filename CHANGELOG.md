@@ -9,6 +9,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   just round it, takes it, and it follows the pointer in every frame until it is let go, where it
   stays. No line is drawn while it moves, and one Undo puts it back. A move that the browser cancels,
   or Escape, puts it back. Before, a drag drew a line and the ink jumped to its end after the lift.
+  This also works in an app shown in a frame. Ink moved into the app stays on the app's content and
+  scrolls with it. Ink moved out of the app onto the page stays on the page. A lasso that goes over
+  the edge of the app selects what it goes round on both sides.
 - Join and Split are gone from the selection's bar. They changed nothing anyone could see. For the
   library, `InkCommands.joinSelected`, `InkCommands.splitSelected` and `joinNotes` from
   `pageink-core/notes` are removed.

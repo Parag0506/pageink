@@ -211,17 +211,14 @@ export const attachTools: AttachTools = (v) => {
    * A press inside a selection's grab area (layer.ts): its outline and a fingertip round it. Not
    * one on the bar or a marker of the layer that lies over it.
    */
-  const grabAt = (p: PointerEvent): boolean => {
-    if (!selNotes.length || typeof p.clientX !== 'number') return false;
-    const x = p.clientX;
-    const y = p.clientY;
-    if (layer.root.elementFromPoint(x, y)?.closest('.ui,.mks,.dks,.pop')) return false;
-    for (const g of layer.root.querySelectorAll('.grab')) {
+  const grabAt = ({ clientX: x, clientY: y }: PointerEvent): boolean =>
+    !!selNotes.length &&
+    typeof x === 'number' &&
+    !layer.root.elementFromPoint(x, y)?.closest('.ui,.mks,.dks,.pop') &&
+    [...layer.root.querySelectorAll('.grab')].some((g) => {
       const r = g.getBoundingClientRect();
-      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
-    }
-    return false;
-  };
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
   const clearSelection = (): void => {
     if (selNotes.length || v.state().selected.length) select([], []);
   };
@@ -405,11 +402,24 @@ export const attachTools: AttachTools = (v) => {
     return out;
   };
 
+  /**
+   * The parts of a lasso that crossed a frame's edge (Gesture.part), each sent by the document it
+   * was drawn in, in any order. They are put back together in time order, so the loop selects what
+   * it goes round on both sides of the edge.
+   */
+  let loop: Gesture[] = [];
   const lassoEnd = (g: Gesture): void => {
-    const sel = lassoSelect(
-      g.samples.map((s) => ({ x: s.x, y: s.y })),
-      lassoItems(),
-    );
+    let pts = g.samples;
+    if (g.part) {
+      loop = [...loop.filter((p) => g.t0 - p.t1 < RECENT_MS), g].sort((a, b) => a.t0 - b.t0);
+      // The run of parts that follow each other with no gap, that holds this one.
+      let i = loop.indexOf(g);
+      let j = i;
+      while (i && loop[i]!.t0 - loop[i - 1]!.t1 < PART_MS) i--;
+      while (loop[j + 1] && loop[j + 1]!.t0 - loop[j]!.t1 < PART_MS) j++;
+      pts = loop.slice(i, j + 1).flatMap((p) => p.samples);
+    } else loop = [];
+    const sel = lassoSelect(pts, lassoItems());
     const notes = [...sel.wholeNotes, ...sel.partialNotes];
     select(notes, sel.strokes);
   };
@@ -437,6 +447,8 @@ export const attachTools: AttachTools = (v) => {
       list.push(it);
     }
     if (!list.length) return;
+    // The drop may be on a frame's content: the frames say what they show before it.
+    ctx.frames?.();
     drag = { from: at, d: { x: 0, y: 0 }, notes: list };
     layer.setSelected(
       list.map((it) => it.part?.id ?? it.note.id),
@@ -1006,6 +1018,16 @@ export const attachTools: AttachTools = (v) => {
     }
     held = null;
   };
+  /** The selection goes back where it was, nothing saved. */
+  const putBack = (): void => {
+    letGo();
+    dragBack();
+  };
+  /** Ours alone: the page and the browser do nothing with it. */
+  const ours = (e: Event): void => {
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+  };
   const onGrab = (e: Event): void => {
     const p = e as PointerEvent;
     if (held || handled.has(e) || !real(e) || p.button > 0 || !grabAt(p)) return;
@@ -1016,8 +1038,7 @@ export const attachTools: AttachTools = (v) => {
     // The page may scroll under it: the ink stays under the pointer. Only while it is held.
     win.addEventListener('scroll', soon, true);
     win.addEventListener('touchmove', noPan, quiet);
-    if (e.cancelable) e.preventDefault();
-    e.stopPropagation();
+    ours(e);
   };
   const onHeld = (e: Event): void => {
     const p = e as PointerEvent;
@@ -1025,32 +1046,24 @@ export const attachTools: AttachTools = (v) => {
     handled.add(e);
     if (p.pointerId !== held.id) {
       // A second finger: two fingers scroll or zoom, and the selection goes back.
-      if (e.type === 'pointerdown') {
-        letGo();
-        dragBack();
-      }
+      if (e.type === 'pointerdown') putBack();
       return;
     }
-    if (e.cancelable) e.preventDefault();
-    e.stopPropagation();
+    ours(e);
     held.x = p.clientX;
     held.y = p.clientY;
-    if (e.type === 'pointermove') {
-      soon();
-      return;
-    }
-    letGo();
-    if (e.type === 'pointercancel') dragBack();
+    if (e.type === 'pointermove') soon();
+    else if (e.type === 'pointercancel') putBack();
     else {
-      dragTo(docAt(p.clientX, p.clientY));
+      showHeld();
+      letGo();
       dragEnd();
     }
   };
   const onKey = (e: KeyboardEvent): void => {
     if (!held || e.key !== 'Escape') return;
     e.preventDefault();
-    letGo();
-    dragBack();
+    putBack();
   };
   // Safari pans on a finger unless its touches are cancelled.
   const noPan = (e: Event): void => {
