@@ -147,7 +147,7 @@ sleep 5
 xcrun simctl terminate "$id" com.apple.mobilesafari || true
 
 say "Serve the test pages"
-corepack pnpm exec tsx "$sim/serve.ts" "$port" > "$out/serve.log" 2>&1 &
+INK_SIM_DEVICE="$id" corepack pnpm exec tsx "$sim/serve.ts" "$port" > "$out/serve.log" 2>&1 &
 server=$!
 disown "$server"
 for _ in $(seq 1 50); do

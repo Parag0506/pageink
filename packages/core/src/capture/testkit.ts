@@ -98,11 +98,19 @@ export const fromTest = (e: Event): boolean => e.isTrusted || made.has(e);
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 /** The element a real pointer would hit, inside open shadow roots too, as the browser does. */
+/**
+ * Closed shadow roots a test may look into, by their host: the ink layer's, which holds the bar
+ * and the selection's grab area. A real pointer lands on what is inside them; so does input built
+ * here, once the test has named the root (app/testkit.ts does for every viewer with tools).
+ */
+export const closedRoots = new WeakMap<Element, ShadowRoot>();
+
 function targetAt(x: number, y: number): Element {
   let el = document.elementFromPoint(x, y) ?? document.documentElement;
-  for (let inner = el.shadowRoot?.elementFromPoint(x, y); inner && inner !== el; ) {
+  const inside = (e: Element) => (e.shadowRoot ?? closedRoots.get(e))?.elementFromPoint(x, y);
+  for (let inner = inside(el); inner && inner !== el; ) {
     el = inner;
-    inner = el.shadowRoot?.elementFromPoint(x, y);
+    inner = inside(el);
   }
   return el;
 }
@@ -283,6 +291,33 @@ export function ipadPen(
   return run;
 }
 
+/**
+ * One pointer event made here, at the element under the point, as the browser would send it: for a
+ * test that drives a pointer by hand, as a second finger or a move it times.
+ */
+export function sendPointer(
+  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+  x: number,
+  y: number,
+  o: { id?: number; touch?: boolean; buttons?: number } = {},
+): void {
+  const at = Math.max(lastInput + 1, Date.now());
+  lastInput = at;
+  stamped(at, () =>
+    fire(targetAt(x, y), type, {
+      pointerType: o.touch ? 'touch' : 'pen',
+      pointerId: o.id ?? 2,
+      isPrimary: !o.id,
+      clientX: x,
+      clientY: y,
+      pressure: type === 'pointerup' || type === 'pointercancel' ? 0 : 0.5,
+      button: type === 'pointermove' ? -1 : 0,
+      buttons: o.buttons ?? (type === 'pointerup' || type === 'pointercancel' ? 0 : 1),
+      view: window,
+    }),
+  );
+}
+
 /** What a step of a live Pencil stroke may add to what WebKit sends (ipadPenLive). */
 export interface PenExtras {
   /** Points the move's getPredictedEvents returns. */
@@ -308,13 +343,18 @@ export async function ipadPenLive(
     extra?: (i: number) => PenExtras | undefined;
     /** Sent after the lift: the same pointer's lost capture, cancel or leave, or the window's blur or pagehide. */
     after?: ('lostpointercapture' | 'pointercancel' | 'pointerleave' | 'blur' | 'pagehide')[];
+    /** A finger instead of the Pencil: pointerType touch, no hover before it. */
+    touch?: boolean;
+    /** How it ends: a lift, or a pointercancel as when the browser takes the touch. */
+    end?: 'up' | 'cancel';
   } = {},
 ): Promise<PenRun> {
   const per = Math.max(1, o.per ?? 2);
-  const id = o.id ?? 2;
+  const id = o.id ?? (o.touch ? 7 : 2);
+  const type = o.touch ? 'touch' : 'pen';
   const now = () => Math.max(lastInput + 1, Date.now());
   const base = (q: PenPoint, buttons: number): PointerEventInit => ({
-    pointerType: 'pen',
+    pointerType: type,
     pointerId: id,
     isPrimary: true,
     clientX: q.x,
@@ -347,9 +387,11 @@ export async function ipadPenLive(
     }
   };
   const first = pts[0]!;
-  const hover = { ...first, x: first.x - 3, y: first.y - 3, p: 0 };
-  stamped(now(), () => fire(targetAt(hover.x, hover.y), 'pointermove', base(hover, 0)));
-  await frame();
+  if (!o.touch) {
+    const hover = { ...first, x: first.x - 3, y: first.y - 3, p: 0 };
+    stamped(now(), () => fire(targetAt(hover.x, hover.y), 'pointermove', base(hover, 0)));
+    await frame();
+  }
   const t0 = now();
   stamped(t0, () => fire(reach(first, t0), 'pointerdown', { ...base(first, 1), button: 0 }));
   run.sent.push(first);
@@ -398,7 +440,9 @@ export async function ipadPenLive(
   // An element the page took out hears nothing: the lift goes to what is under the tip now.
   const u = under as Element | null;
   const last = u?.isConnected ? u : targetAt(end.x, end.y);
-  stamped(t1, () => fire(last, 'pointerup', { ...base(end, 0), button: 0 }));
+  stamped(t1, () =>
+    fire(last, o.end === 'cancel' ? 'pointercancel' : 'pointerup', { ...base(end, 0), button: 0 }),
+  );
   for (const a of o.after ?? [])
     stamped(t1, () => {
       if (a === 'blur') send(window, new FocusEvent('blur'));

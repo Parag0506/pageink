@@ -706,10 +706,11 @@ describe('selection', () => {
     host.set({ selected: ['n1', 'n2'] });
     expect(row.hidden).toBe(false);
     expect(row.getAttribute('role')).toBe('toolbar');
-    b('Join').click();
-    expect(host.cmd.joinSelected).toHaveBeenCalledOnce();
-    b('Split').click();
-    expect(host.cmd.splitSelected).toHaveBeenCalledOnce();
+    // Join and Split are gone: they changed nothing anyone could see.
+    expect([...row.querySelectorAll('button')].map((x) => x.getAttribute('aria-label'))).toEqual([
+      'Delete',
+      'Done',
+    ]);
     b('Delete').click();
     expect(host.cmd.deleteNotes).toHaveBeenCalledWith(['n1', 'n2']);
     b('Done').click();

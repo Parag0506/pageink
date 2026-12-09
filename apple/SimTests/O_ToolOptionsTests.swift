@@ -217,9 +217,10 @@ final class O_ToolOptionsTests: XCTestCase {
     _ = Self.tap("Pen")
     note("options", "pen options: Blue, Extra thick; \(drawn.count) blue points; eraser options: Part of a stroke, Large; after the pass \(l) blue points left of it, \(rr) right, \(under) under it, the cut \(large) pt wide (44 wanted); at Small \(small) pt (16 wanted); after a reload \(after.l), \(after.r) and \(after.under); the pointer showed \(shown) red points, then \(left2), and notes stayed \(notes0)")
 
-    // Leave the settings as a new device has them: the first pen in its first colour, the
-    // eraser taking whole strokes, fingers scrolling and Draw off.
+    // Leave the page with no ink, and the settings as a new device has them: the first pen in its
+    // first colour, the eraser taking whole strokes, fingers scrolling and Draw off.
     _ = Popup.setDraw(true)
+    if Self.tap("More") && Self.tap("Clear page") { Self.tap("Remove") }
     if Self.options(of: "Eraser", first: "Whole stroke") {
       Self.tap("Whole stroke")
       Self.tap("Small")
@@ -230,6 +231,154 @@ final class O_ToolOptionsTests: XCTestCase {
       Self.tap("Medium")
       _ = Self.close("Pen", "Navy")
     }
+    _ = Fingers.set(false)
+    _ = Popup.setDraw(false)
+  }
+
+  /// The box round the ink points in a part of the screen, and how many there are.
+  static func inkBox(_ s: Shot, in r: CGRect) -> (box: CGRect, n: Int) {
+    let pts = s.inkPoints(in: r)
+    let b = pts.reduce(CGRect.null) { $0.union(CGRect(x: $1.x, y: $1.y, width: 1, height: 1)) }
+    return (b, pts.count)
+  }
+
+  /// A wavy line, selected with the lasso, dragged 200 pt down with one finger. Shots taken while
+  /// the finger moves find the ink under it each time, never a line drawn from where it was
+  /// grabbed; after the lift and after a reload the ink is 200 pt lower.
+  func test02_LassoMovesWithTheFinger() throws {
+    Page.currentPath = "sim.html"
+    Page.open("sim.html")
+    Page.showWords()
+    XCTAssertTrue(Popup.setDraw(true), "Draw on this page did not turn on in the popup")
+    XCTAssertTrue(Fingers.write(), "The bar's finger button did not let one finger write")
+    guard let r = Page.report(within: 5, where: { $0.word != nil }), let w = r.word else {
+      return XCTFail("The marker words are not on the screen")
+    }
+    let y = w.minY - 75
+    let x0: CGFloat = 200
+    let x1: CGFloat = 480
+    try Self.wave(from: x0, to: x1, at: y)
+    let band = CGRect(x: x0 - 30, y: y - 40, width: x1 - x0 + 60, height: 80)
+    var line = (box: CGRect.null, n: 0)
+    XCTAssertTrue(waitFor(8, poll: 0.5) {
+      line = Self.inkBox(Shot(), in: band)
+      return line.n > 150
+    }, "No line was written (\(line.n) ink points)")
+
+    // The lasso round the line.
+    XCTAssertTrue(Self.tap("Lasso"), "No lasso on the bar")
+    let b = line.box.insetBy(dx: -24, dy: -24)
+    let loop: [NSValue] = [
+      CGPoint(x: b.minX, y: b.minY), CGPoint(x: b.maxX, y: b.minY), CGPoint(x: b.maxX, y: b.maxY),
+      CGPoint(x: b.minX, y: b.maxY), CGPoint(x: b.minX, y: b.minY + 4),
+    ].flatMap { p in [NSValue(cgPoint: p)] }
+    var error: NSError?
+    let edges: [NSValue] = zip(loop, loop.dropFirst()).flatMap { a, c -> [NSValue] in
+      let p = a.cgPointValue
+      let q = c.cgPointValue
+      return (0..<8).map { i in NSValue(cgPoint: CGPoint(x: p.x + (q.x - p.x) * CGFloat(i) / 8, y: p.y + (q.y - p.y) * CGFloat(i) / 8)) }
+    }
+    XCTAssertTrue(SynthTouches([edges], 1.2, Touch.orientation, &error), "The lasso failed: \(error?.localizedDescription ?? "")")
+    XCTAssertTrue(Self.control("Done").waitForExistence(timeout: 5), "Nothing was selected: the selection's bar did not show")
+    attach(self, "selected")
+
+    // The drag: 200 pt down from the middle of the line over 2.4 s, shots all along.
+    let start = CGPoint(x: line.box.midX, y: line.box.midY)
+    let dy: CGFloat = 200
+    let duration: TimeInterval = 2.4
+    let path: [NSValue] = (0...48).map { i in NSValue(cgPoint: CGPoint(x: start.x, y: start.y + dy * CGFloat(i) / 48)) }
+    // The test cannot take a shot while its touch goes on: the run's page server takes them from
+    // the Mac (serve.ts, /shots), asked just before the touch starts.
+    let got = expectation(description: "shots")
+    var times: [(t0: Double, t1: Double)] = []
+    let ask = URLSession.shared.dataTask(with: Sim.url("shots?n=10")) { data, _, _ in
+      if let data, let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Double]] {
+        times = list.map { ($0["t0"] ?? 0, $0["t1"] ?? 0) }
+      }
+      got.fulfill()
+    }
+    ask.resume()
+    Thread.sleep(forTimeInterval: 0.3)
+    let began = Date().timeIntervalSince1970 * 1000
+    var e: NSError?
+    XCTAssertTrue(SynthTouches([path], duration, Touch.orientation, &e), "The drag failed: \(e?.localizedDescription ?? "")")
+    wait(for: [got], timeout: 30)
+    var rows: [String] = []
+    var worst: CGFloat = 0
+    var tallest: CGFloat = 0
+    var lines = 0
+    let wide = CGRect(x: band.minX - 40, y: band.minY - 40, width: band.width + 80, height: band.height + dy + 80)
+    for (k, t) in times.enumerated() {
+      let a = (t.t0 - began) / 1000
+      let z = (t.t1 - began) / 1000
+      // Only the shots taken while the finger moved.
+      guard a > 0.05, z < duration - 0.05,
+        let png = try? Data(contentsOf: Sim.url("shot-\(k).png")), let image = UIImage(data: png)
+      else { continue }
+      let s = Shot(image)
+      let pts = s.inkPoints(in: wide)
+      guard !pts.isEmpty else {
+        rows.append(String(format: "%.2f s: no ink", a))
+        worst = max(worst, 999)
+        continue
+      }
+      let bx = pts.reduce(CGRect.null) { $0.union(CGRect(x: $1.x, y: $1.y, width: 1, height: 1)) }
+      // The lasso's dashed grey line from where the ink was taken to the finger, if one is drawn:
+      // grey pixels darker than the page's text in a strip along the drag, above the ink.
+      var grey = 0
+      var gy = line.box.maxY + 8
+      while gy < bx.minY - 8 {
+        for gx in stride(from: start.x - 3, through: start.x + 3, by: 1) {
+          if let (px, py) = s.pixel(CGPoint(x: gx, y: gy)), let c = s.rgb(px, py),
+            c.0 >= 70, c.0 <= 125, abs(c.0 - c.1) < 10, abs(c.0 - c.2) < 10
+          {
+            grey += 1
+          }
+        }
+        gy += 1
+      }
+      lines = max(lines, grey)
+      // Where the finger was while the shot was taken: between the two times.
+      let lo = line.box.minY + dy * CGFloat(max(0, min(1, a / duration)))
+      let hi = line.box.minY + dy * CGFloat(max(0, min(1, z / duration)))
+      let off = bx.minY < lo ? lo - bx.minY : bx.minY > hi ? bx.minY - hi : 0
+      worst = max(worst, off)
+      tallest = max(tallest, bx.height)
+      rows.append(String(format: "%.2f to %.2f s: ink top %.0f, finger %.0f to %.0f, ink %.0f tall, %d grey points of a line", a, z, bx.minY, lo, hi, bx.height, grey))
+    }
+    attach(self, "dragged")
+    note("lassomove", "\(rows.count) shots during the drag; ink top from the finger's place at most \(String(format: "%.0f", worst)) pt; ink at most \(String(format: "%.0f", tallest)) pt tall, the line \(String(format: "%.0f", line.box.height)) pt; \(rows.prefix(12).joined(separator: "; "))")
+    XCTAssertGreaterThan(rows.count, 3, "Too few shots during the drag")
+    // Within the simulator's limits: a shot takes a while, and the frames it shows lag the touch.
+    XCTAssertLessThanOrEqual(worst, 40, "The ink was not under the finger during the drag")
+    // A line drawn from the grab to the finger would make the ink far taller than the line.
+    XCTAssertLessThanOrEqual(tallest, line.box.height + 24, "Something as tall as a drawn line showed during the drag")
+    XCTAssertLessThanOrEqual(lines, 12, "A line was drawn from where the ink was taken to the finger (\(lines) grey points in a shot)")
+
+    // After the lift: 200 pt lower, nothing left where it was.
+    var after = (box: CGRect.null, n: 0)
+    let moved = waitFor(6, poll: 0.5) {
+      after = Self.inkBox(Shot(), in: wide)
+      return after.n > 100 && abs(after.box.minY - (line.box.minY + dy)) <= 4
+    }
+    XCTAssertTrue(moved, "After the lift the ink is at \(after.box.integral), not 200 pt below \(line.box.integral)")
+    // Only the line moved: the page had no other ink near it (test01 clears its own).
+    XCTAssertTrue(abs(after.box.minX - line.box.minX) <= 4 && abs(after.box.width - line.box.width) <= 4,
+      "After the lift the ink is \(after.box.integral), not the line's \(line.box.integral) moved down")
+    Page.reload()
+    Page.showWords()
+    var back = (box: CGRect.null, n: 0)
+    let kept = waitFor(15, poll: 1) {
+      back = Self.inkBox(Shot(), in: wide)
+      return back.n > 100 && abs(back.box.minY - (line.box.minY + dy)) <= 4
+    }
+    attach(self, "reloaded")
+    XCTAssertTrue(kept, "After a reload the ink is at \(back.box.integral), not 200 pt below \(line.box.integral)")
+    note("lassomove-place", "line \(line.box.integral); after the lift \(after.box.integral); after a reload \(back.box.integral)")
+
+    // Leave the page as it was: no ink, fingers scrolling, Draw off.
+    _ = Popup.setDraw(true)
+    if Self.tap("More") && Self.tap("Clear page") { Self.tap("Remove") }
     _ = Fingers.set(false)
     _ = Popup.setDraw(false)
   }

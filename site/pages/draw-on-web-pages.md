@@ -20,7 +20,7 @@ With a pen, such as Apple Pencil, you do not need to turn on Draw. Touch the pag
 - A red pointer, to show something without writing. Its trail fades by itself.
 - A highlighter, in any of six colours. Press H.
 - An eraser. Press E. It takes whole strokes, or only the part it passes over if you choose that.
-- A lasso to move, split or join notes. Press L.
+- A lasso to select ink and move it. Press L.
 - Undo and redo, with Ctrl+Z and Ctrl+Shift+Z.
 
 Press a pen, the highlighter or the eraser on the bar again while it is in use to choose its colour and size. The letter keys work while Draw is on. There is no shape tool and no text box. Lines, arrows, circles and boxes are drawn by hand.

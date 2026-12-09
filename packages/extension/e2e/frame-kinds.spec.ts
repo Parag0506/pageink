@@ -501,7 +501,7 @@ test('the first pen strokes in frames before the top page has its bar are kept, 
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(0);
 });
 
-test('Join, Split, Delete and Done on the bar act on a selection in a frame, and undo in order', async ({
+test('Delete and Done on the bar act on a selection in a frame, and undo in order', async ({
   context,
   origin,
   ext,
@@ -526,7 +526,7 @@ test('Join, Split, Delete and Done on the bar act on a selection in a frame, and
   await stroke(page, ring({ x: t.x + 120, y: t.y + t.height / 2 }, 60, 14), mouse);
   await expect.poll(async () => (await notesOf(ext, top)).length).toBe(3);
 
-  // Lasso round both frame notes: the bar offers Join.
+  // Lasso round both frame notes: the selection's bar shows.
   await barClick(page, 'Lasso');
   await page.waitForTimeout(300);
   await stroke(page, ring({ x: fb.x + 140, y: fb.y + 75 }, 130, 65, 40), mouse);
@@ -536,30 +536,16 @@ test('Join, Split, Delete and Done on the bar act on a selection in a frame, and
       return !!s && !s.hidden;
     });
   await expect.poll(selShown).toBe(true);
-  await barClick(page, 'Join');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(1);
-  await expect.poll(() => overFrame(page, 'cross')).toBe(1);
-  // Undo takes the join back first, as the last change.
-  await barClick(page, 'Undo');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(2);
-  expect((await notesOf(ext, top)).filter((n) => !onBox(n, 'cross'))).toHaveLength(1);
-  // Select again and Delete.
-  await stroke(page, ring({ x: fb.x + 140, y: fb.y + 75 }, 130, 65, 40), mouse);
-  await expect.poll(selShown).toBe(true);
   await barClick(page, 'Delete');
   await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(0);
   await expect.poll(selShown).toBe(false);
+  // Undo takes the delete back, as the last change.
   await barClick(page, 'Undo');
   await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(2);
-  // Select one stroke of a joined note and Split it out.
+  expect((await notesOf(ext, top)).filter((n) => !onBox(n, 'cross'))).toHaveLength(1);
+  // Select again.
   await stroke(page, ring({ x: fb.x + 140, y: fb.y + 75 }, 130, 65, 40), mouse);
   await expect.poll(selShown).toBe(true);
-  await barClick(page, 'Join');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(1);
-  await stroke(page, ring({ x: fb.x + 200, y: fb.y + 100 }, 55, 25, 40), mouse);
-  await expect.poll(selShown).toBe(true);
-  await barClick(page, 'Split');
-  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => onBox(n, 'cross')).length).toBe(2);
   // Done ends it, in the frame too.
   await barClick(page, 'Done');
   await expect.poll(selShown).toBe(false);

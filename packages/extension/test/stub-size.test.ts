@@ -426,6 +426,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // app's own bars (the bars read at the screen's edges, the box fixed to the screen they cut,
     // its scroll timelines, the z-index rule, notes on a bar) took watch.js to 10,038 B. The mark
     // of ours on the frame's ink boxes, and the gesture sent at the lift, took it to 10,224 B.
+    // Asking the frames what they show when a lasso move starts, so a note dropped on a frame's
+    // content is tied to it: framed.js FRAMED_MEASURED B.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);

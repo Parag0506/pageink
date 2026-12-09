@@ -252,11 +252,11 @@ describe('lasso', () => {
     ];
   };
 
-  test('select, drag to move, join and split', async () => {
+  test('select and drag to move', async () => {
     setPage(articleHtml());
     const rig = await openViewer();
     const cmd = await rig.cmd();
-    const [a, b] = await twoNotes(rig);
+    const [a] = await twoNotes(rig);
     cmd.setTool('lasso');
     const ba = rig.placed(a)!.bbox;
     await stroke(lassoAround(ba));
@@ -274,41 +274,6 @@ describe('lasso', () => {
     expect(mn.anchor.quote.exact).toContain('Paragraph 5');
     await settle();
     expect(centreIn(rig.placed(moved)!.bbox, toDocRect(p5), 8)).toBe(true);
-
-    // Select both and join.
-    const bb = rig.placed(b)!.bbox;
-    const mb = rig.placed(moved)!.bbox;
-    const all = {
-      x: Math.min(bb.x, mb.x),
-      y: Math.min(bb.y, mb.y),
-      w: Math.max(bb.x + bb.w, mb.x + mb.w) - Math.min(bb.x, mb.x),
-      h: Math.max(bb.y + bb.h, mb.y + mb.h) - Math.min(bb.y, mb.y),
-    };
-    cmd.clearSelection();
-    await stroke(lassoAround(all));
-    await until(() => rig.viewer.state().selected.length === 2, 'two selected');
-    cmd.joinSelected();
-    expect(rig.notes()).toHaveLength(1);
-    const joined = rig.notes()[0]!;
-    expect(joined.strokes).toHaveLength(2);
-    await settle();
-    // Joining moves no ink.
-    expect(rig.placed(joined.id)!.bbox.y).toBeCloseTo(all.y, 0);
-
-    // Lasso only the lower stroke and split it out.
-    cmd.clearSelection();
-    await stroke(lassoAround(mb));
-    await until(() => rig.viewer.state().selected.length === 1, 'partial');
-    cmd.splitSelected();
-    expect(rig.notes()).toHaveLength(2);
-    expect(rig.notes().every((n) => n.strokes.length === 1)).toBe(true);
-    await settle();
-    const lower = rig.notes().find((n) => n.id !== joined.id)!;
-    expect(lower.anchor.quote.exact).toContain('Paragraph 5');
-    expect(centreIn(rig.placed(lower.id)!.bbox, toDocRect(p5), 8)).toBe(true);
-    // Undo walks back the split.
-    cmd.undo();
-    expect(rig.notes()).toHaveLength(1);
   });
 
   test('a drag whose last moves come in the same frame as the lift lands where the pen lifted', async () => {

@@ -50,6 +50,17 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 - The note that says what to allow no longer shows for ads, video players or other small or
   floating frames. It shows only for an app frame that fills at least half of the window.
+- Selected ink moves with the pen or a finger. A press anywhere inside the selection's outline, or
+  just round it, takes it, and it follows the pointer in every frame until it is let go, where it
+  stays. No line is drawn while it moves, and one Undo puts it back. A move that the browser cancels,
+  or Escape, puts it back. Before, a drag drew a line and the ink jumped to its end after the lift.
+  This also works in an app shown in a frame. Ink moved into the app stays on the app's content and
+  scrolls with it. Ink moved out of the app onto the page stays on the page. A lasso that goes over
+  the edge of the app selects what it goes round on both sides.
+- Join and Split are gone from the selection's bar. They changed nothing anyone could see. For the
+  library, `InkCommands.joinSelected`, `InkCommands.splitSelected` and `joinNotes` from
+  `pageink-core/notes` are removed.
+
 - A note written across a floating video player and the ad bar under it by a version before 0.2.3
   stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on
   the player alone and scrolled with the page on every load; it now gets the screen edge new ink

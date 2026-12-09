@@ -17,7 +17,7 @@ another. A change to the shared files is a change to the contract, so it gets it
 | `packages/core/src/place/`                                                | Placement, scaling, docking, batching, observers                                  |
 | `packages/core/src/render/`                                               | Layer, shadow root, SVG, theme mapping, badge, SVG and PNG export                 |
 | `packages/core/src/ui/`                                                   | Floating bar, tray panel, menus                                                   |
-| `packages/core/src/notes/`                                                | Grouping, lasso, history, move, split, join                                       |
+| `packages/core/src/notes/`                                                | Grouping, lasso, history, move, split                                             |
 | `packages/core/src/store/`                                                | Store over a KV, merge, patches, folder sync, archive, Markdown                   |
 | `packages/core/src/app/`                                                  | `view.ts` and `tools.ts`: the controller that wires the folders together          |
 | `packages/core/src/brief/`                                                | The ink brief for agents: gestures, intents, targets, pictures, text              |
@@ -341,6 +341,18 @@ given in the top document's space: ink over a frame is a note of the page, held 
 and an undo step in the order of all changes. `onTools` hands a host the commands once the tools are
 in. In the top document, a note an earlier version wrote inside a frame is placed over its frame when
 it has `frame.box`, once the box chunk is in; others wait in the tray.
+
+A lasso selection is moved in the top document only. The layer draws a grab area round each selected
+note's outline, 16 CSS px wider on every side for a fingertip (`layer.ts`, `.grab`). A press of the
+pen, a finger or the mouse inside it holds the selection (`tools.ts`, told by where the press is, so
+also over a frame or a bar the press went to): capture takes it as the layer's own (`CaptureHost.isUi`
+with the event) and draws nothing. While it is held the selected ink, and its outline, are drawn in
+every animation frame at the pointer's travel since the press, also while the page scrolls; on the
+lift it is saved once, anchored again by what is under it there, as one undo step. A press that does
+not move, a pointercancel, Escape or a second finger put it back and save nothing. A press outside
+the grab area starts a new lasso. When a move starts, the framed chunk asks each frame that has said
+nothing yet to say what it shows (`AnchorContext.frames`, through `HostHooks.onFrames`), so ink
+dropped on a frame's content is tied to that content (`box.s`) as new ink written there is.
 
 The tools' choices, in `types.ts`:
 
@@ -776,8 +788,10 @@ settings as the top page's bar saves them.
   `performance.timeOrigin` with each gesture (`o`), so the top page dates each part when it was
   made, not when it came, and parts that come a second or more apart still join. A part that began
   held or ended where the pointer went on (`Gesture.part`) and that follows its other part within
-  50 ms joins that part's undo step, so one Undo takes the whole stroke. A lasso is never cut: it
-  starts no part in another document, and it closes at its lift where it began. When the same
+  50 ms joins that part's undo step, so one Undo takes the whole stroke. A lasso that crosses a
+  frame's edge comes in parts the same way. The top page puts parts that follow each other within
+  50 ms back together in time order, whatever order they came in, and selects what the whole loop
+  goes round. When the same
   pointer next goes down there, an open stroke that moved ends at its last move; one that never
   moved is the held move Chrome may send just before a pointerdown, and is dropped. A subframe hands
   each sample on as its point on the frame's screen (`clientX`, `clientY`), so a frame whose page

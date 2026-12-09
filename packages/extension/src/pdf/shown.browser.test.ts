@@ -13,10 +13,15 @@ import { page } from 'vitest/browser';
 import {
   apart,
   closeAll,
+  dragAndRecord,
   fmt,
   frame,
+  inkOf,
   judge,
+  judgeMove,
   LIVE_FRAMES,
+  lassoBox,
+  moveOff,
   openViewer,
   oval,
   type Rig,
@@ -200,4 +205,37 @@ test('at 122%, the page canvas drawn again while the pen writes keeps the stroke
   );
   judge(shots, 'redrawn');
   await until(() => shot(rig).paths === 1, 'one path');
+});
+
+test('at 122%, a lasso selection on a page follows the Pencil in every frame and across the page edge, and stays where it was dropped', async () => {
+  const rig = await openPdf(1.22);
+  const w = word('Ashish Vaswani');
+  await ipadPenLive(oval(w, 80, 14));
+  await until(() => rig.notes().length === 1, 'the note');
+  await settle();
+  const n = rig.notes()[0]!;
+  const strokes = new Set(n.strokes.map((s) => s.id));
+  const box = inkOf(rig, strokes)!;
+  (await rig.cmd()).setTool('lasso');
+  await lassoBox(rig, box);
+  const from: [number, number] = [(box.l + box.r) / 2, (box.t + box.b) / 2];
+  // Down past the bottom of page 1 onto page 2.
+  const p1 = document.getElementById('ink-pdf-page-1')!.getBoundingClientRect();
+  const dy = Math.min(innerHeight - 60, p1.bottom + 40) - from[1];
+  const r = await dragAndRecord(rig, strokes, from, 60, dy);
+  const lines = judgeMove(r, from);
+  expect(lines.slice(0, 6), `${lines.length} bad frames`).toEqual([]);
+  await settle();
+  const end = r.pts[r.pts.length - 1]!;
+  expect(
+    moveOff(
+      inkOf(
+        rig,
+        rig.notes()[0]!.strokes.reduce((s, k) => s.add(k.id), new Set<string>()),
+      ),
+      r.ink0,
+      from,
+      end,
+    ),
+  ).toBeLessThanOrEqual(1);
 });

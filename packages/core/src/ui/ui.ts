@@ -130,7 +130,7 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
     actions.set(b, (k) => (b.getAttribute('aria-pressed') === 'true' ? toggleOpt(b, k) : pick(k)));
     b.title += '. Press again for options';
   }
-  const laB = btn('Lasso', 'Lasso to move, split or join (L)', 'lasso', () => pickTool('lasso'));
+  const laB = btn('Lasso', 'Lasso to select and move (L)', 'lasso', () => pickTool('lasso'));
   const undoB = btn('Undo', 'Undo (Ctrl Z)', 'undo', () => host.cmd.undo());
   const redoB = btn('Redo', 'Redo (Ctrl Shift Z)', 'redo', () => host.cmd.redo());
   const trayB = btn('Moved notes', 'Moved notes', 'tray', (k) => toggleTray(k));
@@ -271,8 +271,6 @@ export const createUi: CreateUi = (host: UiHost): Ui => {
   sel.setAttribute('role', 'toolbar');
   sel.setAttribute('aria-label', 'Selection');
   sel.append(
-    btn('Join', 'Join into one note', 'join', () => host.cmd.joinSelected(), '', 'Join'),
-    btn('Split', 'Split into a new note', 'split', () => host.cmd.splitSelected(), '', 'Split'),
     btn(
       'Delete',
       'Delete selected ink',

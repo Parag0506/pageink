@@ -519,7 +519,8 @@ export interface CaptureHost {
   /** Key that lets a mouse draw while held, with the toggle off. */
   modifier: 'Alt' | 'Control' | 'Meta' | 'none';
   /** Events that hit our own bar or tray are never ink. */
-  isUi(target: EventTarget | null): boolean;
+  /** With the event: a press the host takes for itself, as one that holds a selection. */
+  isUi(target: EventTarget | null, e?: Event): boolean;
   /** Gestures that start on an element this returns true for are never ink. They reach the page untouched. */
   ignore?(target: Element): boolean;
   /**
@@ -621,6 +622,11 @@ export interface AnchorContext {
   patch?(nodes: readonly Node[]): boolean;
   /** The viewer's layer, once made: the refs chunk builds the parts that keep notes on bars in it. */
   layer?(): Layer | null;
+  /**
+   * Set by the frame chunk (anchor/framed.ts): asks the page's frames that have said nothing yet
+   * to say what they show, so ink moved onto a frame's content is tied to it (`boxed`).
+   */
+  frames?(): void;
 }
 
 export interface Described {
@@ -816,7 +822,11 @@ export interface Layer {
   ): void;
   removeNote(id: string): void;
   clear(): void;
-  setSelected(noteIds: string[]): void;
+  /**
+   * Outline these notes. With `strokes`, a note's outline holds only its strokes among them: a
+   * note selected in part shows the part.
+   */
+  setSelected(noteIds: string[], strokes?: Iterable<string>): void;
   /** Hide or show single strokes while a gesture is in progress (eraser preview). */
   setHidden(strokeIds: string[]): void;
   /** Small badge for notes that are not attached. count 0 hides it. */
@@ -966,11 +976,6 @@ export type SplitNote = (
   strokeIds: string[],
   to: Described,
   shift: { dx: number; dy: number; scale: number },
-) => Patch;
-/** Fold other notes into target. Each shift maps the other note's local space into target's. */
-export type JoinNotes = (
-  target: Note,
-  others: { note: Note; dx: number; dy: number; scale: number }[],
 ) => Patch;
 
 // ---------------------------------------------------------------------------
@@ -1215,10 +1220,6 @@ export interface InkCommands {
   /** Start "place me" for a tray note. The next tap on the page re-anchors it. */
   place(noteId: string | null): void;
   deleteNotes(ids: string[]): void;
-  /** Join the selected notes into one. */
-  joinSelected(): void;
-  /** Split the selected strokes out of their notes. */
-  splitSelected(): void;
   clearSelection(): void;
   clearPage(): void;
   /** Picture of the visible page with ink, saved as a file. */

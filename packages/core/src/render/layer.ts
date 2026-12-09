@@ -58,6 +58,8 @@ export interface Marker {
 
 /** Marker size in CSS px. The hit area is the whole button; the bar inside is what shows. */
 const MARK_W = 12;
+/** Room round a selection's outline that still takes it, CSS px: a fingertip's. */
+const GRAB = 16;
 const MARK_H = 22;
 
 // Inline !important beats any page rule, including `* { all: unset !important }`.
@@ -110,7 +112,8 @@ const SHADOW_CSS = `
 .lead{fill:none;stroke:var(--c-lead);stroke-width:1;stroke-dasharray:3 3}
 .dot{fill:var(--c-lead)}
 .sel{fill:none;stroke:var(--c-sel);stroke-width:1.5;stroke-dasharray:4 3}
-@media print{.s,.s *{print-color-adjust:exact !important;-webkit-print-color-adjust:exact !important}.ui,.sel,.mks,.dks,.pop{display:none !important}}
+.grab{fill:transparent;pointer-events:all;touch-action:none;cursor:move}
+@media print{.s,.s *{print-color-adjust:exact !important;-webkit-print-color-adjust:exact !important}.ui,.sel,.grab,.mks,.dks,.pop{display:none !important}}
 `;
 
 /** Sets each attribute in the order given, as one setAttribute call each would. */
@@ -384,6 +387,8 @@ export const createLayer: CreateLayer = (doc, opts) => {
   const pathOf = new Map<string, SVGPathElement>();
   let hidden = new Set<string>();
   let selected = new Set<string>();
+  /** The strokes selected, when only some of a note's are. */
+  let selStrokes: Set<string> | null = null;
 
   let mode: Theme | 'auto' = opts?.theme ?? 'auto';
   let current: Theme = 'light';
@@ -690,9 +695,10 @@ export const createLayer: CreateLayer = (doc, opts) => {
   };
 
   /** Ink box of a view in container coordinates. */
-  const viewBox = (v: NoteView): Rect | null => {
+  const viewBox = (v: NoteView, part?: Set<string> | null): Rect | null => {
     if (v.kind === 'mark') return unionRects(v.rects ?? []);
-    const b = inkBox(v.note.strokes);
+    const some = part && v.note.strokes.filter((s) => part.has(s.id));
+    const b = inkBox(some?.length ? some : v.note.strokes);
     if (!b) return null;
     return { x: v.at.x + b.x * v.scale, y: v.at.y + b.y * v.scale, w: b.w * v.scale, h: b.h * v.scale };
   };
@@ -714,16 +720,26 @@ export const createLayer: CreateLayer = (doc, opts) => {
       const dot = svgEl(doc, 'circle', { class: 'dot', cx: n1(t.x), cy: n1(t.y), r: '2' });
       v.deco.append(line, dot);
     }
-    if (selected.has(v.note.id) && box) {
+    const sb = selected.has(v.note.id) && viewBox(v, selStrokes);
+    if (sb) {
+      // A press anywhere inside the outline, or this close round it for a finger, takes the
+      // selection (tools.ts).
+      const g = svgEl(doc, 'rect', {
+        class: 'grab',
+        x: n1(sb.x - GRAB),
+        y: n1(sb.y - GRAB),
+        width: n1(sb.w + 2 * GRAB),
+        height: n1(sb.h + 2 * GRAB),
+      });
       const r = svgEl(doc, 'rect', {
         class: 'sel',
-        x: n1(box.x - 4),
-        y: n1(box.y - 4),
-        width: n1(box.w + 8),
-        height: n1(box.h + 8),
+        x: n1(sb.x - 4),
+        y: n1(sb.y - 4),
+        width: n1(sb.w + 8),
+        height: n1(sb.h + 8),
         rx: '4',
       });
-      v.deco.append(r);
+      v.deco.append(g, r);
     }
   };
 
@@ -992,8 +1008,9 @@ export const createLayer: CreateLayer = (doc, opts) => {
     views.clear();
   };
 
-  const setSelected = (ids: string[]): void => {
+  const setSelected = (ids: string[], strokes?: Iterable<string>): void => {
     const next = new Set(ids);
+    selStrokes = strokes ? new Set(strokes) : null;
     const touched = new Set([...selected, ...next]);
     selected = next;
     for (const id of touched) {

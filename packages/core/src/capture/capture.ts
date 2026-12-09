@@ -467,7 +467,7 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
       skip('off');
       return;
     }
-    if (host.isUi(e.target)) {
+    if (host.isUi(e.target, e)) {
       skip('ui');
       return;
     }
@@ -539,8 +539,8 @@ export const createCapture: CreateCapture = (host: CaptureHost): Capture => {
     const kind = kindOf(e.pointerType);
     // The stroke's pen or mouse moves here with nothing held: its lift went to another document.
     if (g?.id === e.pointerId && !e.buttons && kind !== 'touch') close();
-    // Not a lasso: it stays in the document it began in, which hands the whole loop to the top page.
-    if (!g && e.buttons && kind !== 'touch' && e.pointerId !== pressed && host.tool() !== 'lasso') {
+    // A lasso too: its parts join into one loop in the top page, as a stroke's join into one note.
+    if (!g && e.buttons && kind !== 'touch' && e.pointerId !== pressed) {
       down(e, replay);
       const n = g as G | null;
       if (n) n.held = 1;

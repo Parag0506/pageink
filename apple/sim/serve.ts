@@ -11,6 +11,7 @@
  * /cookie.html sets, as a site that needs a sign-in does. A POST to /place,
  * from placelog.html, keeps a diagnostics build's placing decisions in apple/build/sim.
  */
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -50,6 +51,30 @@ createServer((req, res) => {
       writeFileSync(join(logs, `place-${Date.now()}.json`), Buffer.concat(parts));
       res.writeHead(200, base).end('ok');
     });
+    return;
+  }
+  // Screenshots of the simulator taken from this Mac while a test's touch goes on, which the test
+  // itself cannot take then: n of them one after the other, each with the times it was taken
+  // between, in ms since 1970. Then each one as a picture. Needs the run's device (run.sh).
+  if (path === '/shots') {
+    const dev = process.env.INK_SIM_DEVICE;
+    const n = Math.min(40, Number(new URL(req.url ?? '/', 'http://x').searchParams.get('n') ?? 8));
+    if (!dev) return void res.writeHead(404, base).end('no device');
+    mkdirSync(logs, { recursive: true });
+    const got: { t0: number; t1: number }[] = [];
+    const next = (k: number): void => {
+      if (k >= n) return void res.writeHead(200, { ...base, 'content-type': 'application/json' }).end(JSON.stringify(got));
+      const t0 = Date.now();
+      execFile('xcrun', ['simctl', 'io', dev, 'screenshot', '--type=png', join(logs, `shot-${k}.png`)], () => {
+        got.push({ t0, t1: Date.now() });
+        next(k + 1);
+      });
+    };
+    return next(0);
+  }
+  const shot = /^\/shot-(\d+)\.png$/.exec(path);
+  if (shot && existsSync(join(logs, `shot-${shot[1]}.png`))) {
+    res.writeHead(200, { ...base, 'content-type': 'image/png' }).end(readFileSync(join(logs, `shot-${shot[1]}.png`)));
     return;
   }
   if (path === '/paper.pdf' || path === '/paper-moved.pdf') {

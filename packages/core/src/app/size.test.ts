@@ -313,8 +313,9 @@ export const POINTER_BUDGET = 750;
  * A note on an app frame placed where the frame finds what it is on, and hidden while the frame
  * does not, with the references the frame makes for notes written before them kept, took it to
  * 7,286 B; still unreleased, the limit was set once more. Notes the frame keeps finding while
- * one is selected, and ink the page writes on the content (a join, a split, a move) on what the
- * nearest shown note is on: 7,691 B; the limit was set once more.
+ * one is selected, and ink the page writes on the content (a move) on what the nearest shown note
+ * is on: 7,691 B; the limit was set once more. Asking the frames what they show when a lasso move
+ * starts: FRAMED_MEASURED B.
  */
 export const FRAMED_BUDGET = 7_720;
 
