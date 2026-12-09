@@ -10,7 +10,7 @@
  * timelines, and in an element that scrolls, the ink goes under the bars by their z-index.
  */
 import type { Move } from 'pageink-core/anchor/frameref';
-import { PREFIX } from 'pageink-core/brand';
+import { OURS, PREFIX } from 'pageink-core/brand';
 import { parseRgb } from 'pageink-core/render';
 import type { Held, Rect } from 'pageink-core/types';
 
@@ -121,6 +121,7 @@ export function drawHeld(
   const out: Element[] = [];
   for (const k of [1, 0]) {
     const host = doc.createElement(`${PREFIX}-held`);
+    host.setAttribute(OURS, '');
     const svg = doc.createElementNS(SVG, 'svg');
     svg.setAttribute('aria-hidden', 'true');
     style(host, `${BOX};z-index:${MAX}${k ? `;mix-blend-mode:${d.b}` : ''}`);
@@ -326,6 +327,7 @@ export function holder(doc: Document): Holder {
     }
     if (!wrap) {
       wrap = doc.createElement(`${PREFIX}-held`);
+      wrap.setAttribute(OURS, '');
       wrap.setAttribute('aria-hidden', 'true');
     }
     const at = doc.defaultView!.getComputedStyle(sc).position === 'static' ? 'relative' : 'absolute';

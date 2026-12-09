@@ -40,6 +40,8 @@ export function noteIn(text: string, x: number | null, y: number | null): boolea
   if (g.__inkTold) return false;
   g.__inkTold = true;
   const host = document.createElement('ink-note');
+  // The mark of everything of ours (OURS in pageink-core/brand): never under ink.
+  host.setAttribute('data-ink', '');
   const set = (e: HTMLElement, rules: [string, string][]) => {
     for (const [k, v] of rules) e.style.setProperty(k, v, 'important');
   };

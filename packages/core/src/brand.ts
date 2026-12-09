@@ -31,3 +31,10 @@ export const GLOBAL = NAME.replace(/[^\w$]/g, '');
 
 /** Old globals that still point at GLOBAL. Deprecated: pages should move to GLOBAL. */
 export const FORMER_GLOBALS: readonly string[] = FORMER_NAMES.map((n) => n.replace(/[^\w$]/g, ''));
+
+/**
+ * The mark on every element PageInk adds to a page other than the layer's own hosts (found by
+ * LAYER_TAG): a note it shows, a box a frame draws ink in, a pointer. Such an element is never
+ * under ink: never an owner, never a reference. A data attribute, so it is part of the format.
+ */
+export const OURS = 'data-ink';

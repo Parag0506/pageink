@@ -699,6 +699,13 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
   no bar can take it, and the background sends that frame `{ ink: 'site', on: false }`. The frame's
   PageInk lets go of the stroke it holds and leaves the pen to the page from then on. Before, the
   frame drew the stroke and kept it on its screen for good, saved nowhere and with no bar.
+- Nothing of ours is under ink. The layer's hosts and the covers are found by their tag
+  (`LAYER_TAG`); every other element PageInk adds to a page carries the mark `data-ink`
+  (`OURS` in `brand.ts`): the permission note, the boxes a frame draws ink in, the diagnostics
+  line, the PDF offer, and any new one (a pointer, a toast). The viewer's `isOurs` takes both, so
+  such an element is never an owner, a reference or an anchor of a stroke drawn across it. A test
+  walks the sources for every element made with a tag of ours and checks the mark
+  (`test/ours.test.ts`).
 - Told what to turn on (`background/tell.ts`). When the browser keeps PageInk out of part of a
   page, a small note on the page says so in plain words, with what to turn on and where in this
   browser (Safari: Settings, Apps, Safari, Extensions, PageInk). It shows once per document, goes

@@ -6,7 +6,7 @@
  */
 import { pageIdentity } from '../anchor/identity';
 import { createResolver, useFuzzy } from '../anchor/resolve';
-import { LAYER_TAG } from '../brand';
+import { LAYER_TAG, OURS } from '../brand';
 import { CFG_KEY, hashKey, pageKeyOf } from '../hash';
 import { createPlacer } from '../place/placer';
 import { createLayer, type InkLayer } from '../render/layer';
@@ -225,7 +225,8 @@ export async function createInkViewer(opts: ViewerOptions): Promise<InkViewer> {
   let placer: Placer | null = null;
   const ctx: AnchorContext = {
     doc,
-    isOurs: (el) => el === layer?.host || el.localName === LAYER_TAG,
+    // The layer's hosts by their tag, everything else of ours by its mark.
+    isOurs: (el) => el.localName === LAYER_TAG || el.hasAttribute(OURS),
     layer: () => layer,
   };
   if (opts.shadowRootOf) ctx.shadowRootOf = opts.shadowRootOf;

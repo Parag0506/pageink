@@ -9,7 +9,7 @@
  * button for this PDF asks for the same ({ ink: 'pdf-open' }).
  */
 import { type Api, pickApi } from '../api';
-import { NAME, PDF_FRAME_TITLE } from '../brand';
+import { NAME, OURS, PDF_FRAME_TITLE } from '../brand';
 import type { ToBackground } from '../messages';
 import { type CfgWithPdf, pdfOn } from '../pdf/cfg';
 import { fromViewer, looksLikePdf, partsOf, type ToViewer, toBase64, viewerAddress } from '../pdf/handoff';
@@ -162,6 +162,7 @@ function removeOffer(): void {
 function offer(label: string, act: () => void): void {
   removeOffer();
   const host = document.createElement('ink-pdf-offer');
+  host.setAttribute(OURS, '');
   const root = host.attachShadow({ mode: 'open' });
   const b = document.createElement('button');
   b.type = 'button';

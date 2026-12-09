@@ -18,7 +18,7 @@
  * are kept in the extension's storage, so they are still on the line after the page loads again. The page is read only from events the browser sent. Nothing leaves the device by
  * this route: on the check page the line hands each touch to the page, which decides what to send.
  */
-import { NAME } from 'pageink-core/brand';
+import { NAME, OURS } from 'pageink-core/brand';
 import { CFG_KEY } from 'pageink-core/hash';
 import type { InkState } from 'pageink-core/types';
 import type { Api } from '../api';
@@ -206,6 +206,7 @@ export function startLine(
   // ---- the line ------------------------------------------------------------------
 
   const host = doc.createElement('ink-diag-line');
+  host.setAttribute(OURS, '');
   const root = host.attachShadow({ mode: 'closed' });
   const box = doc.createElement('div');
   // Not hidden from accessibility: the simulator test reads it the way it reads the test pages.

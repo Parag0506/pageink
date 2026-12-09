@@ -5,6 +5,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A stroke drawn across a note PageInk shows on the page is on the page under it. Before, it
+  could be tied to the note and vanish with it.
 - Ink on an app shown in a frame of another site passes under the app's own sticky header and
   its bars fixed to the top or bottom, as the app's content does, while the app scrolls. It used
   to be drawn over them. A bar narrower than the screen, as a box to type in at the bottom, hides
