@@ -2358,3 +2358,334 @@ test('app frame, the real shape, an app with a sticky header and a bar at the bo
   expect.soft(oh.moved, 'the content scrolled').toBeGreaterThan(300);
   await page.close();
 });
+
+/**
+ * Pixels of the pen's red (ink-2 on a light page, #d03a2f) in a box of the top page's client space,
+ * read from a screenshot.
+ */
+async function redIn(page: Page, b: { x: number; y: number; w: number; h: number }): Promise<number> {
+  const png = (
+    await page.screenshot({ clip: { x: b.x, y: b.y, width: b.w, height: b.h }, scale: 'css' })
+  ).toString('base64');
+  return page.evaluate(async (s) => {
+    const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const cv = new OffscreenCanvas(bmp.width, bmp.height);
+    const g = cv.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(0, 0, bmp.width, bmp.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4)
+      if (d[i]! > 150 && d[i + 1]! < 120 && d[i + 2]! < 110 && d[i]! - d[i + 1]! > 70) n++;
+    return n;
+  }, png);
+}
+
+/** Picks a pen colour or an eraser option from the bar with Draw on, then turns Draw off, as the tests above do. */
+async function pickOff(page: Page, ext: Page, tab: number, tool: string, ...opts: string[]): Promise<void> {
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  if ((await layerInfo(page))?.bar?.tool !== tool) {
+    await barClick(page, tool);
+    await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe(tool);
+  }
+  if (opts.length) {
+    await barClick(page, tool);
+    for (const o of opts) await barClick(page, o);
+  }
+  await page.keyboard.press('Escape');
+  await setDraw(ext, tab, false);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(false);
+}
+
+/** What a stored note on an app's content holds of what it is on there (FORMAT "Boxes", `s.r`). */
+type FrameRef = { s?: { r?: { a: { path: { css: string }; quote: { exact: string } } } } };
+const refOf = (n: InkNote | undefined) => (boxOf(n) as FrameRef | undefined)?.s?.r;
+
+test('app frame, the real shape: the pointer over a note on the app writes nothing, leaves the note as it was, and is never what a stroke after it is on', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(150_000);
+  const top = `${A}/shell.html?shape=real`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  await ringRow(page, ext, top, f, 'r8');
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(600);
+  const r: Record<string, unknown> = {};
+  const box0 = (await f.evaluate(() => {
+    const p = (window as unknown as { __held: Element[] }).__held.find((e) => e.isConnected);
+    const b = p?.getBoundingClientRect();
+    return b ? [b.left, b.top, b.width, b.height] : null;
+  }))!;
+  await setDraw(ext, tab, true);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await barClick(page, 'Pointer');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pointer');
+  // Draw on is kept for the site: what is stored from here on.
+  await page.waitForTimeout(800);
+  const before = JSON.stringify(await readStorage(ext));
+  // The pointer along row 8's ring and down over row 10.
+  const r8 = await rowBox(f, 'r8');
+  const r10 = await rowBox(f, 'r10');
+  const wave = [
+    ...line({ x: r8.x + 10, y: r8.y + r8.h / 2 }, { x: r8.x + r8.w - 10, y: r8.y + r8.h / 2 }, 4),
+    ...line({ x: r8.x + r8.w - 10, y: r8.y + r8.h / 2 }, { x: r10.x + 20, y: r10.y + r10.h / 2 }, 4),
+  ];
+  await stroke(page, wave);
+  await page.waitForTimeout(1500);
+  r.storageSame = JSON.stringify(await readStorage(ext)) === before;
+  await exposeHeld(page, f);
+  const box1 = await f.evaluate(() => {
+    const p = (window as unknown as { __held: Element[] }).__held.find((e) => e.isConnected);
+    const b = p?.getBoundingClientRect();
+    return b ? [b.left, b.top, b.width, b.height] : null;
+  });
+  r.noteSame = !!box1 && Math.max(...box1.map((v, i) => Math.abs(v - box0[i]!))) <= 0.5;
+  r.drawn = (await exposeHeld(page, f)) + ((await shownTop(page)) ?? 0) + (await drawnInFrames(page));
+  // At once, while its trail still shows: the pen round row 10, where the pointer went.
+  await barClick(page, 'Pen');
+  await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe('Pen');
+  const { n } = await ringRow(page, ext, top, f, 'r10').catch(() => ({ n: -1 }));
+  r.notes = n;
+  const all = await notesOf(ext, top);
+  const last = all.at(-1);
+  const ref = refOf(last);
+  r.onApp = !!boxOf(last)?.s;
+  r.on = ref?.a.quote.exact ?? null;
+  r.ours =
+    /ink-|data-ink/.test(ref?.a.path.css ?? '') ||
+    /ink-|data-ink/.test((last?.anchor as { path?: { css: string } } | undefined)?.path?.css ?? '');
+  r.k4 = ((last?.anchor as { refs?: { k?: number }[] } | undefined)?.refs ?? []).some((g) => g.k === 4);
+  console.log(`APPFRAME pointer ${JSON.stringify(r)}`);
+  expect.soft(r.storageSame, 'the pointer writes nothing').toBe(true);
+  expect.soft(r.noteSame, 'the note on the app stays where it was').toBe(true);
+  expect.soft(r.drawn, 'drawn once').toBe(1);
+  expect.soft(r.onApp, 'the stroke after it is on the app').toBe(true);
+  expect.soft(r.on, 'on row 10').toContain('Row 10');
+  expect.soft(r.ours, 'never on PageInk').toBe(false);
+  expect.soft(r.k4, 'no screen edge').toBe(false);
+  await page.close();
+});
+
+/**
+ * As trackView, for a note of several pieces: the top of all the held ink the frame shows now (each
+ * piece is a path, in no set order) less the row's top.
+ */
+const trackPieces = (f: Frame, row: string, n: number, act = '') =>
+  f.evaluate(
+    ([id, k, a]) =>
+      new Promise<(number | 'hidden' | 'wrong' | 'gone')[]>((done) => {
+        const w = window as unknown as { __held: Element[] };
+        const out: (number | 'hidden' | 'wrong' | 'gone')[] = [];
+        const ch = new MessageChannel();
+        const read = () => {
+          const ps = w.__held.filter((e) => e.isConnected);
+          const r = document.getElementById(id as string);
+          const shown = ps.filter((p) => getComputedStyle(p).visibility !== 'hidden');
+          const on = !!r && r.getClientRects().length > 0;
+          out.push(
+            !ps.length
+              ? 'gone'
+              : !shown.length
+                ? 'hidden'
+                : !on
+                  ? 'wrong'
+                  : Math.round(
+                      (Math.min(...shown.map((p) => p.getBoundingClientRect().top)) -
+                        r!.getBoundingClientRect().top) *
+                        10,
+                    ) / 10,
+          );
+          if (out.length < (k as number)) requestAnimationFrame(() => ch.port2.postMessage(0));
+          else done(out);
+        };
+        ch.port1.onmessage = read;
+        if (a) location.hash = a as string;
+        requestAnimationFrame(() => ch.port2.postMessage(0));
+      }),
+    [row, n, act] as const,
+  );
+
+test('app frame, the real shape, an app with views: the eraser that cuts a note on the app keeps what it is on and its view in every piece, under the sticky header, after a reload and a width change', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(240_000);
+  const top = `${A}/shell.html?shape=real&app=views`;
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto(top);
+  await stubDone(page);
+  let f = await viewsFrame(page);
+  await page.waitForTimeout(800);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  await pickOff(page, ext, tab, 'Pen', 'Red');
+  const row = await rowBox(f, 'a6');
+  await stroke(page, ring(mid(row), row.w / 2, row.h / 2 + 4));
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  const wrote = (await notesOf(ext, top))[0]!;
+  const r: Record<string, unknown> = { ref: refOf(wrote)?.a.quote.exact ?? null };
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  const base = (await trackPieces(f, 'a6', 1))[0] as number;
+  // The eraser, part of a stroke, Large: one pass down through the ring's middle.
+  await pickOff(page, ext, tab, 'Eraser', 'Part of a stroke', 'Large');
+  const c = mid(await rowBox(f, 'a6'));
+  await stroke(page, line({ x: c.x, y: c.y - 50 }, { x: c.x, y: c.y + 50 }, 2));
+  await expect
+    .poll(async () => (await notesOf(ext, top))[0]?.strokes.some((x) => x.id === wrote.strokes[0]!.id))
+    .toBe(false);
+  const cut = (await notesOf(ext, top))[0]!;
+  r.notes = (await notesOf(ext, top)).length;
+  r.pieces = cut.strokes.length;
+  r.keptRef = JSON.stringify(refOf(cut)) === JSON.stringify(refOf(wrote));
+  r.keptAnchor = JSON.stringify(cut.anchor) === JSON.stringify(wrote.anchor);
+  // Exact to the ring: the pieces left and right of the pass end the radius and the ink's reach
+  // from it (22 px, and 0.825 for a pen of width 2 at pressure 0.5).
+  const xs = (cut.strokes as unknown as { pts: number[] }[]).map((s) => {
+    const out: number[] = [];
+    let x = 0;
+    for (let i = 0; i < s.pts.length; i += 3) {
+      x += s.pts[i]!;
+      out.push(x / 10);
+    }
+    return out;
+  });
+  const all = xs.flat();
+  const m = (Math.min(...all) + Math.max(...all)) / 2;
+  const left = xs.filter((p) => p.reduce((a, b) => a + b, 0) / p.length < m);
+  const right = xs.filter((p) => p.reduce((a, b) => a + b, 0) / p.length >= m);
+  r.gap =
+    left.length && right.length
+      ? Math.round((Math.min(...right.flat()) - Math.max(...left.flat())) * 10) / 10
+      : null;
+  await expect
+    .poll(async () => {
+      await exposeHeld(page, f);
+      return (await heldFills(f)).length;
+    })
+    .toBe(cut.strokes.length)
+    .catch(() => {});
+  r.heldPaths = (await heldFills(f)).length;
+  r.drawn = (await exposeHeld(page, f)) + ((await shownTop(page)) ?? 0) + (await drawnInFrames(page));
+  // Its view: hidden on view B, on its row back on view A.
+  const toB = await trackPieces(f, 'a6', 8, '#b');
+  r.onB = toB.filter((x) => x !== 'hidden' && x !== 'gone').length;
+  const toA = await trackPieces(f, 'a6', 8, '#a');
+  r.backOnA = toA.slice(1).filter((x) => typeof x !== 'number' || Math.abs(x - base) > 1).length;
+  // Under the sticky header: the app scrolled so the row's middle is 10 px under the header's
+  // bottom edge. No red over the header, some below it.
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const hdr = await f.evaluate(() => document.querySelector('header')!.getBoundingClientRect().bottom);
+  await f.evaluate((h) => {
+    const e = document.getElementById('a6')!;
+    scrollTo(0, scrollY + e.getBoundingClientRect().top + 20 - h + 10);
+  }, hdr);
+  await page.waitForTimeout(600);
+  r.overHeader = await redIn(page, { x: fb.x + 2, y: fb.y + 1, w: fb.width - 4, h: hdr - 2 });
+  r.belowHeader = await redIn(page, { x: fb.x + 2, y: fb.y + hdr + 1, w: fb.width - 4, h: 40 });
+  await f.evaluate(() => scrollTo(0, 0));
+  // A reload, then a narrower window: every piece on its row, still with what it is on.
+  await page.reload();
+  await stubDone(page);
+  f = await viewsFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(800);
+  await exposeHeld(page, f);
+  r.reloadPaths = (await heldFills(f)).length;
+  r.reloadOnRow = Math.abs(((await trackPieces(f, 'a6', 1))[0] as number) - base);
+  await page.setViewportSize({ width: 620, height: 900 });
+  await page.waitForTimeout(1200);
+  await exposeHeld(page, f);
+  r.narrowPaths = (await heldFills(f)).length;
+  r.narrowOnRow = Math.abs(((await trackPieces(f, 'a6', 1))[0] as number) - base);
+  const end = (await notesOf(ext, top))[0];
+  r.endRef = JSON.stringify(refOf(end)) === JSON.stringify(refOf(wrote));
+  r.endPieces = end?.strokes.length;
+  console.log(`APPFRAME cut views ${JSON.stringify(r)}`);
+  expect.soft(r.ref, 'written with what it is on in the app').toContain('Orchard row 6');
+  expect.soft(r.notes, 'one note').toBe(1);
+  expect.soft(r.pieces as number, 'cut into pieces').toBeGreaterThanOrEqual(2);
+  expect.soft(r.keptRef, 'every piece keeps what it is on').toBe(true);
+  expect.soft(r.keptAnchor, 'the anchor is the one written').toBe(true);
+  expect.soft(Math.abs((r.gap as number) - 2 * (22 + 0.825)), `the cut: ${r.gap} px`).toBeLessThanOrEqual(2);
+  expect.soft(r.heldPaths, 'the frame draws every piece').toBe(r.pieces);
+  expect.soft(r.drawn, 'drawn once').toBe(1);
+  expect.soft(r.onB, 'frames shown on view B').toBe(0);
+  expect.soft(r.backOnA, 'back on view A, frames off its row').toBe(0);
+  expect.soft(r.overHeader, 'red over the sticky header').toBe(0);
+  expect.soft(r.belowHeader as number, 'red below the header').toBeGreaterThan(0);
+  expect.soft(r.reloadPaths, 'after a reload, every piece').toBe(r.pieces);
+  expect.soft(r.reloadOnRow as number, 'after a reload, on its row').toBeLessThanOrEqual(1);
+  expect.soft(r.narrowPaths, 'narrower, every piece').toBe(r.pieces);
+  expect.soft(r.narrowOnRow as number, 'narrower, on its row').toBeLessThanOrEqual(1);
+  expect.soft(r.endRef, 'still what it is on').toBe(true);
+  expect.soft(r.endPieces, 'still the pieces').toBe(r.pieces);
+  await page.close();
+});
+
+test('app frame, the real shape, an app with a sticky header: wet ink at full width does not show over the header where the ink once dry does not', async ({
+  context,
+  ext,
+}) => {
+  // Known to fail: the frame paints wet ink on one canvas over its whole document, above the app's
+  // bars, and which the dry ink is on (the content under a bar, or the bar) is only decided at the
+  // lift, from where most of the stroke lies. So while the pen is down the part over the header shows.
+  test.fail(true, 'wet ink in a frame is not cut by the app bars');
+  test.setTimeout(150_000);
+  const top = `${A}/shell.html?shape=real&app=bars`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  await pickOff(page, ext, tab, 'Pen', 'Red', 'Thick');
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const hdr = await f.evaluate(() => document.getElementById('hd')!.getBoundingClientRect().bottom);
+  // Mostly along row 2 of the content, then up into the header: a note on the content.
+  const r2 = await rowBox(f, 'r2');
+  const y = r2.y + r2.h / 2;
+  const x0 = fb.x + 60;
+  const pts = [
+    ...line({ x: x0, y }, { x: x0 + 260, y }, 3),
+    ...line({ x: x0 + 260, y }, { x: x0 + 300, y: fb.y + hdr / 2 }, 3),
+  ];
+  const band = { x: fb.x + 14, y: fb.y + 1, w: fb.width - 28, h: hdr - 2 };
+  const cdp = await page.context().newCDPSession(page);
+  const base = { button: 'left', clickCount: 1, pointerType: 'pen', force: 0.5 };
+  const send = (type: string, p: Pt, buttons: number) =>
+    cdp.send('Input.dispatchMouseEvent', { ...base, type, x: p.x, y: p.y, buttons } as never);
+  const n0 = (await notesOf(ext, top)).length;
+  await send('mouseMoved', pts[0]!, 0);
+  await send('mousePressed', pts[0]!, 1);
+  for (const p of pts.slice(1)) await send('mouseMoved', p, 1);
+  // The pen still down, its tip over the header.
+  await page.waitForTimeout(150);
+  const r: Record<string, unknown> = {
+    wetOver: await redIn(page, band),
+    wetRow: await redIn(page, { x: x0, y: y - 8, w: 240, h: 16 }),
+  };
+  await send('mouseReleased', pts[pts.length - 1]!, 0);
+  await cdp.detach();
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBe(n0 + 1);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(800);
+  r.dryOver = await redIn(page, band);
+  r.dryRow = await redIn(page, { x: x0, y: y - 8, w: 240, h: 16 });
+  r.onBar = (boxOf((await notesOf(ext, top)).at(-1)) as { s?: { e?: string } } | undefined)?.s?.e ?? null;
+  console.log(`APPFRAME wet ${JSON.stringify(r)}`);
+  expect.soft(r.wetRow as number, 'wet ink shows on the row').toBeGreaterThan(0);
+  expect.soft(r.dryRow as number, 'the dry ink shows on the row').toBeGreaterThan(0);
+  expect.soft(r.onBar, 'a note on the content, not on the header').toBeNull();
+  expect.soft(r.dryOver, 'the dry ink over the header').toBe(0);
+  expect.soft(r.wetOver, 'the wet ink over the header').toBe(r.dryOver);
+  await page.close();
+});

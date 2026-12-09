@@ -7,7 +7,23 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { closeAll, drawn, openViewer, type Rig, until, wait } from '../app/testkit';
+import {
+  closeAll,
+  dragPts,
+  drawn,
+  inkOf,
+  lassoBox,
+  line,
+  openViewer,
+  outlineOf,
+  type Rig,
+  type SelBox,
+  settle,
+  tap,
+  until,
+  wait,
+} from '../app/testkit';
+import { ipadPenLive } from '../capture/testkit';
 import { newId } from '../hash';
 import { makeStroke } from '../strokes/stroke';
 import type { AnchorContext, Note, Rect } from '../types';
@@ -371,5 +387,394 @@ describe('the iPad turned, then the page scrolled down until the player floats',
       `FLOAT ${JSON.stringify(seen)} ${JSON.stringify([notes[2]!, notes[4]!].map((m) => [drawn(rig, m.id), rig.placed(m.id)?.method, rig.placed(m.id)?.origin]))} ${JSON.stringify(box('.pbs__player'))}`,
     );
     expect({ seen, tray, nearCopy }).toEqual({ seen: [null, null, null], tray: false, nearCopy: 0 });
+  }, 60_000);
+});
+
+/** The ids of the strokes of a note. */
+const strokesOf = (rig: Rig, id: string): Set<string> =>
+  new Set(
+    rig
+      .notes()
+      .find((n) => n.id === id)
+      ?.strokes.map((s) => s.id) ?? [],
+  );
+const mid = (b: SelBox): [number, number] => [(b.l + b.r) / 2, (b.t + b.b) / 2];
+
+/**
+ * A lasso round a note, then a drag of it by (dx, dy) with the Pencil. Returns the note it became
+ * (a moved note is saved as a new one) and how far its ink lies from under the pen at the lift.
+ */
+async function lassoMove(rig: Rig, id: string, dx: number, dy: number) {
+  const cmd = await rig.cmd();
+  cmd.setDraw(true);
+  cmd.setTool('lasso');
+  await settle();
+  const ids = new Set(rig.notes().map((n) => n.id));
+  // The ink's box as the placer has it, in client space: the lasso goes round all of it.
+  const b0 = rig.placed(id)!.bbox;
+  const ink0 = { l: b0.x - scrollX, t: b0.y - scrollY, r: b0.x + b0.w - scrollX, b: b0.y + b0.h - scrollY };
+  await lassoBox(rig, ink0);
+  await ipadPenLive(dragPts(mid(ink0), dx, dy));
+  await settle();
+  const fresh = rig.notes().filter((n) => !ids.has(n.id));
+  const moved = fresh[0];
+  const b = moved && rig.placed(moved.id)?.bbox;
+  const off = b
+    ? Math.max(
+        Math.abs(b.x - b0.x - dx),
+        Math.abs(b.y - b0.y - dy),
+        Math.abs(b.w - b0.w),
+        Math.abs(b.h - b0.h),
+      )
+    : null;
+  cmd.clearSelection();
+  return { moved, fresh: fresh.length, gone: !rig.notes().some((n) => n.id === id), off };
+}
+
+describe('the iPad turned: a note moved with the lasso is anchored where it was dropped', () => {
+  test('the note beside the video (k 6) and the note on the video, moved, then the screen turns and back', async () => {
+    await page.viewport(WIDE.w, WIDE.h);
+    const { notes, rig } = await writeAll();
+    const besideId = notes[4]!.id;
+    const onId = notes[3]!.id;
+    expect(
+      notes[4]!.anchor.refs?.some((f) => f.k === 6),
+      'written with a box beside it',
+    ).toBe(true);
+    // Beside the video, 30 px further left and 12 px lower: still mostly on the page, beside it.
+    const b = await lassoMove(rig, besideId, -30, 12);
+    // On the video, 40 px right and 16 px lower: still mostly on it.
+    const o = await lassoMove(rig, onId, 40, 16);
+    const r: Record<string, unknown> = {};
+    for (const [name, m] of [
+      ['beside', b],
+      ['on', o],
+    ] as const) {
+      r[name] = { fresh: m.fresh, gone: m.gone, off: m.off === null ? null : Math.round(m.off * 10) / 10 };
+    }
+    // What the moved note keeps must fit the place it was dropped at: its k 6 reference puts its
+    // origin where the placer has it, and its box level on the video puts it there too.
+    const bm = b.moved!;
+    const om = o.moved!;
+    const k6 = bm.anchor.refs?.find((f) => f.k === 6);
+    const pb = rig.placed(bm.id)!;
+    if (k6) {
+      const vb = box(k6.css);
+      const ex = k6.e === 'r' ? vb.x : vb.x + vb.w;
+      r.k6 = {
+        e: k6.e,
+        dx: Math.round((ex + k6.x! - pb.origin.x) * 10) / 10,
+        dy: Math.round((vb.y + k6.y! - pb.origin.y) * 10) / 10,
+      };
+    } else r.k6 = null;
+    const up = om.anchor.box?.up[0];
+    const po = rig.placed(om.id)!;
+    const ob = om.anchor.box ? box(om.anchor.box.path.css) : null;
+    r.onBox =
+      up && ob
+        ? {
+            tag: up.tag,
+            dx: Math.round((ob.x + up.x * ob.w - po.origin.x) * 10) / 10,
+            dy: Math.round((ob.y + up.y * ob.h - po.origin.y) * 10) / 10,
+          }
+        : null;
+    // Then each keeps its place on the video's side of the page or on the video as the screen turns.
+    const at = () => ({
+      beside: within(rig, bm.id, '.pbs__player', widthOf),
+      on: within(rig, om.id, '.pbs__player', widthOf),
+      u: widthOf('.pbs__player'),
+    });
+    const wide = at();
+    await page.viewport(TALL.w, TALL.h);
+    await wait(800);
+    const tall = at();
+    await page.viewport(WIDE.w, WIDE.h);
+    await wait(800);
+    const back = at();
+    const off = (p: ReturnType<typeof at>, q: ReturnType<typeof at>, k: 'beside' | 'on') => {
+      const a = p[k];
+      const c = q[k];
+      if (!a || !c) return 'not drawn';
+      const d = Math.max(Math.abs(a.x - c.x), Math.abs(a.y - c.y), Math.abs(a.w - c.w)) * q.u;
+      return d <= 1 || Math.round(d);
+    };
+    r.turned = { beside: off(wide, tall, 'beside'), on: off(wide, tall, 'on') };
+    r.back = { beside: off(wide, back, 'beside'), on: off(wide, back, 'on') };
+    console.log(
+      `ROTATE lasso ${JSON.stringify({ ...r, anchors: [bm.anchor.refs, om.anchor.type, om.anchor.box?.path.css] })}`,
+    );
+    expect(r).toEqual({
+      beside: { fresh: 1, gone: true, off: expect.toSatisfy((x: number) => x <= 1) },
+      on: { fresh: 1, gone: true, off: expect.toSatisfy((x: number) => x <= 1) },
+      k6: {
+        e: 'r',
+        dx: expect.toSatisfy((x: number) => Math.abs(x) <= 1),
+        dy: expect.toSatisfy((x: number) => Math.abs(x) <= 1),
+      },
+      onBox: {
+        tag: 'iframe',
+        dx: expect.toSatisfy((x: number) => Math.abs(x) <= 1),
+        dy: expect.toSatisfy((x: number) => Math.abs(x) <= 1),
+      },
+      turned: { beside: true, on: true },
+      back: { beside: true, on: true },
+    });
+  }, 90_000);
+});
+
+describe('the iPad turned while the bar or the lasso is busy', () => {
+  /** Every note's place in its thing's units, as the turn test reads it. */
+  const places = (rig: Rig, notes: Note[]) =>
+    Object.fromEntries(
+      LOOPS.map((k, i) =>
+        k.share ? [k.name, null] : [k.name, within(rig, notes[i]!.id, k.home, k.unit, k.bottom)],
+      ),
+    );
+  const offFrom = (a: ReturnType<typeof places>, b: ReturnType<typeof places>) =>
+    Object.fromEntries(
+      LOOPS.filter((k) => !k.share).map((k) => {
+        const p = a[k.name];
+        const q = b[k.name];
+        const u = k.unit(k.home);
+        const d = p && q ? Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) * u : null;
+        // 1.5 px: Firefox lays the large clock out a fraction of a px apart at the two widths.
+        return [k.name, d === null ? 'missing' : d <= 1.5 || Math.round(d * 10) / 10];
+      }),
+    );
+  const allTrue = () => Object.fromEntries(LOOPS.filter((k) => !k.share).map((k) => [k.name, true]));
+  const inView = (r: DOMRect) =>
+    r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+
+  test('with the pen options open: the options stay by the bar, inside the screen, and the notes keep their places', async () => {
+    await page.viewport(WIDE.w, WIDE.h);
+    const { notes, rig } = await writeAll();
+    const cmd = await rig.cmd();
+    cmd.setDraw(true);
+    await settle();
+    const ui = rig.v!.layer.ui;
+    const pen = ui.querySelector('button[aria-label="Pen"]') as HTMLElement;
+    const opt = () => ui.querySelector<HTMLElement>('.opt');
+    const pr = pen.getBoundingClientRect();
+    await tap(pr.left + pr.width / 2, pr.top + pr.height / 2);
+    await until(() => opt()?.hidden === false, 'options open');
+    const wide = places(rig, notes);
+    const look = () => {
+      const o = opt();
+      const r = o?.getBoundingClientRect();
+      const p = pen.getBoundingClientRect();
+      return {
+        open: o?.hidden === false,
+        inView: !!r && inView(r),
+        penInView: inView(p),
+        // The options are drawn by the button that opened them: their box is within 80 px of it.
+        byPen:
+          !!r &&
+          Math.min(
+            Math.abs(r.top - p.bottom),
+            Math.abs(r.bottom - p.top),
+            Math.abs(r.left - p.right),
+            Math.abs(r.right - p.left),
+          ) <= 80,
+      };
+    };
+    await page.viewport(TALL.w, TALL.h);
+    await wait(800);
+    const tallUi = look();
+    const tall = places(rig, notes);
+    // A colour picked after the turn still reaches the pen.
+    const blue = opt()?.querySelector('[aria-label="Blue"]') as HTMLElement | null;
+    if (blue) {
+      const b = blue.getBoundingClientRect();
+      await tap(b.left + b.width / 2, b.top + b.height / 2);
+    }
+    await settle();
+    const color = rig.v!.state().color;
+    await page.viewport(WIDE.w, WIDE.h);
+    await wait(800);
+    const backUi = look();
+    const back = places(rig, notes);
+    console.log(`ROTATE options ${JSON.stringify({ tallUi, backUi, color, tall: offFrom(wide, tall) })}`);
+    expect({ tallUi, backUi, color, tall: offFrom(wide, tall), back: offFrom(wide, back) }).toEqual({
+      tallUi: { open: true, inView: true, penInView: true, byPen: true },
+      backUi: { open: true, inView: true, penInView: true, byPen: true },
+      color: 'ink-3',
+      tall: allTrue(),
+      back: allTrue(),
+    });
+  }, 90_000);
+
+  test('with a lasso selection: its outline stays round the ink, and a drag held through the turn drops where it is shown, saved once', async () => {
+    await page.viewport(WIDE.w, WIDE.h);
+    const { notes, rig } = await writeAll();
+    const cmd = await rig.cmd();
+    cmd.setDraw(true);
+    cmd.setTool('lasso');
+    await settle();
+    // The loop round the Los Angeles clock, selected.
+    const id = notes[1]!.id;
+    scrollTo(0, 150);
+    await settle();
+    const b0 = rig.placed(id)!.bbox;
+    await lassoBox(rig, {
+      l: b0.x - scrollX,
+      t: b0.y - scrollY,
+      r: b0.x + b0.w - scrollX,
+      b: b0.y + b0.h - scrollY,
+    });
+    const wide = places(rig, notes);
+    const ring = (): number | null => {
+      const i = inkOf(rig, strokesOf(rig, id));
+      const o = outlineOf(rig);
+      // The outline holds the ink on every side, at most 40 px round it: the least and the most.
+      const m = i && o ? [i.l - o.l, i.t - o.t, o.r - i.r, o.b - i.b] : null;
+      return m && Math.min(...m) >= 0 ? Math.max(...m) : null;
+    };
+    const round0 = ring();
+    await page.viewport(TALL.w, TALL.h);
+    await wait(800);
+    const roundTall = ring();
+    const tall = places(rig, notes);
+    const selTall = rig.viewer.state().selected.join();
+    // A drag of the selection, held while the screen turns back, then let go.
+    const ink0 = inkOf(rig, strokesOf(rig, id))!;
+    const from = mid(ink0);
+    const pts = dragPts(from, 60, 40, 24);
+    let at: SelBox | null = null;
+    let atPen = { x: 0, y: 0 };
+    await ipadPenLive(pts, {
+      each: async (i) => {
+        if (i === 13) {
+          await page.viewport(WIDE.w, WIDE.h);
+          await wait(500);
+        }
+        if (i > 13) {
+          at = inkOf(rig, strokesOf(rig, id));
+          atPen = pts[Math.min(pts.length - 1, i - 1)]!;
+        }
+      },
+    });
+    await settle();
+    const moved = rig.notes().filter((n) => !notes.some((m) => m.id === n.id));
+    const ink = moved[0] ? inkOf(rig, strokesOf(rig, moved[0].id)) : null;
+    const end = pts[pts.length - 1]!;
+    // While held after the turn, and after the lift: the ink at the pen's offset from where it was grabbed.
+    const heldOff = at
+      ? Math.max(
+          Math.abs((at as SelBox).l - ink0.l - (atPen.x - from[0])),
+          Math.abs((at as SelBox).t - ink0.t - (atPen.y - from[1])),
+        )
+      : null;
+    const dropOff = ink
+      ? Math.max(Math.abs(ink.l - ink0.l - (end.x - from[0])), Math.abs(ink.t - ink0.t - (end.y - from[1])))
+      : null;
+    const others = Object.fromEntries(
+      Object.entries(offFrom(wide, places(rig, notes))).filter(([k]) => k !== LOOPS[1]!.name),
+    );
+    const r = {
+      round0: round0 !== null && round0 <= 40,
+      roundTall: roundTall !== null && roundTall <= 40,
+      selTall: selTall === id,
+      tall: offFrom(wide, tall),
+      heldOff: heldOff !== null && heldOff <= 1.5 ? true : heldOff,
+      dropOff: dropOff !== null && dropOff <= 1.5 ? true : dropOff,
+      saved: moved.length,
+      notes: rig.notes().length,
+      others,
+    };
+    console.log(`ROTATE lasso held ${JSON.stringify({ r, round0, roundTall, heldOff, dropOff })}`);
+    expect(r).toEqual({
+      round0: true,
+      roundTall: true,
+      selTall: true,
+      tall: allTrue(),
+      heldOff: true,
+      dropOff: true,
+      saved: 1,
+      notes: notes.length,
+      others: Object.fromEntries(Object.entries(allTrue()).filter(([k]) => k !== LOOPS[1]!.name)),
+    });
+  }, 90_000);
+});
+
+describe('the pointer over the floating player', () => {
+  test('writes and changes nothing, leaves the note on the player as it was, and a stroke after it is on the page as always', async () => {
+    await page.viewport(WIDE.w, WIDE.h);
+    closeAll();
+    site();
+    ads();
+    scrollTo(0, 1600);
+    $('.pbs__player').classList.add('float');
+    await wait(100);
+    const kv = (await import('../store/memory')).memoryKV();
+    const rig = await openViewer(kv);
+    const cmd = await rig.cmd();
+    cmd.setDraw(true);
+    await settle();
+    // A pen loop written on the floating player.
+    const p = $('.pbs__player').getBoundingClientRect();
+    const loopOn = (cx: number, cy: number, rx: number, ry: number) =>
+      Array.from({ length: 30 }, (_, i) => {
+        const a = (i / 28) * Math.PI * 2;
+        return { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry, p: 0.5 };
+      });
+    await ipadPenLive(loopOn(p.left + p.width / 2, p.top + p.height / 2, 80, 40));
+    await until(() => rig.notes().length === 1, 'the note on the player');
+    await settle();
+    const n0 = JSON.stringify(rig.notes());
+    const id = rig.notes()[0]!.id;
+    const d0 = drawn(rig, id);
+    let writes = 0;
+    const set = kv.set.bind(kv);
+    kv.set = (items) => {
+      writes++;
+      return set(items);
+    };
+    // The pointer from the player across the page's words to their left, and back over the note.
+    cmd.setTool('pointer');
+    await settle();
+    const z = $('.zones p:nth-of-type(3)').getBoundingClientRect();
+    const y = Math.min(z.top + z.height / 2, p.top + 30);
+    const wave = [
+      ...line([p.left + p.width / 2, p.top + p.height / 2], [z.left + 20, y], 30),
+      ...line([z.left + 20, y], [p.left + p.width / 2, p.top + p.height / 2 + 10], 30),
+    ].map(([x, yy]) => ({ x, y: yy, p: 0.5 }));
+    await ipadPenLive(wave);
+    await wait(400);
+    await settle();
+    const after = {
+      notes: JSON.stringify(rig.notes()) === n0,
+      writes,
+      drawnSame:
+        !!d0 &&
+        !!drawn(rig, id) &&
+        Math.max(...(['x', 'y', 'w', 'h'] as const).map((k) => Math.abs(drawn(rig, id)![k] - d0[k]))) <= 0.5,
+    };
+    // Then, at once, the pen round the words the pointer crossed: a note on those words.
+    cmd.setTool('pen');
+    const zt = $('.zones p:nth-of-type(3)');
+    const zr = zt.getBoundingClientRect();
+    await ipadPenLive(loopOn(zr.left + 120, y, 130, 16));
+    await until(() => rig.notes().length === 2, 'the note after the pointer');
+    const m = rig.notes().find((x) => x.id !== id)!;
+    const ours = (css: string) => /ink-|data-ink/.test(css);
+    const r = {
+      ...after,
+      type: m.anchor.type === 'text' || m.anchor.type === 'block' ? 'words' : m.anchor.type,
+      words: m.anchor.quote.exact.includes('Zone'),
+      ours: ours(m.anchor.path.css) || (m.anchor.refs ?? []).some((f) => ours(f.css)),
+      k4: (m.anchor.refs ?? []).some((f) => f.k === 4),
+      first: JSON.stringify(rig.notes().find((x) => x.id === id)) === JSON.stringify(JSON.parse(n0)[0]),
+    };
+    console.log(`ROTATE pointer ${JSON.stringify({ r, anchor: m.anchor })}`);
+    expect(r).toEqual({
+      notes: true,
+      writes: 0,
+      drawnSame: true,
+      type: 'words',
+      words: true,
+      ours: false,
+      k4: false,
+      first: true,
+    });
   }, 60_000);
 });

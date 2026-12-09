@@ -19,11 +19,13 @@ import {
   expect,
   type InkNote,
   inLayer,
+  layerInfo,
   type Pt,
   readStorage,
   ring,
   stroke,
   stubDone,
+  tabId,
   test,
 } from './fixtures';
 
@@ -49,6 +51,48 @@ iframe{display:block;border:0;width:760px;height:440px;margin:0 20px}
 <p id="t3">The page's own words, three: a line under the app.</p>
 </body></html>`;
 
+/**
+ * An app with views under a sticky header of its own, as app-frame.spec.ts has: a hash change in
+ * its frame hides one section and shows the other. Its intro wraps when the frame gets narrower,
+ * so the rows move down.
+ */
+const VROWS = (v: string, name: string) =>
+  Array.from(
+    { length: 30 },
+    (_, i) =>
+      `<div class="row" id="${v}${i + 1}">${name} row ${i + 1}: item ${i + 1} of the ${name.toLowerCase()} list</div>`,
+  ).join('');
+const VIEWS = `<!doctype html><html><head><meta charset="utf-8"><style>
+html{color-scheme:light}body{margin:0;font:16px/1.4 sans-serif;background:#fff;color:#222}
+header{position:sticky;top:0;height:50px;background:#e8ecf4;display:flex;align-items:center;gap:12px;padding:0 12px;z-index:3}
+.row{height:40px;line-height:40px;padding:0 12px;border-bottom:1px solid #ddd;white-space:nowrap;overflow:hidden}
+</style></head><body><header><a href="#a">Orchard</a><a href="#b">Harbour</a></header>
+<section id="va"><p id="intro" style="margin:8px 12px">The orchard list keeps every tree by its row, with the fruit it bore last season and the work it needs before the frost, written out in full so that it wraps on a narrow screen.</p>${VROWS('a', 'Orchard')}</section>
+<section id="vb" hidden>${VROWS('b', 'Harbour')}</section>
+<script>
+function go() {
+  const h = location.hash.slice(1) || 'a';
+  document.getElementById('va').hidden = h !== 'a';
+  document.getElementById('vb').hidden = h !== 'b';
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', go);
+go();
+</script></body></html>`;
+/** The shell for the app with views: its frame takes the window's width. */
+const VSHELL = (
+  b: string,
+) => `<!doctype html><html><head><meta charset="utf-8"><title>Shell with an app with views</title><style>
+body{margin:0;padding-top:40px;font:17px/1.5 Georgia,serif;color:#222;background:#fff}
+p{margin:0;padding:8px 20px;height:28px}
+iframe{display:block;border:0;width:calc(100vw - 40px);height:440px;margin:0 20px}
+</style></head><body>
+<p id="t1">The page's own words, one: a line above the app to write on.</p>
+<p id="t2">The page's own words, two: a second line above the app.</p>
+<iframe id="app" title="app frame" sandbox="allow-scripts allow-same-origin" src="${b}/views.html"></iframe>
+<p id="t3">The page's own words, three: a line under the app.</p>
+</body></html>`;
+
 function serve(body: () => string): Promise<Server> {
   const s = createServer((_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
@@ -61,17 +105,26 @@ test.use({ build: 'bench' });
 
 let shell: Server;
 let appSrv: Server;
+let vShell: Server;
+let vApp: Server;
 let A = '';
 let B = '';
+let VA = '';
 test.beforeAll(async () => {
   appSrv = await serve(() => APP);
   B = `http://127.0.0.1:${(appSrv.address() as AddressInfo).port}`;
   shell = await serve(() => SHELL(B));
   A = `http://localhost:${(shell.address() as AddressInfo).port}`;
+  vApp = await serve(() => VIEWS);
+  const vb = `http://127.0.0.1:${(vApp.address() as AddressInfo).port}`;
+  vShell = await serve(() => VSHELL(vb));
+  VA = `http://localhost:${(vShell.address() as AddressInfo).port}`;
 });
 test.afterAll(() => {
   shell?.close();
   appSrv?.close();
+  vShell?.close();
+  vApp?.close();
 });
 
 async function appFrame(page: Page): Promise<Frame> {
@@ -590,5 +643,153 @@ test('lasso in an app frame: a note on the app and a note on the page selected t
   const after = await notesOf(ext, top);
   expect.soft(after, 'two notes, each saved once').toHaveLength(2);
   await undoRedo(page, f, start, want, 'both');
+  await page.close();
+});
+
+/** The frame of the app with views. */
+async function viewsFrame(page: Page): Promise<Frame> {
+  let f: Frame | null = null;
+  await expect
+    .poll(async () => {
+      f = page.frames().find((x) => x !== page.mainFrame() && x.url().endsWith('/views.html')) ?? null;
+      return !!f && (await f.evaluate(() => !!document.getElementById('va')).catch(() => false));
+    })
+    .toBe(true);
+  return f!;
+}
+
+/** Pixels of the pen's red (ink-2 on a light page, #d03a2f) in a box of the top page, from a screenshot. */
+async function redIn(page: Page, b: { x: number; y: number; w: number; h: number }): Promise<number> {
+  const png = (
+    await page.screenshot({ clip: { x: b.x, y: b.y, width: b.w, height: b.h }, scale: 'css' })
+  ).toString('base64');
+  return page.evaluate(async (s) => {
+    const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const cv = new OffscreenCanvas(bmp.width, bmp.height);
+    const g = cv.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(0, 0, bmp.width, bmp.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4)
+      if (d[i]! > 150 && d[i + 1]! < 120 && d[i + 2]! < 110 && d[i]! - d[i + 1]! > 70) n++;
+    return n;
+  }, png);
+}
+
+/** The held ink's top less the top of a row of the frame, and whether the ink shows; null when the frame holds none. */
+const onRow = (page: Page, f: Frame, row: string) =>
+  exposeHeld(page, f).then(() =>
+    f.evaluate((id) => {
+      const p = (window as unknown as { __held: Element[] }).__held.find((e) => e.isConnected);
+      const r = document.getElementById(id);
+      if (!p) return null;
+      const shown = getComputedStyle(p).visibility !== 'hidden' && !!r && r.getClientRects().length > 0;
+      return {
+        shown,
+        d: r ? Math.round((p.getBoundingClientRect().top - r.getBoundingClientRect().top) * 10) / 10 : null,
+      };
+    }, row),
+  );
+
+test('lasso in an app frame with views and a sticky header: a note moved onto the app gets what it is on there, shows with that view only, passes under the header, and follows a width change', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(240_000);
+  const top = `${VA}/shell.html`;
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto(top);
+  await stubDone(page);
+  let f = await viewsFrame(page);
+  await page.waitForTimeout(800);
+  // Red, from the pen's options: the colour is told apart from the app on a screenshot.
+  const tab = await tabId(ext, `${VA}/shell.html*`);
+  await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }, { frameId: 0 }), tab);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  await barClick(page, 'Pen');
+  await barClick(page, 'Red');
+  await ringAt(page, ext, top, await textBox(page, 't1'));
+  await page.waitForTimeout(400);
+  const ink = (await shownBoxes(page))![0]!;
+  await barClick(page, 'Lasso');
+  await page.waitForTimeout(300);
+  await lassoRound(page, ink);
+  const a6 = await rowBox(f, 'a6');
+  const dy = a6.y + a6.h / 2 - mid(ink).y;
+  const { start, want } = await moveSel(page, f, ink, 0, dy, 'page to views app');
+  const after = await notesOf(ext, top);
+  expect.soft(after, 'saved once').toHaveLength(1);
+  expect.soft(after.filter(onApp), 'now on the app content').toHaveLength(1);
+  await undoRedo(page, f, start, want, 'page to views app');
+  const r: Record<string, unknown> = {};
+  // What it is on in the app, as the frame describes it: there once the frame has said.
+  type R = { box?: { s?: { r?: { a: { quote: { exact: string } } } } } };
+  const ref = async () => ((await notesOf(ext, top))[0]?.anchor as unknown as R | undefined)?.box?.s?.r;
+  await expect
+    .poll(async () => !!(await ref()), { timeout: 15_000 })
+    .toBe(true)
+    .catch(() => {});
+  r.ref = (await ref())?.a.quote.exact ?? null;
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(400);
+  const base = await onRow(page, f, 'a6');
+  r.base = base;
+  // Its view: hidden on view B, back on its row on view A.
+  await f.evaluate(() => {
+    location.hash = '#b';
+  });
+  await page.waitForTimeout(600);
+  r.onB = await onRow(page, f, 'a6');
+  r.onBTop = (await shownBoxes(page))?.length ?? 0;
+  await f.evaluate(() => {
+    location.hash = '#a';
+  });
+  await page.waitForTimeout(600);
+  r.backOnA = await onRow(page, f, 'a6');
+  // Under the sticky header: the row's middle 10 px under the header's bottom edge.
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const hdr = await f.evaluate(() => document.querySelector('header')!.getBoundingClientRect().bottom);
+  await f.evaluate((h) => {
+    const e = document.getElementById('a6')!;
+    scrollTo(0, scrollY + e.getBoundingClientRect().top + 20 - h + 10);
+  }, hdr);
+  await page.waitForTimeout(600);
+  r.overHeader = await redIn(page, { x: fb.x + 2, y: fb.y + 1, w: fb.width - 4, h: hdr - 2 });
+  r.belowHeader = await redIn(page, { x: fb.x + 2, y: fb.y + hdr + 1, w: fb.width - 4, h: 40 });
+  await f.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  // A narrower window: the intro wraps, the rows move down, the note stays on its row.
+  const y0 = (await rowBox(f, 'a6')).y;
+  await page.setViewportSize({ width: 600, height: 900 });
+  await page.waitForTimeout(1200);
+  r.rowMoved = Math.round((await rowBox(f, 'a6')).y - y0);
+  r.narrow = await onRow(page, f, 'a6');
+  // And after a reload at that width.
+  await page.reload();
+  await stubDone(page);
+  f = await viewsFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(800);
+  r.reload = await onRow(page, f, 'a6');
+  r.notes = (await notesOf(ext, top)).length;
+  console.log(`LASSOFRAME views ${JSON.stringify(r)}`);
+  const b = base as { shown: boolean; d: number } | null;
+  const near = (x: unknown) => {
+    const v = x as { shown: boolean; d: number | null } | null;
+    return !!v && v.shown && !!b && v.d !== null && Math.abs(v.d - b.d) <= 1;
+  };
+  expect.soft(r.ref, 'what it is on in the app, kept with the note').toContain('Orchard row 6');
+  expect.soft(b?.shown, 'held on the app').toBe(true);
+  expect.soft((r.onB as { shown: boolean } | null)?.shown ?? false, 'shown on view B').toBe(false);
+  expect.soft(r.onBTop, 'nor drawn by the page').toBe(0);
+  expect.soft(near(r.backOnA), 'back on view A, on its row').toBe(true);
+  expect.soft(r.overHeader, 'red over the sticky header').toBe(0);
+  expect.soft(r.belowHeader as number, 'red below the header').toBeGreaterThan(0);
+  expect.soft(Math.abs(r.rowMoved as number), 'the row moved with the width').toBeGreaterThan(10);
+  expect.soft(near(r.narrow), 'narrower, on its row').toBe(true);
+  expect.soft(near(r.reload), 'after a reload, on its row').toBe(true);
+  expect.soft(r.notes).toBe(1);
   await page.close();
 });

@@ -1,0 +1,78 @@
+{
+  "written by 6df47d2: a note on an app frame's scrolling content, by its offset alone": {
+    "id": "base1",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "device": "dev",
+    "kind": "ink",
+    "anchor": {
+      "type": "media",
+      "quote": { "exact": "", "prefix": "", "suffix": "" },
+      "path": { "css": "#box > iframe", "xpath": "/html[1]/body[1]/main[1]/div[1]/iframe[1]" },
+      "pos": { "start": 0, "end": 0 },
+      "hash": "h",
+      "place": "on",
+      "box": {
+        "up": [{ "tag": "iframe", "x": 0.31, "y": 0.42, "w": 1280, "h": 675 }],
+        "n": 1,
+        "pre": "",
+        "post": "",
+        "path": { "css": "#box > iframe", "xpath": "/html[1]/body[1]/main[1]/div[1]/iframe[1]" },
+        "s": { "q": [0], "x": 0, "y": 120, "e": "0,50,0,80,#list" },
+        "th": "dark"
+      }
+    },
+    "frame": { "w": 300, "h": 44, "fontPx": 16, "viewportW": 1280 },
+    "strokes": [
+      {
+        "id": "b1",
+        "t": 1000,
+        "tool": "pen",
+        "color": "ink-6",
+        "w": 3,
+        "pts": [0, 0, 50, 10, 10, 0],
+        "d": "M0 0L1 1"
+      },
+      {
+        "id": "b2",
+        "t": 1000,
+        "tool": "pen",
+        "color": "ink-6",
+        "w": 3,
+        "pts": [20, 2, 50, 10, 1, 0],
+        "d": "M20 2L30 3"
+      }
+    ]
+  },
+  "written by 6df47d2: a note on a floating player, held by the screen's bottom edge": {
+    "id": "base2",
+    "createdAt": 1000,
+    "updatedAt": 1000,
+    "device": "dev",
+    "kind": "ink",
+    "anchor": {
+      "type": "media",
+      "quote": { "exact": "", "prefix": "", "suffix": "" },
+      "path": { "css": "#player > video", "xpath": "/html[1]/body[1]/div[2]/video[1]" },
+      "pos": { "start": 0, "end": 0 },
+      "hash": "h",
+      "place": "on",
+      "refs": [
+        { "css": "#main > p", "h": "a1b2", "x": 4, "y": 30, "k": 1 },
+        { "css": ":root", "h": "", "x": -320, "y": -180, "k": 4, "e": "br", "f": 1 }
+      ]
+    },
+    "frame": { "w": 120, "h": 40, "fontPx": 16, "viewportW": 1280 },
+    "strokes": [
+      {
+        "id": "b3",
+        "t": 1000,
+        "tool": "hi",
+        "color": "hi-5",
+        "w": 14,
+        "pts": [0, 0, 50, 10, 0, 0],
+        "d": "M0 0L1 4"
+      }
+    ]
+  }
+}
