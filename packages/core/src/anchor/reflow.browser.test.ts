@@ -147,13 +147,24 @@ const box = (sel: string | Element): Rect => {
   const r = (typeof sel === 'string' ? $(sel) : sel).getBoundingClientRect();
   return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
 };
-/** A note's drawn box from a block's left and bottom edges, CSS px. */
-const fromRow = (rig: Rig, id: string, sel: string | Element) => {
+/**
+ * A note's place by a row of city clocks, as its first reference gives it: the share of the row's
+ * width its anchor is at (the note's x plus `lead`, its anchor's x less its own), and its top from
+ * the row's bottom edge; `u` turns a share into px of the row now.
+ */
+const byRow = (rig: Rig, id: string, sel: string | Element, lead: number) => {
   const d = drawn(rig, id);
   if (!d) return null;
   const b = box(sel);
-  return { x: d.x - b.x, y: d.y - b.y - b.h };
+  return { x: ((d.x + lead - b.x) / b.w) * 1000, y: d.y - b.y - b.h, u: b.w / 1000 };
 };
+/** How far the anchor of a note lies from its ink across, from its row reference, in the layout written in. */
+const leadOf = (rig: Rig, n: Note, sel: string | Element) => {
+  const k1 = n.anchor.refs!.find((f) => f.k === 1)!;
+  return box(sel).x + k1.x! - drawn(rig, n.id)!.x;
+};
+const apart = (a: ReturnType<typeof byRow>, b: ReturnType<typeof byRow>) =>
+  a && b ? Math.round(Math.max(Math.abs(a.x - b.x) * b.u, Math.abs(a.y - b.y))) : 'missing';
 /** The empty page between the ad and the video, under the last row of city clocks. */
 const gap = (): Rect => {
   const a = box('#ad');
@@ -201,13 +212,14 @@ describe('a note in the empty page under a row of city clocks that tick', () => 
     const { notes, rig } = await writeThen({}, [gap]);
     const id = notes[0]!.id;
     const row = () => document.querySelector('.cities')!;
-    const wide = fromRow(rig, id, row());
+    const lead = leadOf(rig, notes[0]!, row());
+    const wide = byRow(rig, id, row(), lead);
     await turn(TALL, tick);
-    const tall = fromRow(rig, id, row());
+    const tall = byRow(rig, id, row(), lead);
     await turn(WIDE, tick);
-    const back = fromRow(rig, id, row());
+    const back = byRow(rig, id, row(), lead);
     console.log(`TICK ${JSON.stringify({ wide, tall, back, refs: notes[0]!.anchor.refs })}`);
-    expect({ tall: off(wide, tall), back: off(wide, back), tray: inTray(rig, id) }).toEqual({
+    expect({ tall: apart(wide, tall), back: apart(wide, back), tray: inTray(rig, id) }).toEqual({
       tall: 0,
       back: 0,
       tray: false,
@@ -218,14 +230,15 @@ describe('a note in the empty page under a row of city clocks that tick', () => 
     const { notes, rig } = await writeThen({ wide: true }, [gap]);
     const id = notes[0]!.id;
     const row = () => document.querySelector('.cities')!;
-    const wide = fromRow(rig, id, row());
+    const lead = leadOf(rig, notes[0]!, row());
+    const wide = byRow(rig, id, row(), lead);
     tick();
     await turn(TALL);
     const lines = Math.round(box(row()).h / box(row().firstElementChild!).h);
-    const tall = fromRow(rig, id, row());
+    const tall = byRow(rig, id, row(), lead);
     await turn(WIDE);
-    const back = fromRow(rig, id, row());
-    expect({ lines: lines >= 2, tall: off(wide, tall), back: off(wide, back) }).toEqual({
+    const back = byRow(rig, id, row(), lead);
+    expect({ lines: lines >= 2, tall: apart(wide, tall), back: apart(wide, back) }).toEqual({
       lines: true,
       tall: 0,
       back: 0,
@@ -276,6 +289,27 @@ describe('a note in the empty page under a row of city clocks that tick', () => 
     const a = drawn(rig, n.id)!;
     const b = drawn(rig, old.id)!;
     expect(off(a, b)).toBe(0);
+  }, 60_000);
+});
+
+describe('a note in the empty page nearer the video than the ad, as on the clock site', () => {
+  test('stays in the empty page in portrait, off the video, at its share of the row above', async () => {
+    // 250 px left of the video, as the owner wrote it: the row above places it.
+    const near = (): Rect => {
+      const v = box('.pbs__player');
+      return { x: v.x - 250, y: v.y + 20, w: 93, h: 63 };
+    };
+    const { notes, rig } = await writeThen({}, [near]);
+    const id = notes[0]!.id;
+    await turn(TALL);
+    const d = drawn(rig, id);
+    const v = box('.pbs__player');
+    const a = box('#ad');
+    console.log(`NEAR ${JSON.stringify({ d, v, a, m: rig.placed(id)?.method })}`);
+    expect({ offVideo: !!d && d.x + d.w <= v.x, offAd: !!d && d.x >= a.x + a.w }).toEqual({
+      offVideo: true,
+      offAd: true,
+    });
   }, 60_000);
 });
 

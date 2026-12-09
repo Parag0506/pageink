@@ -171,7 +171,11 @@ export interface AnchorRef {
    * the box is to the left or to the right of the ink.
    */
   e?: string;
-  /** For `k` 6, the box's width when written, CSS px. */
+  /**
+   * The element's width when written, CSS px. For `k` 6, the box's: `x` and `y` scale with it. For
+   * a block, an `x` over it scales with its width now, one past a side is kept from that side.
+   * Left out in notes written before.
+   */
   w?: number;
   /**
    * For a block (`k` 1, 3, 5 or left out), the hash of its steady words: every word it draws, but

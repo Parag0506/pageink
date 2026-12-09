@@ -561,9 +561,18 @@ export function useRefs(
         continue;
       }
       const bottom = f.k === 1 || f.k === 3;
-      if (r && r.w + r.h && has(el, f)) gs.push([r.x + f.x!, r.y + (bottom ? r.h : 0) + f.y!, el, f]);
+      if (r && r.w + r.h && has(el, f)) gs.push([across(r, f), r.y + (bottom ? r.h : 0) + f.y!, el, f]);
     }
     return gs;
+  };
+  /**
+   * The x a block gives (`w` its width when written): over it, at its width now, so a note keeps
+   * its share of a row that took another width; past one of its sides, from that side.
+   */
+  const across = (r: Rect, f: AnchorRef): number => {
+    const x = f.x!;
+    const w = f.w;
+    return !w || r.w === w || x < 0 ? r.x + x : x > w ? r.x + r.w + x - w : r.x + (x * r.w) / w;
   };
   /**
    * The origin a box beside the ink gives (`k` 6): from its near edge and its top, at the box's
@@ -1023,6 +1032,7 @@ export function useRefs(
           h: refKeys(e, f === 2).next().value!,
           x: r1(o.x - r.x),
           y: r1(o.y - r.y - (f === 1 || f === 3 ? r.h : 0)),
+          w: r1(r.w),
           ...(f && { k: f as 1 | 2 | 3 | 5 }),
           ...(t && { t }),
           ...(lifted && { s: 1 as const }),

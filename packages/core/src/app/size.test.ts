@@ -246,10 +246,10 @@ export const BOX_BUDGET = 7_457;
  * beside a box that is not in its slot hidden, and such words not found placing it by its
  * references: 15,607 B. With a note beside a box not in its slot in another layout hidden
  * there: 15,587 B. With a block found by its steady words, a note on its own element in the page's flow
- * placed by it, and a note on a box that is not there hidden in another layout: 16,104 B. The chunk is new and unreleased, so its limit was set once more to what the
+ * placed by it, and a note on a box that is not there hidden in another layout: 16,104 B. With a block's width kept, an x over it at its width now: 16,198 B. The chunk is new and unreleased, so its limit was set once more to what the
  * finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 16_120;
+export const REFS_BUDGET = 16_210;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was

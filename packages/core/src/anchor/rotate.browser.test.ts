@@ -146,7 +146,15 @@ const within = (rig: Rig, id: string, sel: string, unit: (sel: string) => number
 const fontOf = (sel: string): number => Number.parseFloat(getComputedStyle($(sel)).fontSize);
 const widthOf = (sel: string): number => $(sel).getBoundingClientRect().width;
 
-type Loop = { name: string; home: string; unit: (sel: string) => number; bottom?: boolean; at: () => Rect };
+type Loop = {
+  name: string;
+  home: string;
+  unit: (sel: string) => number;
+  bottom?: boolean;
+  /** Across, the share of the home's width its anchor is at (its first reference's x), in px of the home now. */
+  share?: boolean;
+  at: () => Rect;
+};
 const LOOPS: Loop[] = [
   {
     name: 'round the clock',
@@ -169,10 +177,12 @@ const LOOPS: Loop[] = [
   {
     name: 'in the empty page between the ad and the video',
     // Its words are the player's ticking timer, which goes with the player: the page's own block
-    // before it, the row of city clocks, places it, from its left edge and its bottom edge.
+    // before it, the row of city clocks, places it, its anchor at the same share of the row's
+    // width and its top at the same distance from the row's bottom edge.
     home: '.cities',
     unit: () => 1,
     bottom: true,
+    share: true,
     at: () => {
       const a = box('#ad');
       const v = box('.pbs__player');
@@ -227,9 +237,22 @@ describe('the iPad turned: each note stays on what it was written on', () => {
     const { notes, rig } = await writeAll();
     // Each place in its thing's units, and those units in screen px now, so a distance is read in
     // the px it is drawn at.
+    // For a loop placed by a row's share: how far its anchor lies from its ink across, as written.
+    const lead = LOOPS.map((k, i) => {
+      const f = notes[i]!.anchor.refs?.find((g) => g.k === 1);
+      const d = drawn(rig, notes[i]!.id);
+      return k.share && f && d ? box(k.home).x + f.x! - d.x : 0;
+    });
     const at = () =>
       Object.fromEntries(
         LOOPS.map((k, i) => {
+          if (k.share) {
+            const d = drawn(rig, notes[i]!.id);
+            const b = box(k.home);
+            const u = b.w / 1000;
+            // Its top from the row's bottom edge stays in px (py).
+            return [k.name, d && { x: (d.x + lead[i]! - b.x) / u, y: 0, py: d.y - b.y - b.h, u }];
+          }
           const w = within(rig, notes[i]!.id, k.home, k.unit, k.bottom);
           return [k.name, w && { ...w, u: k.unit(k.home) }];
         }),
@@ -253,10 +276,17 @@ describe('the iPad turned: each note stays on what it was written on', () => {
     const off = (a: Record<string, unknown>, b: Record<string, unknown>) =>
       Object.fromEntries(
         Object.keys(a).map((k) => {
-          const p = a[k] as { x: number; y: number } | null;
-          const q = b[k] as { x: number; y: number; u: number } | null;
+          const p = a[k] as { x: number; y: number; py?: number } | null;
+          const q = b[k] as { x: number; y: number; u: number; py?: number } | null;
           // Within 1 px on the screen, else how far.
-          const d = p && q ? Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) * q.u : null;
+          const d =
+            p && q
+              ? Math.max(
+                  Math.abs(p.x - q.x) * q.u,
+                  Math.abs(p.y - q.y) * q.u,
+                  Math.abs((p.py ?? 0) - (q.py ?? 0)),
+                )
+              : null;
           return [k, d === null ? 'missing' : d <= 1 || Math.round(d)];
         }),
       );

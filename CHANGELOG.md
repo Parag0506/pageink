@@ -18,7 +18,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   size. A text note keeps its place by its words, as before.
 - After a turn, a note in the empty page under a row of city clocks keeps its place under the row
   when the clocks are put in again. It was placed from the top of the page's section for a while,
-  48 px lower in portrait on a copy of the clock site.
+  48 px lower in portrait on a copy of the clock site. Across, it keeps its share of the row's width, so a loop
+  written in the empty page near the video stays off the video in portrait.
 - After a turn, a loop round a city clock in a row a script built stays on that clock. It was placed
   from the line above the row, measured at the wider width, and lay past the page's right side.
   No note lies past the page's sides after the window takes another width.
