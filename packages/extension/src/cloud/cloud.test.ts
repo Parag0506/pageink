@@ -12,6 +12,7 @@ import { NAME } from '../brand';
 import { cachedFolder, type Seen } from '../connect/cache';
 import type { ProviderId } from '../connect/dest';
 import { syncWithRetry } from '../connect/sync';
+import { memoryArea } from '../testing/area';
 import { identity, note, record } from '../testing/records';
 import { googleDrive, MULTIPART_MAX } from './google';
 import { fakeHosts } from './hosts';
@@ -21,26 +22,6 @@ import { type Cloud, createCloud } from './index';
 const REDIRECT = 'https://abcdefgh.chromiumapp.org/';
 const URLS = Array.from({ length: 7 }, (_, i) => `https://a.test/page-${i}`);
 
-/** A storage.local stand-in. */
-function area() {
-  const data = new Map<string, unknown>();
-  return {
-    data,
-    async get(keys?: string | string[] | null) {
-      const ks = keys == null ? [...data.keys()] : Array.isArray(keys) ? keys : [keys];
-      const out: Record<string, unknown> = {};
-      for (const k of ks) if (data.has(k)) out[k] = structuredClone(data.get(k));
-      return out;
-    },
-    async set(items: Record<string, unknown>) {
-      for (const [k, v] of Object.entries(items)) data.set(k, structuredClone(v));
-    },
-    async remove(keys: string | string[]) {
-      for (const k of Array.isArray(keys) ? keys : [keys]) data.delete(k);
-    },
-  };
-}
-
 let fake: Fake;
 beforeEach(async () => {
   fake = await new Fake().start();
@@ -49,7 +30,7 @@ afterEach(() => fake.stop());
 
 /** One device: its own storage, store and cloud, talking to the shared fake. */
 function device(cancel = false) {
-  const storage = area();
+  const storage = memoryArea();
   const secrets = memorySecrets();
   const flow = async (url: string, interactive: boolean) => {
     if (cancel && interactive) throw new CloudError('cancelled');
@@ -311,7 +292,7 @@ describe('google only', () => {
   });
 
   test('large files go up in a resumable upload', async () => {
-    const storage = area();
+    const storage = memoryArea();
     const flow = async (url: string) => (await fetch(url, { redirect: 'manual' })).headers.get('location')!;
     const g = googleDrive({
       hosts: fakeHosts(fake.base).google,

@@ -2,7 +2,7 @@
  * Backup that keeps working: lapsed folder access shows on the action and in the popup and
  * is fixed with one click, pages with ink pull what other devices wrote, deletes stick
  * through sync, and the backup prompt shows once there is ink on a few pages.
- * An OPFS directory stands in for the picked folder, as in sync.spec.ts.
+ * An OPFS directory stands in for the picked folder (folder.ts).
  */
 import type { Page, Worker } from '@playwright/test';
 import { hashKey, idxKey, pageKeyOf } from 'pageink-core/hash';
@@ -20,58 +20,7 @@ import {
   test,
   textBox,
 } from './fixtures';
-
-const connect = (opt: Page) =>
-  opt.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle('PageInk Notes', { create: true });
-    await new Promise<void>((ok, fail) => {
-      const r = indexedDB.open('ink-folder', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('handles');
-      r.onerror = () => fail(r.error);
-      r.onsuccess = () => {
-        const tx = r.result.transaction('handles', 'readwrite');
-        tx.objectStore('handles').put(dir, 'folder');
-        tx.oncomplete = () => {
-          r.result.close();
-          ok();
-        };
-        tx.onerror = () => fail(tx.error);
-      };
-    });
-  });
-
-const files = (opt: Page) =>
-  opt.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await (await root.getDirectoryHandle('PageInk Notes'))
-      .getDirectoryHandle('pages')
-      .catch(() => null);
-    const out: string[] = [];
-    if (dir) for await (const k of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) out.push(k);
-    return out.sort();
-  });
-
-const readFile = (opt: Page, name: string) =>
-  opt.evaluate(async (n) => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await (await root.getDirectoryHandle('PageInk Notes')).getDirectoryHandle('pages');
-    return (await (await dir.getFileHandle(n)).getFile()).text();
-  }, name);
-
-const writeFile = (opt: Page, name: string, text: string) =>
-  opt.evaluate(
-    async ([n, t]) => {
-      const root = await navigator.storage.getDirectory();
-      const dir = await (await root.getDirectoryHandle('PageInk Notes')).getDirectoryHandle('pages', {
-        create: true,
-      });
-      const w = await (await dir.getFileHandle(n, { create: true })).createWritable();
-      await w.write(t);
-      await w.close();
-    },
-    [name, text] as const,
-  );
+import { connect, files, readFile, writeFile } from './folder';
 
 /** Make folder access lapse in the background, as after a browser restart: the query says "prompt". */
 const lapse = (sw: Worker, on: boolean) =>

@@ -262,10 +262,10 @@ What the command does, in `sim/run.sh`:
 4. Runs the UI tests in phases: `A_SetupTests`, `B_SafariTests`, `G_ConnectTests` (the Sync
    screen shows the three choices, and "Not set up in this build." without client ids), then it
    shuts the simulator down, boots it again and runs `C_AfterRebootTests`, then `H_TimingTests`,
-   `K_FrameInkTests`, `L_BarScrollTests` (notes on bars that stay on the screen), `M_PdfTests`
-   (a PDF address in the extension's viewer), `N_AppFrameTests` (apps in frames of another site),
-   `O_ToolOptionsTests` (the options of a tool on the bar), `I_ToolbarTests`
-   and `E_SiteAccessTests`. Then it deletes the simulator.
+   `K_FrameInkTests`, `M_PdfTests` (a PDF address in the extension's viewer), `N_AppFrameTests`
+   (apps in frames of another site), `O_ToolOptionsTests` (the options of a tool on the bar), and
+   then the phases that change a Safari setting: `L_BarScrollTests` (notes on bars that stay on the
+   screen), `I_ToolbarTests` and `E_SiteAccessTests`. Then it deletes the simulator.
 
 It builds the bench variant of the extension (`wxt build --mode bench`): the release code plus
 the performance marks the test pages read to see that the stub ran. `INK_SIM_KEEP=1` keeps the

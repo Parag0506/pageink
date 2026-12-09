@@ -111,7 +111,8 @@ export function rememberParts(brief: InkBrief, parts: Part[]): void {
   partsByBrief.set(brief, new Map(parts.map((p) => [p.mark, p])));
 }
 
-function docBox(s: Note['strokes'][number], pl: Pick<Placed, 'origin' | 'scale'>): Rect {
+/** A stroke's box in whole page px, where its note is placed. */
+export function docBox(s: Note['strokes'][number], pl: Pick<Placed, 'origin' | 'scale'>): Rect {
   const b = strokeBBox(s);
   return {
     x: pl.origin.x + b.x * pl.scale,

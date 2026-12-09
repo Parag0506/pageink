@@ -55,7 +55,3 @@ export function fakeHosts(base: string): Hosts {
     },
   };
 }
-
-/** The address prefixes the code may fetch for one provider. */
-export const fetchable = (h: Hosts, p: 'google' | 'microsoft'): string[] =>
-  p === 'google' ? [h.google.revoke, h.google.api, h.google.upload] : [h.microsoft.token, h.microsoft.graph];

@@ -35,7 +35,7 @@ import {
   wordBox,
   wordPoint,
 } from './pdf-kit';
-import { CJK_TEXT, DATA_PARTS } from './pdfs';
+import { CJK_TEXT, DATA_PARTS, partShare } from './pdfs';
 
 let srv: Awaited<ReturnType<typeof pdfServer>>;
 test.beforeAll(async () => {
@@ -858,27 +858,9 @@ test('the viewer reads its image decoders, a standard font and a character map f
   await expect(v.locator('#count')).toHaveText('of 1');
   // The Japanese words reach the text layer through the character map.
   await expect(v.locator('.textLayer')).toContainText(CJK_TEXT);
-  // Share of the part's box, on the canvas of the 612 by 792 page, that is blue or dark.
-  const share = (part: readonly number[], kind: 'blue' | 'dark') =>
-    v.evaluate(
-      ([[x, y, w, h], k]) => {
-        const c = document.querySelector<HTMLCanvasElement>('.page canvas')!;
-        const sx = c.width / 612;
-        const sy = c.height / 792;
-        const box = [x! * sx, (792 - y! - h!) * sy, w! * sx, h! * sy].map(Math.round) as number[];
-        const d = c.getContext('2d')!.getImageData(box[0]!, box[1]!, box[2]!, box[3]!).data;
-        let n = 0;
-        for (let i = 0; i < d.length; i += 4) {
-          const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
-          if (k === 'blue' ? b > 200 && r < 60 && g < 60 : r < 100 && g < 100 && b < 100) n++;
-        }
-        return n / (d.length / 4);
-      },
-      [part, kind] as const,
-    );
-  await expect.poll(() => share(DATA_PARTS.jpx, 'blue')).toBeGreaterThan(0.4);
-  await expect.poll(() => share(DATA_PARTS.jbig2, 'dark')).toBeGreaterThan(0.2);
-  await expect.poll(() => share(DATA_PARTS.dingbats, 'dark')).toBeGreaterThan(0.1);
+  await expect.poll(() => partShare(v, DATA_PARTS.jpx, 'blue')).toBeGreaterThan(0.4);
+  await expect.poll(() => partShare(v, DATA_PARTS.jbig2, 'dark')).toBeGreaterThan(0.2);
+  await expect.poll(() => partShare(v, DATA_PARTS.dingbats, 'dark')).toBeGreaterThan(0.1);
   // Each file was read from the viewer's own origin, which is the package.
   const reads = packageReads(context);
   expect(reads.map((r) => new URL(r.url).pathname).sort()).toEqual([

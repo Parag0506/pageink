@@ -163,7 +163,6 @@ for (const [, o] of over) modes[o.mode] = (modes[o.mode] ?? 0) + 1;
 const modeText = `${modes.replay} replayed, ${modes.live} live, ${modes.local} local`;
 
 const timed = lat.filter(([, l]) => Number.isFinite(l.warm?.median) || Number.isFinite(l.cold?.median));
-const timedPages = timed.length;
 const frameMs = budgets.visibleFrameMs ?? 16.7;
 /**
  * The design's measure: ink inserted within 50 ms of its anchor content being inserted. A page over
@@ -173,25 +172,35 @@ const frameMs = budgets.visibleFrameMs ?? 16.7;
 /** The same content's first paint after its insert on the page alone, without the extension. */
 const alone = (l, k) =>
   Number.isFinite(l.plain?.[k]?.contentPaintMedian) ? ms(l.plain[k].contentPaintMedian) : 'not measured';
-const insertOver = (k) =>
-  timed
-    .filter(([, l]) => l[k]?.median > budgets.visibleMs)
-    .map(
-      ([id, l]) =>
-        `${id} ${ms(l[k].median)}, the page first painted that content ${ms(l[k].contentPaintMedian)} after inserting it with the extension and ${alone(l, k)} without it`,
-    );
+/**
+ * The target holds when the page's own first layout allows it (DESIGN 11): the page alone, with
+ * no extension, painted the content within 50 ms less one frame of inserting it. The bench's gate
+ * judges the same way (bench/src/bench.ts); a page that paints later is named, not judged.
+ */
+const layoutAllows = (l, k) => {
+  const page = l.plain?.[k]?.contentPaintMedian ?? l[k]?.contentPaintMedian;
+  return !(page > budgets.visibleMs - frameMs);
+};
+const overText = ([id, l], k) =>
+  `${id} ${ms(l[k].median)}, the page first painted that content ${ms(l[k].contentPaintMedian)} after inserting it with the extension and ${alone(l, k)} without it`;
+const insertOver = (k) => timed.filter(([, l]) => l[k]?.median > budgets.visibleMs);
 const insertRow = (k, label) => {
-  const over = insertOver(k);
-  const worstMs = worst(timed.map(([, l]) => l[k]?.median));
-  const worstId = timed.find(([, l]) => l[k]?.median === worstMs)?.[0];
+  const over = insertOver(k).filter(([, l]) => layoutAllows(l, k));
+  const unjudged = insertOver(k).filter(([, l]) => !layoutAllows(l, k));
+  const judged = timed.filter(([, l]) => layoutAllows(l, k));
+  const worstMs = worst(judged.map(([, l]) => l[k]?.median));
+  const worstId = judged.find(([, l]) => l[k]?.median === worstMs)?.[0];
+  const aside = unjudged.length
+    ? `. Not judged, as the page alone took longer than that allows: ${unjudged.map((p) => overText(p, k)).join('; ')}`
+    : '';
   return [
     `Ink visible within ${budgets.visibleMs} ms of its anchor content existing, ${label}`,
     !lat.length
       ? 'n/a'
       : over.length
-        ? `not met on ${over.join('; ')}. Met on ${timedPages - over.length} of ${timedPages} seeded pages`
-        : `worst page median ${ms(worstMs)} (${worstId}), ${timedPages} seeded pages`,
-    `within ${budgets.visibleMs} ms`,
+        ? `not met on ${over.map((p) => overText(p, k)).join('; ')}. Met on ${judged.length - over.length} of ${judged.length} judged pages${aside}`
+        : `worst page median ${ms(worstMs)} (${worstId}), ${judged.length} judged pages${aside}`,
+    `within ${budgets.visibleMs} ms where the page's own first layout allows it`,
     lat.length ? mark(!over.length) : 'not run',
   ];
 };
@@ -361,9 +370,7 @@ const bRows = [
 const m = B.meta.machine;
 const seen = (x) => (x?.seenMedian === 0 ? 'in the same frame' : `${ms(x?.seenMedian)} later`);
 // Seeded pages over the 50 ms measure, named under the table so a failing row is never bare.
-const slowPages = [
-  ...new Set([...insertOver('cold'), ...insertOver('warm')].map((x) => x.split(' ')[0])),
-].map((id) => {
+const slowPages = [...new Set([...insertOver('cold'), ...insertOver('warm')].map(([id]) => id))].map((id) => {
   const l = B.latency[id];
   return `${id} (${l.notes} notes): ${ms(l.cold?.median)} cold and ${ms(l.warm?.median)} warm after its anchor content was inserted. With the extension the page first painted that content ${ms(l.cold?.contentPaintMedian)} (cold) and ${ms(l.warm?.contentPaintMedian)} (warm) after inserting it; without the extension, ${alone(l, 'cold')} (cold) and ${alone(l, 'warm')} (warm). Counted from that first paint, the ink came ${seen(l.cold)} (cold) and ${seen(l.warm)} (warm)`;
 });

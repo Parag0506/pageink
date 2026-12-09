@@ -6,8 +6,8 @@
  *                                  [--no-cost]
  *
  * Loads the bench build (wxt build --mode bench) and the ad notes probe (e2e/ad-notes/probe) in
- * headless Chromium, opens each page below, and writes four notes with a pen at places on the
- * screen: inside an ad or embed, across its left edge, just beside it, and on plain words. Then it
+ * headless Chromium, opens each page below, and writes four notes at places on the
+ * screen (with a pen, and the one across the edge with a finger, Draw on): inside an ad or embed, across its left edge, just beside it, and on plain words. Then it
  * reloads the page a few times and records per note:
  * - ms from the start of the load to the first time it shows, and how much later than the plain note;
  * - gaps in what it shows (sampled every 50 ms for 5 s);

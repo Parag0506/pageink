@@ -137,6 +137,24 @@ export async function open(
   return page;
 }
 
+/**
+ * The report as JSON with one row per line: each top-level field, and each entry of a field that
+ * is a list or a map (one note, one pair), on a line of its own. A rerun then shows as a diff of
+ * the notes that changed.
+ */
+function rowPerLine(json: Record<string, unknown>): string {
+  const field = ([k, v]: [string, unknown]): string => {
+    const head = `${JSON.stringify(k)}:`;
+    if (Array.isArray(v) && v.length) return `${head}[\n${v.map((x) => JSON.stringify(x)).join(',\n')}\n]`;
+    if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length)
+      return `${head}{\n${Object.entries(v)
+        .map(([n, x]) => `${JSON.stringify(n)}:${JSON.stringify(x)}`)
+        .join(',\n')}\n}`;
+    return `${head}${JSON.stringify(v)}`;
+  };
+  return `{\n${Object.entries(json).map(field).join(',\n')}\n}\n`;
+}
+
 async function main(): Promise<number> {
   const { values } = parseArgs({
     options: {
@@ -280,7 +298,7 @@ async function main(): Promise<number> {
     quick: !!values.quick,
   });
   mkdirSync(RESULTS, { recursive: true });
-  writeFileSync(`${values.out}.json`, `${JSON.stringify(report.json, null, 1)}\n`);
+  writeFileSync(`${values.out}.json`, rowPerLine(report.json));
   writeFileSync(`${values.out}.md`, report.md);
   console.log(`\n${report.headline}`);
   console.log(`wrote ${values.out}.json and ${values.out}.md`);

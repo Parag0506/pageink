@@ -1,5 +1,5 @@
 /**
- * CONTRACT 5: the stub is about 2 KB minified. Fail over 3 KB. The same holds for every
+ * CONTRACT 5: the stub is about 3 KB minified (3,015 B in Chrome). Fail over 3,072 B. The same holds for every
  * browser, Safari included: no build bundles the viewer or the tools into the stub.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -127,7 +127,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(boot.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).boot)return;')).toBe(true);
     expect(boot).not.toContain('globalThis.__ink.loader');
     expect(boot).toMatch(/storage\.local\.get\(/);
-    // It holds the page's identity and the storage keys, nothing of the viewer. Measured at 7,169 B.
+    // It holds the page's identity and the storage keys, nothing of the viewer. Measured at 7,105 B.
     expect(Buffer.byteLength(boot)).toBeLessThan(7_300);
   });
 

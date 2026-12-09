@@ -19,9 +19,9 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { type BrowserType, chromium, expect, type Frame, firefox, test, webkit } from '@playwright/test';
+import { type BrowserType, chromium, expect, firefox, test, webkit } from '@playwright/test';
 import { FIREFOX_ID } from '../src/brand';
-import { CJK_TEXT, DATA_DOC, DATA_PARTS, makePdf, paperPages } from './pdfs';
+import { CJK_TEXT, DATA_DOC, DATA_PARTS, makePdf, paperPages, partShare } from './pdfs';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -192,25 +192,6 @@ for (const [name, type, build] of engines)
       }
     });
 
-/** Share of a part's box, on the canvas of the 612 by 792 data page, that is blue or dark. */
-const share = (v: Frame, part: readonly number[], kind: 'blue' | 'dark') =>
-  v.evaluate(
-    ([[x, y, w, h], k]) => {
-      const c = document.querySelector<HTMLCanvasElement>('.page canvas')!;
-      const sx = c.width / 612;
-      const sy = c.height / 792;
-      const box = [x! * sx, (792 - y! - h!) * sy, w! * sx, h! * sy].map(Math.round) as number[];
-      const d = c.getContext('2d')!.getImageData(box[0]!, box[1]!, box[2]!, box[3]!).data;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        const [r, g, b] = [d[i]!, d[i + 1]!, d[i + 2]!];
-        if (k === 'blue' ? b > 200 && r < 60 && g < 60 : r < 100 && g < 100 && b < 100) n++;
-      }
-      return n / (d.length / 4);
-    },
-    [part, kind] as const,
-  );
-
 for (const [name, type, build] of engines)
   test(`${name}: images, a standard font and a character map are read from the package`, async () => {
     const dir = resolve(import.meta.dirname, '../.output', build);
@@ -246,13 +227,13 @@ for (const [name, type, build] of engines)
 
       // Each part is drawn.
       await expect
-        .poll(() => share(page.mainFrame(), DATA_PARTS.jpx, 'blue'), { timeout: 20_000 })
+        .poll(() => partShare(page.mainFrame(), DATA_PARTS.jpx, 'blue'), { timeout: 20_000 })
         .toBeGreaterThan(0.4);
       await expect
-        .poll(() => share(page.mainFrame(), DATA_PARTS.jbig2, 'dark'), { timeout: 20_000 })
+        .poll(() => partShare(page.mainFrame(), DATA_PARTS.jbig2, 'dark'), { timeout: 20_000 })
         .toBeGreaterThan(0.2);
       await expect
-        .poll(() => share(page.mainFrame(), DATA_PARTS.dingbats, 'dark'), { timeout: 20_000 })
+        .poll(() => partShare(page.mainFrame(), DATA_PARTS.dingbats, 'dark'), { timeout: 20_000 })
         .toBeGreaterThan(0.1);
 
       const want = [
@@ -326,9 +307,11 @@ test('firefox: the installed add-on decodes the images with WebAssembly under it
       .setInputFiles({ name: 'data.pdf', mimeType: 'application/pdf', buffer: DATA_DOC });
     await v.waitForFunction(() => !!document.querySelector('.page canvas'), undefined, { timeout: 20_000 });
     await expect(v.locator('.textLayer')).toContainText(CJK_TEXT, { timeout: 20_000 });
-    await expect.poll(() => share(v, DATA_PARTS.jpx, 'blue'), { timeout: 20_000 }).toBeGreaterThan(0.4);
-    await expect.poll(() => share(v, DATA_PARTS.jbig2, 'dark'), { timeout: 20_000 }).toBeGreaterThan(0.2);
-    await expect.poll(() => share(v, DATA_PARTS.dingbats, 'dark'), { timeout: 20_000 }).toBeGreaterThan(0.1);
+    await expect.poll(() => partShare(v, DATA_PARTS.jpx, 'blue'), { timeout: 20_000 }).toBeGreaterThan(0.4);
+    await expect.poll(() => partShare(v, DATA_PARTS.jbig2, 'dark'), { timeout: 20_000 }).toBeGreaterThan(0.2);
+    await expect
+      .poll(() => partShare(v, DATA_PARTS.dingbats, 'dark'), { timeout: 20_000 })
+      .toBeGreaterThan(0.1);
     expect(said.filter((t) => /#getWasmInstance|#getJsInstance|blocked by CSP|Unable to/i.test(t))).toEqual(
       [],
     );

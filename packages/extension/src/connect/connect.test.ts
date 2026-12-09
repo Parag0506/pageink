@@ -1,21 +1,11 @@
 import { createStore, memoryFolder, memoryKV, syncFolder } from 'pageink-core/store';
 import { describe, expect, test } from 'vitest';
+import { memoryArea } from '../testing/area';
 import { identity, note, record } from '../testing/records';
 import { cachedFolder, type Seen } from './cache';
 import { DEST_KEY, PROBLEMS, problemText, readDest } from './dest';
 import { isSetUp } from './ids';
 import { syncWithRetry } from './sync';
-
-function area(init: Record<string, unknown> = {}) {
-  const data = new Map(Object.entries(init));
-  return {
-    get: async (k: string) => (data.has(k) ? { [k]: data.get(k) } : {}),
-    set: async (o: Record<string, unknown>) => {
-      for (const [k, v] of Object.entries(o)) data.set(k, v);
-    },
-    remove: async (k: string) => void data.delete(k),
-  };
-}
 
 describe('client ids', () => {
   test('an empty id means the button shows as not set up', () => {
@@ -33,15 +23,17 @@ describe('client ids', () => {
 
 describe('dest', () => {
   test('only well formed places are read', async () => {
-    expect(await readDest(area() as never)).toBeNull();
-    expect(await readDest(area({ [DEST_KEY]: { kind: 'cloud', provider: 'dropbox' } }) as never)).toBeNull();
-    expect(await readDest(area({ [DEST_KEY]: { kind: 'folder', since: 5 } }) as never)).toEqual({
+    expect(await readDest(memoryArea() as never)).toBeNull();
+    expect(
+      await readDest(memoryArea({ [DEST_KEY]: { kind: 'cloud', provider: 'dropbox' } }) as never),
+    ).toBeNull();
+    expect(await readDest(memoryArea({ [DEST_KEY]: { kind: 'folder', since: 5 } }) as never)).toEqual({
       kind: 'folder',
       since: 5,
     });
     expect(
       await readDest(
-        area({ [DEST_KEY]: { kind: 'cloud', provider: 'google', account: 7, since: 'x' } }) as never,
+        memoryArea({ [DEST_KEY]: { kind: 'cloud', provider: 'google', account: 7, since: 'x' } }) as never,
       ),
     ).toEqual({ kind: 'cloud', provider: 'google' });
   });

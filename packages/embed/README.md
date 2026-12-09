@@ -147,10 +147,11 @@ button.onclick = async () => {
 | `dist/pageink.mjs` | ES module entry; tools and backup code load from `dist/chunks` |
 | `dist/types/`      | Type declarations for the module build                         |
 
-Sizes, minified (gzip): `pageink.js` 221 KB (84 KB). Module build: the entry and the chunks it loads at
-once, about 133 KB (51 KB); tools chunk 67 KB (25 KB), loaded at mount with eager tools or on demand with
-lazy tools; backup chunk 19 KB (9 KB), loaded on the first export, import or sync. Run
-`corepack pnpm --filter pageink-embed sizes` for current numbers.
+Sizes, minified (gzip), measured on 2026-12-08: `pageink.js` 354 KB (135 KB). Module build: the entry
+`pageink.mjs` 87 KB (33 KB); tools chunk 78 KB (30 KB), loaded at mount with eager tools or on demand
+with lazy tools; backup chunk (`extras`) 19 KB (9 KB), loaded on the first export, import or sync; all
+module files together 355 KB (144 KB). Run `corepack pnpm --filter pageink-embed sizes` for current
+numbers.
 
 ## Example and tests
 

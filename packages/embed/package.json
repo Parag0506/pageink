@@ -30,7 +30,6 @@
   "scripts": {
     "build": "vite build && vite build -c vite.iife.config.ts && node scripts/types.mjs && node scripts/sizes.mjs",
     "test": "vite build && vite build -c vite.iife.config.ts && node scripts/types.mjs && node ../../scripts/run-all.mjs \"vitest run --project unit\" \"vitest run --project browser --browser.name=chromium\" \"vitest run --project browser --browser.name=webkit\" \"vitest run --project browser --browser.name=firefox\"",
-    "test:only": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "sizes": "node scripts/sizes.mjs",
     "example": "node scripts/serve.mjs",

@@ -5,8 +5,6 @@
 
 export type ProviderId = 'google' | 'onedrive';
 
-export const PROVIDERS: ProviderId[] = ['google', 'onedrive'];
-
 export const PROVIDER_NAME: Record<ProviderId, string> = { google: 'Google Drive', onedrive: 'OneDrive' };
 
 export type Dest = (

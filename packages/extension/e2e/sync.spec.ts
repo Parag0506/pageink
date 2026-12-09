@@ -1,66 +1,7 @@
-/**
- * Folder sync in a real browser. An OPFS directory stands in for the folder
- * the reader picks: it is a real FileSystemDirectoryHandle, stored in
- * IndexedDB the same way a picked handle is (adapters/folder-fs.ts).
- */
-import type { Page } from '@playwright/test';
+/** Folder sync in a real browser, with an OPFS directory as the folder (folder.ts). */
 import { hashKey } from 'pageink-core/hash';
 import { centre, expect, layerInfo, ring, stroke, test, textBox } from './fixtures';
-
-/** Connect an OPFS folder as if the reader had picked it. */
-const connect = (opt: Page) =>
-  opt.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle('PageInk Notes', { create: true });
-    await new Promise<void>((ok, fail) => {
-      const r = indexedDB.open('ink-folder', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('handles');
-      r.onerror = () => fail(r.error);
-      r.onsuccess = () => {
-        const tx = r.result.transaction('handles', 'readwrite');
-        tx.objectStore('handles').put(dir, 'folder');
-        tx.oncomplete = () => {
-          r.result.close();
-          ok();
-        };
-        tx.onerror = () => fail(tx.error);
-      };
-    });
-    const cfg = ((await chrome.storage.local.get('cfg')).cfg ?? {}) as object;
-    await chrome.storage.local.set({ cfg: { ...cfg, folder: dir.name } });
-  });
-
-const list = (opt: Page) =>
-  opt.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await (await root.getDirectoryHandle('PageInk Notes'))
-      .getDirectoryHandle('pages')
-      .catch(() => null);
-    const out: string[] = [];
-    if (dir) for await (const k of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) out.push(k);
-    return out.sort();
-  });
-
-const readFile = (opt: Page, name: string) =>
-  opt.evaluate(async (n) => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await (await root.getDirectoryHandle('PageInk Notes')).getDirectoryHandle('pages');
-    return (await (await dir.getFileHandle(n)).getFile()).text();
-  }, name);
-
-const writeFile = (opt: Page, name: string, text: string) =>
-  opt.evaluate(
-    async ([n, t]) => {
-      const root = await navigator.storage.getDirectory();
-      const dir = await (await root.getDirectoryHandle('PageInk Notes')).getDirectoryHandle('pages', {
-        create: true,
-      });
-      const w = await (await dir.getFileHandle(n, { create: true })).createWritable();
-      await w.write(t);
-      await w.close();
-    },
-    [name, text] as const,
-  );
+import { connect, files, readFile, writeFile } from './folder';
 
 type Rec = {
   key: string;
@@ -75,7 +16,7 @@ test('folder sync: pages are pushed to the folder, another device’s strokes an
 }) => {
   const opt = await context.newPage();
   await opt.goto(`chrome-extension://${extId}/options.html#settings`);
-  await connect(opt);
+  await connect(opt, true);
   await opt.reload();
   await expect(opt.locator('#folder-state')).toContainText('PageInk Notes');
 
@@ -88,7 +29,7 @@ test('folder sync: pages are pushed to the folder, another device’s strokes an
 
   // The background pushes the page by itself after a short pause.
   const file = `${hashKey(url)}.ink.json`;
-  await expect.poll(() => list(opt)).toEqual([file]);
+  await expect.poll(() => files(opt)).toEqual([file]);
   const pushed = JSON.parse(await readFile(opt, file)) as Rec;
   expect(pushed.key).toBe(url);
   expect(pushed.notes[0]!.strokes).toHaveLength(1);
@@ -132,9 +73,9 @@ test('folder sync: pages are pushed to the folder, another device’s strokes an
   conflict.updatedAt = t + 1;
   const copy = `${hashKey(url)} (conflicted copy).ink.json`;
   await writeFile(opt, copy, JSON.stringify(conflict));
-  expect(await list(opt)).toEqual([copy, file].sort());
+  expect(await files(opt)).toEqual([copy, file].sort());
   await opt.click('#sync-now');
-  await expect.poll(() => list(opt)).toEqual([file]);
+  await expect.poll(() => files(opt)).toEqual([file]);
   await expect.poll(async () => (await layerInfo(page))?.notes[0]?.strokes).toBe(3);
   const merged = JSON.parse(await readFile(opt, file)) as Rec;
   expect(merged.notes[0]!.strokes.map((s) => s.id).sort()).toEqual(
