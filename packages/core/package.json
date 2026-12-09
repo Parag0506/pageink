@@ -30,6 +30,7 @@
     "./view": "./src/app/view.ts",
     "./tools": "./src/app/tools.ts",
     "./anchor/box": "./src/anchor/box.ts",
+    "./anchor/frameref": "./src/anchor/frameref.ts",
     "./*": "./src/*/index.ts"
   },
   "files": [
@@ -73,6 +74,11 @@
         "types": "./dist/anchor/box.d.ts",
         "import": "./dist/anchor/box.js",
         "default": "./dist/anchor/box.js"
+      },
+      "./anchor/frameref": {
+        "types": "./dist/anchor/frameref.d.ts",
+        "import": "./dist/anchor/frameref.js",
+        "default": "./dist/anchor/frameref.js"
       },
       "./*": {
         "types": "./dist/*/index.d.ts",

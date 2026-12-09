@@ -4,7 +4,7 @@
  */
 import { NAME } from 'pageink-core/brand';
 
-export { FORMER_NAMES, NAME, PREFIX, SLUG } from 'pageink-core/brand';
+export { FORMER_NAMES, NAME, OURS, PREFIX, SLUG } from 'pageink-core/brand';
 
 /**
  * The manifest name in the Chrome and Edge stores. Search inside a store matches on the

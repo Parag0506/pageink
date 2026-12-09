@@ -16,18 +16,29 @@
  * note is not shown; a frame that says nothing for 2 s (PageInk cannot get into it now) sends it
  * to the tray. The place of content PageInk cannot see is never guessed.
  *
+ * What the note is on there: the frame describes it in its own document as the ink is written
+ * (`box.s.r`, FrameRef) and places it by that, in its own drawing, each time its content changes:
+ * a note shows only while what it is on is shown. The frame says where each note is (FrameContent
+ * `p`), and the page places its notes there too, for the tools; a note the frame does not show is
+ * hidden on the page as well, as a note in a closed section is, and never goes to the tray for it.
+ * A note written before references gets them from the frame (FrameContent `n`), kept here.
+ *
  * A chunk of its own, loaded with the live text, box, references and inframe chunks.
  */
 import { luminance, parseRgb, themeVars } from '../render/theme';
+import { frameRef } from '../store/validate';
 import type {
   Anchor,
   AnchorContext,
   Described,
   FrameContent,
+  FrameRef,
   Held,
   HostHooks,
   InkPart,
   Layer,
+  Note,
+  Patch,
   Rect,
   Resolved,
   Resolver,
@@ -67,7 +78,12 @@ type Part = InkPart & {
   hs?: string;
   hv?: number;
   hk?: boolean;
+  /** What the frame is given of each of its notes, by id (Held `n`). */
+  n?: Map<string, NonNullable<Held['n']>[string]>;
 };
+/** A note's place as written to its place now: `[tx, ty, s]` (FrameContent `p`). */
+type Move = [number, number, number];
+const AS_WRITTEN: Move = [0, 0, 1];
 
 /** The theme with more votes, light then dark; a tie goes to the page's own theme, as before. */
 export const majority = (light: number, dark: number, page: Theme): Theme =>
@@ -78,9 +94,36 @@ export function useFramed(
   ctx: AnchorContext,
   refresh: () => void,
   hooks?: HostHooks,
+  record?: () => { notes: Note[] },
+  commit?: (p: Patch) => void,
 ): void {
   const doc = ctx.doc;
   const win = doc.defaultView!;
+  /**
+   * Notes the frame shows now, by id: the frame element, the note's origin on the page, what it is
+   * on and where the frame found it. A note the page writes itself on that content (a join, a
+   * split, a move) is on what the nearest of them is on.
+   */
+  const shown = new Map<string, { el: Element; x: number; y: number; r: FrameRef; m: Move }>();
+  /** Where the frame last placed each note, so the tools keep it there while it waits. */
+  const last = new Map<string, Move>();
+  /** Note ids of the notes on a frame's content, by their anchor's text, for one record. */
+  let ids: { of: unknown; m: Map<string, string> } | undefined;
+  const idOf = (a: Anchor): string | undefined => {
+    const rec = record?.();
+    if (!rec) return undefined;
+    if (ids?.of !== rec) {
+      // The placer may hold copies of the record's notes, so an anchor is matched by what it holds.
+      ids = { of: rec, m: new Map() };
+      for (const n of rec.notes) if (n.anchor.box?.s) ids.m.set(JSON.stringify(n.anchor), n.id);
+    }
+    return ids.m.get(JSON.stringify(a));
+  };
+  /**
+   * Not in the document: a note placed on it is hidden, as one in a closed section is. It stays
+   * drawn, cut to nothing, so the frame still gets its ink and shows it as soon as it finds it.
+   */
+  const away = doc.createElement('div');
   /** What each frame's PageInk said last, by the frame's window. */
   const heard = new WeakMap<Window, FrameContent>();
   /** The last thing said by a frame under each of the top page's frames, by its place. */
@@ -146,6 +189,8 @@ export function useFramed(
     if (!p.q) return;
     const vars = themeVars(p.t ?? 'light') as Record<string, string>;
     let g: Held['g'] = [];
+    let i: string[] = [];
+    const nn: NonNullable<Held['n']> = {};
     let sel = false;
     if (p.on && p.el?.isConnected)
       for (const [k, s] of [
@@ -164,10 +209,18 @@ export function useFramed(
                 e.style.fill.replace(/var\((--[\w-]+)\)/, (_, v: string) => vars[v] ?? ''),
                 e.getAttribute('d')!,
               ]);
-          if (one.length > 2) g.push(one);
+          const id = (n as SVGElement).dataset.note!;
+          const x = p.n?.get(id);
+          if (x) nn[id] = x;
+          if (one.length > 2) {
+            g.push(one);
+            i.push(id);
+          }
         }
-    if (sel) g = [];
-    const s = JSON.stringify(g);
+    // While a note is selected the frame draws none of them, but it is still told what each is on,
+    // so it goes on finding them and the page keeps showing them where it does.
+    if (sel) g = i = [];
+    const s = JSON.stringify([g, nn]);
     if (s === p.hs) return;
     p.hs = s;
     p.hk = g.length > 0;
@@ -177,6 +230,7 @@ export function useFramed(
       v: p.hv,
       b: vars['--hi-blend']!,
       g,
+      ...(Object.keys(nn).length ? { i, n: nn } : {}),
       ...(p.e ? { e: p.e } : {}),
     });
   };
@@ -186,6 +240,26 @@ export function useFramed(
     if (!Array.isArray(c?.q) || !Number.isFinite(c.x) || !Number.isFinite(c.y) || !/^(light|dark)$/.test(c.t))
       return;
     if (c.e !== undefined && (typeof c.e !== 'string' || c.e.length > 500)) c.e = undefined;
+    c.r = c.r && frameRef(c.r);
+    // Where the frame places its notes: a move of three numbers, or 0 while one is not shown.
+    const pm = c.p;
+    if (pm !== undefined) {
+      if (!pm || typeof pm !== 'object') c.p = undefined;
+      else
+        for (const [k, v] of Object.entries(pm))
+          if (v !== 0 && !(Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && v[2] > 0))
+            delete pm[k];
+    }
+    // References the frame made for notes written before them, kept with each note.
+    const up: Note[] = [];
+    for (const [id, r] of Object.entries((c.n && typeof c.n === 'object' && c.n) || {})) {
+      const ok = frameRef(r);
+      const n = record?.().notes.find((x) => x.id === id);
+      const b = n?.anchor.box;
+      if (n && ok && b?.s && !b.s.r)
+        up.push({ ...n, anchor: { ...n.anchor, box: { ...b, s: { ...b.s, r: ok } } } });
+    }
+    if (up.length) commit?.({ update: up });
     const w = winAt(c.q);
     if (!w) return;
     const was = heard.get(w);
@@ -198,7 +272,8 @@ export function useFramed(
         // The frame draws these notes on its own content now: the page's drawing stays hidden.
         own(p, !(p.hk && c.h! >= p.hv!));
       }
-    if (was) later();
+    // A note shown or hidden by the frame is placed again at once, for the tools; a scroll waits.
+    if (was && JSON.stringify(was.p) === JSON.stringify(c.p)) later();
     else refresh();
   });
   // A frame that loads another page has another document: what it said is no longer so.
@@ -268,8 +343,36 @@ export function useFramed(
     const ow = Math.min(box.x + box.w, r.right + v) - Math.max(box.x, r.left + v);
     const oh = Math.min(box.y + box.h, r.bottom + u) - Math.max(box.y, r.top + u);
     // In an element of the frame that scrolls, the frame finds it again and draws the note in it.
-    if ((c?.s || c?.e) && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h)
-      nb.s = { q: c.q.slice(1), x: c.x, y: c.y, ...(c.e ? { e: c.e } : {}) };
+    // Never for a frame in a box that stays on the screen (a floating player, a bar): the owner
+    // rules of such boxes decide where its ink goes, as for any ad or player.
+    let pin = false;
+    for (let x: Element | null = el; x && !pin; x = x.parentElement)
+      pin = /fixed|sticky/.test(win.getComputedStyle(x).position);
+    if ((c?.s || c?.e) && !pin && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h) {
+      // Ink a frame wrote says what it is on there. Ink the page writes itself on that content (a
+      // join, a split, a move of notes the frame shows) is on what the nearest note shown there is
+      // on, where that is now: so it stays with the view it was made on.
+      let ref = c.r;
+      if (!ref) {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        let best = Number.POSITIVE_INFINITY;
+        const live = new Set(record?.().notes.map((x) => x.id));
+        for (const [id, e] of shown) {
+          const dd = Math.hypot(e.x - cx, e.y - cy);
+          if (e.el !== el || !live.has(id) || dd >= best) continue;
+          best = dd;
+          const [tx, ty, k] = e.m;
+          ref = {
+            a: e.r.a,
+            f: { ...e.r.f, fontPx: e.r.f.fontPx * k },
+            x: Math.round((tx + k * e.r.x) * 100) / 100,
+            y: Math.round((ty + k * e.r.y) * 100) / 100,
+          };
+        }
+      }
+      nb.s = { q: c.q.slice(1), x: c.x, y: c.y, ...(c.e ? { e: c.e } : {}), ...(ref ? { r: ref } : {}) };
+    }
     return { ...d, anchor: { ...d.anchor, box: nb } };
   };
 
@@ -449,20 +552,41 @@ export function useFramed(
     seat(p);
     win.requestAnimationFrame(() => hold(p));
     // Where the frame's document starts on the page now: its content box less its scroll.
-    p.o = { x: q.left + el.clientLeft + win.scrollX - at.x, y: q.top + el.clientTop + win.scrollY - at.y };
+    const o = {
+      x: q.left + el.clientLeft + win.scrollX - at.x,
+      y: q.top + el.clientTop + win.scrollY - at.y,
+    };
+    p.o = o;
+    // Where the frame places the note by what it is on (FrameContent `p`), once it says. A frame
+    // that places none (PageInk there cannot load its references) leaves it as written.
+    const id = idOf(a);
+    let k = (id && last.get(id)) || AS_WRITTEN;
+    let hide = false;
+    if (c?.p) {
+      const m = id ? c.p[id] : 0;
+      if (m) {
+        k = m;
+        last.set(id!, m);
+      } else hide = true;
+    }
+    if (id) shown.delete(id);
+    p.n ??= new Map();
+    // As written: the note's place in the frame's document then, from the frame's box now.
+    const tx = q.left + win.scrollX + L.x * L.w - (at.x - s.x) - o.x;
+    const ty = q.top + win.scrollY + L.y * L.h - (at.y - s.y) - o.y;
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    if (id) p.n.set(id, { ...(s.r ? { r: s.r } : {}), ...(b.th ? { th: b.th } : {}), w: [r2(tx), r2(ty)] });
     const out: Resolved = {
-      origin: {
-        x: q.left + win.scrollX + L.x * L.w - (at.x - s.x),
-        y: q.top + win.scrollY + L.y * L.h - (at.y - s.y),
-      },
-      scale: 1,
+      origin: { x: o.x + k[0] + k[2] * tx, y: o.y + k[1] + k[2] * ty },
+      scale: k[2],
       box: { x: q.left + win.scrollX, y: q.top + win.scrollY, w: q.width, h: q.height },
-      el,
+      el: hide ? away : el,
       method: 'box',
       score: 0.6,
       part: p,
     };
     if (fixed) out.pinned = true;
+    if (id && s.r && c?.p && !hide) shown.set(id, { el, ...out.origin, r: s.r, m: k });
     const sc = p.sc;
     if (sc && !areas.has(sc)) {
       areas.add(sc);

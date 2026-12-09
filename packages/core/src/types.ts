@@ -217,15 +217,31 @@ export interface BoxAnchor {
    * For a frame whose document can scroll, and whose PageInk told the top page of it when the ink
    * was written: where that document is under the box's frame (`q`, frame places from the box's
    * frame down, empty for that frame's own document) and its scroll then, CSS px. The note is on
-   * that content: it follows its scroll and is cut to the frame's box (anchor/framed.ts).
+   * that content: it follows its scroll and is cut to the frame's box (anchor/framed.ts). `r`: what
+   * the ink is on in that document, as PageInk in the frame described it, so the note shows only
+   * while that content is shown (FrameRef).
    */
-  s?: { q: number[]; x: number; y: number; e?: string };
+  s?: { q: number[]; x: number; y: number; e?: string; r?: FrameRef };
   /**
    * For a frame: the theme of what was under the ink when it was written. The frame's own, as its
    * PageInk said, or for a frame PageInk was not in, its element's own background. Left out when
    * neither was known: the page's theme.
    */
   th?: Theme;
+}
+
+/**
+ * What ink on a frame's content is on, in the frame's own document (BoxAnchor `s.r`): the anchor
+ * PageInk in the frame described for it there (words under or near the ink, the block, a picture),
+ * that anchor's frame, and where its note-local origin was in that document then, CSS px, in the
+ * scroll the note was written at. The frame finds the anchor again in its own document to place
+ * the note, and hides the note while it is not found.
+ */
+export interface FrameRef {
+  a: Anchor;
+  f: NoteFrame;
+  x: number;
+  y: number;
 }
 
 /** One element of a box anchor, with the note origin on it. */
@@ -371,6 +387,16 @@ export interface FrameContent {
    * in the document, its scroll, and how to find it again (`#id`, else a path of child places).
    */
   e?: string;
+  /** With a gesture: what the ink is on in the frame's document (FrameRef). */
+  r?: FrameRef;
+  /**
+   * Once it holds notes that have references, or no references yet (Held `n`): where each is now,
+   * by note id. `[tx, ty, s]` takes a point of the note as written to where it is now (s times the
+   * point, plus t), in the frame document's space; 0 while what it is on is not shown.
+   */
+  p?: Record<string, [number, number, number] | 0>;
+  /** References the frame made for notes that had none, by note id, for the top page to keep. */
+  n?: Record<string, FrameRef>;
 }
 
 /**
@@ -385,6 +411,15 @@ export interface Held {
   e?: string;
   b: string;
   g: [number, string, ...[string, string][]][];
+  /** The note id of each group of `g`, in order. */
+  i?: string[];
+  /**
+   * The notes on the frame's content, by id: their references (`r`; none for a note written before
+   * them), the theme they were written on (`th`), and where the note's origin was in the frame's
+   * document when written (`w`), so the frame draws it where it finds it, whatever place the
+   * page's own drawing has meanwhile.
+   */
+  n?: Record<string, { r?: FrameRef; th?: Theme; w: [number, number] }>;
 }
 
 /**

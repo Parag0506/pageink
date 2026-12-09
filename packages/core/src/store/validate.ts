@@ -7,7 +7,7 @@
  * store to write back. A record whose own fields are bad is refused whole.
  * The checks are small combinators because this code is in the view chunk on every page with ink.
  */
-import type { InkConfig, Note, PageRecord, Tombstone } from '../types';
+import type { FrameRef, InkConfig, Note, PageRecord, Tombstone } from '../types';
 
 /** Generous caps. Real records stay far below them. */
 export const LIMITS = {
@@ -149,7 +149,8 @@ const boxOf = obj<{ up: unknown[]; n: number }>({
   post: str(),
   path,
   'doc?': obj({ tag: str(40), t: str(), x: num(), y: num() }),
-  's?': obj({ q: list(num(0, 999), 9), x: num(), y: num(), 'e?': str() }),
+  // What the ink is on in the frame's document (FrameRef): an anchor there, checked as one.
+  's?': obj({ q: list(num(0, 999), 9), x: num(), y: num(), 'e?': str(), 'r?': (v, at) => ref(v, at) }),
   'th?': oneOf('light', 'dark'),
 });
 /**
@@ -161,43 +162,56 @@ const box: Check = (v, at) => {
   return b.up.length && b.n <= b.up.length ? b : no(sub(at, 'up'));
 };
 
+const anchor = obj({
+  type: oneOf('text', 'block', 'media', 'viewport'),
+  quote: obj({ exact: str(), prefix: str(), suffix: str() }),
+  path,
+  pos: obj({ start: num(0, 1e9), end: num(0, 1e9) }),
+  hash: str(128),
+  place: oneOf('on', 'left', 'right', 'above', 'below'),
+  'media?': obj({ src: str(), alt: str(), caption: str() }),
+  'scroller?': path,
+  'frame?': obj({ url: str(), path, 'box?': box }),
+  'frac?': obj({ x: num(-10, 10), y: num(-10, 10) }),
+  'link?': str(),
+  'live?': obj({ tag: str(40), x: num(), y: num(), pre: str(), post: str() }),
+  'box?': box,
+  'refs?': list(
+    obj({
+      css: str(8192),
+      h: str(128),
+      'x?': num(),
+      'y?': num(),
+      'k?': num(1, 6),
+      'e?': str(2, /^(?:[tb][lcr]|[lr])$/),
+      'w?': num(0),
+      't?': str(128),
+      'f?': num(1, 1),
+      's?': num(1, 1),
+    }),
+    8,
+  ),
+});
+const frame = obj({ w: num(0), h: num(0), fontPx: num(0), viewportW: num(0) });
+/** FrameRef: the anchor in a frame's document is checked as any anchor. */
+const ref: Check = obj({ a: anchor, f: frame, x: num(), y: num() });
+/** A FrameRef a frame sent, checked as a stored one, else undefined. */
+export const frameRef = (v: unknown): FrameRef | undefined => {
+  try {
+    return ref(v, '') as FrameRef;
+  } catch {
+    return undefined;
+  }
+};
+
 const note = obj<Note>({
   id,
   createdAt: time,
   updatedAt: time,
   device: str(128),
   kind: oneOf('ink', 'textmark'),
-  anchor: obj({
-    type: oneOf('text', 'block', 'media', 'viewport'),
-    quote: obj({ exact: str(), prefix: str(), suffix: str() }),
-    path,
-    pos: obj({ start: num(0, 1e9), end: num(0, 1e9) }),
-    hash: str(128),
-    place: oneOf('on', 'left', 'right', 'above', 'below'),
-    'media?': obj({ src: str(), alt: str(), caption: str() }),
-    'scroller?': path,
-    'frame?': obj({ url: str(), path, 'box?': box }),
-    'frac?': obj({ x: num(-10, 10), y: num(-10, 10) }),
-    'link?': str(),
-    'live?': obj({ tag: str(40), x: num(), y: num(), pre: str(), post: str() }),
-    'box?': box,
-    'refs?': list(
-      obj({
-        css: str(8192),
-        h: str(128),
-        'x?': num(),
-        'y?': num(),
-        'k?': num(1, 6),
-        'e?': str(2, /^(?:[tb][lcr]|[lr])$/),
-        'w?': num(0),
-        't?': str(128),
-        'f?': num(1, 1),
-        's?': num(1, 1),
-      }),
-      8,
-    ),
-  }),
-  frame: obj({ w: num(0), h: num(0), fontPx: num(0), viewportW: num(0) }),
+  anchor,
+  frame,
   strokes: list(
     obj({
       id,

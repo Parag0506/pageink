@@ -29,6 +29,27 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   and swaps its frame: it is hidden with the slot it was written beside, or placed by the page's
   content round it.
 
+- A stroke drawn across a note PageInk shows on the page is on the page under it. Before, it
+  could be tied to the note and vanish with it.
+- Ink on an app shown in a frame of another site passes under the app's own sticky header and
+  its bars fixed to the top or bottom, as the app's content does, while the app scrolls. It used
+  to be drawn over them. A bar narrower than the screen, as a box to type in at the bottom, hides
+  only the ink under it. A note written on such a bar stays on the bar and moves with it.
+- A note on an app shown in a frame of another site belongs to the view it was written on. When
+  the app shows another view in its frame (a hidden section, new content in place of the old, a
+  hash change), the note hides at once and comes back with its view, also after a reload that
+  starts on another view. It used to show on every view. PageInk in the frame keeps what the ink
+  is on there (words, a block, a picture) and finds it again each time the app changes.
+- A note on such an app stays on its words when the iPad turns, the window or a split view
+  changes width, or the text size changes. It used to end up beside the wrong text after a turn.
+- A note waiting for its view is hidden, as a note in a closed section is. It never goes to the
+  Moved notes tray for that, so switching views does not change the tray.
+- Notes written on such an app before this change never show on every view. Each is laid on the
+  content under it the first time a view that agrees with it shows, and follows that content from
+  then on; until then it waits. None is deleted.
+
+- The note that says what to allow no longer shows for ads, video players or other small or
+  floating frames. It shows only for an app frame that fills at least half of the window.
 - A note written across a floating video player and the ad bar under it by a version before 0.2.3
   stays on the screen with them while the page scrolls, as a new one does. Such a note was saved on
   the player alone and scrolled with the page on every load; it now gets the screen edge new ink

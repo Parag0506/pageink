@@ -516,10 +516,12 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     theme, as before. On a touch screen a stroke stays with the document it began in, so a loop
     from the frame is one gesture and all of it votes. In Chrome a pen or a mouse that crosses into
     the page makes a second part, which joins the note and keeps the theme the first part got.
-- Older versions and app frame notes: 0.2.3 reads a note on a frame's content (`box.s`, `box.th`)
-  as a note on the frame's box, in the page's colours. A 0.2.3 device that saves the page drops
-  `s` and `th` from the note, which then draws on the frame's box in later versions too (checked
-  against 0.2.3's own store code, `store/frame-records.test.ts`).
+- Older versions and app frame notes: 0.2.3 reads a note on a frame's content (`box.s`, `box.th`,
+  and `box.s.r`) as a note on the frame's box, in the page's colours. A 0.2.3 device that saves the
+  page drops `s` and `th` from the note, which then draws on the frame's box in later versions too
+  (checked against 0.2.3's own store code, `store/frame-records.test.ts`). This build reads every
+  note an older one wrote; a reference that fails the store's check is left out alone, and the
+  note stays on the frame's content.
   - Colours: ink over content of the other theme is drawn in a part of the layer with that theme's
     colours, and the highlighter blends as it does on a page of that theme (multiply on light,
     screen on dark). A dark shell over a light app draws dark ink on the app. The live stroke in a
@@ -551,19 +553,83 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     placing them for the tools, and shows it again whenever the frame shows another version or
     none, so each note is drawn once. Each change of the drawing (a new stroke, the eraser, a move)
     goes to the frame in the next animation frame, with a newer version; a frame takes only a newer
-    one. While a note is selected the top frame draws it and the frame holds nothing, so a lasso
+    one. While a note is selected the top frame draws it and the frame holds nothing (it is still told what each note is on, so it goes on finding them), so a lasso
     move is never shown twice; for the two frames a change takes to reach the frame, the old and the
     new drawing may both show. The boxes go back when the app removes them or a script writes a new
     document. The viewer that stops (ink off) gives the frame nothing to hold. Ink on the frame's
-    content goes over the app's own sticky header, as ink on a page goes over the page's sticky
-    bar. Export, Markdown and print take the notes from the top frame as before. Measured in each
+    content passes under the app's own bars (see the next item). Export, Markdown and print take the notes from the top frame as before. Measured in each
     animation frame in Chromium (the extension, the real shape, `e2e/app-frame.spec.ts`): 0 px
     from its row in a scripted scroll of 240 px and in a touch fling of 1,214 px; and in Chromium,
     WebKit and Firefox (`src/content/held.browser.test.ts`): 0 px in a scripted and a smooth scroll
     of 1,500 px. A frame PageInk cannot script keeps the path above, through the background.
+  - The app's own bars (`content/held.ts`). Ink on the app's content passes under the app's
+    sticky and fixed bars, as the content does, in every frame of a scroll. A bar is a sticky or
+    fixed box at most half the screen high with an opaque background (a colour at least half
+    opaque, or an image), found where it shows along the top and bottom edges of the screen (and
+    of an element that scrolls): what a point 1 px inside the edge is in, at five places across,
+    and then what is right next to each bar found. The bars are read again when the layout, the
+    content or the window's size changes, 150 ms after a scroll and after a transition; never in
+    each frame. The cut is the opaque part of the bar: a box narrower than the screen (a
+    composer at the bottom) hides only the ink under it.
+    - On the document, while the app shows bars: the ink is in a box fixed to the screen whose
+      clip path cuts the bars out, and a scroll timeline of the document (`ScrollTimeline`, made
+      once, a range in px so it moves 1 px per px whatever the page's height) moves the ink in it
+      as the content. The browser does both in each frame; no script runs while it scrolls. With
+      no bars, the ink stays in the document as before.
+    - Without scroll timelines, where the document's root makes fixed boxes scroll (a transform,
+      a filter, a perspective, contain or will-change on it), and in an element that scrolls: the
+      ink stays in the content and goes under the bars by z-index, one less than the lowest
+      z-index of 1 or more among the bars (the outermost one of each bar's boxes). Over a bar
+      with no z-index of its own: as before.
+    - A bar that has not stuck yet (in the flow lower on the page) counts once it shows at an
+      edge: from the read after the scroll in which it sticks. During that scroll the ink can show
+      over it, and when it comes loose the band it held may hide ink until that read.
+    - A note written on a bar (half or more of its points over a sticky or fixed box at most half
+      the screen high) is a note of that bar: the frame names it as it names an element that
+      scrolls (`FrameContent.e`) and draws the note in it, so it moves with the bar.
+    - Engines: Chromium and Firefox Nightly (which the tests run) have scroll timelines; a
+      Firefox without them gets the z-index rule. Painted per frame while a script scrolls the
+      app 6 px in each frame (screencast frames, a scratch check): Chromium and Firefox show the
+      ink and its row move together; WebKit on the Mac showed the ink one step behind in some
+      frames. A read of the ink's box right after a scroll made by script gives the place of the
+      last frame in Chromium and Firefox until the next frame (the timeline is read at the start
+      of each frame); `Holder.where` gives the place the frame paints. Mobile Safari on the iPad simulator (iOS 26.5) has scroll
+      timelines in the app's frame, and the ink keeps to its row there in a fling and the bounce.
+    - Measured, as shown on the screen. Lab (`src/content/held.browser.test.ts`, Chromium, WebKit
+      and Firefox, screencast frames): at 17 steps of a scroll that takes a note under a sticky
+      header with no z-index, no ink over the header at any step (before: ink over it at 6 steps,
+      up to 1,000 samples), the stroke's end at most 1 px from its row; a bar fixed to the bottom,
+      200 px wide: no ink over it, ink beside it (before: 700 samples over it); a smooth scroll,
+      0 px off the row in each of 60 frames; without scroll timelines, no ink over bars with a
+      z-index; a list's own sticky header, none over it (before: up to 1,000); a note written on
+      a sticky header, 0 px from the header over 360 px of scroll (before: no bar named). The
+      extension (`e2e/app-frame.spec.ts`, Chromium, the real shape, an app with a sticky header
+      and a bar at the bottom, every screencast frame): the app's script scrolls it 6 px a frame
+      for 360 px, 0 of 61 frames with ink over the header (before: 8) or the bar, the ink 0.7 px
+      from its row's mark at most across 20 frames; a touch fling of 515 px, 0 of 17 (before: 2);
+      at rest under the bottom bar, none over it and ink beside it (before: 78 samples over it);
+      a note written on the header, 0 px from the header in each of 50 frames over 400 px (before:
+      it went with the content, 392 px). Mobile Safari on the iPad simulator (`apple/sim` phase N,
+      `appframe-real.html?bars=1`, two runs): with the marked row under the app's sticky header at
+      rest, 0 pt of ink over the header (before: 257 pt); a fling down to the top with its bounce
+      and a fling up, 0 of 18 screenshots with ink over the header, the note at most 0.6 pt off
+      the mark in each; a note written on the header, 0.0 pt from its place in every screenshot of
+      a fling (before: gone with the content in all 18). Screenshots come about every 0.15 s there,
+      so they do not count single frames, and they did not catch the old ink over the header
+      during a fling either.
+    - On a page itself (no frame), the layer's ink on the content still shows over the page's
+      own sticky header (`render/layer.browser.test.ts`, "today"). The same mechanism fits the
+      layer without a change in `anchor/refs.ts`: the layer's surfaces of the document go into two
+      boxes fixed to the screen (the highlighter's with its blend mode on the box itself, so it
+      still blends with the page), cut by the bars, with the two scroll timelines; surfaces of
+      inner scrollers, parts of bars and the top layer stay as they are; the view reads the bars
+      again on the layout changes it already follows. Not built: it costs about as much as in
+      `content/watch.js` (some 3 KB), and the view has 382 B left under its released limit.
   - After a load, the note is not shown until its frame says where its content is. A frame that
     says nothing for 2 s, as one PageInk cannot get into now, sends it to the tray; it comes back
     when the frame speaks. A frame that loads another page is asked again.
+  - A frame in a fixed or sticky box (a floating player, a bar, an ad that stays on the screen) is
+    never an app frame: ink over it never goes on its content, and its owner rules decide.
   - Content that scrolls in an element of the frame (`box.s.e`, `FrameContent.e`). With a gesture
     the frame names the innermost element under the middle of the stroke that scrolls (not the
     document) and holds at least half of its points: where its content starts in the document, its
@@ -581,6 +647,59 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     of 916 px of a list in the app (Chromium, the extension, the real shape); 0 px in a scripted
     and a smooth scroll of a static and a positioned list and across a row (Chromium, WebKit and
     Firefox). Nested scrollers: the innermost under at least half of the stroke.
+  - What the note is on in the frame (`box.s.r`, `FrameRef`, `anchor/frameref.ts`,
+    `content/frefs.ts`). An app can show views in its frame while the top page's address stays
+    the same: it hides one section and shows another (the `hidden` attribute, a style), or puts new
+    content in a mount in place of the old, after a change of the hash or the history in the frame,
+    and scrolls to the top. A note belongs to the content it was written on. At the pen's lift
+    PageInk in the frame describes the ink in its own document with the anchoring of a page (the
+    words under and near it, the block, a picture) and hands it on with the gesture
+    (`FrameContent.r`). The top page keeps it in the note as `s.r`: the anchor, its frame, and its
+    origin in that document then. The frame finds it again by the page's ladder each time its
+    content changes (nodes added, removed or changed, an attribute or a style, the hash or the
+    history, the size of the window or of the document, fonts), in the observer's callback, before
+    the browser paints. It moves its drawing of the note there, scaled as the words are, or hides
+    it while it is not found. It says where each note is (`FrameContent.p`: `[tx, ty, s]`, the
+    move from the place written to the place now, or 0), and the top page places the note there
+    for the tools, and hides it with the frame. A view switched while the pen is down: the note is
+    on what was under the point the pen went down on. Ink the page writes itself on that content
+    (a join, a split, a lasso move) has no word from the frame: it is on what the nearest note the
+    frame shows there is on, where that is now, so it stays with the view it was made on. The script that does this, `content/frefs.js`,
+    comes only to a frame where a pen writes or that is given notes to draw; never in the stub. A
+    gesture never waits for it: it goes on to the bar at the pen's lift, in the same task, with
+    its reference when the script is in, else without one, and such a note is then laid on its
+    content as a note written before references is. (A gesture that waited for the script was
+    placed where the page had scrolled to by then: a loop from a floating player to a sticky ad.) A
+    frame that can ask for it shows no note until it has placed it. Repeats follow the page's
+    rules: hidden content holds no words; short words inside a line need the words round them to
+    agree, so they never go to the same words in another view; a line of its own whose whole text
+    is the same in another view is the same block, and the note shows on it there, as on a page.
+  - A note that waits for its view is hidden, as a note in a closed section of a page is: it is not
+    in the Moved notes tray, adds nothing to the tray's count or the badge and leaves no marker, so
+    a switch of views never changes the tray. It stays in the page's count, the library and export.
+    Only a frame that says nothing for 2 s sends its notes to the tray, as before.
+  - Notes written before references (`s` with no `r`, as the build on the owner's iPad wrote them)
+    never show on every view. The frame lays such a note on the content under its ink in the view
+    that shows when that content agrees with what the note was written on: the ink's middle is on
+    the screen, the document reaches that far, the theme painted there is the note's (`th`), and
+    there are words or a block under or near it. The references it makes go to the top page, which
+    keeps them in the note (`FrameContent.n`); from then on the note follows that content. Else the
+    note waits, hidden, and is tried again at each change of the content and each scroll of the
+    frame. No note is deleted.
+  - Rotation, a window resize, a split view width, a text size change: the content's new size
+    reaches the frame's observers after the browser's layout and before its paint, and the note
+    is placed on its words in that frame. Measured as painted, in each frame: five width changes of an
+    app frame whose words wrap again, at most 0.02 px off the words over 15 frames, none hidden
+    (`content/frefs.browser.test.ts`, Chromium, WebKit and Firefox); in the extension (Chromium,
+    the real shape with views, `e2e/app-frame.spec.ts`) a window 1,000 px wide made 620 px and back,
+    the row moved 22 px: 0 frames off its row before and after the page gave the frame its new
+    drawing, 0 px once settled. A switch to another view: hidden in all 8 frames after it (hidden
+    attribute, mount, hash), and a load that starts on another view, 20 of 20 frames hidden, then
+    on its row again with its view. In Mobile Safari on the iPad simulator (`apple/sim` phase N,
+    `appframe-real.html?views=1`): no ink in any screenshot while another view shows or after a
+    reload on it, and a turn to landscape and back leaves the note at most 1 pt off its row in
+    every screenshot that had the ink and its row, and at most 0.6 pt once settled. Screenshots
+    there come about every 0.3 s, so they do not count single frames.
   - Not followed: a note over a frame PageInk was not in when it was written (no `box.s`): such a note stays on the
     frame's box as before. A note over a frame in a fixed bar keeps the page's colours unless it is
     on the frame's content.
@@ -590,13 +709,22 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
   no bar can take it, and the background sends that frame `{ ink: 'site', on: false }`. The frame's
   PageInk lets go of the stroke it holds and leaves the pen to the page from then on. Before, the
   frame drew the stroke and kept it on its screen for good, saved nowhere and with no bar.
+- Nothing of ours is under ink. The layer's hosts and the covers are found by their tag
+  (`LAYER_TAG`); every other element PageInk adds to a page carries the mark `data-ink`
+  (`OURS` in `brand.ts`): the permission note, the boxes a frame draws ink in, the diagnostics
+  line, the PDF offer, and any new one (a pointer, a toast). The viewer's `isOurs` takes both, so
+  such an element is never an owner, a reference or an anchor of a stroke drawn across it. A test
+  walks the sources for every element made with a tag of ours and checks the mark
+  (`test/ours.test.ts`).
 - Told what to turn on (`background/tell.ts`). When the browser keeps PageInk out of part of a
   page, a small note on the page says so in plain words, with what to turn on and where in this
   browser (Safari: Settings, Apps, Safari, Extensions, PageInk). It shows once per document, goes
   after 12 s or at a tap, takes no other input and changes nothing else. Two cases: the page itself
   is closed to PageInk while an app frame in it is open, and a pen wrote in the frame (the frame
   lets go of the stroke, as above, and the note shows where the pen was); and Draw turns on in a
-  page with a frame PageInk cannot get into that covers at least half the window (the note shows by
+  page with an app frame PageInk cannot get into: seen (not hidden, not see through), not in a
+  fixed or sticky box (never a floating player, a bar or an ad that stays on the screen), and showing
+  over at least half the window (the note shows by
   the right edge, where the bar is, and names the frame's host). Ink off for a site, the person's
   own choice, says nothing. With Draw off nothing shows unless a pen wrote. Where Safari asks each
   time and nothing of PageInk runs on the page, only the popup can say it.
@@ -852,7 +980,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,015 B in Chrome, 3,071 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,554 B in Chrome                                                     |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,682 B in Chrome                                                     |
 | Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,301 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 66,032 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
@@ -860,8 +988,9 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,488 B (`test/stub-size.test.ts`)                                                                                          | 7,478 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Frame content (`content/framed.js`)          | under 6,140 B (`test/stub-size.test.ts`)                                                                                          | 6,111 B in Chrome                                                       |
-| Frame watch (`content/watch.js`), minified   | under 5,450 B (`test/stub-size.test.ts`)                                                                                          | 5,419 B in Chrome                                                       |
+| Frame content (`content/framed.js`)          | under 7,720 B (`test/stub-size.test.ts`)                                                                                          | 7,696 B in Chrome                                                       |
+| Frame watch (`content/watch.js`), minified   | under 10,245 B (`test/stub-size.test.ts`)                                                                                         | 10,224 B in Chrome                                                      |
+| Frame references (`content/frefs.js`)        | under 42,530 B (`test/stub-size.test.ts`)                                                                                         | 42,512 B in Chrome and Safari                                           |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Tool options (`content/opts.js`), minified   | under 5,290 B (`test/stub-size.test.ts`)                                                                                          | 5,262 B in Chrome                                                       |
@@ -874,6 +1003,9 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Long task caused by ink, 200 notes           | none over 50 ms that would be within it without its ink part, or with over 50 ms of ink; ink part of any one task at most 16.7 ms | `docs/RESULTS.md`, beside the page's longest task without the extension |
 
 Sizes are of the release builds. The bench build adds the performance marks: its stub is 3,364 B.
+The frame references (`content/frefs.js`) carry the page's anchoring (describe and the ladder) for
+an app frame: they come only to a frame where a pen writes or that is given notes to draw on its
+content, never with the stub, and never to the top page, which has that code in the viewer.
 The PDF chunk (`content/pdf.js`, in every build) is 3,254 B, and 2,285 B in Safari, which opens the viewer at the top of the tab instead of in a frame. The share chunk holds what the tools do
 now and then: the page's picture, files, the clipboard for chat and a note's thumbnail. The tools
 load it the first time one of these is used, never for a stroke. The tool options, the eraser and

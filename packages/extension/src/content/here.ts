@@ -42,8 +42,9 @@ export const keyOf = (e: Element): string => {
 };
 
 /**
- * The innermost element under `at` that scrolls (not the document) and holds at least half of
- * the stroke's points, as FrameContent `e`, or undefined.
+ * The innermost element under `at` that scrolls (not the document), or that stays on the screen
+ * (a bar of the app: sticky or fixed, at most half the screen high), and holds at least half of
+ * the stroke's points, as FrameContent `e`, or undefined. A note on a bar moves with the bar.
  */
 export function scrollerAt(at: Point, pts: Point[]): string | undefined {
   for (
@@ -51,8 +52,9 @@ export function scrollerAt(at: Point, pts: Point[]): string | undefined {
     e && e !== document.scrollingElement;
     e = e.parentElement
   ) {
-    if (!scrolls(e)) continue;
     const r = e.getBoundingClientRect();
+    if (!scrolls(e) && !(/fixed|sticky/.test(getComputedStyle(e).position) && r.height <= innerHeight / 2))
+      continue;
     let n = 0;
     for (const p of pts) if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) n++;
     if (2 * n < pts.length) continue;

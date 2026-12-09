@@ -69,6 +69,11 @@ export type World = { [K in keyof Modules]?: Modules[K] } & {
   brief?: unknown;
   /** The frames chunk, which the viewer asks for in a subframe and on a top page with frame notes. */
   frames?: unknown;
+  /**
+   * What ink on an app frame's content is on, in the frame (./frefs.ts): its viewer asks for it
+   * when a pen writes there, and the watch script when it draws notes with references.
+   */
+  frefs?: import('./frefs').Frefs;
   /** The live text chunk, which the viewer asks for when notes are missing or sit on live text, and with the tools. */
   live?: unknown;
   /** The refs chunk, which comes with the live text chunk. */

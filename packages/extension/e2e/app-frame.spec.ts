@@ -51,20 +51,64 @@ const ROWS = Array.from(
  * The app itself: a button, a field and a list taller than its frame. Its document scrolls; with
  * `escroll` only the list scrolls, inside the document, which does not. `wrap`:
  * an app that follows the system's light or dark setting (color-scheme "light dark") with no
- * background of its own, its content on a white box, as generated apps often are.
+ * background of its own, its content on a white box, as generated apps often are. `bars`: that
+ * app with a sticky header of its own (`#hd`, 50 px, opaque, no z-index), a bar fixed to the
+ * bottom, from 120 px of each side (`#ft`, 48 px, opaque, z-index 4), and a red mark
+ * along the left edge of row 3, drawn inside the row so its layout does not change.
  */
-const app = (tone: string) => `<!doctype html><html><head><meta charset="utf-8"><style>
+const app = (tone: string) => (tone === 'views' ? viewsApp() : listApp(tone));
+
+/** Made-up rows of one view of the app with views. */
+const viewRows = (v: string, name: string, words: string[]) =>
+  Array.from(
+    { length: 40 },
+    (_, i) =>
+      `<div class="row" id="${v}${i + 1}">${name} row ${i + 1}: ${words[i % words.length]} ${words[(i * 3 + 1) % words.length]}</div>`,
+  ).join('');
+
+/**
+ * An app that shows views without the shell's address changing: a hash change inside its frame
+ * hides one section and shows another (the hidden attribute), or puts a view's HTML into a mount
+ * in place of what was there, then scrolls to the top. Its document scrolls under a sticky header.
+ * `render()` makes the nodes of the view showing again, equal to what they were.
+ */
+const viewsApp = () => `<!doctype html><html><head><meta charset="utf-8"><style>
+html{color-scheme:light}body{margin:0;font:16px/1.4 sans-serif;background:#fff;color:#222}
+header{position:sticky;top:0;height:50px;background:#e8ecf4;display:flex;align-items:center;gap:12px;padding:0 12px;z-index:3}
+.row{height:40px;line-height:40px;padding:0 12px;border-bottom:1px solid #ddd;white-space:nowrap;overflow:hidden}
+</style></head><body><header><a href="#a">Orchard</a><a href="#b">Harbour</a><a href="#c">Ledger</a></header>
+<section id="va"><p id="intro" style="margin:8px 12px">The orchard list keeps every tree by its row, with the fruit it bore last season and the work it needs before the frost, written out in full so that it wraps on a narrow screen and its rows move down as the screen gets narrower.</p>${viewRows('a', 'Orchard', ['plum', 'pear', 'quince', 'medlar', 'damson', 'greengage', 'cobnut'])}</section>
+<section id="vb" hidden>${viewRows('b', 'Harbour', ['mackerel', 'herring', 'skiff', 'mooring', 'lantern', 'net'])}</section>
+<div id="mount"></div>
+<script>
+const LEDGER = ${JSON.stringify(viewRows('c', 'Ledger', ['tally', 'crate', 'barrel', 'sack', 'bale'])).replace(/</g, '\\u003c')};
+function go() {
+  const h = location.hash.slice(1) || 'a';
+  document.getElementById('va').hidden = h !== 'a';
+  document.getElementById('vb').hidden = h !== 'b';
+  document.getElementById('mount').innerHTML = h === 'c' ? LEDGER : '';
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', go);
+go();
+window.render = () => {
+  for (const s of document.querySelectorAll('section:not([hidden]),#mount')) s.innerHTML = s.innerHTML;
+};
+</script></body></html>`;
+
+const listApp = (tone: string) => `<!doctype html><html><head><meta charset="utf-8"><style>
 ${
   tone === 'escroll'
     ? 'html,body{margin:0;height:100%;overflow:hidden}html{color-scheme:light dark}body{font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;height:100vh}#rows{height:calc(100vh - 60px);overflow:auto}'
-    : tone === 'wrap'
-      ? 'html{color-scheme:light dark}body{margin:0;font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;min-height:100vh}'
+    : tone === 'wrap' || tone === 'bars'
+      ? 'html{color-scheme:light dark}body{margin:0;font:16px/1.4 sans-serif}#wrap{background:#fff;color:#222;min-height:100vh}' +
+        '#hd{position:sticky;top:0;height:50px;line-height:50px;padding:0 12px;background:#e6e6e6}#ft{position:fixed;left:120px;right:120px;bottom:0;height:48px;background:#dddddd;z-index:4}#r3{box-shadow:inset 8px 0 #f00}'
       : `html{color-scheme:${tone === '1' ? 'dark' : 'light'}}body{margin:0;font:16px/1.4 sans-serif;background:${tone === '1' ? '#16181d;color:#ddd' : '#f4f6fb'}}`
 }
 .top{padding:10px;display:flex;gap:8px;align-items:center}
 .row{height:40px;line-height:40px;padding:0 12px;border-bottom:1px solid #ddd}
-</style></head><body><div id="wrap"><div class="top"><button id="btn">Add</button><input id="field" placeholder="Type"><span id="count">0</span></div>
-<div id="rows">${ROWS}</div></div>
+</style></head><body><div id="wrap">${tone === 'bars' ? '<div id="hd">App header</div>' : ''}<div class="top"><button id="btn">Add</button><input id="field" placeholder="Type"><span id="count">0</span></div>
+<div id="rows">${ROWS}</div></div>${tone === 'bars' ? '<div id="ft">Composer</div>' : ''}
 <script>
 window.taps = 0;
 document.getElementById('btn').addEventListener('click', () => { window.taps++; document.getElementById('count').textContent = String(window.taps); });
@@ -115,7 +159,8 @@ function make() {
   f.title = 'app frame';
   f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups');
   const token = Math.random().toString(36).slice(2);
-  f.src = B + '/app/' + token + '/host.html?t=' + token + '&inner=&dark=' + TONE;
+  // The view the app starts on: the shell's own fragment, handed to the frame's address.
+  f.src = B + '/app/' + token + '/host.html?t=' + token + '&inner=&dark=' + TONE + location.hash;
   document.getElementById('box').replaceChildren(f);
 }
 make();
@@ -1835,5 +1880,481 @@ test('app frame, the real shape, a list that scrolls inside the app: the frame d
   expect.soft((r.fling as { moved: number }).moved, 'the fling scrolled the list').toBeGreaterThan(200);
   expect.soft(r.shownTop, 'the page does not draw it').toBe(0);
   expect.soft(r.reloadOnRow as number, 'after reload, on its row').toBeLessThanOrEqual(1);
+  await page.close();
+});
+
+/** The frame of the app with views. */
+async function viewsFrame(page: Page): Promise<Frame> {
+  let found: Frame | null = null;
+  await expect
+    .poll(async () => {
+      for (const f of page.frames())
+        if (
+          f !== page.mainFrame() &&
+          (await f.evaluate(() => !!document.getElementById('va')).catch(() => false))
+        ) {
+          found = f;
+          return true;
+        }
+      return false;
+    })
+    .toBe(true);
+  return found!;
+}
+
+/**
+ * The held ink of the note in each of n frames as painted (read after each frame's paint): its
+ * top less the row's top while both are shown, 'hidden' when the ink is hidden, 'wrong' when the
+ * ink shows while its row does not, and 'gone' once the page gave the frame a newer drawing. `act` runs in the frame first (a hash, or a render).
+ */
+const trackView = (f: Frame, row: string, n: number, act = '') =>
+  f.evaluate(
+    ([id, k, a]) =>
+      new Promise<(number | 'hidden' | 'wrong' | 'gone')[]>((done) => {
+        const w = window as unknown as { __held: Element[]; render(): void };
+        const out: (number | 'hidden' | 'wrong' | 'gone')[] = [];
+        const ch = new MessageChannel();
+        const read = () => {
+          const p = w.__held.find((e) => e.isConnected);
+          const r = document.getElementById(id as string);
+          const ink = !!p && getComputedStyle(p).visibility !== 'hidden';
+          const on = !!r && r.getClientRects().length > 0;
+          out.push(
+            !p
+              ? 'gone'
+              : !ink
+                ? 'hidden'
+                : !on
+                  ? 'wrong'
+                  : Math.round((p!.getBoundingClientRect().top - r!.getBoundingClientRect().top) * 10) / 10,
+          );
+          if (out.length < (k as number)) requestAnimationFrame(() => ch.port2.postMessage(0));
+          else done(out);
+        };
+        ch.port1.onmessage = read;
+        if (a === 'render') w.render();
+        else if (a) location.hash = a as string;
+        requestAnimationFrame(() => ch.port2.postMessage(0));
+      }),
+    [row, n, act] as const,
+  );
+
+test('app frame, the real shape, an app with views: the note shows only with the view it was written on, in every frame, after a reload on another view, and on its row when the width changes', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(180_000);
+  const top = `${A}/shell.html?shape=real&app=views`;
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto(top);
+  await stubDone(page);
+  let f = await viewsFrame(page);
+  await page.waitForTimeout(800);
+  const row = await rowBox(f, 'a6');
+  await stroke(page, ring(mid(row), row.w / 2, row.h / 2 + 4));
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  const s = boxOf((await notesOf(ext, top))[0]) as { s?: { r?: { a: { quote: { exact: string } } } } };
+  const r: Record<string, unknown> = { ref: s?.s?.r?.a.quote.exact ?? null };
+  const base = (await trackView(f, 'a6', 1))[0] as number;
+  r.base = base;
+  // Frames painted in a wrong place: shown on another view, or off its row (hidden counts when it
+  // should show). Frames after the page gave the frame a newer drawing ('gone') are not counted here.
+  const wrong = (xs: (number | string)[], hide: boolean) =>
+    xs.filter(
+      (x) =>
+        x !== 'gone' &&
+        (x === 'wrong' || (hide ? x !== 'hidden' : typeof x !== 'number' || Math.abs(x - base) > 1)),
+    ).length;
+  // Another view by the hash, a view put in the mount, then back.
+  const toB = await trackView(f, 'a6', 8, '#b');
+  r.toB = { wrong: wrong(toB, true), frames: toB };
+  r.toBShownTop = await shownTop(page);
+  const toC = await trackView(f, 'a6', 8, '#c');
+  r.toC = { wrong: wrong(toC, true), frames: toC };
+  const toA = await trackView(f, 'a6', 8, '#a');
+  r.toA = { wrong: wrong(toA.slice(1), false), frames: toA };
+  // The view showing made again with equal nodes: never hidden, never off its row.
+  const again = await trackView(f, 'a6', 8, 'render');
+  r.render = { wrong: wrong(again, false), frames: again };
+  await page.waitForTimeout(600);
+  r.afterShownTop = await shownTop(page);
+  // A reload that starts on another view: the note waits, hidden, and shows when its view does.
+  // Only the hash differs: a load of the page itself, not a move within it.
+  await page.goto('about:blank');
+  await page.goto(`${top}#b`);
+  await stubDone(page);
+  f = await viewsFrame(page);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(1500);
+  await exposeHeld(page, f);
+  const onB = await trackView(f, 'a6', 20);
+  r.reloadOnB = {
+    wrong: wrong(onB, true),
+    shownTop: await shownTop(page),
+    frames: onB,
+  };
+  const info = await layerInfo(page);
+  r.tray = info?.badge?.text || info?.bar?.tray || '0';
+  const back = await trackView(f, 'a6', 8, '#a');
+  r.reloadBackToA = { wrong: wrong(back.slice(1), false), frames: back };
+  // The width of the frame changes, as on a rotation: the intro wraps and the rows move.
+  const sampling = trackView(f, 'a6', 30);
+  await page.waitForTimeout(50);
+  await page.setViewportSize({ width: 620, height: 900 });
+  const narrow = await sampling;
+  // A path the page replaced since it was found reads as hidden: found again before it settles.
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  const narrowAfter = await trackView(f, 'a6', 20);
+  const rowNow = await rowBox(f, 'a6');
+  r.width = {
+    rowMoved: Math.round(rowNow.y - row.y),
+    wrong: wrong(narrow, false),
+    worst: Math.max(
+      ...[...narrow, ...narrowAfter].map((x) => (typeof x === 'number' ? Math.abs(x - base) : 0)),
+    ),
+    frames: narrow,
+    after: { wrong: wrong(narrowAfter, false), frames: narrowAfter },
+    settled: Math.abs(((await trackView(f, 'a6', 1))[0] as number) - base),
+  };
+  const sampling2 = trackView(f, 'a6', 30);
+  await page.waitForTimeout(50);
+  await page.setViewportSize({ width: 1000, height: 760 });
+  const wide = await sampling2;
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  const wideAfter = await trackView(f, 'a6', 20);
+  r.widthBack = {
+    wrong: wrong(wide, false),
+    frames: wide,
+    after: { wrong: wrong(wideAfter, false), frames: wideAfter },
+    settled: Math.abs(((await trackView(f, 'a6', 1))[0] as number) - base),
+  };
+  console.log(`APPFRAME views ${JSON.stringify(r)}`);
+  test.info().annotations.push({ type: 'views per frame', description: JSON.stringify(r) });
+  expect.soft(r.ref, 'what the ink is on in the app, kept with the note').toContain('Orchard row 6');
+  expect.soft((r.toB as { wrong: number }).wrong, 'frames shown on view B').toBe(0);
+  expect.soft(r.toBShownTop, 'the page does not draw it either').toBe(0);
+  expect.soft((r.toC as { wrong: number }).wrong, 'frames shown on the mounted view').toBe(0);
+  expect.soft((r.toA as { wrong: number }).wrong, 'back on view A, frames off its row').toBe(0);
+  expect.soft((r.render as { wrong: number }).wrong, 'a render of equal nodes, frames hidden or off').toBe(0);
+  expect.soft(r.afterShownTop, 'drawn once').toBe(0);
+  expect.soft((r.reloadOnB as { wrong: number }).wrong, 'after a reload on view B, frames shown').toBe(0);
+  expect
+    .soft((r.reloadOnB as { shownTop: number }).shownTop, 'after a reload on view B, the page draws none')
+    .toBe(0);
+  expect.soft(r.tray, 'a note waiting for its view is not in the tray').toBe('0');
+  expect.soft((r.reloadBackToA as { wrong: number }).wrong, 'then view A: on its row').toBe(0);
+  expect
+    .soft(Math.abs((r.width as { rowMoved: number }).rowMoved), 'the row moved with the width')
+    .toBeGreaterThan(10);
+  expect
+    .soft((r.width as { wrong: number }).wrong, 'frames off its row while the width changed')
+    .toBeLessThanOrEqual(2);
+  expect.soft((r.width as { settled: number }).settled, 'on its row once settled').toBeLessThanOrEqual(1);
+  expect
+    .soft((r.widthBack as { wrong: number }).wrong, 'frames off its row, wider again')
+    .toBeLessThanOrEqual(2);
+  expect.soft((r.widthBack as { settled: number }).settled, 'on its row, wider again').toBeLessThanOrEqual(1);
+  await page.close();
+});
+
+/** A pen line along the middle of a row, and the note it makes. */
+async function lineRow(page: Page, ext: Page, top: string, f: Frame, id: string): Promise<void> {
+  const row = await rowBox(f, id);
+  const n = (await notesOf(ext, top)).length;
+  const y = row.y + row.h / 2;
+  await stroke(page, line({ x: row.x + 20, y }, { x: row.x + row.w - 20, y }));
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBe(n + 1);
+}
+
+/** What one screencast frame shows of the app with bars, in the frame's own px. */
+type BarsShot = {
+  /** Ink pixels in the header's band. */
+  over: number;
+  /** Ink pixels over the bottom bar, and beside it in the same band. */
+  under: number;
+  beside: number;
+  /** The middles of the ink and of row 3's red mark below the header, and the mark's height; null when not shown. */
+  ink: number | null;
+  red: number | null;
+  redH: number;
+  /** The mark's top and bottom as shown. */
+  redT: number;
+  redB: number;
+};
+
+/**
+ * Reads screencast frames (JPEG) in the shell page: the app's ink, by its colour, and the red
+ * mark, against the frame's box `fb` and the ink's columns `ix` to `ix + iw`. A mark read 28 px
+ * or more high is its whole row (JPEG edges lose a few).
+ */
+const readBars = (
+  page: Page,
+  frames: string[],
+  vw: number,
+  fb: { x: number; y: number; width: number; height: number },
+  ink: number[],
+  ix: number,
+  iw: number,
+) =>
+  page.evaluate(
+    async ([all, w, b, c, x0, cw]) => {
+      const out: BarsShot[] = [];
+      for (const b64 of all) {
+        const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+        const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+        const cv = new OffscreenCanvas(bmp.width, bmp.height);
+        const g = cv.getContext('2d', { willReadFrequently: true })!;
+        g.drawImage(bmp, 0, 0);
+        const k = bmp.width / w;
+        const px = (x: number, y: number) =>
+          g.getImageData(Math.round((b.x + x) * k), Math.round((b.y + y) * k), 1, 1).data;
+        // Dark, and blue leading as in the pen's dark blue: the app's grey text never counts. A
+        // thin line loses some of its blue to the JPEG, so the test is loose.
+        const isInk = (d: Uint8ClampedArray) =>
+          d[0]! + d[1]! + d[2]! < 560 && d[2]! - d[0]! >= 10 && d[2]! - d[1]! >= 5 && d[2]! > c[2]! - 40;
+        const isRed = (d: Uint8ClampedArray) => d[0]! > 180 && d[1]! < 90 && d[2]! < 90;
+        const count = (x: number, y: number, ww: number, h: number) => {
+          let n = 0;
+          for (let j = y + 1; j < y + h; j += 2)
+            for (let i = x + 1; i < x + ww; i += 2) if (isInk(px(i, j))) n++;
+          return n;
+        };
+        const mid = (x: number, ww: number, test: (d: Uint8ClampedArray) => boolean) => {
+          let n = 0;
+          let s = 0;
+          let t = -1;
+          let e = -1;
+          for (let j = 52; j < b.height - 50; j++)
+            for (let i = x; i < x + ww; i += 2)
+              if (test(px(i, j))) {
+                n++;
+                s += j;
+                if (t < 0) t = j;
+                e = j;
+              }
+          return { m: n ? s / n : null, h: t < 0 ? 0 : e - t + 1, t, e };
+        };
+        const r = mid(2, 5, isRed);
+        out.push({
+          over: count(12, 0, b.width - 24, 50),
+          under: count(124, b.height - 46, 166, 44),
+          beside: count(12, b.height - 46, 104, 44),
+          ink: mid(x0, cw, isInk).m,
+          red: r.m,
+          redH: r.h,
+          redT: r.t,
+          redB: r.e,
+        });
+      }
+      return out;
+    },
+    [frames, vw, fb, ink, ix, iw] as const,
+  );
+
+test('app frame, the real shape, an app with a sticky header and a bar at the bottom: the note on its content passes under both in every frame of a scroll and a fling, and a note on the header stays on it', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(240_000);
+  const top = `${A}/shell.html?shape=real&app=bars`;
+  const page = await context.newPage();
+  await page.goto(top);
+  await stubDone(page);
+  const f = await appFrame(page);
+  await page.waitForTimeout(800);
+  const row = await rowBox(f, 'r3');
+  await lineRow(page, ext, top, f, 'r3');
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  const fill = (await heldFills(f))[0] ?? '';
+  const c = (fill.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+  const fb = (await (await f.frameElement()).boundingBox())!;
+  const vw = page.viewportSize()!.width;
+  const ix = row.x - fb.x + 30;
+  const iw = row.w - 60;
+  const r: Record<string, unknown> = { fill };
+
+  /** Screencast frames while `act` runs and for `ms` after. */
+  const cast = async (act: () => Promise<unknown>, ms: number) => {
+    const frames: string[] = [];
+    await page.screencast.start({
+      size: page.viewportSize()!,
+      quality: 100,
+      onFrame: (x) => {
+        frames.push(x.data.toString('base64'));
+      },
+    });
+    try {
+      await act();
+      await page.waitForTimeout(ms);
+    } finally {
+      await page.screencast.stop();
+    }
+    return frames;
+  };
+  /** A screenshot of the page now, read as a screencast frame is. */
+  const now = async () =>
+    (
+      await readBars(
+        page,
+        [(await page.screenshot({ type: 'jpeg', quality: 100 })).toString('base64')],
+        vw,
+        fb,
+        c,
+        ix,
+        iw,
+      )
+    )[0]!;
+  /**
+   * Frames in which the ink shows over the header or the bottom bar, and how far the ink moved
+   * against its row's mark across the frames that show the whole row (most gap less least).
+   */
+  const judge = (shots: BarsShot[]) => {
+    const gaps = shots
+      .filter(
+        (x) => x.ink !== null && x.red !== null && x.redH >= 28 && x.redT >= 58 && x.redB <= fb.height - 56,
+      )
+      .map((x) => x.ink! - x.red!);
+    return {
+      frames: shots.length,
+      overHeader: shots.filter((x) => x.over > 0).length,
+      overBar: shots.filter((x) => x.under > 0).length,
+      withRow: gaps.length,
+      worst: gaps.length ? Math.round((Math.max(...gaps) - Math.min(...gaps)) * 10) / 10 : -1,
+      gaps: gaps.map((g) => Math.round(g * 10) / 10),
+    };
+  };
+  const s0 = await now();
+  r.base = { ink: s0.ink, red: s0.red };
+  // The app's own script scrolls it 6 px in each of its animation frames, 60 frames: row 3 passes
+  // under the header.
+  const scripted = await cast(
+    () =>
+      f.evaluate(
+        () =>
+          new Promise<void>((done) => {
+            let i = 0;
+            const tick = () => {
+              scrollTo(0, ++i * 6);
+              if (i < 60) requestAnimationFrame(tick);
+              else done();
+            };
+            requestAnimationFrame(tick);
+          }),
+      ),
+    300,
+  );
+  r.scroll = {
+    ...judge(await readBars(page, scripted, vw, fb, c, ix, iw)),
+    moved: await f.evaluate(() => scrollY),
+  };
+  // Back up, then a fling with a finger, the browser's own touch scroll.
+  await f.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(400);
+  const cdp = await page.context().newCDPSession(page);
+  const flung = await cast(
+    () =>
+      cdp.send('Input.synthesizeScrollGesture', {
+        x: Math.round(fb.x + fb.width / 2),
+        y: Math.round(fb.y + fb.height * 0.6),
+        yDistance: -500,
+        speed: 2500,
+        gestureSourceType: 'touch',
+      }),
+    800,
+  );
+  await cdp.detach();
+  r.fling = {
+    ...judge(await readBars(page, flung, vw, fb, c, ix, iw)),
+    moved: await f.evaluate(() => scrollY),
+  };
+  // A second note, on a row just above the bottom bar with the app scrolled, then the content
+  // moved 60 px down: at rest that ink lies in the bar's band, none of it over the bar, some beside.
+  await f.evaluate(() => scrollTo(0, 400));
+  await page.waitForTimeout(400);
+  // The row whose middle is nearest 90 px above the frame's bottom: 30 px above it once moved.
+  const low = await f.evaluate((h) => {
+    const rows = [...document.querySelectorAll('.row')];
+    const d = (e: Element) => Math.abs(e.getBoundingClientRect().top + 20 - (h - 90));
+    return rows.reduce((a, b) => (d(b) < d(a) ? b : a)).id;
+  }, fb.height);
+  await lineRow(page, ext, top, f, low);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(2);
+  await page.waitForTimeout(500);
+  await f.evaluate(() => scrollTo(0, 340));
+  await page.waitForTimeout(400);
+  const lo = await now();
+  r.bottom = { row: low, under: lo.under, beside: lo.beside };
+
+  // A note written on the app's header stays on it while the content scrolls.
+  await f.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(400);
+  const hd = (await f.locator('#hd').boundingBox())!;
+  const n0 = (await notesOf(ext, top)).length;
+  await stroke(page, ring({ x: hd.x + 150, y: hd.y + hd.height / 2 }, 70, 14));
+  await expect.poll(async () => (await notesOf(ext, top)).length, { timeout: 15_000 }).toBe(n0 + 1);
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(3);
+  await page.waitForTimeout(500);
+  await exposeHeld(page, f);
+  r.headerNote =
+    (boxOf((await notesOf(ext, top)).at(-1)) as { s?: { e?: string } } | undefined)?.s?.e ?? null;
+  r.onHeader = await f.evaluate(
+    () =>
+      new Promise<{ d: number[]; moved: number }>((done) => {
+        const hdr = document.getElementById('hd')!;
+        const h0 = hdr.getBoundingClientRect();
+        const p = (window as unknown as { __held: Element[] }).__held
+          .filter((e) => e.isConnected)
+          .find((e) => {
+            const b = e.getBoundingClientRect();
+            return b.top >= h0.top - 20 && b.bottom <= h0.bottom + 20;
+          });
+        const d: number[] = [];
+        let i = 0;
+        // Read each frame as painted, then scroll 8 px more.
+        const tick = () => {
+          if (p)
+            d.push(Math.round((p.getBoundingClientRect().top - hdr.getBoundingClientRect().top) * 10) / 10);
+          scrollTo(0, ++i * 8);
+          if (i < 50) requestAnimationFrame(tick);
+          else done({ d, moved: scrollY });
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  console.log(`APPFRAME bars ${JSON.stringify(r)}`);
+  test.info().annotations.push({ type: 'bars per frame', description: JSON.stringify(r) });
+  const sc = r.scroll as ReturnType<typeof judge> & { moved: number };
+  const fl = r.fling as ReturnType<typeof judge> & { moved: number };
+  expect.soft(c.length, 'the ink colour is read').toBe(3);
+  expect.soft(sc.overHeader, 'scroll: frames with ink over the header').toBe(0);
+  expect.soft(sc.overBar, 'scroll: frames with ink over the bottom bar').toBe(0);
+  expect.soft(s0.ink !== null && s0.red !== null, 'at rest: the ink and its row are in sight').toBe(true);
+  expect.soft(sc.worst, 'scroll: px the ink moved against its row').toBeLessThanOrEqual(1.5);
+  expect.soft(sc.withRow, 'scroll: frames with the row and the ink in sight').toBeGreaterThan(5);
+  expect.soft(sc.moved, 'scroll: moved').toBe(360);
+  expect.soft(fl.overHeader, 'fling: frames with ink over the header').toBe(0);
+  expect.soft(fl.overBar, 'fling: frames with ink over the bottom bar').toBe(0);
+  expect.soft(fl.worst, 'fling: px the ink moved against its row').toBeLessThanOrEqual(1.5);
+  expect.soft(fl.moved, 'fling: moved').toBeGreaterThan(200);
+  expect.soft(fl.withRow, 'fling: frames with the row and the ink in sight').toBeGreaterThan(0);
+  expect.soft((r.bottom as { under: number }).under, 'at rest: ink over the bottom bar').toBe(0);
+  expect
+    .soft((r.bottom as { beside: number }).beside, 'at rest: ink beside the bottom bar')
+    .toBeGreaterThan(0);
+  expect.soft(r.headerNote, 'the note on the header keeps the header').toMatch(/#hd$/);
+  const oh = r.onHeader as { d: number[]; moved: number };
+  expect.soft(oh.d.length, 'the note on the header is held').toBeGreaterThan(40);
+  expect
+    .soft(Math.max(...oh.d) - Math.min(...oh.d), 'the note on the header: px it moved against the header')
+    .toBeLessThanOrEqual(0.5);
+  expect.soft(oh.moved, 'the content scrolled').toBeGreaterThan(300);
   await page.close();
 });

@@ -271,6 +271,230 @@ final class N_AppFrameTests: XCTestCase {
     XCTAssertGreaterThan(gaps.count, 0, "No screenshot of the fling had the ink and the mark in sight")
     XCTAssertLessThanOrEqual(worst, 1.5, "The note left the marked row during the list's fling: \(worst) pt")
   }
+
+  /// Views in the app (appframe-real.html?views=1): the app shows a view by a hash in its frame,
+  /// hiding a section or filling a mount, and scrolls to the top; the shell's address stays. A note
+  /// written across the marked row of view A shows only with view A: no ink in any screenshot
+  /// while view B shows, level with the mark again on view A, after a rotation each way once the
+  /// layout settles, and after a reload that starts on view B (the app keeps the view it showed
+  /// last) and then goes to view A.
+  func test05_RealShapeViewsAndRotation() throws {
+    Page.currentPath = "appframe-real.html?views=1"
+    Page.open("appframe-real.html?views=1")
+    func ready(_ v: String) -> Report? {
+      Page.report(within: 15, where: { r in
+        r.values["view"] == v && r.screen(.zero).x.isFinite && r.rect("rf") != nil && r.rect("la") != nil
+          && (v != "a" || (r.rect("mk")?.height ?? 0) > 0)
+      })
+    }
+    guard let r1 = ready("a"), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
+    else { return XCTFail("appframe-real.html?views=1 did not load its app on view A") }
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    let rowY = r1.screen(CGPoint(x: 0, y: f1.minY + m1.midY)).y
+    let x0 = r1.screen(CGPoint(x: f1.minX + 60, y: 0)).x
+    Touch.drag(CGPoint(x: x0, y: rowY), CGPoint(x: x0 + 180, y: rowY + 2))
+    let band = CGRect(x: x0 - 10, y: rowY - 30, width: 200, height: 60)
+    XCTAssertTrue(waitFor(5) { Shot().inkCount(in: band) > 10 }, "The stroke over view A was not drawn")
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertTrue(Popup.setDraw(false))
+    Thread.sleep(forTimeInterval: 1)
+    // The ink's middle less the mark's middle, in one screenshot, from where the latest report puts
+    // the frame; nil when either is out of sight.
+    func gap(_ s: Shot, _ r: Report) -> CGFloat? {
+      guard let f = r.rect("rf") else { return nil }
+      let o = r.screen(CGPoint(x: f.minX, y: f.minY))
+      let top = o.y + 52
+      // The stroke ran from 60 to 240 pt right of the frame's left edge.
+      let ink = CGRect(x: o.x + 80, y: top, width: 140, height: f.height - 54)
+      guard let i = s.inkCenter(in: ink), let m = s.redCenter(in: CGRect(x: o.x, y: top, width: 14, height: f.height - 54))
+      else { return nil }
+      return i.y - m.y
+    }
+    guard let g0 = gap(Shot(), r1) else { return XCTFail("The ink or the mark is not in sight on view A") }
+    // The whole app below its header, where no ink may show while view A does not.
+    func app(_ r: Report) -> CGRect {
+      guard let f = r.rect("rf") else { return .zero }
+      let o = r.screen(CGPoint(x: f.minX, y: f.minY))
+      return CGRect(x: o.x, y: o.y + 52, width: f.width, height: f.height - 54)
+    }
+    func tap(_ k: String, _ r: Report) {
+      guard let f = r.rect("rf"), let l = r.rect(k) else { return }
+      Touch.tap(r.screen(CGPoint(x: f.minX + l.midX, y: f.minY + l.midY)))
+    }
+    // Shots while a view other than A shows: how many have ink in the app.
+    func inkShots(_ secs: TimeInterval, _ r: Report) -> (Int, Int) {
+      var n = 0
+      var with = 0
+      let t0 = Date()
+      while Date().timeIntervalSince(t0) < secs {
+        n += 1
+        if Shot().inkCount(in: app(r)) > 10 { with += 1 }
+      }
+      return (n, with)
+    }
+    var lines: [String] = []
+    tap("lb", r1)
+    guard let rb = ready("b") else { return XCTFail("The app did not show view B") }
+    let (nb, wb) = inkShots(1.5, rb)
+    lines.append("view B: \(wb) of \(nb) shots with ink")
+    XCTAssertEqual(wb, 0, "The note showed on view B in \(wb) of \(nb) shots")
+    tap("la", rb)
+    guard let ra = ready("a") else { return XCTFail("The app did not show view A again") }
+    Thread.sleep(forTimeInterval: 0.5)
+    let ga = gap(Shot(), Page.report() ?? ra).map { abs($0 - g0) } ?? -1
+    lines.append(String(format: "view A again: %.1f pt off the mark", ga))
+    XCTAssertTrue(ga >= 0 && ga <= 1, "Back on view A the note is \(ga) pt off its row")
+
+    // A rotation each way: shots from the turn on, judged against the latest report; then settled.
+    func turn(_ o: UIDeviceOrientation, _ name: String) {
+      XCUIDevice.shared.orientation = o
+      var gaps: [CGFloat] = []
+      var shots = 0
+      let t0 = Date()
+      while Date().timeIntervalSince(t0) < 3 {
+        let s = Shot()
+        shots += 1
+        if let r = Page.report(), let g = gap(s, r) { gaps.append(abs(g - g0)) }
+      }
+      Thread.sleep(forTimeInterval: 1)
+      let r = Page.report(within: 5, where: { $0.screen(.zero).x.isFinite && ($0.rect("mk")?.height ?? 0) > 0 })
+      let settled = r.flatMap { gap(Shot(), $0) }.map { abs($0 - g0) } ?? -1
+      let off = gaps.filter { $0 > 1 }.count
+      lines.append(String(format: "%@: %d shots, %d with ink and mark, %d more than 1 pt off, worst %.1f pt; settled %.1f pt", name, shots, gaps.count, off, gaps.max() ?? -1, settled))
+      attach(self, "views \(name)")
+      XCTAssertTrue(settled >= 0 && settled <= 1, "After \(name) the note is \(settled) pt off its row")
+    }
+    turn(.landscapeLeft, "to landscape")
+    turn(.portrait, "back to portrait")
+
+    note("realviewsturn", lines.joined(separator: "; "))
+    // A reload that starts on view B, which the app keeps as the view it showed last: no ink until
+    // view A shows, then on its row.
+    guard let rv = Page.report(within: 5, where: { $0.rect("lb") != nil && $0.screen(.zero).x.isFinite })
+    else { return XCTFail("No report before the reload") }
+    tap("lb", rv)
+    guard ready("b") != nil else { return XCTFail("The app did not show view B before the reload") }
+    Page.reload()
+    Thread.sleep(forTimeInterval: 1)
+    guard let rb2 = ready("b") else { return XCTFail("The app did not start on view B after the reload") }
+    Thread.sleep(forTimeInterval: 2)
+    let (nr, wr) = inkShots(2, rb2)
+    lines.append("reload on view B: \(wr) of \(nr) shots with ink")
+    XCTAssertEqual(wr, 0, "After a reload on view B the note showed in \(wr) of \(nr) shots")
+    tap("la", rb2)
+    guard let ra2 = ready("a") else { return XCTFail("The app did not show view A after the reload") }
+    Thread.sleep(forTimeInterval: 1)
+    let gr = gap(Shot(), Page.report() ?? ra2).map { abs($0 - g0) } ?? -1
+    lines.append(String(format: "then view A: %.1f pt off the mark", gr))
+    XCTAssertTrue(gr >= 0 && gr <= 1, "After the reload, on view A the note is \(gr) pt off its row")
+    note("realviews", lines.joined(separator: "; "))
+    attach(self, "views after the reload")
+  }
+
+  /// The real shape's app has a sticky header of its own (appframe-real.html?bars=1, a page of its
+  /// own so its notes are its own). A note written across the marked row passes under that header
+  /// as the app scrolls, as the row does: no ink in the header's band in any screenshot, and the
+  /// note level with the mark whenever both show: with the row put under the header by slow drags,
+  /// during a fling down that ends in the bounce at the top, and during a fling up. Then a note
+  /// written on the header stays on the header while the content flings under it.
+  func test06_RealShapeInkPassesUnderTheAppHeader() throws {
+    Page.currentPath = "appframe-real.html?bars=1"
+    Page.open("appframe-real.html?bars=1")
+    guard let r1 = Page.report(within: 25, where: { $0.rect("mk") != nil && $0.screen(.zero).x.isFinite && $0.rect("rf") != nil }), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
+    else { return XCTFail("appframe-real.html?bars=1 did not load its app") }
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    let rowY = r1.screen(CGPoint(x: 0, y: f1.minY + m1.midY)).y
+    let x0 = r1.screen(CGPoint(x: f1.minX + 60, y: 0)).x
+    Touch.drag(CGPoint(x: x0, y: rowY), CGPoint(x: x0 + 180, y: rowY + 2))
+    let band = CGRect(x: x0 - 10, y: rowY - 30, width: 200, height: 60)
+    XCTAssertTrue(waitFor(5) { Shot().inkCount(in: band) > 10 }, "The stroke over the app was not drawn")
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertTrue(Popup.setDraw(false))
+    Thread.sleep(forTimeInterval: 1)
+    let markX = r1.screen(CGPoint(x: f1.minX, y: 0)).x
+    let view = r1.screen(CGPoint(x: f1.minX, y: f1.minY))
+    // The app's header (50 pt and its border) over the stroke's columns, and the content below it.
+    let header = CGRect(x: x0 + 10, y: view.y + 3, width: 160, height: 44)
+    let below = { (x: CGFloat, w: CGFloat) in CGRect(x: x, y: view.y + 53, width: w, height: f1.height - 56) }
+    func gap(_ s: Shot) -> CGFloat? {
+      guard let i = s.inkCenter(in: below(x0 + 20, 140)), let m = s.redCenter(in: below(markX, 14)) else { return nil }
+      return i.y - m.y
+    }
+    guard let g0 = gap(Shot()) else { return XCTFail("The ink or the mark is not in sight") }
+    var lines: [String] = []
+    // Shots for a while: how many show ink over the header, and the worst gap to the mark.
+    func watch(_ secs: TimeInterval, _ name: String) -> (Int, Int) {
+      var shots = 0
+      var over = 0
+      var gaps: [CGFloat] = []
+      var worstOver = 0
+      let t0 = Date()
+      while Date().timeIntervalSince(t0) < secs {
+        let s = Shot()
+        shots += 1
+        let n = s.inkCount(in: header)
+        if n > 3 { over += 1 }
+        worstOver = max(worstOver, n)
+        if let g = gap(s) { gaps.append(abs(g - g0)) }
+      }
+      lines.append(String(format: "%@: %d shots, %d with ink over the header (most %d pt), %d with ink and mark, worst %.1f pt off the mark", name, shots, over, worstOver, gaps.count, gaps.max() ?? -1))
+      return (over, gaps.filter { $0 > 1.5 }.count)
+    }
+    // Slow drags that put the marked row under the header. They start well above the bottom of
+    // the screen, where the bar may be, and stay inside the app.
+    for _ in 0..<8 {
+      guard let r = Page.report(within: 5, where: { $0.rect("mk") != nil }), let m = r.rect("mk") else { continue }
+      let d = m.midY - 25
+      if abs(d) < 6 { break }
+      let start = d > 0 ? view.y + f1.height * 0.7 : view.y + 120
+      let end = d > 0 ? max(view.y + 80, start - d) : min(view.y + f1.height * 0.7, start - d)
+      Touch.drag(CGPoint(x: x0 + 260, y: start), CGPoint(x: x0 + 260, y: end), velocity: .slow)
+      Thread.sleep(forTimeInterval: 1.2)
+    }
+    let mk = Page.report()?.rect("mk")
+    let still = Shot().inkCount(in: header)
+    lines.append(String(format: "at rest with the marked row at %.0f pt of the app: %d pt of ink over the header", mk?.midY ?? -1, still))
+    attach(self, "the marked row under the app header")
+    XCTAssertTrue((mk?.midY ?? -1) > 4 && (mk?.midY ?? 99) < 46, "The slow drags did not put the marked row under the header: \(mk.map { "\($0.midY)" } ?? "no mark")")
+    XCTAssertEqual(still, 0, "The ink shows over the app's header at rest: \(still) pt")
+    // A fling down, to the top and its bounce, then a fling up past the header again.
+    Touch.drag(CGPoint(x: x0 + 260, y: view.y + 120), CGPoint(x: x0 + 260, y: view.y + 420), velocity: .fast)
+    let (o1, g1) = watch(2.5, "fling down to the top and the bounce")
+    Touch.drag(CGPoint(x: x0 + 260, y: view.y + f1.height * 0.7), CGPoint(x: x0 + 260, y: view.y + f1.height * 0.7 - 220), velocity: .fast)
+    let (o2, g2) = watch(2.5, "fling up")
+    XCTAssertEqual(o1 + o2, 0, "Screenshots with ink over the app's header during the flings: \(o1 + o2)")
+    XCTAssertEqual(g1 + g2, 0, "Screenshots with the note more than 1.5 pt off the mark during the flings: \(g1 + g2)")
+
+    // A note on the header stays on the header.
+    Touch.drag(CGPoint(x: x0 + 260, y: view.y + 300), CGPoint(x: x0 + 260, y: view.y + 900), velocity: .fast)
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    let hy = view.y + 25
+    Touch.drag(CGPoint(x: x0 + 200, y: hy), CGPoint(x: x0 + 330, y: hy + 1))
+    let onHeader = CGRect(x: x0 + 190, y: view.y + 3, width: 150, height: 44)
+    XCTAssertTrue(waitFor(5) { Shot().inkCount(in: onHeader) > 10 }, "The stroke on the header was not drawn")
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertTrue(Popup.setDraw(false))
+    Thread.sleep(forTimeInterval: 1)
+    guard let h0 = Shot().inkCenter(in: onHeader) else { return XCTFail("The note on the header is not in sight") }
+    Touch.drag(CGPoint(x: x0 + 260, y: view.y + f1.height * 0.7), CGPoint(x: x0 + 260, y: view.y + f1.height * 0.7 - 220), velocity: .fast)
+    var shots = 0
+    var off: [CGFloat] = []
+    let t0 = Date()
+    while Date().timeIntervalSince(t0) < 2.5 {
+      let s = Shot()
+      shots += 1
+      off.append(s.inkCenter(in: onHeader).map { abs($0.y - h0.y) } ?? 99)
+    }
+    lines.append("scroll timelines in the app's frame: \(Page.report()?.values["st"] == "1" ? "yes" : "no")")
+    lines.append(String(format: "note on the header during a fling: %d shots, worst %.1f pt from where it was, %d without it", shots, off.max() ?? -1, off.filter { $0 == 99 }.count))
+    note("realunderheader", lines.joined(separator: "; "))
+    attach(self, "real shape after the flings under the header")
+    XCTAssertLessThanOrEqual(off.max() ?? 99, 1.5, "The note on the header left the header during the fling")
+  }
 }
 
 extension Shot {

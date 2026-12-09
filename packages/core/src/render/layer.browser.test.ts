@@ -66,6 +66,33 @@ function pathRect(l: InkLayer, strokeId: string): DOMRect {
   return p.getBoundingClientRect();
 }
 
+describe('a sticky header of the page', () => {
+  // What happens today on a page itself (no frame): the layer's ink on the page's content shows
+  // over the page's own sticky header when the content scrolls under it. An app frame now draws
+  // such ink under the app's bars (extension content/held.ts); the design for the page is in
+  // docs/CONTRACT.md. This test shows the page's behaviour as it is.
+  test('today, ink on the content shows over a sticky header the content scrolls under', async () => {
+    addStyle('html, body { background: #fff !important; margin: 0 !important; }');
+    addEl('div', 'position:sticky;top:0;height:50px;background:#ddd;z-index:10');
+    addEl('div', 'height:3000px');
+    const l = mkLayer();
+    // A pen stroke 40 by 10 at (20, 200) of the document.
+    l.drawNote(note('n', [boxStroke('s')]), { origin: { x: 20, y: 200 }, scale: 1 });
+    window.scrollTo(0, 185);
+    await frame();
+    await frame();
+    const at = await shown();
+    let over = 0;
+    for (let y = 2; y < 48; y += 2)
+      for (let x = 12; x < 70; x += 2) {
+        const c = at(x, y);
+        if (Math.abs(c[0] - 0xdd) + Math.abs(c[1] - 0xdd) + Math.abs(c[2] - 0xdd) > 90) over++;
+      }
+    console.log(`page sticky header: ${over} samples of ink over it at scroll 185`);
+    expect(over).toBeGreaterThan(20);
+  });
+});
+
 describe('host element', () => {
   test('is a closed element on <html> with no box that takes no pointer events', () => {
     const l = mkLayer();

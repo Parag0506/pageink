@@ -19,7 +19,8 @@
       dark setting with no background of its own and shows its content on a white box, with a
       sticky header of its own. Row 18 has a red mark at its left edge: a note written across that
       row must stay level with the mark in every screenshot of a fling. It tells the shell its
-      scroll and where the marked row is in its viewport.
+      scroll and where the marked row is in its viewport, and whether it has scroll timelines. views=1: the app shows views instead,
+      switched by a hash in its frame (see below), and says which view shows.
     -->
     <div id="wrap"><div class="top">App header</div><div id="rows"></div></div>
     <script>
@@ -30,19 +31,50 @@
         st.textContent = 'html,body{height:100%;overflow:hidden}#wrap{height:100vh}#rows{height:calc(100vh - 51px);overflow:auto}';
         document.head.append(st);
       }
-      for (let i = 1; i <= 80; i++) {
-        const d = document.createElement('div');
-        d.className = 'row';
-        if (i === 18) d.id = 'mk';
-        d.textContent = 'Row ' + i + ' of the app list';
-        rows.append(d);
+      const views = location.search.includes('views=1');
+      if (!views)
+        for (let i = 1; i <= 80; i++) {
+          const d = document.createElement('div');
+          d.className = 'row';
+          if (i === 18) d.id = 'mk';
+          d.textContent = 'Row ' + i + ' of the app list';
+          rows.append(d);
+        }
+      else {
+        // views=1: view A (a paragraph that wraps, then rows, the mark on its row 8), view B
+        // (hidden by its attribute), view C (HTML put in a mount), switched by the hash, each
+        // switch scrolling to the top. The header links to them.
+        const words = (v, k) =>
+          Array.from({ length: 40 }, (_, i) => '<div class="row"' + (v === 'Orchard' && i === 7 ? ' id="mk"' : '') + '>' + v + ' row ' + (i + 1) + ': ' + k[i % k.length] + '</div>').join('');
+        const st = document.createElement('style');
+        st.textContent = '.top a{color:#333;margin-right:18px}#intro{margin:10px 24px;line-height:22px}';
+        document.head.append(st);
+        document.querySelector('.top').innerHTML = '<a id="la" href="#a">Orchard</a><a id="lb" href="#b">Harbour</a><a id="lc" href="#c">Ledger</a>';
+        rows.innerHTML =
+          '<section id="va"><p id="intro">The orchard list keeps every tree by its row, with the fruit it bore last season and the work it needs before the frost, written out in full so that it wraps on a narrow screen and moves the rows below it.</p>' +
+          words('Orchard', ['plum', 'pear', 'quince', 'medlar', 'damson']) +
+          '</section><section id="vb" hidden>' + words('Harbour', ['mackerel', 'skiff', 'mooring', 'lantern']) + '</section><div id="mount"></div>';
+        const ledger = words('Ledger', ['tally', 'crate', 'barrel']);
+        // The view showing is kept, as apps keep it, so a reload starts on it again.
+        const go = () => {
+          const h = location.hash.slice(1) || localStorage.getItem('view') || 'a';
+          localStorage.setItem('view', h);
+          document.getElementById('va').hidden = h !== 'a';
+          document.getElementById('vb').hidden = h !== 'b';
+          document.getElementById('mount').innerHTML = h === 'c' ? ledger : '';
+          scrollTo(0, 0);
+        };
+        addEventListener('hashchange', go);
+        go();
       }
       const rect = (el) => {
         const r = el.getBoundingClientRect();
         return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(',');
       };
       setInterval(() => {
-        top.postMessage({ k: 'app', sy: Math.round(scrollY + rows.scrollTop), mk: rect(document.getElementById('mk')), stub: performance.getEntriesByName('ink:stub').length }, '*');
+        const m = { k: 'app', sy: Math.round(scrollY + rows.scrollTop), mk: rect(document.getElementById('mk')), stub: performance.getEntriesByName('ink:stub').length, st: typeof ScrollTimeline === 'function' ? 1 : 0 };
+        if (views) Object.assign(m, { view: localStorage.getItem('view') || 'a', la: rect(document.getElementById('la')), lb: rect(document.getElementById('lb')) });
+        top.postMessage(m, '*');
       }, 300);
     </script>
   </body>
