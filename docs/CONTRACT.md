@@ -393,12 +393,18 @@ its path with the pieces' outlines stand in its place. The radius is the one in 
 pen-down. A pen's eraser end (button 5), or its barrel button (button 2) held with the tip down,
 uses the same mode and size, and the ring drawn while erasing has the same radius (`LiveStyle.r`).
 The barrel button pressed with the tip off the page swaps the pen and the eraser
-(`CaptureHost.onBarrel`). Apple Pencil's double tap and squeeze reach no web page in Safari.
+(`CaptureHost.onBarrel`). In a frame the press goes up to the bar in the top page as a gesture with
+no samples (`InkCommands.gesture`). The bar swaps the tool there and sends it to every frame, so the
+bar and the frames show the same tool. Apple Pencil's double tap and squeeze reach no web page in Safari.
 
 Wet ink is the stroke it becomes: the live canvas fills the same outline (`strokes/outline.ts`,
 with no end taper) in the same colour at full strength, and the highlighter's mixes with the page
 as the drawn one does. A frame's viewer takes the widths and the eraser's choices from the stored
-settings as the top page's bar saves them.
+settings as the top page's bar saves them. In an app frame the live canvas covers the frame's whole
+screen, so while the pen is down wet ink shows over the app's sticky and fixed bars too. Once the
+pen lifts, ink on the content passes under them. Whether ink belongs to the content or to a bar is
+only known at the lift, by where most of the stroke is, so the live canvas is not cut while the
+stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
 
 ## 4. Storage and loading
 

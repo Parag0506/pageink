@@ -33,7 +33,8 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - Ink on an app shown in a frame of another site passes under the app's own sticky header and
   its bars fixed to the top or bottom, as the app's content does, while the app scrolls. It used
   to be drawn over them. A bar narrower than the screen, as a box to type in at the bottom, hides
-  only the ink under it. A note written on such a bar stays on the bar and moves with it.
+  only the ink under it. A note written on such a bar stays on the bar and moves with it. While the
+  pen is still down, the stroke shows over the bar; it goes under it at the lift.
 - A note on an app shown in a frame of another site belongs to the view it was written on. When
   the app shows another view in its frame (a hidden section, new content in place of the old, a
   hash change), the note hides at once and comes back with its view, also after a reload that
@@ -93,7 +94,7 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   bar under it, and on a page with an app in a frame the pen's swatch showed two colours. It shows
   one, the colour the pen draws on the page.
 - A pen's barrel button, as on a Surface Pen or an S Pen, swaps the pen and the eraser when pressed
-  with the tip off the page. With the tip on the page and the button held, the pen erases, as with
+  with the tip off the page, also over a frame, where the bar shows the tool it swapped to. With the tip on the page and the button held, the pen erases, as with
   its eraser end.
 - Five sizes for the pen and five for the highlighter, in the same panel. They are the widths the
   settings page already had, so a size chosen on the bar shows there too.
