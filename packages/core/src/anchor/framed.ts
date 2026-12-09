@@ -32,6 +32,7 @@ import type {
   AnchorContext,
   Described,
   FrameContent,
+  FrameRef,
   Held,
   HostHooks,
   InkPart,
@@ -98,6 +99,12 @@ export function useFramed(
 ): void {
   const doc = ctx.doc;
   const win = doc.defaultView!;
+  /**
+   * Notes the frame shows now, by id: the frame element, the note's origin on the page, what it is
+   * on and where the frame found it. A note the page writes itself on that content (a join, a
+   * split, a move) is on what the nearest of them is on.
+   */
+  const shown = new Map<string, { el: Element; x: number; y: number; r: FrameRef; m: Move }>();
   /** Where the frame last placed each note, so the tools keep it there while it waits. */
   const last = new Map<string, Move>();
   /** Note ids of the notes on a frame's content, by their anchor's text, for one record. */
@@ -182,7 +189,7 @@ export function useFramed(
     if (!p.q) return;
     const vars = themeVars(p.t ?? 'light') as Record<string, string>;
     let g: Held['g'] = [];
-    const i: string[] = [];
+    let i: string[] = [];
     const nn: NonNullable<Held['n']> = {};
     let sel = false;
     if (p.on && p.el?.isConnected)
@@ -204,14 +211,16 @@ export function useFramed(
               ]);
           const id = (n as SVGElement).dataset.note!;
           const x = p.n?.get(id);
+          if (x) nn[id] = x;
           if (one.length > 2) {
             g.push(one);
             i.push(id);
-            if (x) nn[id] = x;
           }
         }
-    if (sel) g = [];
-    const s = JSON.stringify(g);
+    // While a note is selected the frame draws none of them, but it is still told what each is on,
+    // so it goes on finding them and the page keeps showing them where it does.
+    if (sel) g = i = [];
+    const s = JSON.stringify([g, nn]);
     if (s === p.hs) return;
     p.hs = s;
     p.hk = g.length > 0;
@@ -221,7 +230,7 @@ export function useFramed(
       v: p.hv,
       b: vars['--hi-blend']!,
       g,
-      ...(g.length ? { i, n: nn } : {}),
+      ...(Object.keys(nn).length ? { i, n: nn } : {}),
       ...(p.e ? { e: p.e } : {}),
     });
   };
@@ -339,8 +348,31 @@ export function useFramed(
     let pin = false;
     for (let x: Element | null = el; x && !pin; x = x.parentElement)
       pin = /fixed|sticky/.test(win.getComputedStyle(x).position);
-    if ((c?.s || c?.e) && !pin && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h)
-      nb.s = { q: c.q.slice(1), x: c.x, y: c.y, ...(c.e ? { e: c.e } : {}), ...(c.r ? { r: c.r } : {}) };
+    if ((c?.s || c?.e) && !pin && ow > 0 && oh > 0 && 2 * ow * oh >= box.w * box.h) {
+      // Ink a frame wrote says what it is on there. Ink the page writes itself on that content (a
+      // join, a split, a move of notes the frame shows) is on what the nearest note shown there is
+      // on, where that is now: so it stays with the view it was made on.
+      let ref = c.r;
+      if (!ref) {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        let best = Number.POSITIVE_INFINITY;
+        const live = new Set(record?.().notes.map((x) => x.id));
+        for (const [id, e] of shown) {
+          const dd = Math.hypot(e.x - cx, e.y - cy);
+          if (e.el !== el || !live.has(id) || dd >= best) continue;
+          best = dd;
+          const [tx, ty, k] = e.m;
+          ref = {
+            a: e.r.a,
+            f: { ...e.r.f, fontPx: e.r.f.fontPx * k },
+            x: Math.round((tx + k * e.r.x) * 100) / 100,
+            y: Math.round((ty + k * e.r.y) * 100) / 100,
+          };
+        }
+      }
+      nb.s = { q: c.q.slice(1), x: c.x, y: c.y, ...(c.e ? { e: c.e } : {}), ...(ref ? { r: ref } : {}) };
+    }
     return { ...d, anchor: { ...d.anchor, box: nb } };
   };
 
@@ -537,6 +569,7 @@ export function useFramed(
         last.set(id!, m);
       } else hide = true;
     }
+    if (id) shown.delete(id);
     p.n ??= new Map();
     // As written: the note's place in the frame's document then, from the frame's box now.
     const tx = q.left + win.scrollX + L.x * L.w - (at.x - s.x) - o.x;
@@ -553,6 +586,7 @@ export function useFramed(
       part: p,
     };
     if (fixed) out.pinned = true;
+    if (id && s.r && c?.p && !hide) shown.set(id, { el, ...out.origin, r: s.r, m: k });
     const sc = p.sc;
     if (sc && !areas.has(sc)) {
       areas.add(sc);

@@ -543,7 +543,7 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     placing them for the tools, and shows it again whenever the frame shows another version or
     none, so each note is drawn once. Each change of the drawing (a new stroke, the eraser, a move)
     goes to the frame in the next animation frame, with a newer version; a frame takes only a newer
-    one. While a note is selected the top frame draws it and the frame holds nothing, so a lasso
+    one. While a note is selected the top frame draws it and the frame holds nothing (it is still told what each note is on, so it goes on finding them), so a lasso
     move is never shown twice; for the two frames a change takes to reach the frame, the old and the
     new drawing may both show. The boxes go back when the app removes them or a script writes a new
     document. The viewer that stops (ink off) gives the frame nothing to hold. Ink on the frame's
@@ -652,7 +652,9 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     it while it is not found. It says where each note is (`FrameContent.p`: `[tx, ty, s]`, the
     move from the place written to the place now, or 0), and the top page places the note there
     for the tools, and hides it with the frame. A view switched while the pen is down: the note is
-    on what was under the point the pen went down on. The script that does this, `content/frefs.js`,
+    on what was under the point the pen went down on. Ink the page writes itself on that content
+    (a join, a split, a lasso move) has no word from the frame: it is on what the nearest note the
+    frame shows there is on, where that is now, so it stays with the view it was made on. The script that does this, `content/frefs.js`,
     comes only to a frame where a pen writes or that is given notes to draw; never in the stub. A
     frame that can ask for it shows no note until it has placed it. Repeats follow the page's
     rules: hidden content holds no words; short words inside a line need the words round them to
@@ -964,7 +966,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Frame content (`content/framed.js`)          | under 7,310 B (`test/stub-size.test.ts`)                                                                                          | 7,291 B in Chrome                                                       |
+| Frame content (`content/framed.js`)          | under 7,720 B (`test/stub-size.test.ts`)                                                                                          | 7,696 B in Chrome                                                       |
 | Frame watch (`content/watch.js`), minified   | under 10,060 B (`test/stub-size.test.ts`)                                                                                         | 10,038 B in Chrome                                                      |
 | Frame references (`content/frefs.js`)        | under 42,530 B (`test/stub-size.test.ts`)                                                                                         | 42,512 B in Chrome and Safari                                           |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |

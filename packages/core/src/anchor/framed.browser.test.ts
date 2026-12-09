@@ -554,6 +554,40 @@ describe('a note on one view of an app frame', () => {
     expect(Math.round(t.rig.placed(id)!.origin.y - y0)).toBe(40);
   });
 
+  test('ink the page writes itself on the content (a join, a split, a move) is on what the nearest shown note is on', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    const a = await write(t, f, 5, app({ r: REF }));
+    // The frame shows the first note 20 px lower than written.
+    t.said()(app({ p: { [a]: [0, 20, 1] } }));
+    await until(() => seen(t.rig, a), 'shown');
+    // Ink with no reference from the frame, as the page writes for a join: the frame says only
+    // what it shows. Before, such a note had no reference and stayed hidden on every view.
+    // Apart in time and place, so it is a note of its own.
+    await wait(1700);
+    const b = await write(t, f, 9, app({ p: { [a]: [0, 20, 1] } }));
+    const r = t.rig.notes().find((n) => n.id === b)!.anchor.box?.s?.r;
+    expect(r).toEqual({ ...REF, x: REF.x, y: REF.y + 20 });
+    t.said()(app({ p: { [a]: [0, 20, 1], [b]: [0, 0, 1] } }));
+    await until(() => seen(t.rig, b), 'the new note shown');
+  });
+
+  test('while a note is selected the frame still knows it, finds it, and the page keeps showing it', async () => {
+    const f = await shell();
+    const t = await held(memoryKV());
+    const id = await write(t, f, 5, app({ r: REF }));
+    t.said()(app({ p: { [id]: [0, 0, 1] } }));
+    await until(() => seen(t.rig, id), 'shown');
+    t.rig.v!.layer.setSelected([id]);
+    // The frame draws none of it while it is selected, and is still told what it is on. Before,
+    // it was told nothing, said nothing of it, and the page hid the selected note.
+    await until(() => t.given.at(-1)!.d.g.length === 0, 'nothing drawn by the frame');
+    expect(t.given.at(-1)!.d.n?.[id]?.r).toEqual(REF);
+    t.said()(app({ p: { [id]: [0, 0, 1] } }));
+    await settle();
+    expect(seen(t.rig, id)).toBe(true);
+  });
+
   test('after a reload: nothing shown at its old place until the frame finds it', async () => {
     const f = await shell();
     const kv = memoryKV();

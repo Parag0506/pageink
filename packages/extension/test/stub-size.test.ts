@@ -409,14 +409,15 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // eight pen colours are made by a call, which a bundle keeps unless it is marked pure: unmarked,
     // watch.js carried them, 5,878 B; marked, 5,419 B. framed.js is 6,111 B with the new colours.
     // A note on an app frame placed by what it is on in the frame (FrameContent `p`, `n`; Held `i`,
-    // `n`) took framed.js to 7,291 B, and watch.js, which places the drawing of each note and asks
+    // `n`) took framed.js to 7,291 B (7,696 B with notes found while one is selected and ink the
+    // page writes on such content kept on what the nearest note is on), and watch.js, which places the drawing of each note and asks
     // for content/frefs.js, to 6,850 B; both limits were set once more. Ink that passes under the
     // app's own bars (the bars read at the screen's edges, the box fixed to the screen they cut,
     // its scroll timelines, the z-index rule, notes on a bar) took watch.js to 10,038 B.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(framed)).toBeLessThan(7_310);
+    expect(Buffer.byteLength(framed)).toBeLessThan(7_720);
     // A plain script that needs nothing of PageInk in the frame it goes into.
     expect(watch).not.toContain('globalThis.__ink.loader');
     expect(Buffer.byteLength(watch)).toBeLessThan(10_060);

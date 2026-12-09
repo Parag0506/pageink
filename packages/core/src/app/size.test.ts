@@ -292,9 +292,11 @@ export const MD_BUDGET = 1_040;
  * Notes in an element of the frame that scrolls (a part for each scroller) took it to 6,073 B.
  * A note on an app frame placed where the frame finds what it is on, and hidden while the frame
  * does not, with the references the frame makes for notes written before them kept, took it to
- * 7,286 B; still unreleased, the limit was set once more.
+ * 7,286 B; still unreleased, the limit was set once more. Notes the frame keeps finding while
+ * one is selected, and ink the page writes on the content (a join, a split, a move) on what the
+ * nearest shown note is on: 7,691 B; the limit was set once more.
  */
-export const FRAMED_BUDGET = 7_310;
+export const FRAMED_BUDGET = 7_720;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
