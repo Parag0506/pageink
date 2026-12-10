@@ -6,8 +6,11 @@
  * The ink passes under the app's own bars, as its content does: boxes that stay at the top or
  * bottom of the screen (sticky or fixed) and hide what is under them. On the document, the ink is
  * in a box fixed to the screen that the bars cut out, and the browser moves the ink in it by the
- * document's scroll (a scroll timeline), so no script runs while it scrolls. Without scroll
- * timelines, and in an element that scrolls, the ink goes under the bars by their z-index.
+ * document's scroll (a scroll timeline), so no script runs while it scrolls. A sticky bar is cut
+ * out from the start, before it sticks: its hole moves on the same timeline, with the content up
+ * to where the bar sticks, held at the edge while it is stuck, and with the content again once its
+ * box lets it go. Without scroll timelines, and in an element that scrolls, the ink goes under
+ * the bars by their z-index, sticky bars that have not stuck yet included.
  */
 import type { Move } from 'pageink-core/anchor/frameref';
 import { OURS, PREFIX } from 'pageink-core/brand';
@@ -20,9 +23,20 @@ const MAX = 2147483647;
 const RANGE = 1e6;
 /** The transform each note's group was given, before the frame moves it. */
 const asGiven = new WeakMap<SVGGElement, string>();
-/** Each host's box that the bars cut and the two that the document's scroll moves, and their moves. */
+/**
+ * Each host's box that the bars cut, the two that the document's scroll moves, and the pairs of
+ * boxes that cut out a sticky bar each; and the moves of the two.
+ */
 const inner = new WeakMap<Element, HTMLElement[]>();
 const moves = new WeakMap<Element, Animation[]>();
+/** The styles each host's boxes were given last. */
+const set = new WeakMap<Element, string>();
+/** Each host's holes for the sticky bars: what they were made for, and their moves. */
+const holes = new WeakMap<Element, { k: string; a: Animation[] }>();
+/** How many sticky bars of the document are cut out as they move: the nearest to the screen. */
+const HOLES = 4;
+/** Far past any screen, px: the corner of a hole's box that cuts nothing else. */
+const F = 99999;
 /** Rules for the boxes that hold the ink: nothing of the page's styles applies to them. */
 const BOX =
   'position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;margin:0;padding:0;border:0;pointer-events:none;display:block';
@@ -47,7 +61,7 @@ export function barsOf(doc: Document, areas: DOMRect[]): Bar[] {
       e = e.parentElement
     ) {
       const cs = v.getComputedStyle(e);
-      if ((parseRgb(cs.backgroundColor)?.[3] ?? 0) > 0.5 || cs.backgroundImage !== 'none') op = e;
+      if (opaque(cs)) op = e;
       if (/fixed|sticky/.test(cs.position)) {
         const r = op?.getBoundingClientRect();
         return r && r.height <= v.innerHeight / 2 ? [e, r] : undefined;
@@ -98,6 +112,100 @@ export function cutOut(rs: DOMRect[]): string {
   return p ? `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0${p})` : 'none';
 }
 
+/** Whether a box paints an opaque background: a colour at least half opaque, or an image. */
+const opaque = (cs: CSSStyleDeclaration): boolean =>
+  (parseRgb(cs.backgroundColor)?.[3] ?? 0) > 0.5 || cs.backgroundImage !== 'none';
+
+/** The element whose scroll moves a sticky element: the nearest that clips its overflow, else null for the document. */
+const portOf = (e: Element): Element | null => {
+  const d = e.ownerDocument;
+  for (let x = e.parentElement; x && x !== d.body && x !== d.documentElement; x = x.parentElement) {
+    const cs = d.defaultView!.getComputedStyle(x);
+    if (/auto|scroll|hidden/.test(cs.overflowX + cs.overflowY)) return x;
+  }
+  return null;
+};
+
+/** Where each sticky element starts in the flow, in the document, when last seen there. */
+const flowAt = new WeakMap<Element, number>();
+
+/** A sticky bar, the part of it that hides what is under it (from its top), and where its top goes. */
+export type Path = [Element, DOMRect, number[][]];
+
+/**
+ * Where a sticky bar of the document has its top on the screen at each scroll offset: points
+ * `[scroll, top]`, between which it moves in a line. Up to the offset at which it sticks it moves
+ * with the content; while stuck it stays at its inset; past the end of its box it goes with the
+ * content again. Its place in the flow is read where it is not stuck; else it is the bottom of
+ * what comes before it in the flow, and never past where it sticks now.
+ */
+export function pathOf(el: Element, op?: DOMRect): Path | undefined {
+  const d = el.ownerDocument;
+  const v = d.defaultView!;
+  const cs = v.getComputedStyle(el);
+  const r = el.getBoundingClientRect();
+  const vh = d.documentElement.clientHeight;
+  const s = v.scrollY;
+  const y = r.top;
+  const h = r.height;
+  const px = (k: string) => Number.parseFloat(k) || 0;
+  const T = Number.parseFloat(cs.top);
+  const B = Number.parseFloat(cs.bottom);
+  if (!h || h > vh / 2 || (Number.isNaN(T) && Number.isNaN(B))) return undefined;
+  const p = el.parentElement!;
+  const pc = v.getComputedStyle(p);
+  const pr = p.getBoundingClientRect();
+  const pt = pr.top + s + p.clientTop + px(pc.paddingTop);
+  const pb = pt - px(pc.paddingTop) + p.clientHeight - px(pc.paddingBottom);
+  const mt = px(cs.marginTop);
+  const mb = px(cs.marginBottom);
+  // The bottom of what comes before it in the flow, with the margins between.
+  const before = (): number => {
+    let q = el.previousElementSibling;
+    while (q && /absolute|fixed|none/.test(v.getComputedStyle(q).position + v.getComputedStyle(q).display))
+      q = q.previousElementSibling;
+    if (!q) return pt + mt;
+    const qs = v.getComputedStyle(q);
+    const qt =
+      qs.position === 'sticky'
+        ? (flowAt.get(q) ?? q.getBoundingClientRect().top + s)
+        : q.getBoundingClientRect().top + s;
+    const m = /flex|grid/.test(pc.display) ? px(qs.marginBottom) + mt : Math.max(px(qs.marginBottom), mt);
+    return qt + q.getBoundingClientRect().height + m;
+  };
+  let f: (x: number) => number;
+  let at: number[];
+  if (!Number.isNaN(T)) {
+    if (y > T + 0.5) flowAt.set(el, y + s);
+    const N = flowAt.get(el) ?? Math.min(before(), T + s);
+    const go = Math.max(0, pb - mb - h - N);
+    f = (x) => N - x + Math.min(Math.max(T - N + x, 0), go);
+    at = [N - T, N - T + go];
+  } else {
+    const e = vh - B - h;
+    if (y < e - 0.5) flowAt.set(el, y + s);
+    const N = flowAt.get(el) ?? Math.max(before(), y + s);
+    const up = Math.max(0, N - mt - pt);
+    f = (x) => N - x + Math.min(Math.max(e - N + x, -up), 0);
+    at = [N - e - up, N - e];
+  }
+  const k = [...new Set([0, ...at.map((x) => Math.min(Math.max(x, 0), RANGE)), RANGE])].sort((m, n) => m - n);
+  const o = op ?? r;
+  return [el, new DOMRect(o.left, o.top - r.top, o.width, o.height), k.map((x) => [x, f(x)])];
+}
+
+/**
+ * The app's sticky bars that its own scroll moves (`port`, null for the document), stuck or not:
+ * a sticky element at most half the screen high with an opaque background.
+ */
+export function stickyIn(root: Element, port: Element | null): Element[] {
+  const v = root.ownerDocument.defaultView!;
+  return [...root.querySelectorAll('*')].filter((e) => {
+    const cs = v.getComputedStyle(e);
+    return cs.position === 'sticky' && opaque(cs) && !e.hasAttribute(OURS) && portOf(e) === port;
+  });
+}
+
 /** Sets rules one by one, which a page's policy on inline styles allows. */
 const style = (e: HTMLElement | SVGElement, rules: string): void => {
   for (const r of rules.split(';')) {
@@ -126,12 +234,16 @@ export function drawHeld(
     svg.setAttribute('aria-hidden', 'true');
     style(host, `${BOX};z-index:${MAX}${k ? `;mix-blend-mode:${d.b}` : ''}`);
     style(svg, BOX);
-    // The box the bars cut, and the boxes the document's scroll moves, down then across (holder).
-    const bx = [0, 0, 0].map(() => doc.createElement('div'));
+    // The box the bars cut, the boxes the document's scroll moves, down then across, and the boxes
+    // that cut out a sticky bar each (holder), nested: the first in the second and so on.
+    const bx = Array.from({ length: 3 + 2 * HOLES }, () => doc.createElement('div'));
     for (const b of bx) style(b, BOX);
-    bx[2]!.append(svg);
-    bx[1]!.append(bx[2]!);
-    bx[0]!.append(bx[1]!);
+    let at = bx[0]!;
+    for (const b of [...bx.slice(3), bx[1]!, bx[2]!]) {
+      at.append(b);
+      at = b;
+    }
+    at.append(svg);
     inner.set(host, bx);
     d.g.forEach(([hk, tf, ...ps], j) => {
       if (hk !== k) return;
@@ -233,6 +345,12 @@ export function holder(doc: Document): Holder {
       w[1]! - w[3]! - b.top - sc.clientTop - v.scrollY + sc.scrollTop,
     ];
   };
+  /** The app's sticky bars, read again when its nodes, classes or styles change; at most each 100 ms. */
+  let sticky: Element[] = [];
+  let dirty = true;
+  let read = Number.NEGATIVE_INFINITY;
+  let due = false;
+  let soon = 0;
   /** Reads the app's bars and puts the ink under them: cut out of its box, or by z-index. */
   const cut = (): void => {
     const r = doc.documentElement;
@@ -241,21 +359,49 @@ export function holder(doc: Document): Holder {
     const sc = e ? scrollerOf(doc, e) : null;
     const T = (v as unknown as { ScrollTimeline?: new (o: object) => AnimationTimeline }).ScrollTimeline;
     const cs = v.getComputedStyle(r);
+    const own = sc && !/fixed|sticky/.test(v.getComputedStyle(sc).position) ? sc : null;
+    const now = v.performance.now();
+    if (dirty && now - read < 100) {
+      if (!soon)
+        soon = setTimeout(() => {
+          soon = 0;
+          cut();
+        }, 100) as unknown as number;
+    } else if (dirty) {
+      sticky = stickyIn(own ?? doc.body ?? r, own);
+      dirty = false;
+      read = now;
+    }
     const bars = barsOf(doc, [
       new DOMRect(0, 0, r.clientWidth, r.clientHeight),
-      ...(sc && !/fixed|sticky/.test(v.getComputedStyle(sc).position) ? [sc.getBoundingClientRect()] : []),
+      ...(own ? [own.getBoundingClientRect()] : []),
     ]);
-    // In the box fixed to the screen only while the app shows bars, and only where fixed boxes
-    // stay on the screen: the root does not hold them.
-    const fix =
-      bars.length > 0 &&
+    // In the box fixed to the screen only while the app has bars, and only where fixed boxes stay
+    // on the screen: the root does not hold them.
+    const can =
       !sc &&
       !!T &&
       cs.transform + cs.filter + cs.perspective === 'nonenonenone' &&
       !/paint|layout|strict|content/.test(cs.contain) &&
       !/transform|filter|perspective/.test(cs.willChange);
-    const zs = bars
-      .map(([b]) => {
+    // Sticky bars the document's scroll moves, stuck or not yet: each cut out where it goes.
+    const go: Path[] = [];
+    if (can)
+      for (const [b, o] of [...bars, ...sticky.map((x): [Element, DOMRect?] => [x])]) {
+        const p =
+          !go.some((m) => m[0] === b) && v.getComputedStyle(b).position === 'sticky' && !portOf(b)
+            ? pathOf(b, o)
+            : undefined;
+        if (p) go.push(p);
+      }
+    // Those on the screen first (found at its edges), then the nearest to it.
+    const near = (p: Path): number =>
+      bars.some((b) => b[0] === p[0]) ? -1 : Math.abs(p[0].getBoundingClientRect().top);
+    go.sort((m, n) => near(m) - near(n)).splice(HOLES);
+    const still = bars.filter(([b]) => !go.some((m) => m[0] === b));
+    const fix = can && bars.length + go.length > 0;
+    const zs = [...bars.map(([b]) => b), ...sticky]
+      .map((b) => {
         let z = 0;
         for (let x: Element | null = b; x && !x.contains(sc ?? r); x = x.parentElement) {
           const n = +v.getComputedStyle(x).zIndex;
@@ -264,8 +410,17 @@ export function holder(doc: Document): Holder {
         return z;
       })
       .filter((z) => z > 0);
+    const line = (): AnimationTimeline => new T!({ source: doc.scrollingElement ?? r, axis: 'block' });
+    const on = (el: HTMLElement, k: Keyframe[]): Animation =>
+      el.animate(k, {
+        timeline: line(),
+        fill: 'both',
+        rangeStart: '0px',
+        rangeEnd: `${RANGE}px`,
+      } as KeyframeAnimationOptions);
+    const key = fix ? JSON.stringify(go.map((m) => [m[1].x, m[1].y, m[1].width, m[1].height, m[2]])) : '';
     for (const h of els) {
-      const [w, my, mx] = inner.get(h)!;
+      const [w, my, mx, ...rest] = inner.get(h)!;
       let a = moves.get(h);
       if (
         fix &&
@@ -291,9 +446,43 @@ export function holder(doc: Document): Holder {
         for (const x of a) x.cancel();
         moves.delete(h);
       }
-      style(w!, fix ? `${BOX};position:fixed;width:auto;height:auto;right:0;bottom:0` : BOX);
-      w!.style.setProperty('clip-path', fix ? cutOut(bars.map((b) => b[1])) : 'none', 'important');
-      style(h as HTMLElement, `z-index:${fix || !zs.length ? MAX : Math.min(...zs) - 1}`);
+      // Each sticky bar's hole: a box the timeline moves where the bar goes, whose clip path cuts
+      // the bar out, and in it a box the timeline moves back, so the ink stays put. Only boxes move,
+      // as the ink's own box does, so the browser runs them with the scroll. The pairs are nested:
+      // the ink shows only outside every hole.
+      const ch = holes.get(h);
+      if ((ch?.k ?? '') !== key) {
+        for (const x of ch?.a ?? []) x.cancel();
+        const an: Animation[] = [];
+        (fix ? go : []).forEach(([, o, k], i) => {
+          const [m, n] = [rest[2 * i]!, rest[2 * i + 1]!];
+          m.style.setProperty(
+            'clip-path',
+            `polygon(evenodd,-${F}px -${F}px,${F}px -${F}px,${F}px ${F}px,-${F}px ${F}px,-${F}px -${F}px,${o.left}px ${o.top}px,${o.right}px ${o.top}px,${o.right}px ${o.bottom}px,${o.left}px ${o.bottom}px,${o.left}px ${o.top}px,-${F}px -${F}px)`,
+            'important',
+          );
+          for (const [el, g] of [
+            [m, 1],
+            [n, -1],
+          ] as const)
+            an.push(
+              on(
+                el,
+                k.map(([x, y]) => ({ offset: x! / RANGE, transform: `translateY(${g * y!}px)` })),
+              ),
+            );
+        });
+        for (const m of rest.slice(2 * (fix ? go.length : 0))) m.style.removeProperty('clip-path');
+        holes.set(h, { k: key, a: an });
+      }
+      // Only what changed, as this runs again on each class or style the app changes.
+      const css = `${fix ? `${BOX};position:fixed;width:auto;height:auto;right:0;bottom:0` : BOX};clip-path:${fix ? cutOut(still.map((b) => b[1])) : 'none'}|${fix || !zs.length ? MAX : Math.min(...zs) - 1}`;
+      if (set.get(h) !== css) {
+        set.set(h, css);
+        const [c, z] = css.split('|') as [string, string];
+        style(w!, c);
+        style(h as HTMLElement, `z-index:${z}`);
+      }
     }
   };
   const place = (): void => {
@@ -351,9 +540,23 @@ export function holder(doc: Document): Holder {
   // its scroller again or changes what is in it: the ink goes back to its place.
   const back = new MutationObserver((list) => {
     if (list.every((m) => els.includes(m.target as Element) || m.target === wrap)) return;
+    dirty = true;
     put();
   });
+  // A class or a style that makes a box sticky or fixed, or moves it, as the app's script scrolls:
+  // read again before that frame is painted.
+  const marks = new MutationObserver((list) => {
+    if (list.every((m) => (m.target as Element).hasAttribute(OURS))) return;
+    dirty = true;
+    if (due) return;
+    due = true;
+    doc.defaultView?.requestAnimationFrame(() => {
+      due = false;
+      cut();
+    });
+  });
   const sizes = new ResizeObserver(() => {
+    dirty = true;
     cut();
     doc.defaultView?.requestAnimationFrame(put);
   });
@@ -376,6 +579,7 @@ export function holder(doc: Document): Holder {
       put();
       place();
       back.observe(doc, { childList: true, subtree: true });
+      marks.observe(doc, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
       const sc = e && scrollerOf(doc, e);
       if (sc) sizes.observe(sc);
       sizes.observe(doc.documentElement);

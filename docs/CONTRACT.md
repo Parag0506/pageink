@@ -615,9 +615,33 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
       ink stays in the content and goes under the bars by z-index, one less than the lowest
       z-index of 1 or more among the bars (the outermost one of each bar's boxes). Over a bar
       with no z-index of its own: as before.
-    - A bar that has not stuck yet (in the flow lower on the page) counts once it shows at an
-      edge: from the read after the scroll in which it sticks. During that scroll the ink can show
-      over it, and when it comes loose the band it held may hide ink until that read.
+    - A sticky bar counts from the start, before it sticks: the frame finds the app's sticky
+      elements by their computed style (opaque, at most half the screen high, moved by the
+      document's scroll), read again when nodes, a class or a style change (at most each 100 ms),
+      on a resize and after a scroll. For each it works out where its top is at each scroll: with
+      the content up to the offset where it sticks (its place in the flow less its inset), held at
+      the edge while stuck, and with the content again past the end of its box, where it lets go;
+      a bar with a bottom inset the same way from below. Its place in the flow is read while it is
+      not stuck, else from the bottom of what comes before it. A pair of boxes round the ink takes
+      each bar (up to 4, the nearest): the outer one cuts the bar out with a clip path and the
+      scroll timeline moves it by keyframes at those offsets, the inner one moves back by as much,
+      so the ink stays put. Only boxes move, so the browser runs it with the scroll; no script runs
+      per frame. A class or a style the app's scroll handler changes (a bar made fixed) is read in
+      the frame of the change. Without scroll timelines and in an element that scrolls, the z-index
+      rule above counts sticky bars that have not stuck yet too.
+      Measured as shown, the scroll going on (Chromium and Firefox, `src/content/held.browser.test.ts`,
+      steps of 10 px with a scroll event every 30 ms): a header that sticks after 300 px, steps with
+      ink over it 20 of 31 before, 0 after; a sticky footer bar that comes in from below, 20 of 31,
+      0; a bar in a section let go at its end and coming back from the top, 35 of 102, 0; a second
+      bar that stacks under the first, 20 of 31, 0; a bar the app makes fixed by a class, 20 of 31,
+      0; a smooth scroll down and back to the top, 0 of 16 and 0 of 23 frames shown, the bar read
+      from the same picture (before, read from the page: 12 of 16 and 14 of 21); in a list of the app (z-index rule), 20 of 31, 0. The cut-out was up to 47 px off the
+      bar before (50 px for the section bar), at most 1 px after (the 2 px round each edge left
+      out). The extension (`e2e/app-frame.spec.ts`, Chromium, the real shape, a header 300 px down,
+      every screencast frame of a scroll of 600 px by the app's script): frames with ink over it 6
+      of 102 before, 0 of 101 after. WebKit on the Mac: these lab reads of the picture are not
+      sound there now; the existing step test fails on 4203d3c as well (the ink is painted where it
+      was while its computed place moves), so WebKit is judged by Mobile Safari in the simulator.
     - A note written on a bar (half or more of its points over a sticky or fixed box at most half
       the screen high) is a note of that bar: the frame names it as it names an element that
       scrolls (`FrameContent.e`) and draws the note in it, so it moves with the bar.
@@ -1025,7 +1049,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Boxes (`content/box.js`), minified           | under 7,488 B (`test/stub-size.test.ts`)                                                                                          | 7,478 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Frame content (`content/framed.js`)          | under 7,910 B (`test/stub-size.test.ts`)                                                                                          | 7,891 B in Chrome                                                       |
-| Frame watch (`content/watch.js`), minified   | under 10,245 B (`test/stub-size.test.ts`)                                                                                         | 10,224 B in Chrome                                                      |
+| Frame watch (`content/watch.js`), minified   | under 13,770 B (`test/stub-size.test.ts`)                                                                                         | 13,751 B in Chrome                                                      |
 | Frame references (`content/frefs.js`)        | under 42,530 B (`test/stub-size.test.ts`)                                                                                         | 42,512 B in Chrome and Safari                                           |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |

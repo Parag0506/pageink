@@ -370,6 +370,14 @@ if (typeof window !== 'undefined') {
   useFuzzy(fuzzy);
   // VITE_INK_CPU_THROTTLE=4 runs the file with the CPU slowed four times, in Chromium.
   const rate = Number((import.meta as { env?: Record<string, string> }).env?.VITE_INK_CPU_THROTTLE ?? 0);
+  // WebKit: the first screencast of a page leaves the moves that scroll timelines made before it
+  // as they were in every picture after it (their computed place moves, the painted one does not),
+  // while those made after it show as painted. A picture is taken once before the file's tests,
+  // so the pictures a test reads (shown) are what WebKit paints, whatever ran before it.
+  if (engine() === 'webkit')
+    beforeAll(async () => {
+      await (commands as unknown as { shown?: () => Promise<unknown> }).shown?.();
+    });
   if (rate > 1) {
     beforeAll(async () => {
       const go = (commands as unknown as { throttle?: (r: number) => Promise<boolean> }).throttle;

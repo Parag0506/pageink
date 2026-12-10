@@ -35,6 +35,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   to be drawn over them. A bar narrower than the screen, as a box to type in at the bottom, hides
   only the ink under it. A note written on such a bar stays on the bar and moves with it. While the
   pen is still down, the stroke shows over the bar; it goes under it at the lift.
+- On such an app, ink no longer shows over a sticky header or bar during the scroll in which it
+  sticks. A bar lower on the page, a bar at the bottom that comes in from below, a bar that lets
+  go at the end of its section, two bars that stack, and a bar the app makes fixed as it scrolls
+  are each cut out from the start, in every frame.
 - A note on an app shown in a frame of another site belongs to the view it was written on. When
   the app shows another view in its frame (a hidden section, new content in place of the old, a
   hash change), the note hides at once and comes back with its view, also after a reload that

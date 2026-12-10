@@ -428,6 +428,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // app's own bars (the bars read at the screen's edges, the box fixed to the screen they cut,
     // its scroll timelines, the z-index rule, notes on a bar) took watch.js to 10,038 B. The mark
     // of ours on the frame's ink boxes, and the gesture sent at the lift, took it to 10,224 B.
+    // Sticky bars cut out before they stick (each bar's path by the scroll, the pairs of boxes
+    // the scroll timeline moves, a read again when a class or a style changes) took it to 13,751 B.
     // Asking the frames what they show when a lasso move starts, so a note dropped on a frame's
     // content is tied to it, a part that keeps telling its frame about a note the lasso holds, and
     // no second theme for the swatches: framed.js 7,891 B; the limit was set once more.
@@ -437,7 +439,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(Buffer.byteLength(framed)).toBeLessThan(7_910);
     // A plain script that needs nothing of PageInk in the frame it goes into.
     expect(watch).not.toContain('globalThis.__ink.loader');
-    expect(Buffer.byteLength(watch)).toBeLessThan(10_245);
+    expect(Buffer.byteLength(watch)).toBeLessThan(13_770);
   });
 
   test('what ink on an app frame is on comes in a script of its own, asked for only in such a frame', () => {

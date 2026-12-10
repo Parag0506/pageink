@@ -510,3 +510,259 @@ test('the innermost element that scrolls under at least half of the stroke is th
   const c = [...line(inner.left + 10, inner.top + 40, 3), ...line(inner.left + 10, 600, 7)];
   expect(scrollerAt(c[1]!, c)).toBeUndefined();
 });
+
+// ---- sticky bars before they stick --------------------------------------------------------
+//
+// A sticky bar counts from the start, not from the read after the scroll in which it sticks.
+// The holder reads the bars again 150 ms after the last scroll event; in a real scroll the events
+// come in every frame, so a scroll event every 30 ms stands for the scroll going on while each
+// step is read from the screen.
+
+/** A scroll event to the app every 30 ms, as while it scrolls; returns the stop. */
+const scrolling = (w: Window): (() => void) => {
+  const t = w.setInterval(() => w.dispatchEvent(new Event('scroll')), 30);
+  return () => w.clearInterval(t);
+};
+
+/** An app frame 400 by 300 on white, with this body and style. */
+async function stickyApp(style: string, body: string): Promise<HTMLIFrameElement> {
+  const f = document.createElement('iframe');
+  f.style.cssText = 'width:400px;height:300px;border:0;display:block';
+  const loaded = new Promise((r) => f.addEventListener('load', r, { once: true }));
+  f.srcdoc = `<!doctype html><style>html,body{margin:0;background:#fff}.row{height:40px}${style}</style>${body}`;
+  document.body.append(f);
+  await loaded;
+  return f;
+}
+
+/** A red block of ink 200 wide at x 40, from document y `y0` to `y1`. */
+const block = (y0: number, y1: number, e?: string): Held => ({
+  v: 1,
+  b: 'multiply',
+  ...(e ? { e } : {}),
+  g: [[0, `translate(40 ${y0})`, [RED, `M0 0L200 0L200 ${y1 - y0}L0 ${y1 - y0}Z`]]],
+});
+
+/**
+ * As shown now: red over the bars (samples, one per 2 px), and the rows of the column at x 140
+ * where the red shown differs from the ink's place less the bars (1 px rows, the 2 px round each
+ * edge left out): ink hidden where it should show, or shown over a bar.
+ */
+async function asShown(
+  f: HTMLIFrameElement,
+  bars: Element[],
+  ink: [number, number],
+  inList?: Element,
+): Promise<{ over: number; err: number }> {
+  const w = f.contentWindow!;
+  const at = await shown();
+  const o = f.getBoundingClientRect();
+  const sy = inList ? inList.scrollTop - inList.getBoundingClientRect().top : w.scrollY;
+  const rs = bars.map((b) => b.getBoundingClientRect()).filter((r) => r.height > 0);
+  let over = 0;
+  for (const r of rs)
+    for (let j = Math.max(r.top, 0) + 1; j < Math.min(r.bottom, 300); j += 2)
+      for (let i = r.left + 1; i < r.right; i += 2) if (isRed(at(o.left + i, o.top + j))) over++;
+  let err = 0;
+  const near = (y: number, e: number[]) => e.some((x) => Math.abs(y - x) <= 2);
+  const edges = [ink[0] - sy, ink[1] - sy, ...rs.flatMap((r) => [r.top, r.bottom])];
+  for (let j = 0; j < 300; j++) {
+    const y = j + 0.5;
+    if (near(y, edges)) continue;
+    const want =
+      y + sy > ink[0] && y + sy < ink[1] && !rs.some((r) => y > r.top && y < r.bottom && r.left < 140);
+    if (want !== isRed(at(o.left + 140, o.top + y))) err++;
+  }
+  return { over, err };
+}
+
+/** Scrolls the app through `steps` with its scroll going on, and reads each step as shown. */
+async function through(
+  f: HTMLIFrameElement,
+  steps: number[],
+  bars: string[],
+  ink: [number, number],
+  list?: string,
+  step?: (s: number) => void,
+) {
+  const w = f.contentWindow!;
+  const d = f.contentDocument!;
+  const el = list ? d.getElementById(list)! : undefined;
+  const stop = scrolling(w);
+  const out: { s: number; over: number; err: number }[] = [];
+  try {
+    for (const s of steps) {
+      if (el) el.scrollTop = s;
+      else w.scrollTo(0, s);
+      step?.(s);
+      await raf(w);
+      await raf(w);
+      out.push({
+        s,
+        ...(await asShown(
+          f,
+          bars.map((b) => d.getElementById(b)!),
+          ink,
+          el,
+        )),
+      });
+    }
+  } finally {
+    stop();
+  }
+  return out;
+}
+
+const report = (name: string, r: { s: number; over: number; err: number }[]) => {
+  console.log(
+    `${name}: steps with ink over a bar ${r.filter((x) => x.over > 0).length} of ${r.length}, most samples over ${Math.max(...r.map((x) => x.over))}; cut-out error per step, px ${JSON.stringify(r.map((x) => x.err))}`,
+  );
+  return r;
+};
+
+const range = (a: number, b: number, k: number) =>
+  Array.from({ length: Math.floor((b - a) / k) + 1 }, (_, i) => a + i * k);
+
+test('a header that sticks after 300 px of scroll is cut out from the start: no ink over it in the scroll in which it sticks', async () => {
+  const f = await stickyApp(
+    '#hd{position:sticky;top:0;height:50px;background:#333}',
+    `<div style="height:300px">Intro</div><div id="hd">Header</div>${ROWS}`,
+  );
+  holder(f.contentDocument!)(block(350, 1500));
+  await raf(f.contentWindow!);
+  const r = report('header at 300', await through(f, range(200, 500, 10), ['hd'], [350, 1500]));
+  expect(
+    r.filter((x) => x.over > 0).map((x) => x.s),
+    'steps with ink over the header',
+  ).toEqual([]);
+  expect(Math.max(...r.map((x) => x.err)), 'px of the cut-out off the header').toBeLessThanOrEqual(2);
+});
+
+test('a sticky footer bar that comes in from below is cut out as it comes in', async () => {
+  const f = await stickyApp(
+    '#fb{position:sticky;bottom:0;height:40px;background:#333}',
+    `<div style="height:600px">Intro</div><section>${ROWS}<div id="fb">Footer</div></section><div style="height:400px"></div>`,
+  );
+  holder(f.contentDocument!)(block(600, 1800));
+  await raf(f.contentWindow!);
+  const r = report('footer', await through(f, range(200, 500, 10), ['fb'], [600, 1800]));
+  expect(
+    r.filter((x) => x.over > 0).map((x) => x.s),
+    'steps with ink over the footer',
+  ).toEqual([]);
+  expect(Math.max(...r.map((x) => x.err))).toBeLessThanOrEqual(2);
+});
+
+test('a sticky bar in a section is let go at the section end, and comes back from the top: cut out where it is', async () => {
+  const rows = (n: number, p: string) =>
+    Array.from({ length: n }, (_, i) => `<div class="row" id="${p}${i}">${p} ${i}</div>`).join('');
+  const f = await stickyApp(
+    '#sb{position:sticky;top:0;height:50px;background:#333}',
+    `<div style="height:100px">Intro</div><section><div id="sb">Section bar</div>${rows(20, 's')}</section>${rows(40, 'n')}`,
+  );
+  const w = f.contentWindow!;
+  w.scrollTo(0, 600);
+  await raf(w);
+  holder(f.contentDocument!)(block(100, 2000));
+  await raf(w);
+  await raf(w);
+  const down = report('section, down', await through(f, range(600, 1100, 10), ['sb'], [100, 2000]));
+  // Let the holder read the bars at rest, out of sight, then back up through the end.
+  await new Promise((x) => setTimeout(x, 300));
+  const up = report('section, up', await through(f, range(1100, 600, -10), ['sb'], [100, 2000]));
+  const all = [...down, ...up];
+  expect(
+    all.filter((x) => x.over > 0).map((x) => x.s),
+    'steps with ink over the bar',
+  ).toEqual([]);
+  expect(Math.max(...all.map((x) => x.err)), 'px of the cut-out off the bar').toBeLessThanOrEqual(2);
+});
+
+test('two sticky bars that stack: the second, which sticks under the first after 250 px, is cut out from the start', async () => {
+  const f = await stickyApp(
+    '#b1{position:sticky;top:0;height:50px;background:#333}#b2{position:sticky;top:50px;height:40px;background:#555}',
+    `<div id="b1">First</div><div style="height:250px">Intro</div><div id="b2">Second</div>${ROWS}`,
+  );
+  holder(f.contentDocument!)(block(340, 1500));
+  await raf(f.contentWindow!);
+  const r = report('two bars', await through(f, range(150, 450, 10), ['b1', 'b2'], [340, 1500]));
+  expect(
+    r.filter((x) => x.over > 0).map((x) => x.s),
+    'steps with ink over a bar',
+  ).toEqual([]);
+  expect(Math.max(...r.map((x) => x.err))).toBeLessThanOrEqual(2);
+});
+
+test('a bar the app makes fixed by a class as it scrolls is cut out in the frame of the change', async () => {
+  const f = await stickyApp(
+    '#ph{height:50px}#hd{height:50px;background:#333}#hd.fx{position:fixed;top:0;left:0;right:0}',
+    // In a holder of its height, so the content does not move when it is made fixed.
+    `<div style="height:300px">Intro</div><div id="ph"><div id="hd">Header</div></div>${ROWS}`,
+  );
+  const w = f.contentWindow!;
+  const hd = f.contentDocument!.getElementById('hd')!;
+  // The app's own scroll listener.
+  w.addEventListener('scroll', () => hd.classList.toggle('fx', w.scrollY >= 300));
+  holder(f.contentDocument!)(block(350, 1500));
+  await raf(w);
+  const r = report('class', await through(f, range(200, 500, 10), ['hd'], [350, 1500]));
+  expect(
+    r.filter((x) => x.over > 0).map((x) => x.s),
+    'steps with ink over the bar',
+  ).toEqual([]);
+});
+
+test('a fling down past a header that sticks after 300 px, and back to the top: no ink over it in any frame shown', async () => {
+  const f = await stickyApp(
+    '#hd{position:sticky;top:0;height:50px;background:#333}',
+    `<div style="height:300px">Intro</div><div id="hd">Header</div>${ROWS}`,
+  );
+  const w = f.contentWindow!;
+  holder(f.contentDocument!)(block(350, 1500));
+  await raf(w);
+  // A smooth scroll moves on while a picture is taken: the header is read from the same picture,
+  // by its grey in a column the ink does not reach (x 320). Ink is right under the header in every
+  // place, so the 10 rows under it are red unless the cut-out is off.
+  const grey = (c: number[]) => c.every((v) => Math.abs(v - 0x33) < 24);
+  const read = async (): Promise<{ s: number; over: number; err: number }> => {
+    const s = w.scrollY;
+    const at = await shown();
+    const o = f.getBoundingClientRect();
+    const rows = Array.from({ length: 300 }, (_, j) => j + 0.5).filter((y) =>
+      grey(at(o.left + 320, o.top + y)),
+    );
+    if (!rows.length) return { s, over: 0, err: 0 };
+    const [t, b] = [rows[0]!, rows.at(-1)!];
+    let over = 0;
+    for (let y = t + 2; y < b - 2; y++) if (isRed(at(o.left + 140, o.top + y))) over++;
+    let err = 0;
+    for (let y = b + 3; y < Math.min(b + 13, 298); y++) if (!isRed(at(o.left + 140, o.top + y))) err++;
+    return { s, over, err };
+  };
+  const out: { s: number; over: number; err: number }[] = [];
+  for (const top of [900, 0]) {
+    w.scrollTo({ top, behavior: 'smooth' });
+    for (let i = 0; i < 40 && (w.scrollY !== top || i < 3); i++) out.push(await read());
+  }
+  report('fling', out);
+  expect(new Set(out.map((x) => x.s)).size, 'frames read at different places').toBeGreaterThan(2);
+  expect(
+    out.filter((x) => x.over > 0).map((x) => x.s),
+    'frames with ink over the header',
+  ).toEqual([]);
+});
+
+test('in a list that scrolls inside the app (no hole, by z-index): its sticky header that sticks after 300 px takes the ink under it from the start', async () => {
+  const f = await stickyApp(
+    'html,body{height:100%;overflow:hidden}#list{height:300px;overflow:auto}#lh{position:sticky;top:0;height:40px;background:#333;z-index:2}',
+    `<div id="list"><div style="height:300px">Intro</div><div id="lh">List header</div>${ROWS}</div>`,
+  );
+  const d = f.contentDocument!;
+  holder(d)(block(340, 1500, keyFor(d, 'list')));
+  await raf(f.contentWindow!);
+  const r = report('list', await through(f, range(200, 500, 10), ['lh'], [340, 1500], 'list'));
+  expect(
+    r.filter((x) => x.over > 0).map((x) => x.s),
+    'steps with ink over the list header',
+  ).toEqual([]);
+});
