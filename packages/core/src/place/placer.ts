@@ -1,4 +1,4 @@
-import { hasPainted } from '../render/geom';
+import { hasPainted, intersects } from '../render/geom';
 import type { InkLayer } from '../render/layer';
 import type {
   ClipEdge,
@@ -256,9 +256,6 @@ function meet(a: Rect | undefined, b: Rect | undefined): Rect | undefined {
   return { x, y, w: Math.max(0, w), h: Math.max(0, h) };
 }
 
-const overlaps = (a: Rect, b: Rect): boolean =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
 const edgesOf = (cs: CSSStyleDeclaration, pre: 'padding' | 'border') => {
   const f = (side: string) =>
     Number.parseFloat(cs.getPropertyValue(pre === 'border' ? `border-${side}-width` : `padding-${side}`)) ||
@@ -293,7 +290,7 @@ function shapeBox(shapes: Shape[] | undefined, anchor: Rect, sx: number, sy: num
       rect.x + rect.w >= box.x + box.w - 0.5 &&
       rect.y + rect.h >= box.y + box.h - 0.5;
     if (whole && el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) continue;
-    if (!overlaps(rect, anchor) && !(anchor.w === 0 && anchor.h === 0)) return EMPTY;
+    if (!intersects(rect, anchor) && !(anchor.w === 0 && anchor.h === 0)) return EMPTY;
     out = meet(out, rect);
   }
   return out;
@@ -1032,7 +1029,7 @@ export const createPlacer: CreatePlacer = (host) => {
         note.strokes,
         origin,
         scale,
-        obstacles.filter((o) => overlaps(box, o)),
+        obstacles.filter((o) => intersects(box, o)),
       ) <= ON_CONTENT);
 
   const placedOf = (

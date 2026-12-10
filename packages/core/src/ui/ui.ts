@@ -24,7 +24,7 @@ export const resetUiSession = (): void => {
 type Action = (byKey: boolean) => void;
 
 const SHORTCUTS: Record<string, Tool> = { p: 'pen', h: 'hi', e: 'eraser', l: 'lasso' };
-const isHi = (c: InkColor) => c.startsWith('hi');
+export const isHi = (c: InkColor): boolean => c.startsWith('hi');
 /** The colours of the pen, of the second pen button up to 0.2.3, and of the highlighter, until the reader picks others. */
 export const INKS: InkColor[] = ['ink-1', 'ink-2', 'hi-1'];
 const inkOf = (s: InkState, i: number): InkColor => s.inks?.[i] ?? INKS[i]!;

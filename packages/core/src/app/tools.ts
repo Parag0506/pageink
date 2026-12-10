@@ -8,6 +8,7 @@ import { createCapture } from '../capture/capture';
 import { idxKey, newId } from '../hash';
 import { createHistory } from '../notes/history';
 import { lassoSelect, moveNote, pickNote, splitNote } from '../notes/index';
+import { unionRects } from '../render/geom';
 import { svgToPng } from '../render/png';
 import { addresses } from '../store/identity';
 import { erasePatch, showsInk } from '../store/patch';
@@ -33,7 +34,7 @@ import type {
   StrokeTool,
   Tool,
 } from '../types';
-import { createUi, INKS, OFFER } from '../ui/ui';
+import { createUi, INKS, isHi, OFFER } from '../ui/ui';
 import type { Eraser } from './eraser';
 import { fingersDraw } from './fingers';
 import type { Share } from './share';
@@ -77,8 +78,6 @@ export const resetToolSession = (): void => {
   session.pen = session.hi = undefined;
 };
 
-const isHiColor = (c: InkColor): boolean => c.startsWith('hi');
-
 function boxOf(samples: Sample[], pad: number): Rect {
   let x0 = Number.POSITIVE_INFINITY;
   let y0 = Number.POSITIVE_INFINITY;
@@ -91,21 +90,6 @@ function boxOf(samples: Sample[], pad: number): Rect {
     y1 = Math.max(y1, s.y);
   }
   return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
-}
-
-function unionRect(rs: Rect[]): Rect | null {
-  if (!rs.length) return null;
-  let x0 = Number.POSITIVE_INFINITY;
-  let y0 = Number.POSITIVE_INFINITY;
-  let x1 = Number.NEGATIVE_INFINITY;
-  let y1 = Number.NEGATIVE_INFINITY;
-  for (const r of rs) {
-    x0 = Math.min(x0, r.x);
-    y0 = Math.min(y0, r.y);
-    x1 = Math.max(x1, r.x + r.w);
-    y1 = Math.max(y1, r.y + r.h);
-  }
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
 /** Stroke bounding box in document space at a pose. */
@@ -482,7 +466,7 @@ export const attachTools: AttachTools = (v) => {
   /** Patch that re-anchors the chosen strokes of a note, shifted by d, at the place they land. */
   const relocate = (note: Note, pl: Pick<Placed, 'origin' | 'scale'>, ids: string[], d: Point) => {
     const take = note.strokes.filter((s) => ids.includes(s.id));
-    const box = unionRect(take.map((s) => docBox(s, pl)));
+    const box = unionRects(take.map((s) => docBox(s, pl)));
     if (!box) return null;
     const moved = { x: box.x + d.x, y: box.y + d.y, w: box.w, h: box.h };
     const to = described(moved, take[0]?.tool ?? 'pen');
@@ -562,7 +546,7 @@ export const attachTools: AttachTools = (v) => {
       commit({ update: [{ ...note, anchor: d.anchor, frame: d.frame }] });
       return;
     }
-    const lb = unionRect(note.strokes.map(strokeBBox));
+    const lb = unionRects(note.strokes.map(strokeBBox));
     if (!lb) return;
     const box = { x: p.x - lb.w / 2, y: p.y - lb.h / 2, w: lb.w, h: lb.h };
     const to = described(box, note.strokes[0]?.tool ?? 'pen');
@@ -889,7 +873,7 @@ export const attachTools: AttachTools = (v) => {
       v.setState({ tool, color: colorFor(tool), ...optState(tool) });
     },
     setColor(color, slot) {
-      const hi = isHiColor(color);
+      const hi = isHi(color);
       if (hi) session.hi = color;
       else session.pen = color;
       // The bar button that keeps the colour: 0 and 1 the pens, 2 the highlighter.
