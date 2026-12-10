@@ -290,9 +290,11 @@ export const OPTS_BUDGET = 5_200;
  * The eraser (app/eraser.ts), with the eraser that cuts (app/cut.ts and strokes/erase.ts): a chunk
  * of its own, which the tools load when the eraser is picked, or at its first stroke. Measured at
  * 4,109 B. It took the eraser out of the tools, which load it when it is picked, to make room for
- * the options. The cut that ends on the circle, swept between samples, made it 5,342 B.
+ * the options. The cut that ends on the circle, swept between samples, made it 5,342 B. Finding
+ * the segments a pass may reach by a search along x, and the boxes tested before the exact cut:
+ * 5,761 B.
  */
-export const ERASER_BUDGET = 5_370;
+export const ERASER_BUDGET = 5_790;
 /**
  * Notes as Markdown (store/md.ts), which the tools load the first time "Save notes as
  * Markdown" is used. It went to a chunk of its own to make room in the tools for the options of a
