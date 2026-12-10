@@ -744,6 +744,28 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
     keeps them in the note (`FrameContent.n`); from then on the note follows that content. Else the
     note waits, hidden, and is tried again at each change of the content and each scroll of the
     frame. No note is deleted.
+    - What such a note stores cannot tell the views apart. It has the frame's place and the
+      document's scroll when written (`s.x`, `s.y`), maybe the theme (`th`), and on the top page
+      the frame's box with the text just outside it (`pre`, `post`), which is the same for every
+      view. It holds no words of the app and no address of the view. The time it was written
+      cannot be matched to a view either: nothing keeps which view showed when.
+    - One thing does rule a view out. While the frame's box has the size it had when written, the
+      top page gives the frame that scroll too (`Held.n[id].s`). A view that cannot scroll that
+      far now (its height less the frame's is less than `s.y`) is not the one, and the note waits.
+      At another size the content wraps again, so this is not checked.
+    - Laid once, and undoable. A note written before this page was opened is kept on the view the
+      frame laid it on (its `s.r` stored) only through the bar's tools, as one step of the bar's
+      undo (`AnchorContext.undoable`, set by the tools chunk). Without the tools nothing is kept,
+      and the frame may lay it on the first view that agrees, in this visit only. Undo takes it
+      back: the note gets `s.h` (1), goes to the Moved notes tray, where it can be placed by hand
+      or deleted, and is never laid on a view by itself again, also after a reload. Redo lays it
+      back on the same view. A note written in this visit with no reference (the script was not
+      in yet) is kept on its view at once, not as a step, as before.
+    - Tested in Chromium, WebKit and Firefox: `anchor/framed.browser.test.ts` (laid once as an
+      undo step, taken back to the tray, never laid again, also after a reload; nothing kept
+      without the tools) and `content/frefs.browser.test.ts` (a view that cannot scroll as far is
+      not taken). 0.2.3 reads a note with `s.h` as a note on the frame's box, as it reads any
+      `s` (checked with its own store code).
   - Rotation, a window resize, a split view width, a text size change: the content's new size
     reaches the frame's observers after the browser's layout and before its paint, and the note
     is placed on its words in that frame. Measured as painted, in each frame: five width changes of an
@@ -1040,17 +1062,17 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Stub main-thread time on a page with no ink  | under 5 ms                                                                                                                        | `docs/RESULTS.md`                                                       |
 | Stub size, minified, every browser           | at most 3,072 B (`test/stub-size.test.ts`)                                                                                        | 3,015 B in Chrome, 3,071 B in Safari                                    |
 | First read (`content/boot.js`)               | under 7,300 B (`test/stub-size.test.ts`)                                                                                          | 7,105 B, every browser                                                  |
-| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,704 B in Chrome                                                     |
-| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,601 B in Chrome                                                      |
+| Viewer (`content/loader.js`), minified       | under 121,969 B (`test/stub-size.test.ts`)                                                                                        | 121,657 B in Chrome                                                     |
+| Tools (`content/tools.js`), minified         | under 91,327 B (`test/stub-size.test.ts`)                                                                                         | 90,484 B in Chrome                                                      |
 | Ink brief (`content/brief.js`), minified     | under 66,666 B (`test/stub-size.test.ts`)                                                                                         | 65,271 B in Chrome                                                      |
 | Reach into frames (`content/reach.js`)       | under 1,800 B (`test/stub-size.test.ts`)                                                                                          | 1,786 B in Chrome                                                       |
 | Covers (`content/cover.js`), minified        | under 1,880 B (`test/stub-size.test.ts`)                                                                                          | 1,869 B in Chrome                                                       |
 | Live text (`content/live.js`), minified      | under 8,206 B (`test/stub-size.test.ts`)                                                                                          | 8,196 B in Chrome                                                       |
 | Boxes (`content/box.js`), minified           | under 7,488 B (`test/stub-size.test.ts`)                                                                                          | 7,478 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
-| Frame content (`content/framed.js`)          | under 7,910 B (`test/stub-size.test.ts`)                                                                                          | 7,891 B in Chrome                                                       |
+| Frame content (`content/framed.js`)          | under 8,530 B (`test/stub-size.test.ts`)                                                                                          | 8,513 B in Chrome                                                       |
 | Frame watch (`content/watch.js`), minified   | under 13,770 B (`test/stub-size.test.ts`)                                                                                         | 13,751 B in Chrome                                                      |
-| Frame references (`content/frefs.js`)        | under 42,530 B (`test/stub-size.test.ts`)                                                                                         | 42,512 B in Chrome and Safari                                           |
+| Frame references (`content/frefs.js`)        | under 42,630 B (`test/stub-size.test.ts`)                                                                                         | 42,605 B in Chrome                                                      |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Tool options (`content/opts.js`), minified   | under 5,290 B (`test/stub-size.test.ts`)                                                                                          | 5,262 B in Chrome                                                       |

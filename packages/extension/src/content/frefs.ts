@@ -49,7 +49,8 @@ export interface Frefs {
    * Finds the notes `notes()` lists in `doc` now and at each change of its content, and says
    * where each is (`say`). A note given without references gets them from the content under its
    * ink (`box`) once that content is shown and agrees with what the note was written on: its theme,
-   * the document reaching that far, and words or a block under or near it. Returns a function that
+   * the document reaching that far and scrolling as far as it did then (`s`), and words or a block
+   * under or near it. Returns a function that
    * finds them again now, and one that stops.
    */
   follow(
@@ -117,7 +118,12 @@ export const frefs: Frefs = {
           const cy = b ? b.y + b.h / 2 - win.scrollY : 0;
           // Only on the screen, where what is painted under it can be read.
           const seen = cx >= 0 && cy >= 0 && cx < win.innerWidth && cy < win.innerHeight;
-          if (b && seen && b.x + b.w <= se.scrollWidth + SAME && b.y + b.h <= se.scrollHeight + SAME) {
+          // Written at the scroll `s` of a frame of this size: a view that cannot scroll so far is another one.
+          const o = x.s ?? [0, 0];
+          const far =
+            o[0] <= se.scrollWidth - se.clientWidth + SAME &&
+            o[1] <= se.scrollHeight - se.clientHeight + SAME;
+          if (b && seen && far && b.x + b.w <= se.scrollWidth + SAME && b.y + b.h <= se.scrollHeight + SAME) {
             const t = themeAt(doc, cx, cy);
             const c = refs.ref(b);
             if ((!x.th || x.th === t) && c.a.type !== 'viewport') {

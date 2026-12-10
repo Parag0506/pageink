@@ -107,6 +107,11 @@ export function useFramed(
   const shown = new Map<string, { el: Element; x: number; y: number; r: FrameRef; m: Move }>();
   /** Where the frame last placed each note, so the tools keep it there while it waits. */
   const last = new Map<string, Move>();
+  /** Notes written before this page was opened that a frame laid on a view here, as a step to undo. */
+  const laid = new Set<string>();
+  /** Notes taken back: never given to a frame, which would lay them again. */
+  const kept = new Set<string>();
+  const opened = Date.now();
   /** Note ids of the notes on a frame's content, by their anchor's text, for one record. */
   let ids: { of: unknown; m: Map<string, string> } | undefined;
   const idOf = (a: Anchor): string | undefined => {
@@ -204,6 +209,7 @@ export function useFramed(
                 e.getAttribute('d')!,
               ]);
           const id = (n as SVGElement).dataset.note!;
+          if (kept.has(id)) continue;
           const x = p.n?.get(id);
           if (x) nn[id] = x;
           if (one.length > 2) {
@@ -248,16 +254,26 @@ export function useFramed(
           if (v !== 0 && !(Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && v[2] > 0))
             delete pm[k];
     }
-    // References the frame made for notes written before them, kept with each note.
+    // References the frame made for notes written before them, kept with each note. A note written
+    // before this page was opened is laid on the view it shows once, as one step the bar's undo
+    // takes back; without the bar's tools nothing is kept. One the reader took back never is.
     const up: Note[] = [];
+    const old: Note[] = [];
     for (const [id, r] of Object.entries((c.n && typeof c.n === 'object' && c.n) || {})) {
       const ok = frameRef(r);
       const n = record?.().notes.find((x) => x.id === id);
       const b = n?.anchor.box;
-      if (n && ok && b?.s && !b.s.r)
-        up.push({ ...n, anchor: { ...n.anchor, box: { ...b, s: { ...b.s, r: ok } } } });
+      if (n && ok && b?.s && !b.s.r && !b.s.h && !laid.has(id))
+        (n.createdAt < opened ? old : up).push({
+          ...n,
+          anchor: { ...n.anchor, box: { ...b, s: { ...b.s, r: ok } } },
+        });
     }
     if (up.length) commit?.({ update: up });
+    if (old.length && ctx.undoable) {
+      for (const n of old) laid.add(n.id);
+      ctx.undoable({ update: old });
+    }
     const w = winAt(c.q);
     if (!w) return;
     const was = heard.get(w);
@@ -501,6 +517,23 @@ export function useFramed(
         parts.delete(k);
       }
     const s = b.s;
+    if (s && !s.r) {
+      // Taken back by the reader (undo): kept so for good, and it waits in the tray.
+      const id = laid.size || s.h ? idOf(a) : undefined;
+      const back = !!id && laid.has(id);
+      if (back && !s.h)
+        win.setTimeout(() => {
+          const n = record?.().notes.find((x) => x.id === id);
+          const nb = n?.anchor.box;
+          if (n && nb?.s && !nb.s.r && !nb.s.h)
+            commit?.({ update: [{ ...n, anchor: { ...n.anchor, box: { ...nb, s: { ...nb.s, h: 1 } } } }] });
+        });
+      if (back || s.h) {
+        if (id && !kept.has(id)) for (const q of parts.values()) win.requestAnimationFrame(() => hold(q));
+        if (id) kept.add(id);
+        return null;
+      }
+    }
     const el = s && frameAt(b.path);
     // On a frame's content: the quick rung, which reads no styles, leaves it to the full ladder. A
     // drawn note stays where its part puts it meanwhile.
@@ -565,6 +598,8 @@ export function useFramed(
     // Where the frame places the note by what it is on (FrameContent `p`), once it says. A frame
     // that places none (PageInk there cannot load its references) leaves it as written.
     const id = idOf(a);
+    // Laid again (redo): given to the frame again.
+    if (id) kept.delete(id);
     let k = (id && last.get(id)) || AS_WRITTEN;
     let hide = false;
     if (c?.p) {
@@ -580,8 +615,14 @@ export function useFramed(
     const tx = q.left + win.scrollX + L.x * L.w - (at.x - s.x) - o.x;
     const ty = q.top + win.scrollY + L.y * L.h - (at.y - s.y) - o.y;
     const r2 = (v: number) => Math.round(v * 100) / 100;
+    // A note with no references, while the frame's box has the size written: its scroll then too.
+    const same = Math.abs(q.width - L.w) < 1 && Math.abs(q.height - L.h) < 1;
     if (id) {
-      p.n.set(id, { ...(s.r ? { r: s.r } : {}), ...(b.th ? { th: b.th } : {}), w: [r2(tx), r2(ty)] });
+      p.n.set(id, {
+        ...(s.r ? { r: s.r } : same ? { s: [s.x, s.y] } : {}),
+        ...(b.th ? { th: b.th } : {}),
+        w: [r2(tx), r2(ty)],
+      });
       for (const o of parts.values()) if (o !== p) o.n?.delete(id);
     }
     const out: Resolved = {

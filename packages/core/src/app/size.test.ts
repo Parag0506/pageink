@@ -323,9 +323,11 @@ export const POINTER_BUDGET = 750;
  * one is selected, and ink the page writes on the content (a move) on what the nearest shown note
  * is on: 7,691 B; the limit was set once more. Joined with the lasso that moves ink (asking the
  * frames what they show when a move starts, and a part that keeps telling its frame about a note the
- * lasso holds) and without the swatch's second theme: 7,886 B; the limit was set once more.
+ * lasso holds) and without the swatch's second theme: 7,886 B. A note written before references
+ * laid on a view once, as a step the bar undoes, never again once taken back, and told to the frame
+ * with the scroll it was written at: 8,508 B; the limit was set once more.
  */
-export const FRAMED_BUDGET = 7_905;
+export const FRAMED_BUDGET = 8_525;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({

@@ -28,6 +28,11 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 - After a turn, a note beside a video does not go to the tray while the player floats in a corner
   and swaps its frame: it is hidden with the slot it was written beside, or placed by the page's
   content round it.
+- An older note on an app in a frame, written before the note kept what it is on, is shown on
+  one view of the app only. A view that cannot scroll as far as the app was scrolled when the note
+  was written is not taken. With Draw on, the view it is shown on is kept as one step: Undo takes
+  it back to Moved notes, from where it can be placed by hand or deleted, and it is never put on a
+  view by itself again.
 - A stroke drawn across a note PageInk shows on the page is on the page under it. Before, it
   could be tied to the note and vanish with it.
 - Ink on an app shown in a frame of another site passes under the app's own sticky header and

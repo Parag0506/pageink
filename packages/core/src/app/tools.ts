@@ -172,6 +172,8 @@ export const attachTools: AttachTools = (v) => {
     history.record(patch, before, into);
     syncHistory();
   };
+  // The view an old note on an app frame is laid on is such a step (anchor/framed.ts).
+  ctx.undoable = commit;
 
   const clearLiveSoon = (): void => {
     // Two frames: the committed SVG is painted before the live canvas is wiped.

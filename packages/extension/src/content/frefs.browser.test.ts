@@ -273,6 +273,58 @@ test('a note written before references: laid on the content under it when that a
   t2.fol.stop();
 });
 
+test('a note written before references, scrolled down: a view that cannot scroll that far is not it, and it waits for one that can', async () => {
+  // View A: 60 rows. View B: 20 rows, 600 px, which a frame 320 px high scrolls 280 px at most.
+  const rows = (n: number, w: string) =>
+    Array.from(
+      { length: n },
+      (_, i) =>
+        `<p id="${w}${i + 1}">${w === 'a' ? 'Orchard' : 'Harbour'} row ${i + 1} with a few words on it</p>`,
+    ).join('');
+  const f = document.createElement('iframe');
+  f.style.cssText = 'width:420px;height:320px;border:0;display:block';
+  const loaded = new Promise((r) => f.addEventListener('load', r, { once: true }));
+  f.srcdoc =
+    '<!doctype html><style>body{margin:0;font:16px/22px sans-serif;background:#fff}p{margin:0;height:30px}</style>' +
+    `<section id="va" hidden>${rows(60, 'a')}</section><section id="vb">${rows(20, 'b')}</section>`;
+  document.body.append(f);
+  await loaded;
+  const w = f.contentWindow!;
+  const d = f.contentDocument!;
+  // Written on view A at a scroll of 400, on row 16 (document y 450 to 480): view B shows now,
+  // scrolled to its end, with a row of words under that place too.
+  w.scrollTo(0, 280);
+  const x = 20;
+  const y = 462;
+  const held: Held = {
+    v: 1,
+    b: 'multiply',
+    g: [[0, `translate(${x} ${y})`, ['#123456', 'M0 0L120 0L120 3L0 3Z']]],
+    i: ['n1'],
+    n: { n1: { th: 'light', w: [x, y], s: [0, 400] } },
+  };
+  const hold = holder(d);
+  hold(held);
+  const told: Record<string, FrameRef>[] = [];
+  const fol = frefs.follow(d, hold.notes, hold.box, (p, n) => {
+    hold.at(p);
+    told.push(n);
+  });
+  await raf(w);
+  // Before, it was laid on view B, which only reaches a scroll of 280.
+  expect(hold.where('n1')).toBeUndefined();
+  expect(told.at(-1) ?? {}).toEqual({});
+  // View A, scrolled where it was written: laid there.
+  d.getElementById('vb')!.hidden = true;
+  d.getElementById('va')!.hidden = false;
+  w.scrollTo(0, 400);
+  await raf(w);
+  await raf(w);
+  expect(JSON.stringify(told.at(-1)?.n1?.a)).toContain('Orchard row 16');
+  expect(hold.where('n1')).toBeDefined();
+  fol.stop();
+});
+
 test('a width change of the frame: on its words within 1 px in every frame, words that wrap included', async () => {
   const f = await app(420);
   const t = await write(f, 'a1', 'before spring');

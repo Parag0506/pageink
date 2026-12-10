@@ -432,11 +432,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // the scroll timeline moves, a read again when a class or a style changes) took it to 13,751 B.
     // Asking the frames what they show when a lasso move starts, so a note dropped on a frame's
     // content is tied to it, a part that keeps telling its frame about a note the lasso holds, and
-    // no second theme for the swatches: framed.js 7,891 B; the limit was set once more.
+    // no second theme for the swatches: framed.js 7,891 B. A note written before references laid on
+    // a view once, as a step the bar undoes, and told to the frame with the scroll it was written
+    // at: framed.js 8,513 B; the limit was set once more.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(framed)).toBeLessThan(7_910);
+    expect(Buffer.byteLength(framed)).toBeLessThan(8_530);
     // A plain script that needs nothing of PageInk in the frame it goes into.
     expect(watch).not.toContain('globalThis.__ink.loader');
     expect(Buffer.byteLength(watch)).toBeLessThan(13_770);
@@ -444,12 +446,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
 
   test('what ink on an app frame is on comes in a script of its own, asked for only in such a frame', () => {
     // content/frefs.ts: the page's anchoring, in the frame. New and unreleased: its limit is what it
-    // measures, plus a little: 42,512 B in Chrome and Safari. Only the frame's viewer and the watch script ask for
+    // measures, plus a little: 42,512 B in Chrome and Safari. A view that cannot scroll as far as a
+    // note written before references was is not taken for its view: 42,605 B in Chrome. Only the frame's viewer and the watch script ask for
     // it, by name; the stub never does.
     expect(frefs).not.toContain('globalThis.__ink.loader');
     expect(loader.match(/need\?\.\(`frefs`\)|need\?\.\("frefs"\)|need\?\.\('frefs'\)/g)?.length ?? 0).toBe(1);
     expect(watch).toMatch(/frefs/);
-    expect(Buffer.byteLength(frefs)).toBeLessThan(42_530);
+    expect(Buffer.byteLength(frefs)).toBeLessThan(42_630);
   });
 
   test('the viewer asks for the front chunk through the stub, and it fits its budget', () => {

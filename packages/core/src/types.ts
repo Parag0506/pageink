@@ -220,9 +220,10 @@ export interface BoxAnchor {
    * frame down, empty for that frame's own document) and its scroll then, CSS px. The note is on
    * that content: it follows its scroll and is cut to the frame's box (anchor/framed.ts). `r`: what
    * the ink is on in that document, as PageInk in the frame described it, so the note shows only
-   * while that content is shown (FrameRef).
+   * while that content is shown (FrameRef). `h`: a note written before references whose view the
+   * reader took back with undo: it waits in the tray and is never laid on a view again by itself.
    */
-  s?: { q: number[]; x: number; y: number; e?: string; r?: FrameRef };
+  s?: { q: number[]; x: number; y: number; e?: string; r?: FrameRef; h?: 1 };
   /**
    * For a frame: the theme of what was under the ink when it was written. The frame's own, as its
    * PageInk said, or for a frame PageInk was not in, its element's own background. Left out when
@@ -418,9 +419,11 @@ export interface Held {
    * The notes on the frame's content, by id: their references (`r`; none for a note written before
    * them), the theme they were written on (`th`), and where the note's origin was in the frame's
    * document when written (`w`), so the frame draws it where it finds it, whatever place the
-   * page's own drawing has meanwhile.
+   * page's own drawing has meanwhile. For a note with no references, given while the frame's box
+   * has the size it had when written: the document's scroll then (`s`), so a view that cannot
+   * scroll that far is not taken for the one it was written on.
    */
-  n?: Record<string, { r?: FrameRef; th?: Theme; w: [number, number] }>;
+  n?: Record<string, { r?: FrameRef; th?: Theme; w: [number, number]; s?: [number, number] }>;
 }
 
 /**
@@ -627,6 +630,8 @@ export interface AnchorContext {
    * to say what they show, so ink moved onto a frame's content is tied to it (`boxed`).
    */
   frames?(): void;
+  /** Set by the tools chunk: applies a change as a step the reader can undo. Absent until it is in. */
+  undoable?(p: Patch): void;
 }
 
 export interface Described {
