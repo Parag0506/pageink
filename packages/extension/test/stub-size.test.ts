@@ -439,9 +439,10 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // centred and right-set clocks joined: the viewer 121,266 B. The eraser that cuts on the circle,
   // swept between samples: eraser.js 5,407 B. The pointer's red dot and trail (pointer.js), which
   // the tools ask for the first time the pointer is used: 812 B. With them the tools 90,714 B and
-  // the viewer 121,318 B. No other limit changed.
+  // the viewer 121,318 B. No other limit changed. The cut finding the segments a pass may reach by
+  // a search along x, with the boxes tested before the exact cut: eraser.js 5,826 B.
   test('the tools ask for the options, the eraser, the pointer and Markdown on first use', () => {
-    const limits: Record<string, number> = { opts: 5_290, eraser: 5_430, pointer: 830, md: 1_120 };
+    const limits: Record<string, number> = { opts: 5_290, eraser: 5_850, pointer: 830, md: 1_120 };
     for (const [n, code] of Object.entries(later)) {
       expect(tools.match(new RegExp(`globalThis\\.__ink\\.need\\(\`${n}\`\\)`, 'g')), n).toHaveLength(1);
       expect(loader, n).not.toContain(`need(\`${n}\`)`);

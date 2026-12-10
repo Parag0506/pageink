@@ -16,114 +16,193 @@ const runLength = (r: Sample[]): number => {
   return n;
 };
 
+/** How far a stroke's ink reaches round its line at a pressure: at 1, the most it reaches. */
+export const inkReach = (s: Stroke, p = 1): number => (s.tool === 'hi' ? s.w / 2 : penRadius(s.w, p));
+
 /** Where the eraser went between two samples: its centre moved from the first point to the second. */
 export type Pass = [Point, Point];
 
+/** The interval `within` found: lo to hi, positions along the segment. Set by it, read at once. */
+let lo = 0;
+let hi = 0;
+
+/** Widen the interval by l to h, cut to [0, 1]. */
+function take(l: number, h: number): void {
+  const l1 = Math.max(0, l);
+  const h1 = Math.min(1, h);
+  if (l1 > h1) return;
+  lo = Math.min(lo, l1);
+  hi = Math.max(hi, h1);
+}
+
+/** A pass with what each segment's test of it needs, made once: its unit direction, length and box. */
+interface Swept {
+  c: Point;
+  d: Point;
+  ux: number;
+  uy: number;
+  len: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Passes made into Swept: a drag gives the same passes to its strokes on every move. */
+const made = new WeakMap<Pass, Swept>();
+
+function sweptOf(p: Point | Pass): Swept {
+  const [c, d] = Array.isArray(p) ? p : [p, p];
+  let q = made.get(p as Pass);
+  if (!q) {
+    const len = Math.hypot(d.x - c.x, d.y - c.y);
+    const k = len > 1e-9 ? 1 / len : 0;
+    q = {
+      c,
+      d,
+      ux: (d.x - c.x) * k,
+      uy: (d.y - c.y) * k,
+      len,
+      x0: Math.min(c.x, d.x),
+      y0: Math.min(c.y, d.y),
+      x1: Math.max(c.x, d.x),
+      y1: Math.max(c.y, d.y),
+    };
+    if (Array.isArray(p)) made.set(p, q);
+  }
+  return q;
+}
+
+/** The interval of positions f along a to b where v0 + f dv lies in [min, max]: in lo2 and hi2. */
+let lo2 = 0;
+let hi2 = 0;
+function span(v0: number, dv: number, min: number, max: number): void {
+  if (Math.abs(dv) < 1e-12) {
+    lo2 = v0 >= min && v0 <= max ? 0 : 1;
+    hi2 = v0 >= min && v0 <= max ? 1 : 0;
+    return;
+  }
+  const f0 = (min - v0) / dv;
+  const f1 = (max - v0) / dv;
+  lo2 = Math.min(f0, f1);
+  hi2 = Math.max(f0, f1);
+}
+
 /**
- * The positions f in [0, 1] along a to b that lie within t of the segment c to d: where the line
- * crosses the swept circle, a capsule. It is convex, so the parts (the two end circles and the band
- * between them) join into one interval. Null when the line misses it.
+ * The positions f in [0, 1] along a to b that lie within t of the pass q: where the line crosses
+ * the swept circle, a capsule. It is convex, so the parts (the two end circles and the band between
+ * them) join into one interval, left in lo and hi. False when the line misses it.
  */
-function within(a: Point, b: Point, c: Point, d: Point, t: number): [number, number] | null {
+function within(a: Point, b: Point, q: Swept, t: number): boolean {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const L2 = dx * dx + dy * dy;
-  let lo = Number.POSITIVE_INFINITY;
-  let hi = Number.NEGATIVE_INFINITY;
-  const take = (l: number, h: number): void => {
-    const l1 = Math.max(0, l);
-    const h1 = Math.min(1, h);
-    if (l1 > h1) return;
-    lo = Math.min(lo, l1);
-    hi = Math.max(hi, h1);
-  };
-  const ux = d.x - c.x;
-  const uy = d.y - c.y;
-  const len = Math.hypot(ux, uy);
+  lo = Number.POSITIVE_INFINITY;
+  hi = Number.NEGATIVE_INFINITY;
   // The circles at either end: |a + f(b - a) - e| <= t, a quadratic in f. A pass that did not
   // move is one circle.
-  for (const e of len > 1e-9 ? [c, d] : [c]) {
+  for (const e of q.len > 1e-9 ? [q.c, q.d] : [q.c]) {
     const ex = a.x - e.x;
     const ey = a.y - e.y;
+    const e2 = ex * ex + ey * ey - t * t;
     if (!L2) {
-      if (ex * ex + ey * ey <= t * t) take(0, 1);
+      if (e2 <= 0) take(0, 1);
       continue;
     }
     const h = (ex * dx + ey * dy) / L2;
-    const disc = h * h - (ex * ex + ey * ey - t * t) / L2;
+    const disc = h * h - e2 / L2;
     if (disc >= 0) take(-h - Math.sqrt(disc), -h + Math.sqrt(disc));
   }
   // The band: within t of the line through c and d, and between c and d along it. Both are
   // linear in f, so each gives an interval.
-  if (len > 1e-9) {
-    const nx = -uy / len;
-    const ny = ux / len;
-    const iv = (v0: number, dv: number, min: number, max: number): [number, number] | null => {
-      if (Math.abs(dv) < 1e-12) return v0 >= min && v0 <= max ? [0, 1] : null;
-      const f0 = (min - v0) / dv;
-      const f1 = (max - v0) / dv;
-      return [Math.min(f0, f1), Math.max(f0, f1)];
-    };
-    const across = iv((a.x - c.x) * nx + (a.y - c.y) * ny, dx * nx + dy * ny, -t, t);
-    const along = iv(((a.x - c.x) * ux + (a.y - c.y) * uy) / len, (dx * ux + dy * uy) / len, 0, len);
-    if (across && along) take(Math.max(across[0], along[0]), Math.min(across[1], along[1]));
+  if (q.len > 1e-9) {
+    const rx = a.x - q.c.x;
+    const ry = a.y - q.c.y;
+    span(rx * q.uy - ry * q.ux, dx * q.uy - dy * q.ux, -t, t);
+    const f0 = lo2;
+    const f1 = hi2;
+    span(rx * q.ux + ry * q.uy, dx * q.ux + dy * q.uy, 0, q.len);
+    take(Math.max(f0, lo2), Math.min(f1, hi2));
   }
-  return lo <= hi ? [lo, hi] : null;
+  return lo <= hi;
+}
+
+/**
+ * A line's segments in order of their left end, with those ends, and the widest segment: the
+ * segments a pass may reach are then found by a search, not by testing them all. Made once per
+ * line, as its points are read once.
+ */
+interface ByX {
+  segs: Int32Array;
+  xs: Float64Array;
+  w: number;
+}
+
+const byX = new WeakMap<Sample[], ByX>();
+
+function index(pts: Sample[]): ByX {
+  let ix = byX.get(pts);
+  if (!ix) {
+    const left = (i: number) => Math.min(pts[i]!.x, pts[i + 1]!.x);
+    const segs = Int32Array.from({ length: pts.length - 1 }, (_, i) => i).sort((i, j) => left(i) - left(j));
+    let w = 0;
+    for (let i = 1; i < pts.length; i++) w = Math.max(w, Math.abs(pts[i]!.x - pts[i - 1]!.x));
+    ix = { segs, xs: Float64Array.from(segs, left), w };
+    byX.set(pts, ix);
+  }
+  return ix;
 }
 
 /**
  * The parts of a line farther than the reach from every pass, as spans of positions along it:
  * i + f is f of the way from sample i to sample i + 1. Null when no pass comes within reach.
- * `tolAt(p)` is the reach at a pressure; `tol` the most it can be.
+ * `tolAt(p)` is the reach at a pressure; `tol` the most it can be. Only the segments whose left
+ * end is in reach of the pass along x are looked at, and of those only the ones whose box comes
+ * within `tol` of the pass's box get the exact test.
  */
 function keptSpans(
   pts: Sample[],
-  passes: Pass[],
+  passes: (Point | Pass)[],
   tol: number,
   tolAt: (p: number) => number,
 ): [number, number][] | null {
   const n = pts.length;
   if (!n) return null;
-  let x0 = Number.POSITIVE_INFINITY;
-  let y0 = Number.POSITIVE_INFINITY;
-  let x1 = Number.NEGATIVE_INFINITY;
-  let y1 = Number.NEGATIVE_INFINITY;
-  for (const q of pts) {
-    x0 = Math.min(x0, q.x);
-    y0 = Math.min(y0, q.y);
-    x1 = Math.max(x1, q.x);
-    y1 = Math.max(y1, q.y);
-  }
-  const box = ([c, d]: Pass, ax0: number, ay0: number, ax1: number, ay1: number) =>
-    Math.max(c.x, d.x) >= ax0 - tol &&
-    Math.min(c.x, d.x) <= ax1 + tol &&
-    Math.max(c.y, d.y) >= ay0 - tol &&
-    Math.min(c.y, d.y) <= ay1 + tol;
-  const near = passes.filter((q) => box(q, x0, y0, x1, y1));
   if (n === 1) {
     const a = pts[0]!;
-    return near.some(([c, d]) => within(a, a, c, d, tolAt(a.p))) ? [] : null;
+    return passes.some((p) => within(a, a, sweptOf(p), tolAt(a.p))) ? [] : null;
   }
-
+  const { segs, xs, w } = index(pts);
+  const tol2 = tol * tol;
   const cuts: [number, number][] = [];
-  for (let i = 0; i < n - 1; i++) {
-    const a = pts[i]!;
-    const b = pts[i + 1]!;
-    // The reach at this segment's pressure.
-    const t = tolAt((a.p + b.p) / 2);
-    for (const q of near) {
-      if (!box(q, Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y))) continue;
-      const f = within(a, b, q[0], q[1], t);
-      if (f) cuts.push([i + f[0], i + f[1]]);
+  for (const p of passes) {
+    const q = sweptOf(p);
+    // The first segment whose left end may be in reach.
+    let j = 0;
+    let k = n - 1;
+    while (j < k) {
+      const m = (j + k) >> 1;
+      if (xs[m]! < q.x0 - tol - w) j = m + 1;
+      else k = m;
+    }
+    for (; j < n - 1 && xs[j]! <= q.x1 + tol; j++) {
+      const i = segs[j]!;
+      const a = pts[i]!;
+      const b = pts[i + 1]!;
+      // How far apart the segment's box and the pass's are, squared: no root, no division.
+      const gx = Math.max(0, Math.min(a.x, b.x) - q.x1, q.x0 - Math.max(a.x, b.x));
+      const gy = Math.max(0, Math.min(a.y, b.y) - q.y1, q.y0 - Math.max(a.y, b.y));
+      // The reach at this segment's pressure.
+      if (gx * gx + gy * gy <= tol2 && within(a, b, q, tolAt((a.p + b.p) / 2))) cuts.push([i + lo, i + hi]);
     }
   }
   if (!cuts.length) return null;
   cuts.sort((p, q) => p[0] - q[0]);
   const spans: [number, number][] = [];
   let from = 0;
-  for (const [lo, hi] of cuts) {
-    if (lo > from) spans.push([from, lo]);
-    from = Math.max(from, hi);
+  for (const [l, h] of cuts) {
+    if (l > from) spans.push([from, l]);
+    from = Math.max(from, h);
   }
   if (from < n - 1) spans.push([from, n - 1]);
   return spans;
@@ -171,9 +250,8 @@ export function splitStroke(
     pts = decodePts(s.pts);
     read.set(s, pts);
   }
-  const tolAt = (p: number) => radius + (s.tool === 'hi' ? s.w / 2 : penRadius(s.w, p));
-  const passes = centres.map((c): Pass => (Array.isArray(c) ? c : [c, c]));
-  const spans = keptSpans(pts, passes, tolAt(1), tolAt);
+  const tolAt = (p: number) => radius + inkReach(s, p);
+  const spans = keptSpans(pts, centres, tolAt(1), tolAt);
   if (!spans) return [s];
   const out: Stroke[] = [];
   for (const sp of spans) {
