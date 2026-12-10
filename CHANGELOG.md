@@ -16,6 +16,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   player and hung off its corner.
 - After a turn, a drawing written right beside a video or an ad keeps its place beside it, at its
   size. A text note keeps its place by its words, as before.
+- A loop written over the ad bar at the bottom of the screen while its ad is put in again (the bar
+  empty, collapsed or made again for a moment) stays on the screen with the bar. It was the page's
+  and scrolled away with it. The same for a bar at the top and a player that floats. A bar closed
+  for more than 1.2 s leaves the page under a loop written there.
 - After a turn, a note in the empty page under a row of city clocks keeps its place under the row
   when the clocks are put in again. It was placed from the top of the page's section for a while,
   48 px lower in portrait on a copy of the clock site. Across, it keeps its share of the row's

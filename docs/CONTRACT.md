@@ -147,6 +147,10 @@ it places the note. In the layout it was written in, a box gone with its section
 to the tray. After a width change no placed note lies mostly past the page's sides (its scroll
 width): the placer moves it in (placer `pass`, the pose of a note that is not docked). A note that
 only reaches over a side, as a ring round content by the side, stays with that content.
+It keeps the boxes that stay on the screen and hold a frame or a video, with their last rect on the
+screen: a stroke written while such a box is empty for a moment (its ad being put in again) is that
+box's when the box held at least half of it and has been empty for no more than 1.2 s (ANCHORING,
+"A box empty for a moment").
 For a note on fixed or sticky content it adds `Resolved.part`: an `InkPart` it builds in the layer
 through `Layer.part` (the layer from `ctx.layer`), a surface fixed to the screen edge the bar is
 pinned to or one sticky as the element is, which the browser keeps with the bar while the page
@@ -897,7 +901,7 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them, unless a note is on
   fixed or sticky content (`PlacerHost.onPinned`). The refs chunk stays
-  under 16,365 B in core and 16,430 B as `content/refs.js`: new and unreleased, its limit was set once
+  under 17,580 B in core and 17,645 B as `content/refs.js`: new and unreleased, its limit was set once
   more to what the finished mechanism measures, plus a little, after it took on notes over content a
   script builds before the page is first seen, joined strokes, rows, bars and scrolling areas,
   notes on live text left to the live step, with that step's element held to the anchor's rule, and

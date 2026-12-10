@@ -167,6 +167,9 @@ One test per row. The id starts the test's title.
 | D02 | records saved by f4e6da7: a note kept inside a frame with the frame's box                                       | stored |
 | D03 | records saved by 226fe77: notes of the page on a box, with slots that never come                                | stored |
 | O01 | notes written by 034891d, a sticky banner and the bottom bar's edge too: load, reload and a scroll              | old    |
+| R01 | the bottom bar collapsed while a loop is written over it: the bar's, stays on the screen                        | refill |
+| R02 | the bar taken out and made again 1.5 s later: a loop written in between is the bar's                            | refill |
+| R03 | the bar closed for good 2 s before: a loop written there is the page's                                          | refill |
 | L01 | a note on a video inside an inline link is stored and shown, and the page keeps saving (from an encyclopedia)   | live   |
 | L02 | a note on an item of a list a script builds after load, in another order each load (from a news site)           | live   |
 | L03 | after a pen stroke whose end the page never sees, the next stroke is a note of its own (from the runner)        | live   |
@@ -224,6 +227,11 @@ pick blue in the first pen's options, write as V09 and V19 do, then cut the note
 eraser set to **Part of a stroke** while the player floats: the pieces stay one note, in blue, with
 the same anchor, and are measured as V09 and V19 are. The probe keeps a sample when what it
 reads changed, so a state holds until the next sample; the 300 ms after each switch are left out.
+R01 to R03 (`ad-notes-refill.spec.ts`) empty the sticky bar right before the loop, as an ad being
+put in again does: collapsed to nothing or taken out, back 1 s or 1.5 s later; R03 takes it out 2 s
+before and leaves it out. A first loop on the page's words comes before, so PageInk has its chunks
+in, as on a page written on before.
+
 O01 (`ad-notes-ours.spec.ts`) writes over a copy of PageInk's own note, fixed at the top of the
 stack. The rule that leaves PageInk's own elements out is the viewer's, which the frames work
 changes, so the row runs on the joined code only, with `INK_JOINED=1`; elsewhere it is skipped.
