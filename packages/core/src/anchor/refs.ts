@@ -164,6 +164,8 @@ export function useRefs(
   const bars = new Map<Element, { r: DOMRect; p: ElementPath; f: boolean; gone: number }>();
   const now = (): number => ctx.now?.() ?? Date.now();
   const note = (e: Element): void => {
+    // Never a box of ours (the layer, or one with the mark): it is not the page's bar.
+    for (let x: Element | null = e; x; x = flatParent(x)) if (ctx.isOurs?.(x)) return;
     const h = flow(e);
     if (h && fixed(h) && !bars.has(h))
       bars.set(h, { r: h.getBoundingClientRect(), p: pathOf(h), f: !!afloatAt(e), gone: 0 });
@@ -1166,7 +1168,7 @@ export function useRefs(
     const [o, top] = owner(box);
     if (!o) {
       const b = was(box);
-      if (b) return onBar(d, b);
+      if (b && !app(box)) return onBar(d, b);
     }
     const fe = resolvePath(ctx, d.anchor.path).next().value;
     const fx = fe && flow(fe);
@@ -1209,6 +1211,17 @@ export function useRefs(
       }
     }
     return best;
+  };
+  /**
+   * An app's frame in the page's flow under the middle of the ink: it owns the ink (anchor/framed.ts),
+   * never a bar that is empty for a moment over it.
+   */
+  const app = (box: Rect): boolean => {
+    const u = at(box.x + box.w / 2, box.y + box.h / 2);
+    if (u?.localName !== 'iframe') return false;
+    for (let x: Element | null = u; x; x = flatParent(x))
+      if (/fixed|sticky/.test(win.getComputedStyle(x).position)) return false;
+    return true;
   };
   /**
    * Ink on such a bar: on the bar's element and on the screen edge it is pinned to, as ink written

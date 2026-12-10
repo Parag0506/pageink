@@ -8,6 +8,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { closeAll, drawn, openViewer, until, wait } from '../app/testkit';
+import { OURS } from '../brand';
 import { newId } from '../hash';
 import { makeStroke } from '../strokes/stroke';
 import type { AnchorContext, Note, Rect } from '../types';
@@ -208,4 +209,47 @@ describe('a stroke over a bar while it is empty for a moment', () => {
         k.page ? { edge: false, moved: 400, at: true } : { edge: true, moved: 0, at: true },
       );
     }, 30_000);
+});
+
+describe('what an empty bar never takes', () => {
+  /** The viewer's own rule: the layer by its tag, every other element of ours by its mark. */
+  const oursCtx = (): AnchorContext => ({
+    doc: document,
+    isOurs: (e: Element) => e.localName === 'ink-layer' || e.hasAttribute(OURS),
+  });
+
+  test('a box of ours fixed to the screen with a frame in it, emptied: a stroke there is the page’s', async () => {
+    closeAll();
+    document.body.innerHTML = `${STYLE}<main>${Array.from({ length: 60 }, (_, i) => `<p>Paragraph ${i + 1} about clocks.</p>`).join('')}</main>
+      <div id="ours" ${OURS} style="position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center">${FRAME()}</div>`;
+    const c = oursCtx();
+    chunks(c);
+    await wait(30);
+    scrollTo(0, 300);
+    await wait(50);
+    $('#ours iframe').remove();
+    await wait(30);
+    const n = written(spot('bottom'), c);
+    expect(n.anchor.refs?.find((f) => f.k === 4)).toBeUndefined();
+    expect(n.anchor.path.css).not.toContain('#ours');
+  });
+
+  test('an app’s frame in the page’s flow under a top bar emptied for a moment: the app owns a stroke there', async () => {
+    closeAll();
+    document.body.innerHTML = `${STYLE}<iframe id="app" title="app" style="display:block;border:0;width:780px;height:600px;margin:0 20px;background:#f4f6fb"></iframe>
+      <main>${Array.from({ length: 60 }, (_, i) => `<p>Paragraph ${i + 1} about clocks.</p>`).join('')}</main>${BAR('topbar', 'top')}`;
+    const c = oursCtx();
+    chunks(c);
+    await wait(30);
+    scrollTo(0, 0);
+    await wait(50);
+    // A loop over the bar while it shows is the bar's, as before.
+    const full = written(spot('top'), c);
+    expect(full.anchor.refs?.find((f) => f.k === 4)).toBeDefined();
+    frameOf('topbar').remove();
+    await wait(30);
+    // Now the app's frame is under it: not the bar's.
+    const n = written(spot('top'), c);
+    expect(n.anchor.refs?.find((f) => f.k === 4)).toBeUndefined();
+  });
 });

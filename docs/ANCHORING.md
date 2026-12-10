@@ -650,7 +650,9 @@ floated), and its anchor is that box's path with no words, so the page's words u
 it. The time rule: a box empty for more than 1.2 s is closed for good, and a stroke written there
 after is the page's. A stroke is described once, at the lift; nothing is written again later. A
 viewer whose references came in after the box was already empty has no last rect for it: such a
-stroke, the first on the page, is the page's.
+stroke, the first on the page, is the page's. A box of ours (the layer, or one with the mark) is
+never kept. And an app's frame in the page's flow under the middle of the ink owns it (section 3): a bar
+empty over it for a moment never does.
 
 **Floating or a bar.** A fixed box floats when one of these holds. The refs chunk saw the page make
 it, or something in it that holds a box, fixed by a change of class or style in this load, or move a
