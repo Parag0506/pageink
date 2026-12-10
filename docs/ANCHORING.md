@@ -633,6 +633,20 @@ when a quarter or more of it lies on a video or an ad frame in the box, which fo
 page's flow is enough to tie a note to it. A person writing mostly on the page means the page. A
 note is one drawing, so it is drawn whole, in one part of the layer, never split at the box's edge.
 
+**A box empty for a moment.** Who owns a stroke is the box under it, not what the box holds at the
+instant of the lift. An ad bar is empty for a moment while its ad is put in again: its frame taken
+out, of no size or hidden, the bar collapsed to a border or less, made again in its place, or its
+frame swapped. The refs chunk keeps the boxes that stay on the screen and hold a frame, a video or
+the like, seen in this load, with their last rect on the screen. One collapsed (8 px or thinner),
+hidden, no longer fixed or gone is empty from that moment. At the lift, when the boxes under the ink
+hold less than half of it, one of those that held at least half of it at its last rect, empty for
+no more than 1.2 s, owns it: the ink keeps the screen edge that box was pinned to (`k` 4, `f` when it
+floated), and its anchor is that box's path with no words, so the page's words under it never place
+it. The time rule: a box empty for more than 1.2 s is closed for good, and a stroke written there
+after is the page's. A stroke is described once, at the lift; nothing is written again later. A
+viewer whose references came in after the box was already empty has no last rect for it: such a
+stroke, the first on the page, is the page's.
+
 **Floating or a bar.** A fixed box floats when one of these holds. The refs chunk saw the page make
 it, or something in it that holds a box, fixed by a change of class or style in this load, or move a
 player into it. It is held off the screen's top and bottom edges. Or it is still in a slot of the

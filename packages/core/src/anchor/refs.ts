@@ -24,6 +24,7 @@ import type {
   AnchorContext,
   AnchorRef,
   Described,
+  ElementPath,
   InkPart,
   Layer,
   Note,
@@ -46,6 +47,10 @@ const MOST = 2 / 3;
 
 /** Two places within this many CSS px are the same place: a layer box's rounding plus one pixel. */
 const NEAR = 2;
+/** How long a box that stays on the screen counts under a stroke after it was found empty, ms. */
+const HOLD = 1200;
+/** A box that stays on the screen this thin or thinner is empty: collapsed to a border, CSS px. */
+const EMPTY = 8;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -130,6 +135,8 @@ export function useRefs(
     }
     // A player the page moved into a fixed box floats.
     for (const n of put) if (out.has(n) && n.nodeType === 1 && boxy(n as Element)) seen(n as Element);
+    for (const n of put) if (n.nodeType === 1 && boxy(n as Element)) note(n as Element);
+    touched(rs);
     // Amortised: the list is cut to what is still in the page each time it doubles.
     if (lateEls.length > keep) {
       lateEls = lateEls.filter((e) => e.isConnected);
@@ -142,14 +149,57 @@ export function useRefs(
   const boxy = (e: Element): boolean => e.matches(BOXES) || !!e.querySelector(BOXES);
   const seen = (e: Element): void => {
     const h = flow(e);
-    if (h && fixed(h)) floated.add(e);
+    if (h && fixed(h)) {
+      floated.add(e);
+      note(e);
+    }
+  };
+  /**
+   * Boxes that stay on the screen seen in this load (fixed, holding a frame, a video or the like),
+   * with their last rect on the screen, its path, whether it floats, and when it was first found
+   * empty: collapsed (EMPTY px or thinner) or hidden, or gone. An ad bar is empty for a moment while its ad is put in
+   * again; a stroke over it then is still the bar's. One empty for more than HOLD ms is forgotten:
+   * closed for good, the page is under a stroke there.
+   */
+  const bars = new Map<Element, { r: DOMRect; p: ElementPath; f: boolean; gone: number }>();
+  const now = (): number => ctx.now?.() ?? Date.now();
+  const note = (e: Element): void => {
+    const h = flow(e);
+    if (h && fixed(h) && !bars.has(h))
+      bars.set(h, { r: h.getBoundingClientRect(), p: pathOf(h), f: !!afloatAt(e), gone: 0 });
+  };
+  const look = (): void => {
+    const t = now();
+    for (const [h, b] of bars) {
+      const r = h.isConnected ? h.getBoundingClientRect() : null;
+      if (
+        r &&
+        r.width > EMPTY &&
+        r.height > EMPTY &&
+        fixed(h) &&
+        win.getComputedStyle(h).visibility !== 'hidden'
+      ) {
+        b.r = r;
+        b.gone = 0;
+      } else if (!b.gone) b.gone = t;
+      if (b.gone && t - b.gone > HOLD) bars.delete(h);
+    }
+  };
+  /** Looks again at the bars a change is in. */
+  const touched = (rs: MutationRecord[]): void => {
+    if ([...bars.keys()].some((h) => !h.isConnected || rs.some((r) => h.contains(r.target)))) look();
   };
   const ma = new MutationObserver((rs) => {
     for (const r of rs) if (boxy(r.target as Element)) seen(r.target as Element);
+    touched(rs);
   });
   const watch = () => {
     mo.observe(doc, { childList: true, subtree: true });
     ma.observe(doc, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+    // The bars already in the page, once the rest of this chunk is set up.
+    queueMicrotask(() => {
+      for (const e of doc.querySelectorAll(BOXES)) note(e);
+    });
   };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', watch, on);
   else watch();
@@ -1112,7 +1162,12 @@ export function useRefs(
     // together they hold at least half of its ink: the one with the larger share. Else it is the
     // page's, as if they were not there. It is described again with the boxes it is not on left out
     // of every hit test: the page's, and scrolls with it, or on the box it belongs to.
+    look();
     const [o, top] = owner(box);
+    if (!o) {
+      const b = was(box);
+      if (b) return onBar(d, b);
+    }
     const fe = resolvePath(ctx, d.anchor.path).next().value;
     const fx = fe && flow(fe);
     if (again && fx && fixed(fx) && fx !== o) {
@@ -1135,6 +1190,59 @@ export function useRefs(
       }
     }
     return settle(d, box, o, top);
+  };
+  /**
+   * A bar seen in this load, empty at this instant or not hit (its ad being put in again, or
+   * collapsed), that holds at least half of the ink's box at its last rect: the one with most.
+   */
+  const was = (box: Rect): { r: DOMRect; p: ElementPath; f: boolean } | null => {
+    const x = box.x - win.scrollX;
+    const y = box.y - win.scrollY;
+    let best = null;
+    let most = (box.w * box.h) / 2;
+    for (const b of bars.values()) {
+      const w = Math.min(x + box.w, b.r.right) - Math.max(x, b.r.left);
+      const h = Math.min(y + box.h, b.r.bottom) - Math.max(y, b.r.top);
+      if (w > 0 && h > 0 && w * h >= most) {
+        best = b;
+        most = w * h;
+      }
+    }
+    return best;
+  };
+  /**
+   * Ink on such a bar: on the bar's element and on the screen edge it is pinned to, as ink written
+   * on it while it shows (`k` 4). Not on the page's words under it, which scroll.
+   */
+  const onBar = (d: Described, b: { r: DOMRect; p: ElementPath; f: boolean }): Described => {
+    const v = screen();
+    const r = b.r;
+    const l = r.left;
+    const rr = v.w - r.right;
+    const e =
+      (v.h - r.bottom < r.top ? 'b' : 't') + (Math.abs(l - rr) <= 2 * NEAR ? 'c' : l > rr ? 'r' : 'l');
+    const p = edgeAt(e);
+    const { box: _b, live: _l, media: _m, ...a } = d.anchor;
+    return {
+      ...d,
+      anchor: {
+        ...a,
+        type: 'block',
+        quote: { exact: '', prefix: '', suffix: '' },
+        path: b.p,
+        refs: [
+          {
+            css: ':root',
+            h: '',
+            x: r1(d.origin.x - p.x),
+            y: r1(d.origin.y - p.y),
+            k: 4,
+            e,
+            ...(b.f && { f: 1 as const }),
+          },
+        ],
+      },
+    };
   };
   /**
    * The rest of writing, for ink in box that belongs to o (a box that stays on the screen, or the

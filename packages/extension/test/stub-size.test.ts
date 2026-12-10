@@ -366,13 +366,14 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // its steady words, a note on its own element placed by it, a box note waiting: 16,167 B. With a block's
   // width kept, an x over it at its width now: 16,261 B. Narrowed to a
   // player's or an ad's words, a box note hidden only when its path finds nothing: 16,414 B.
+  // With the bars seen in this load kept for a stroke over one empty for a moment: 17,628 B.
   // The chunk is new and unreleased, so its limit was set once more to what the finished mechanism
   // measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(16_430);
+    expect(Buffer.byteLength(refs)).toBeLessThan(17_645);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it
