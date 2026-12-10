@@ -262,6 +262,8 @@ export class LiveCanvas {
   clear(): void {
     this.done = [];
     this.shown = null;
+    // Nothing is wet now: no blend is left on a layer over the whole screen.
+    this.el.style.mixBlendMode = '';
     this.wipe();
     this.listen(false);
   }

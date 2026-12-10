@@ -93,6 +93,7 @@ const wetCanvas = (rig: Rig) => rig.v!.layer.root.querySelector('canvas') as HTM
 async function writeWatching(rig: Rig, pts: [number, number][], w: number) {
   const seen: { x: number; across: number }[] = [];
   const colours: number[][] = [];
+  let blend = '';
   const [x0, y0] = pts[0]!;
   const yTop = y0 - 30;
   const yBot = y0 + 30;
@@ -102,6 +103,7 @@ async function writeWatching(rig: Rig, pts: [number, number][], w: number) {
     await mouseInput('mouseMoved', x, y, 'pen', { down: true, force: FORCE });
     await frame();
     if (i % 5) continue;
+    blend = getComputedStyle(wetCanvas(rig)).mixBlendMode;
     const read = reader(wetCanvas(rig));
     // Columns behind the pen: past the start taper, and clear of the round end where the pen is.
     for (let cx = x0 + 3 * w + 8; cx < x - w - 3; cx += 12) {
@@ -118,7 +120,7 @@ async function writeWatching(rig: Rig, pts: [number, number][], w: number) {
   }
   const [x1, y1] = pts[pts.length - 1]!;
   await mouseInput('mouseReleased', x1, y1, 'pen');
-  return { seen, colours, yTop, yBot };
+  return { seen, colours, yTop, yBot, blend };
 }
 
 /** A page with room where there are no words, so a wave stays a drawing and is no strike. */
@@ -152,7 +154,7 @@ describe('wet ink is as wide as the stroke it becomes, from the first sample', (
       cmd.setColor(color);
       cmd.setWidth(tool, w);
       const pts = blankWave();
-      const { seen, colours, yTop, yBot } = await writeWatching(rig, pts, w);
+      const { seen, colours, yTop, yBot, blend } = await writeWatching(rig, pts, w);
       await until(() => rig.notes().length === 1, 'written');
       await settle();
       expect(rig.notes()[0]!.strokes[0]).toMatchObject({ tool, w, color });
@@ -174,7 +176,10 @@ describe('wet ink is as wide as the stroke it becomes, from the first sample', (
         if (w >= 2) expect(c[3]).toBe(255);
         for (let i = 0; i < 3; i++) expect(Math.abs(c[i]! - want[i]!)).toBeLessThanOrEqual(2);
       }
-      expect(getComputedStyle(wetCanvas(rig)).mixBlendMode).toBe(tool === 'hi' ? 'multiply' : 'normal');
+      // While the ink is wet; once the stroke is drawn the wet canvas blends with nothing, so an
+      // idle page has no blended layer over it.
+      expect(blend).toBe(tool === 'hi' ? 'multiply' : 'normal');
+      expect(getComputedStyle(wetCanvas(rig)).mixBlendMode).toBe('normal');
     });
 });
 

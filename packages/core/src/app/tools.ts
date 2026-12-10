@@ -202,6 +202,9 @@ export const attachTools: AttachTools = (v) => {
     selNotes = notes;
     selStrokes = new Set(strokes);
     layer.setSelected(notes, selStrokes);
+    // A finger on the grab area must not pan the page: a listener that can cancel it, only while
+    // there is a selection, so no touch of the page waits for it otherwise.
+    layer.root[notes.length ? 'addEventListener' : 'removeEventListener']('touchstart', noPan, quiet);
     v.setState({ selected: notes });
   };
   /**
@@ -1097,7 +1100,6 @@ export const attachTools: AttachTools = (v) => {
     ['keydown', onKey],
   ] as [string, EventListener][])
     win.addEventListener(t, f, { capture: true, signal });
-  layer.root.addEventListener('touchstart', noPan, quiet);
   // The same handlers through the front, for pages that stop events at the window.
   // Each one acts once per tap, so seeing an event twice changes nothing.
   const front = v.opts.front;
