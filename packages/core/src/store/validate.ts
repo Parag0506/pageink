@@ -72,6 +72,8 @@ const oneOf = (...xs: string[]) => is<string>((v) => xs.includes(v as string));
 const time = num(0, 136e11);
 const id = str(160, ID);
 const color = str(12, COLOR);
+/** A flag stored as 1. */
+const one = num(1, 1);
 
 const list =
   <T>(each: Check<T>, max: number): Check<T[]> =>
@@ -150,7 +152,14 @@ const boxOf = obj<{ up: unknown[]; n: number }>({
   path,
   'doc?': obj({ tag: str(40), t: str(), x: num(), y: num() }),
   // What the ink is on in the frame's document (FrameRef): an anchor there, checked as one.
-  's?': obj({ q: list(num(0, 999), 9), x: num(), y: num(), 'e?': str(), 'r?': (v, at) => ref(v, at) }),
+  's?': obj({
+    q: list(num(0, 999), 9),
+    x: num(),
+    y: num(),
+    'e?': str(),
+    'r?': (v, at) => ref(v, at),
+    'h?': one,
+  }),
   'th?': oneOf('light', 'dark'),
 });
 /**
@@ -184,8 +193,8 @@ const anchor = obj({
       'y?': num(),
       'k?': num(1, 5),
       'e?': str(2, /^[tb][lcr]$/),
-      'f?': num(1, 1),
-      's?': num(1, 1),
+      'f?': one,
+      's?': one,
     }),
     8,
   ),

@@ -75,4 +75,19 @@ describe('notes over app frames', () => {
     expect(r.rec?.notes).toHaveLength(1);
     expect(r.rec!.notes[0]!.anchor.box?.s).toEqual({ q: [], x: 0, y: 240 });
   });
+  it('this build reads a note taken back from the view it was laid on (`s.h`), and writes it back whole', async () => {
+    const one = JSON.parse(JSON.stringify(Object.values(onView))) as Note[];
+    const s = one[0]!.anchor.box!.s!;
+    delete s.r;
+    s.h = 1;
+    const kv = memoryKV();
+    await kv.set({ [main]: { ...emptyRecord(id, 'Shell'), updatedAt: 5, notes: one } });
+    const store = createStore(kv);
+    const rec = await store.load(id);
+    expect(rec!.notes[0]!.anchor.box?.s).toEqual({ q: [], x: 0, y: 240, h: 1 });
+    await store.save({ ...rec!, notes: [...rec!.notes, note({ id: 'new4' })] }, id);
+    const back = cleanRecord((await kv.get([main]))[main]);
+    expect(back).toMatchObject({ problem: undefined, dropped: [], fixed: [] });
+    expect(back.rec?.notes.find((n) => n.id === 'frame4')?.anchor.box).toEqual(one[0]!.anchor.box);
+  });
 });

@@ -11,7 +11,7 @@ import { page } from 'vitest/browser';
 import { closeAll, drawn, openViewer, type Rig, setPage, settle, until, wait } from '../app/testkit';
 import { PALETTES } from '../render/theme';
 import { memoryKV } from '../store/memory';
-import type { FrameContent, FrameRef, Gesture, Held, HostHooks, KV } from '../types';
+import type { FrameContent, FrameRef, Gesture, Held, HostHooks, KV, Note } from '../types';
 import { majority } from './framed';
 
 beforeAll(async () => {
@@ -630,5 +630,62 @@ describe('a note on one view of an app frame', () => {
     const id = await write(t, f, 5, app({ r: REF }));
     t.said()(app());
     await until(() => seen(t.rig, id), 'shown as written');
+  });
+  test('an old note is laid on a view once, as one step the bar undoes; then it waits in the tray and is never laid again, also after a reload', async () => {
+    const f = await shell();
+    const kv = memoryKV();
+    // Written in an earlier visit, before references: offset only.
+    const t0 = await top(kv);
+    const id = await write(t0, f, 5, app());
+    closeAll();
+    const t = await held(kv);
+    // Without the bar's tools there is no undo: the frame may show it there, the page keeps nothing.
+    await t.rig.viewer.ready;
+    await until(() => !!t.said(), 'the frame chunk');
+    t.said()(app({ p: { [id]: [0, 0, 1] }, n: { [id]: REF } }));
+    await settle();
+    const rec = () => (t.rig.viewer as unknown as { record(): { notes: Note[] } }).record().notes[0]!;
+    expect(rec().anchor.box?.s?.r).toBeUndefined();
+    const cmd = await t.rig.cmd();
+    // The frame is told the scroll it was written at, as its box has the size it had then.
+    t.said()(app({ p: {} }));
+    await until(() => t.given.at(-1)?.d.n?.[id] !== undefined, 'given');
+    expect(t.given.at(-1)!.d.n![id]!.s).toEqual([0, 0]);
+    // The frame lays it on the view it shows: kept, as one step.
+    t.said()(app({ p: { [id]: [0, 0, 1] }, n: { [id]: REF } }));
+    await until(() => t.rig.notes()[0]!.anchor.box?.s?.r !== undefined, 'kept');
+    expect(t.rig.viewer.state().canUndo).toBe(true);
+    // Undo takes it off that view, ink kept: it waits in the tray, and is no longer given to the frame.
+    cmd.undo();
+    await until(() => t.rig.notes()[0]?.anchor.box?.s?.h === 1, 'sent back');
+    expect(t.rig.notes()).toHaveLength(1);
+    expect(t.rig.notes()[0]!.strokes.length).toBeGreaterThan(0);
+    expect(t.rig.notes()[0]!.anchor.box?.s?.r).toBeUndefined();
+    await until(() => t.rig.viewer.state().tray === 1, 'in the tray');
+    // The frame offers its references again: never taken.
+    t.said()(app({ p: { [id]: [0, 0, 1] }, n: { [id]: REF } }));
+    await settle();
+    await wait(100);
+    expect(t.rig.notes()[0]!.anchor.box?.s?.r).toBeUndefined();
+    expect(t.given.at(-1)?.d.n?.[id]).toBeUndefined();
+    // Redo lays it back on that view.
+    cmd.redo();
+    await until(() => t.rig.notes()[0]!.anchor.box?.s?.r !== undefined, 'redone');
+    cmd.undo();
+    await until(
+      () => t.rig.notes()[0]!.anchor.box?.s?.h === 1 && !t.rig.notes()[0]!.anchor.box?.s?.r,
+      'undone',
+    );
+    await settle();
+    closeAll();
+    // After a reload: still in the tray, and not laid on the view that shows.
+    const t2 = await held(kv);
+    await t2.rig.cmd();
+    await until(() => !!t2.said(), 'the frame chunk');
+    t2.said()(app({ p: { [id]: [0, 0, 1] }, n: { [id]: REF } }));
+    await settle();
+    await wait(100);
+    expect(t2.rig.notes()[0]!.anchor.box?.s?.r).toBeUndefined();
+    await until(() => t2.rig.viewer.state().tray === 1, 'in the tray after a reload');
   });
 });

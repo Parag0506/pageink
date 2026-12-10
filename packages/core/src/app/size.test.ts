@@ -294,9 +294,11 @@ export const MD_BUDGET = 1_040;
  * does not, with the references the frame makes for notes written before them kept, took it to
  * 7,286 B; still unreleased, the limit was set once more. Notes the frame keeps finding while
  * one is selected, and ink the page writes on the content (a join, a split, a move) on what the
- * nearest shown note is on: 7,691 B; the limit was set once more.
+ * nearest shown note is on: 7,691 B; the limit was set once more. A note written before
+ * references laid on a view once, as a step the bar undoes, never again once taken back, and told
+ * to the frame with the scroll it was written at: 8,312 B; the limit was set once more.
  */
-export const FRAMED_BUDGET = 7_720;
+export const FRAMED_BUDGET = 8_330;
 
 async function bundle(entry: string, external: (id: string) => boolean) {
   const out = await build({
