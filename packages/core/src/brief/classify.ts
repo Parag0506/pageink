@@ -319,7 +319,8 @@ function unionBox(rs: readonly Rect[]): Rect {
 
 const area = (r: Rect): number => Math.max(0, r.w) * Math.max(0, r.h);
 
-function overlap(a: Rect, b: Rect): number {
+/** The area two boxes share. place/geom overlapArea is the same, but importing it here grew the split view's shared chunk. */
+export function overlap(a: Rect, b: Rect): number {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
   const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
   return w > 0 && h > 0 ? w * h : 0;

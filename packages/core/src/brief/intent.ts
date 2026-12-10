@@ -24,6 +24,7 @@
  */
 import { rectGap } from '../notes/group';
 import type { Point, Rect } from '../types';
+import { overlap } from './classify';
 import { kindWord, unsafe } from './hints';
 import type { GroupIntents, InkIntent, InkMark, IntentRule, Target, TargetRef } from './types';
 
@@ -56,12 +57,6 @@ const RANK: Record<LabelRule, number> = {
 };
 
 const area = (r: Rect): number => Math.max(0, r.w) * Math.max(0, r.h);
-
-function overlap(a: Rect, b: Rect): number {
-  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-  return w > 0 && h > 0 ? w * h : 0;
-}
 
 /** Distance from a point to a box. Zero inside. */
 function pointGap(p: Point, r: Rect): number {

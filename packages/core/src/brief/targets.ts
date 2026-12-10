@@ -12,6 +12,7 @@
 import { elementAt } from '../anchor/describe';
 import { flatParent, shadowOf } from '../anchor/text';
 import { LAYER_TAG } from '../brand';
+import { rectGap } from '../notes/group';
 import type { AnchorContext, Point, Rect, Sample } from '../types';
 import { cleanText, humanClasses, KNOWN_ROLES, nameOf, roleOf, sourceHints, visibleText } from './hints';
 import { hostChain, PATH_MAX, selectorFor, xpathOf } from './selector';
@@ -80,12 +81,6 @@ const within = (a: Rect, b: Rect): number => {
 };
 
 /** Gap between two rects, 0 when they touch or overlap. */
-function gap(a: Rect, b: Rect): number {
-  const dx = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w));
-  const dy = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
-  return Math.hypot(dx, dy);
-}
-
 const pad = (r: Rect, p: number): Rect => ({ x: r.x - p, y: r.y - p, w: r.w + 2 * p, h: r.h + 2 * p });
 
 const holds = (outer: Rect, inner: Rect, slack = 4): boolean =>
@@ -312,7 +307,7 @@ class Finder {
         const h = this.at(q);
         const s = h ? this.sensible(h) : null;
         if (!s) continue;
-        const d = gap(this.rect(s), { x: p.x, y: p.y, w: 0, h: 0 });
+        const d = rectGap(this.rect(s), { x: p.x, y: p.y, w: 0, h: 0 });
         if (d < bestD) {
           best = s;
           bestD = d;
@@ -598,7 +593,7 @@ function nearest(f: Finder, box: Rect, anchor?: Element): Pick[] {
     const r = f.rect(el);
     // An element that holds the whole mark and is much bigger is where it was written, not what it means.
     if (holds(r, box, 0) && area(r) > 4 * markArea && !isInteractive(el) && !isMedia(el)) return;
-    seen.set(el, gap(r, box));
+    seen.set(el, rectGap(r, box));
   };
   for (const p of grid(box, 3)) {
     const h = f.at(p);
