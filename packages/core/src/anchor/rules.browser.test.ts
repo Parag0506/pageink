@@ -1,6 +1,6 @@
 // One test per anchoring rule that came out of the test set. Each one fails if its rule is removed.
-import { afterAll, afterEach, beforeAll, beforeEach, expect, describe as group, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { afterEach, expect, describe as group, test } from 'vitest';
+import { keepViewport } from '../testkit';
 import type { AnchorContext, Rect } from '../types';
 import { describe } from './describe';
 import { docRect, paragraph, reveal, rng, STYLE } from './fixtures';
@@ -8,16 +8,7 @@ import { lineAt } from './lines';
 import { createResolver } from './resolve';
 import { dropModel, getModel } from './text';
 
-let saved: [number, number] = [0, 0];
-beforeAll(() => {
-  saved = [innerWidth, innerHeight];
-});
-afterAll(async () => {
-  await page.viewport(saved[0], saved[1]);
-});
-beforeEach(async () => {
-  await page.viewport(1280, 800);
-});
+keepViewport(1280, 800);
 afterEach(() => {
   dropModel(document);
   scrollTo(0, 0);

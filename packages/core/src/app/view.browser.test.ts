@@ -4,9 +4,8 @@ import { describe as describeBox } from '../anchor/describe';
 import { pageIdentity } from '../anchor/identity';
 import { CFG_KEY, newId } from '../hash';
 import { memoryKV } from '../store/memory';
-import { emptyRecord, erasePatch } from '../store/patch';
+import { erasePatch } from '../store/patch';
 import { createStore } from '../store/store';
-import { makeStroke } from '../strokes/stroke';
 import { quiet, withinBudget } from '../testkit';
 import type { KV, Note, PageRecord } from '../types';
 import {
@@ -18,7 +17,9 @@ import {
   frame,
   loop,
   mouseInput,
+  noteOf,
   openViewer,
+  seed,
   setPage,
   settle,
   stroke,
@@ -48,33 +49,11 @@ const ctx = () => ({ doc: document, isOurs: (e: Element) => e.localName === 'ink
 /** A note written by script over a box, as describe would on the real page. */
 function noteAt(box: { x: number; y: number; w: number; h: number }, frame?: Note['anchor']['frame']): Note {
   const d = describeBox(ctx(), box);
-  const s = makeStroke(
-    [
-      { x: box.x, y: box.y, p: 0.5, t: 0 },
-      { x: box.x + box.w, y: box.y + box.h, p: 0.5, t: 10 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
   const anchor = frame ? { ...d.anchor, frame } : d.anchor;
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
-}
-
-async function seed(notes: Note[], url = location.href): Promise<ReturnType<typeof memoryKV>> {
-  const kv = memoryKV();
-  const id = pageIdentity(url, document);
-  const rec: PageRecord = { ...emptyRecord(id, 'seed'), notes, updatedAt: 1 };
-  await createStore(kv).save(rec, id);
-  return kv;
+  return noteOf({ ...d, anchor }, [
+    [box.x, box.y],
+    [box.x + box.w, box.y + box.h],
+  ]);
 }
 
 describe('quiet pages', () => {

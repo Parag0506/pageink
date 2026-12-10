@@ -18,6 +18,7 @@ import {
   type Page,
   type Worker,
 } from '@playwright/test';
+import { pageKeyOf } from 'pageink-core/hash';
 import { freeCores, isBusy, judge, minFreeCores, TRIES, type Try } from '../../core/src/budget-rule';
 import { forbidden, record, unpackedId } from './netlog';
 
@@ -763,6 +764,51 @@ export type InkNote = {
   thumb?: string;
   mark?: { style: string };
 };
+
+/** The notes stored for the page at top. */
+export const notesOf = async (ext: Page, top: string): Promise<InkNote[]> => {
+  const key = pageKeyOf(top);
+  return ((await readStorage(ext, [key]))[key] as { notes: InkNote[] } | undefined)?.notes ?? [];
+};
+
+/**
+ * A frame no content script runs in: an extension's own page. Its PDF page is the one a site may
+ * show in a frame. It stands for any frame the browser keeps extensions out of.
+ */
+export const silentUrl = (ext: Page): Promise<string> =>
+  ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
+
+/** The frame whose element has this id, at any depth. */
+export async function frameById(page: Page, id: string): Promise<Frame> {
+  for (const f of page.frames()) {
+    if (f === page.mainFrame()) continue;
+    const el = await f.frameElement().catch(() => null);
+    if ((await el?.getAttribute('id')) === id) return f;
+  }
+  throw new Error(`no frame #${id}`);
+}
+
+/** The page box of a frame, at any depth. */
+export async function boxOfFrame(
+  page: Page,
+  id: string,
+): Promise<{ x: number; y: number; w: number; h: number }> {
+  const b = (await (await (await frameById(page, id)).frameElement()).boundingBox())!;
+  return { x: b.x, y: b.y, w: b.width, h: b.height };
+}
+
+/** A pen that hovers over a point, its tip off the screen. */
+export async function hover(page: Page, p: Pt): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: p.x,
+    y: p.y,
+    pointerType: 'pen',
+    buttons: 0,
+  });
+  await cdp.detach();
+}
 
 /** All notes in storage across pages. */
 export async function allNotes(ext: Page): Promise<InkNote[]> {

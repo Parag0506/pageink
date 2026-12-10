@@ -5,15 +5,16 @@
  * a frame no extension gets into. A reader who is not writing drags links, pictures, text and
  * sliders as before.
  */
-import type { Frame, Page } from '@playwright/test';
-import { pageKeyOf } from 'pageink-core/hash';
+import type { Page } from '@playwright/test';
 import {
+  boxOfFrame,
   expect,
-  type InkNote,
+  frameById,
   inLayer,
   line,
+  notesOf,
   type Pt,
-  readStorage,
+  silentUrl,
   stroke,
   stubDone,
   tabId,
@@ -23,29 +24,8 @@ import {
 
 test.use({ build: 'bench' });
 
-const silentUrl = (ext: Page): Promise<string> => ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
-
 const kindsUrl = (o: { a: string; b: string }, more = '') =>
   `${o.a}/kinds.html?b=${encodeURIComponent(o.b)}${more}`;
-
-const notesOf = async (ext: Page, top: string): Promise<InkNote[]> => {
-  const key = pageKeyOf(top);
-  return ((await readStorage(ext, [key]))[key] as { notes: InkNote[] } | undefined)?.notes ?? [];
-};
-
-async function frameById(page: Page, id: string): Promise<Frame> {
-  for (const f of page.frames()) {
-    if (f === page.mainFrame()) continue;
-    const el = await f.frameElement().catch(() => null);
-    if ((await el?.getAttribute('id')) === id) return f;
-  }
-  throw new Error(`no frame #${id}`);
-}
-
-async function boxOfFrame(page: Page, id: string): Promise<{ x: number; y: number; w: number; h: number }> {
-  const b = (await (await (await frameById(page, id)).frameElement()).boundingBox())!;
-  return { x: b.x, y: b.y, w: b.width, h: b.height };
-}
 
 async function ready(page: Page): Promise<void> {
   await stubDone(page);

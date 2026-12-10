@@ -1,5 +1,6 @@
-import { afterAll, afterEach, beforeAll, expect, describe as group, test } from 'vitest';
+import { afterEach, expect, describe as group, test } from 'vitest';
 import { page } from 'vitest/browser';
+import { keepViewport } from '../testkit';
 import type { Anchor, AnchorContext, Rect } from '../types';
 import { describe } from './describe';
 import {
@@ -91,13 +92,7 @@ function ctxBoxes(ctx: AnchorContext): Rect[] {
   return out;
 }
 
-let saved: [number, number] = [0, 0];
-beforeAll(() => {
-  saved = [innerWidth, innerHeight];
-});
-afterAll(async () => {
-  await page.viewport(saved[0], saved[1]);
-});
+keepViewport();
 afterEach(() => {
   dropModel(document);
   scrollTo(0, 0);

@@ -1,32 +1,6 @@
-/**
- * Wherever the pen writes on the page, it writes over a video and its controls, an audio player, a
- * canvas game that takes the pointer, a map, a page shown in an object, and a page and a sound shown
- * in an embed. A slider is a control the reader moves: the pen moves it, and writes nothing. A mouse
- * and a finger use them all as without PageInk.
- */
-import type { Page } from '@playwright/test';
-import { pageKeyOf } from 'pageink-core/hash';
-import { expect, type InkNote, type Pt, readStorage, stroke, stubDone, test, touch } from './fixtures';
+import { expect, hover, notesOf, stroke, stubDone, test, touch } from './fixtures';
 
 test.use({ build: 'bench' });
-
-const notesOf = async (ext: Page, top: string): Promise<InkNote[]> => {
-  const key = pageKeyOf(top);
-  return ((await readStorage(ext, [key]))[key] as { notes: InkNote[] } | undefined)?.notes ?? [];
-};
-
-/** A pen that hovers over a point, its tip off the screen. */
-async function hover(page: Page, p: Pt): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchMouseEvent', {
-    type: 'mouseMoved',
-    x: p.x,
-    y: p.y,
-    pointerType: 'pen',
-    buttons: 0,
-  });
-  await cdp.detach();
-}
 
 /** A zigzag across the middle of a box. */
 const zig = (b: { x: number; y: number; width: number; height: number }) =>

@@ -4,8 +4,8 @@
 // track() wraps the window's frame, idle and short timer calls, so quiet() can tell when the
 // code under test has no work scheduled. The browser test setup calls it once per file.
 
-import { beforeAll, expect, TestRunner } from 'vitest';
-import { commands } from 'vitest/browser';
+import { afterAll, beforeAll, beforeEach, expect, TestRunner } from 'vitest';
+import { commands, page } from 'vitest/browser';
 import * as fuzzy from './anchor/fuzzy';
 import { useFuzzy } from './anchor/resolve';
 import { isBusy, judge, TRIES, type Try } from './budget-rule';
@@ -252,6 +252,24 @@ export function unzoom(): void {
 }
 
 /** A clock the test moves by hand, for the `now` option of the placer, the viewer and the resolver. */
+/**
+ * Gives the window back the viewport it had before the file once its tests are done. With w and
+ * h, sets the viewport to w by h before each test.
+ */
+export function keepViewport(w?: number, h?: number): void {
+  let saved: [number, number] = [0, 0];
+  beforeAll(() => {
+    saved = [innerWidth, innerHeight];
+  });
+  afterAll(async () => {
+    await page.viewport(saved[0], saved[1]);
+  });
+  if (w !== undefined && h !== undefined)
+    beforeEach(async () => {
+      await page.viewport(w, h);
+    });
+}
+
 export function manualClock(start = 1000): { now: () => number; advance(ms: number): void } {
   let t = start;
   return {

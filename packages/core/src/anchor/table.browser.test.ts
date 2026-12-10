@@ -1,19 +1,14 @@
 // Ink on the words of a table cell is anchored to those words, as on any other text.
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
+import { keepViewport } from '../testkit';
 import type { AnchorContext, Described, Point, Rect } from '../types';
 import { describe } from './describe';
 import { docRect, reveal } from './fixtures';
 import { createResolver } from './resolve';
 import { dropModel } from './text';
 
-let saved: [number, number] = [0, 0];
-beforeAll(() => {
-  saved = [innerWidth, innerHeight];
-});
-afterAll(async () => {
-  await page.viewport(saved[0], saved[1]);
-});
+keepViewport();
 beforeEach(async () => {
   await page.viewport(1100, 800);
   // An article with a box of facts floated beside the text: a short table of label and value.

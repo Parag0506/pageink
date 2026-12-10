@@ -5,18 +5,23 @@
  * same frame after three reloads. A frame no extension gets into is covered while Draw is on, so a
  * stroke there writes too, as a note on the frame's box. There is one bar all along.
  */
-import type { Frame, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { pageKeyOf } from 'pageink-core/hash';
 import {
   barClick,
+  boxOfFrame,
   expect,
+  frameById,
+  hover,
   type InkNote,
   inLayer,
   layerInfo,
   line,
+  notesOf,
   type Pt,
   readStorage,
   ring,
+  silentUrl,
   stroke,
   stubDone,
   tabId,
@@ -26,48 +31,8 @@ import {
 
 test.use({ build: 'bench' });
 
-/**
- * A frame no content script runs in: an extension's own page. Its PDF page is the one a site may
- * show in a frame. It stands for any frame the browser keeps extensions out of.
- */
-const silentUrl = (ext: Page): Promise<string> => ext.evaluate(() => chrome.runtime.getURL('pdf.html'));
-
 const kindsUrl = (o: { a: string; b: string }, silent?: string) =>
   `${o.a}/kinds.html?b=${encodeURIComponent(o.b)}${silent ? `&silent=${encodeURIComponent(silent)}` : ''}`;
-
-const notesOf = async (ext: Page, top: string): Promise<InkNote[]> => {
-  const key = pageKeyOf(top);
-  return ((await readStorage(ext, [key]))[key] as { notes: InkNote[] } | undefined)?.notes ?? [];
-};
-
-/** The frame whose element has this id, at any depth. */
-async function frameById(page: Page, id: string): Promise<Frame> {
-  for (const f of page.frames()) {
-    if (f === page.mainFrame()) continue;
-    const el = await f.frameElement().catch(() => null);
-    if ((await el?.getAttribute('id')) === id) return f;
-  }
-  throw new Error(`no frame #${id}`);
-}
-
-/** The page box of a frame, at any depth. */
-async function boxOfFrame(page: Page, id: string): Promise<{ x: number; y: number; w: number; h: number }> {
-  const b = (await (await (await frameById(page, id)).frameElement()).boundingBox())!;
-  return { x: b.x, y: b.y, w: b.width, h: b.height };
-}
-
-/** A pen that hovers over a point, its tip off the screen. */
-async function hover(page: Page, p: Pt): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchMouseEvent', {
-    type: 'mouseMoved',
-    x: p.x,
-    y: p.y,
-    pointerType: 'pen',
-    buttons: 0,
-  });
-  await cdp.detach();
-}
 
 /** A small scribble around a point. */
 const scribble = (c: Pt): Pt[] => [

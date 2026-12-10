@@ -24,12 +24,9 @@ import {
   wait,
 } from '../app/testkit';
 import { ipadPenLive } from '../capture/testkit';
-import { newId } from '../hash';
-import { makeStroke } from '../strokes/stroke';
-import type { AnchorContext, Note, Rect } from '../types';
-import { describe as describeInk } from './describe';
+import type { Note, Rect } from '../types';
 import { dropModel } from './text';
-import { $, chunks, ctx, seed } from './written.testkit';
+import { $, chunks, ctx, seed, written } from './written.testkit';
 
 const WIDE = { w: 1366, h: 1024 };
 const TALL = { w: 1024, h: 1366 };
@@ -113,33 +110,6 @@ const ads = () => {
     '<div id="fs-sticky-footer"><div id="fs-slot-footer-wrapper"><iframe title="Advertisement" style="border:0;width:728px;height:90px"></iframe><div style="width:38px"></div></div></div>',
   );
 };
-
-/** A note as the tools write it. */
-function written(r: Rect, c: AnchorContext): Note {
-  dropModel(document);
-  const d = c.boxed!(describeInk(c, r), r, () => describeInk(c, r));
-  const s = makeStroke(
-    [
-      { x: r.x, y: r.y + r.h / 2, p: 0.5, t: 0 },
-      { x: r.x + r.w / 2, y: r.y, p: 0.5, t: 10 },
-      { x: r.x + r.w, y: r.y + r.h / 2, p: 0.5, t: 20 },
-      { x: r.x + r.w / 2, y: r.y + r.h, p: 0.5, t: 30 },
-      { x: r.x + 2, y: r.y + r.h / 2 + 2, p: 0.5, t: 40 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor: d.anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
-}
 
 const box = (sel: string): Rect => {
   const r = $(sel).getBoundingClientRect();
@@ -236,7 +206,7 @@ async function writeAll() {
   ads();
   await wait(50);
   scrollTo(0, 400);
-  const notes = LOOPS.map((k) => written(k.at(), c));
+  const notes = LOOPS.map((k) => written(k.at(), c, true));
   closeAll();
   site();
   const rig = await openViewer(await seed(notes));

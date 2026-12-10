@@ -6,17 +6,14 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { closeAll, openViewer, type Rig, settle, until, wait } from '../app/testkit';
+import { closeAll, noteOf, openViewer, type Rig, seed, settle, until, wait } from '../app/testkit';
 import { type InkViewer, SETTLE_MAX_MS } from '../app/view';
 import { newId } from '../hash';
-import { memoryKV } from '../store/memory';
-import { emptyRecord } from '../store/patch';
-import { createStore } from '../store/store';
+import type { memoryKV } from '../store/memory';
 import { makeStroke } from '../strokes/stroke';
-import type { AnchorContext, BoxAnchor, Note, PageRecord, Point, Rect } from '../types';
+import type { AnchorContext, BoxAnchor, Note, Point, Rect } from '../types';
 import { boxed, boxPart, boxUnder, side } from './box';
 import { describe as describeInk } from './describe';
-import { pageIdentity } from './identity';
 import { useInFrame } from './inframe';
 import { dropModel } from './text';
 
@@ -66,33 +63,11 @@ function noteOver(r: Rect): Note {
   dropModel(document);
   const c = ctx();
   const d = boxed(c)(describeInk(c, r), r);
-  const s = makeStroke(
-    [
-      { x: r.x, y: r.y + r.h, p: 0.5, t: 0 },
-      { x: r.x + r.w / 2, y: r.y, p: 0.5, t: 10 },
-      { x: r.x + r.w, y: r.y + r.h, p: 0.5, t: 20 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor: d.anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
-}
-
-async function seed(notes: Note[]): Promise<ReturnType<typeof memoryKV>> {
-  const kv = memoryKV();
-  const id = pageIdentity(location.href, document);
-  const rec: PageRecord = { ...emptyRecord(id, 'seed'), notes, updatedAt: 1 };
-  await createStore(kv).save(rec, id);
-  return kv;
+  return noteOf(d, [
+    [r.x, r.y + r.h],
+    [r.x + r.w / 2, r.y],
+    [r.x + r.w, r.y + r.h],
+  ]);
 }
 
 /** The note's origin is at the same place on el as when it was written. */
@@ -386,24 +361,10 @@ describe('finding the box again', () => {
     const d = describeInk(ctx(), r);
     expect(d.anchor.type).toBe('media');
     expect(d.anchor.box).toBeUndefined();
-    const s = makeStroke(
-      [
-        { x: r.x, y: r.y, p: 0.5, t: 0 },
-        { x: r.x + r.w, y: r.y + r.h, p: 0.5, t: 10 },
-      ],
-      d.origin,
-      { tool: 'pen', color: 'ink-1', w: 2 },
-    );
-    const note: Note = {
-      id: newId(),
-      createdAt: 1,
-      updatedAt: 1,
-      device: 't',
-      kind: 'ink',
-      anchor: d.anchor,
-      frame: d.frame,
-      strokes: [s],
-    };
+    const note = noteOf(d, [
+      [r.x, r.y],
+      [r.x + r.w, r.y + r.h],
+    ]);
     const kv = await seed([note]);
     let rig = await load(kv);
     await until(() => !!rig.notes().find((n) => n.id === note.id)?.anchor.box, 'the box part');
@@ -562,24 +523,10 @@ describe('a frame whose document the top page can read', () => {
     useInFrame({ resolve: () => null, invalidate: () => {} }, c, () => {});
     const d = c.boxed!(describeInk(c, r), r);
     expect(d.anchor.box?.doc?.tag).toBe('p');
-    const s = makeStroke(
-      [
-        { x: r.x, y: r.y, p: 0.5, t: 0 },
-        { x: r.x + r.w, y: r.y + r.h, p: 0.5, t: 10 },
-      ],
-      d.origin,
-      { tool: 'pen', color: 'ink-1', w: 2 },
-    );
-    const note: Note = {
-      id: newId(),
-      createdAt: 1,
-      updatedAt: 1,
-      device: 't',
-      kind: 'ink',
-      anchor: d.anchor,
-      frame: d.frame,
-      strokes: [s],
-    };
+    const note = noteOf(d, [
+      [r.x, r.y],
+      [r.x + r.w, r.y + r.h],
+    ]);
     const kv = await seed([note]);
     const rig = await load(kv);
     await until(() => !!rig.placed(note.id), 'placed');

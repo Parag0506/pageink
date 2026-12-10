@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import type { Sample } from '../types';
 import { describeRange } from './describe';
-import { articleHtml, type Fixture, mount, reveal, wordRange } from './fixtures';
+import { words as allWords, articleHtml, type Fixture, mount, reveal, wordRange } from './fixtures';
 import { recognizeTextMark } from './mark';
 import { createResolver } from './resolve';
 import { dropModel, fold } from './text';
@@ -156,30 +156,6 @@ test('pen under a phrase that ends a line underlines that phrase', () => {
   }
   expect(tried).toBeGreaterThan(2);
 });
-
-/** Every word of an element with its client rects, through links and other inline elements. */
-function allWords(el: Element) {
-  const out: { text: string; rects: DOMRect[] }[] = [];
-  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  let glue = false;
-  for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
-    const re = /\S+/g;
-    for (let m = re.exec(n.data); m; m = re.exec(n.data)) {
-      const r = document.createRange();
-      r.setStart(n, m.index);
-      r.setEnd(n, m.index + m[0].length);
-      const rects = [...r.getClientRects()].filter((q) => q.width > 0);
-      // A word that runs on into the next text node, as into a note marker, is one word.
-      if (glue && m.index === 0 && out.length) {
-        out[out.length - 1]!.text += m[0];
-        out[out.length - 1]!.rects.push(...rects);
-      } else out.push({ text: m[0], rects });
-      glue = false;
-    }
-    glue = !/\s$/.test(n.data);
-  }
-  return out;
-}
 
 test('pen under the last words of lines, through links and note markers', async () => {
   for (const [font, width] of [

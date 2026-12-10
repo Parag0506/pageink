@@ -4,15 +4,9 @@ import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { boxed } from '../anchor/box';
 import { describe as describeInk } from '../anchor/describe';
-import { pageIdentity } from '../anchor/identity';
 import { dropModel } from '../anchor/text';
-import { newId } from '../hash';
-import { memoryKV } from '../store/memory';
-import { emptyRecord } from '../store/patch';
-import { createStore } from '../store/store';
-import { makeStroke } from '../strokes/stroke';
-import type { AnchorContext, Note, PageRecord, Rect } from '../types';
-import { closeAll, openViewer, settle, until } from './testkit';
+import type { AnchorContext, Note, Rect } from '../types';
+import { closeAll, noteOf, openViewer, seed, settle, until } from './testkit';
 
 beforeAll(async () => {
   await page.viewport(1100, 900);
@@ -63,24 +57,10 @@ function inkAt(r: Rect): Note {
   const c = ctx();
   c.boxed = boxed(c);
   const d = c.boxed(describeInk(c, r), r);
-  const s = makeStroke(
-    [
-      { x: r.x, y: r.y, p: 0.5, t: 0 },
-      { x: r.x + r.w, y: r.y + r.h, p: 0.5, t: 10 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor: d.anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
+  return noteOf(d, [
+    [r.x, r.y],
+    [r.x + r.w, r.y + r.h],
+  ]);
 }
 
 test('a note in the gutter beside an in-text ad is tied to the article, not to the rail’s list, and comes back in place', async () => {
@@ -93,10 +73,7 @@ test('a note in the gutter beside an in-text ad is tied to the article, not to t
   const on = [...document.querySelectorAll(note.anchor.path.css)][0];
   expect(on && rail.contains(on)).toBeFalsy();
   expect(document.getElementById('col')!.contains(on ?? null)).toBe(true);
-  const kv = memoryKV();
-  const id = pageIdentity(location.href, document);
-  const rec: PageRecord = { ...emptyRecord(id, 'seed'), notes: [note], updatedAt: 1 };
-  await createStore(kv).save(rec, id);
+  const kv = await seed([note]);
   // Another load: the list holds other stories in another order.
   article(2);
   const rig = await openViewer(kv);

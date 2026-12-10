@@ -8,13 +8,10 @@ import { page } from 'vitest/browser';
 import { describe as describeBox } from '../anchor/describe';
 import { pageIdentity } from '../anchor/identity';
 import { dropModel } from '../anchor/text';
-import { newId } from '../hash';
-import { memoryKV } from '../store/memory';
-import { emptyRecord } from '../store/patch';
+import type { memoryKV } from '../store/memory';
 import { createStore } from '../store/store';
-import { makeStroke } from '../strokes/stroke';
-import type { Note, PageRecord, Rect } from '../types';
-import { closeAll, openViewer, settle, until, wait } from './testkit';
+import type { Note, Rect } from '../types';
+import { closeAll, noteOf, openViewer, seed, settle, until, wait } from './testkit';
 import { type InkViewer, SETTLE_MAX_MS } from './view';
 
 beforeAll(async () => {
@@ -62,32 +59,10 @@ function noteOn(el: Element): Note {
   dropModel(document);
   const box = boxOf(el);
   const d = describeBox(ctx(), box);
-  const s = makeStroke(
-    [
-      { x: box.x, y: box.y + box.h, p: 0.5, t: 0 },
-      { x: box.x + box.w, y: box.y, p: 0.5, t: 10 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor: d.anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
-}
-
-async function seed(notes: Note[]): Promise<ReturnType<typeof memoryKV>> {
-  const kv = memoryKV();
-  const id = pageIdentity(location.href, document);
-  const rec: PageRecord = { ...emptyRecord(id, 'seed'), notes, updatedAt: 1 };
-  await createStore(kv).save(rec, id);
-  return kv;
+  return noteOf(d, [
+    [box.x, box.y + box.h],
+    [box.x + box.w, box.y],
+  ]);
 }
 
 const stored = async (kv: ReturnType<typeof memoryKV>): Promise<Note> =>
@@ -310,24 +285,10 @@ describe('live text in the viewer', () => {
     dropModel(document);
     const box = { x: r.left + scrollX - 8, y: r.top + scrollY - 14, w: r.width + 16, h: r.height + 20 };
     const d = describeBox(ctx(), box);
-    const s = makeStroke(
-      [
-        { x: box.x, y: box.y, p: 0.5, t: 0 },
-        { x: box.x + box.w, y: box.y + box.h, p: 0.5, t: 10 },
-      ],
-      d.origin,
-      { tool: 'pen', color: 'ink-1', w: 2 },
-    );
-    const note: Note = {
-      id: newId(),
-      createdAt: 1,
-      updatedAt: 1,
-      device: 't',
-      kind: 'ink',
-      anchor: d.anchor,
-      frame: d.frame,
-      strokes: [s],
-    };
+    const note = noteOf(d, [
+      [box.x, box.y],
+      [box.x + box.w, box.y + box.h],
+    ]);
     const kv = await seed([note]);
     const rig = await openViewer(kv);
     await rig.cmd();
@@ -371,24 +332,10 @@ describe('live text in the viewer', () => {
     const box = { x: r.left + scrollX + 4, y: r.top + scrollY + 2, w: r.width - 8, h: r.height - 4 };
     const d = describeBox(ctx(), box);
     expect(d.anchor.quote.exact).toContain('Tokyo');
-    const s = makeStroke(
-      [
-        { x: box.x, y: box.y, p: 0.5, t: 0 },
-        { x: box.x + box.w, y: box.y + box.h, p: 0.5, t: 10 },
-      ],
-      d.origin,
-      { tool: 'pen', color: 'ink-1', w: 2 },
-    );
-    const note: Note = {
-      id: newId(),
-      createdAt: 1,
-      updatedAt: 1,
-      device: 't',
-      kind: 'ink',
-      anchor: d.anchor,
-      frame: d.frame,
-      strokes: [s],
-    };
+    const note = noteOf(d, [
+      [box.x, box.y],
+      [box.x + box.w, box.y + box.h],
+    ]);
     const kv = await seed([note]);
     const rig = await openViewer(kv);
     await rig.cmd();

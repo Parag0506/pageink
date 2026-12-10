@@ -1,8 +1,7 @@
 // The bar in the real viewer, with capture running: the reader can move it out of the way with
 // any pointer, and at the end of a page the last line comes clear of it and takes ink.
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
-import { swipeAlong, touchEmulation } from '../capture/testkit';
+import { afterEach, describe, expect, test } from 'vitest';
+import { swipeAlong } from '../capture/testkit';
 import {
   ARTICLE_STYLE,
   articleHtml,
@@ -15,18 +14,11 @@ import {
   setPage,
   settle,
   stroke,
+  touchScreen,
   until,
 } from './testkit';
 
-beforeAll(async () => {
-  await page.viewport(900, 800);
-  await touchEmulation(true);
-});
-// Emulated touch makes the pointer coarse for every later file in this browser.
-afterAll(async () => {
-  await touchEmulation(false);
-  await page.viewport(414, 896);
-});
+touchScreen();
 afterEach(() => {
   closeAll();
   document.body.innerHTML = '';

@@ -8,11 +8,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { closeAll, drawn, openViewer, type Rig, until, wait } from '../app/testkit';
 import { newId } from '../hash';
-import { makeStroke } from '../strokes/stroke';
-import type { AnchorContext, Note, Rect } from '../types';
-import { describe as describeInk } from './describe';
+import type { Note, Rect } from '../types';
 import { dropModel } from './text';
-import { $, chunks, ctx, seed } from './written.testkit';
+import { $, chunks, ctx, seed, written } from './written.testkit';
 
 const WIDE = { w: 1366, h: 1024 };
 const TALL = { w: 1024, h: 1366 };
@@ -117,32 +115,6 @@ const later = (o: Opts = {}) => {
   if (o.lateTiles) document.querySelector('.cities')!.innerHTML = tiles(true);
 };
 
-function written(r: Rect, c: AnchorContext): Note {
-  dropModel(document);
-  const d = c.boxed!(describeInk(c, r), r, () => describeInk(c, r));
-  const s = makeStroke(
-    [
-      { x: r.x, y: r.y + r.h / 2, p: 0.5, t: 0 },
-      { x: r.x + r.w / 2, y: r.y, p: 0.5, t: 10 },
-      { x: r.x + r.w, y: r.y + r.h / 2, p: 0.5, t: 20 },
-      { x: r.x + r.w / 2, y: r.y + r.h, p: 0.5, t: 30 },
-      { x: r.x + 2, y: r.y + r.h / 2 + 2, p: 0.5, t: 40 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor: d.anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
-}
-
 const box = (sel: string | Element): Rect => {
   const r = (typeof sel === 'string' ? $(sel) : sel).getBoundingClientRect();
   return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
@@ -185,7 +157,7 @@ async function writeThen(o: Opts, at: (() => Rect)[], pre?: () => void) {
   later(o);
   pre?.();
   await wait(50);
-  const notes = at.map((f) => written(f(), c));
+  const notes = at.map((f) => written(f(), c, true));
   closeAll();
   site(o);
   const rig = await openViewer(await seed(notes));

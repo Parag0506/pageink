@@ -3,9 +3,8 @@
 // first stroke, scroll, tap on the page or tap on the bar. Changes to the page, passes and new
 // renders never bring it back or restart its clock. It shows at most once per page load, and not
 // at all on a site where the reader has ink or once they have used the finger button.
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
-import { swipeAlong, touchEmulation } from '../capture/testkit';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { swipeAlong } from '../capture/testkit';
 import { idxKey } from '../hash';
 import { memoryKV } from '../store/memory';
 import type { InkConfig, KV } from '../types';
@@ -20,19 +19,13 @@ import {
   stroke,
   tapUntil,
   textRect,
+  touchScreen,
   until,
 } from './testkit';
 import { SCROLL_TIP, TIP_MS } from './tools';
 import { DRAW_TIP } from './view';
 
-beforeAll(async () => {
-  await page.viewport(900, 800);
-  await touchEmulation(true);
-});
-afterAll(async () => {
-  await touchEmulation(false);
-  await page.viewport(414, 896);
-});
+touchScreen();
 afterEach(() => {
   vi.useRealTimers();
   closeAll();

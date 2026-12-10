@@ -138,6 +138,32 @@ export function wordRange(el: Element | ShadowRoot, from: number, to: number): R
 }
 
 /**
+ * Every word of an element with its client rects, through links and other inline elements. A word
+ * that runs on into the next text node, as into a note marker, is one word.
+ */
+export function words(el: Element): { text: string; rects: DOMRect[] }[] {
+  const out: { text: string; rects: DOMRect[] }[] = [];
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let glue = false;
+  for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+    const re = /\S+/g;
+    for (let m = re.exec(n.data); m; m = re.exec(n.data)) {
+      const r = document.createRange();
+      r.setStart(n, m.index);
+      r.setEnd(n, m.index + m[0].length);
+      const rects = [...r.getClientRects()].filter((q) => q.width > 0);
+      if (glue && m.index === 0 && out.length) {
+        out[out.length - 1]!.text += m[0];
+        out[out.length - 1]!.rects.push(...rects);
+      } else out.push({ text: m[0], rects });
+      glue = false;
+    }
+    glue = !/\s$/.test(n.data);
+  }
+  return out;
+}
+
+/**
  * An encyclopedia page: a long contents list in a left column, the text, and a right rail. The
  * text has padding, an indent, a list, a quote, a float and two columns, so there are gaps on
  * both sides of lines and between columns.

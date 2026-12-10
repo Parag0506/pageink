@@ -10,11 +10,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { closeAll, drawn, openViewer, type Rig, until, wait } from '../app/testkit';
 import { newId } from '../hash';
-import { makeStroke } from '../strokes/stroke';
-import type { AnchorContext, Note, Rect } from '../types';
-import { describe as describeInk } from './describe';
+import type { Note, Rect } from '../types';
 import { dropModel } from './text';
-import { $, chunks, ctx, STYLE, seed } from './written.testkit';
+import { $, chunks, ctx, STYLE, scrollWorst, seed, written } from './written.testkit';
 
 beforeAll(async () => {
   await page.viewport(820, 1048);
@@ -52,31 +50,6 @@ const loopBox = (): Rect => {
   return { x: 534 + scrollX, y: p.bottom - 36 + scrollY, w: 93, h: 88 };
 };
 
-/** A note as the tools write it, from the context `c` its chunks are in. */
-function written(r: Rect, c: AnchorContext): Note {
-  dropModel(document);
-  const d = c.boxed!(describeInk(c, r), r, () => describeInk(c, r));
-  const s = makeStroke(
-    [
-      { x: r.x, y: r.y + r.h, p: 0.5, t: 0 },
-      { x: r.x + r.w / 2, y: r.y, p: 0.5, t: 10 },
-      { x: r.x + r.w, y: r.y + r.h, p: 0.5, t: 20 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor: d.anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
-}
-
 /** The note's place on the screen, less the bottom ad's. */
 const onAd = (rig: Rig, id: string) => {
   const d = drawn(rig, id);
@@ -86,28 +59,7 @@ const onAd = (rig: Rig, id: string) => {
 };
 
 /** The worst distance from its place on the ad in any frame of a scroll and a fling. */
-async function scrollWorst(rig: Rig, id: string): Promise<number> {
-  const at0 = onAd(rig, id);
-  if (!at0) return Infinity;
-  const off = () => {
-    const a = onAd(rig, id);
-    return a ? Math.max(Math.abs(a.x - at0.x), Math.abs(a.y - at0.y)) : Infinity;
-  };
-  let worst = 0;
-  for (const dy of [-150, 80, -200, 120]) {
-    scrollBy(0, dy);
-    worst = Math.max(worst, off());
-    await new Promise((r) => requestAnimationFrame(r));
-    worst = Math.max(worst, off());
-  }
-  for (let i = 0; i < 20; i++) {
-    scrollBy(0, i < 10 ? -25 : 25);
-    worst = Math.max(worst, off());
-    await new Promise((r) => requestAnimationFrame(r));
-  }
-  await wait(300);
-  return Math.max(worst, off());
-}
+const worstOnAd = (rig: Rig, id: string): Promise<number> => scrollWorst(() => onAd(rig, id));
 
 describe('a loop across the floating player, the strip of page and the bottom ad, as the clock site builds them', () => {
   test('stays on the screen, on the ad, in every frame of a scroll and a fling', async () => {
@@ -127,7 +79,7 @@ describe('a loop across the floating player, the strip of page and the bottom ad
     await rig.cmd();
     await until(() => !!drawn(rig, n.id), 'drawn');
     await wait(300);
-    expect({ edge: k4?.e, floats: !!k4?.f, worst: await scrollWorst(rig, n.id) }).toEqual({
+    expect({ edge: k4?.e, floats: !!k4?.f, worst: await worstOnAd(rig, n.id) }).toEqual({
       edge: 'bl',
       floats: false,
       worst: 0,
@@ -151,7 +103,7 @@ describe('a loop across the floating player, the strip of page and the bottom ad
       .notes()
       .find((x) => x.id === n.id)
       ?.anchor.refs?.find((f) => f.k === 4);
-    const worst = await scrollWorst(rig, n.id);
+    const worst = await worstOnAd(rig, n.id);
     // Where it was written on the screen: where the same stroke written now is drawn, its outline's
     // box at 534, 965.
     expect({

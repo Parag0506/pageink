@@ -4,11 +4,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { describe as describeBox } from '../anchor/describe';
 import { pageIdentity } from '../anchor/identity';
-import { newId, pageKeyOf } from '../hash';
+import { pageKeyOf } from '../hash';
 import { memoryKV } from '../store/memory';
 import { emptyRecord } from '../store/patch';
 import { createStore } from '../store/store';
-import { makeStroke } from '../strokes/stroke';
 import { frame, quiet, withinBudget } from '../testkit';
 import type { InkWarning, KV, Note, PageRecord } from '../types';
 import {
@@ -16,6 +15,7 @@ import {
   closeAll,
   filler,
   loop,
+  noteOf,
   openViewer,
   setPage,
   settle,
@@ -69,24 +69,10 @@ function noteOn(target: Element): Note {
     h: Math.min(r.height, 20),
   };
   const d = describeBox(ctx(), box);
-  const s = makeStroke(
-    [
-      { x: box.x, y: box.y, p: 0.5, t: 0 },
-      { x: box.x + box.w, y: box.y + box.h, p: 0.5, t: 10 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor: d.anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
+  return noteOf(d, [
+    [box.x, box.y],
+    [box.x + box.w, box.y + box.h],
+  ]);
 }
 
 async function writeOn(word: string, id: string): Promise<void> {

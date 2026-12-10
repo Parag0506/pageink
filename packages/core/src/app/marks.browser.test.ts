@@ -1,6 +1,7 @@
 // A pen line under words becomes a mark on those words, wherever they sit on the line. DESIGN 7.3.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
+import { words } from '../anchor/fixtures';
 import { memoryKV } from '../store/memory';
 import type { Rect } from '../types';
 import { closeAll, line, openViewer, type Rig, setPage, settle, stroke, until } from './testkit';
@@ -23,29 +24,6 @@ const PAGE = `<style>body{margin:0;font:16px/1.6 sans-serif;color:#222}</style><
   (_, i) =>
     `The <a href="#a${i}">orchard ${i} keeps</a> its pears near the river, and${i % 3 === 0 ? `<sup><a href="#n">[${i + 1}]</a></sup>` : ''} the gardener writes.`,
 ).join(' ')}</p></main>`;
-
-/** Words with their client rects; a word that runs into a marker is one word. */
-function words(el: Element): { text: string; rects: DOMRect[] }[] {
-  const out: { text: string; rects: DOMRect[] }[] = [];
-  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  let glue = false;
-  for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
-    const re = /\S+/g;
-    for (let m = re.exec(n.data); m; m = re.exec(n.data)) {
-      const r = document.createRange();
-      r.setStart(n, m.index);
-      r.setEnd(n, m.index + m[0].length);
-      const rects = [...r.getClientRects()].filter((q) => q.width > 0);
-      if (glue && m.index === 0 && out.length) {
-        out[out.length - 1]!.text += m[0];
-        out[out.length - 1]!.rects.push(...rects);
-      } else out.push({ text: m[0], rects });
-      glue = false;
-    }
-    glue = !/\s$/.test(n.data);
-  }
-  return out;
-}
 
 /**
  * Makes the first sentence's "and[1] the" end the first line, whatever the font: with the column

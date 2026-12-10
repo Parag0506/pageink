@@ -1,10 +1,9 @@
 // Who writes on a touch screen with Draw on. Each touch decides for itself: a pen writes, a finger
 // scrolls and zooms, and one finger writes only where the reader chose "One finger writes". No
 // remembered pen and no other setting changes that. A mouse and a trackpad write as before.
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { afterEach, describe, expect, test } from 'vitest';
 import { createProbe } from '../capture/probe';
-import { swipeAlong, touchEmulation, touchEventOf } from '../capture/testkit';
+import { swipeAlong, touchEventOf } from '../capture/testkit';
 import { memoryKV } from '../store/memory';
 import type { InkConfig, KV, StrokeProbe } from '../types';
 import { OFFER } from '../ui/ui';
@@ -22,20 +21,13 @@ import {
   tap,
   tapUntil,
   textRect,
+  touchScreen,
   until,
 } from './testkit';
 import { SCROLL_TIP } from './tools';
 import { DRAW_OFFER, DRAW_TIP } from './view';
 
-beforeAll(async () => {
-  await page.viewport(900, 800);
-  await touchEmulation(true);
-});
-// Emulated touch makes the pointer coarse for every later file in this browser.
-afterAll(async () => {
-  await touchEmulation(false);
-  await page.viewport(414, 896);
-});
+touchScreen();
 afterEach(() => {
   closeAll();
   document.body.innerHTML = '';

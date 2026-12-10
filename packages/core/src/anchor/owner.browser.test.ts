@@ -8,12 +8,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { closeAll, drawn, openViewer, type Rig, until, wait } from '../app/testkit';
-import { newId } from '../hash';
-import { makeStroke } from '../strokes/stroke';
-import type { AnchorContext, Note, Rect } from '../types';
-import { describe as describeInk } from './describe';
 import { dropModel } from './text';
-import { $, chunks, ctx, STYLE, seed } from './written.testkit';
+import { $, chunks, ctx, STYLE, scrollWorst, seed, written } from './written.testkit';
 
 beforeAll(async () => {
   await page.viewport(820, 900);
@@ -52,31 +48,6 @@ const back = () => {
   scrollTo(0, 0);
   $('#pl').classList.remove('float');
 };
-
-/** A note as the tools write it: described, and described again without a box it is not on. */
-function written(r: Rect, c: AnchorContext): Note {
-  dropModel(document);
-  const d = c.boxed!(describeInk(c, r), r, () => describeInk(c, r));
-  const s = makeStroke(
-    [
-      { x: r.x, y: r.y + r.h, p: 0.5, t: 0 },
-      { x: r.x + r.w / 2, y: r.y, p: 0.5, t: 10 },
-      { x: r.x + r.w, y: r.y + r.h, p: 0.5, t: 20 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor: d.anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
-}
 
 /**
  * The strokes: `p` px of their height on the player, then the gap, then `b` px on the bar, 80 px
@@ -153,27 +124,7 @@ describe('a stroke across a floating player and a bar fixed right under it', () 
     const seen: Record<string, unknown> = {};
     for (const k of CASES) {
       const { n, rig } = await load(k);
-      const at0 = against(rig, n.id, k.want)!;
-      const off = () => {
-        const a = against(rig, n.id, k.want);
-        return a ? Math.max(Math.abs(a.x - at0.x), Math.abs(a.y - at0.y)) : Infinity;
-      };
-      let worst = 0;
-      // Moved by the browser's scroll alone, before any script of the page or the viewer runs.
-      for (const dy of [-150, 80, -200, 120]) {
-        scrollBy(0, dy);
-        worst = Math.max(worst, off());
-        await new Promise((r) => requestAnimationFrame(r));
-        worst = Math.max(worst, off());
-      }
-      // A fling: a step every frame.
-      for (let i = 0; i < 20; i++) {
-        scrollBy(0, i < 10 ? -25 : 25);
-        worst = Math.max(worst, off());
-        await new Promise((r) => requestAnimationFrame(r));
-      }
-      await wait(300);
-      worst = Math.max(worst, off());
+      const worst = await scrollWorst(() => against(rig, n.id, k.want));
       seen[name(k)] = worst <= 2 || worst;
     }
     expect(seen).toEqual(Object.fromEntries(CASES.map((k) => [name(k), true])));

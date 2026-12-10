@@ -1,5 +1,6 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, describe as group, test } from 'vitest';
+import { afterEach, expect, describe as group, test } from 'vitest';
 import { page } from 'vitest/browser';
+import { keepViewport } from '../testkit';
 import type { AnchorContext, Described, Rect } from '../types';
 import { describe, describeRange } from './describe';
 import {
@@ -17,16 +18,7 @@ import {
 import { createResolver } from './resolve';
 import { dropModel, fold } from './text';
 
-let saved: [number, number] = [0, 0];
-beforeAll(() => {
-  saved = [innerWidth, innerHeight];
-});
-afterAll(async () => {
-  await page.viewport(saved[0], saved[1]);
-});
-beforeEach(async () => {
-  await page.viewport(1280, 800);
-});
+keepViewport(1280, 800);
 afterEach(() => {
   dropModel(document);
   scrollTo(0, 0);

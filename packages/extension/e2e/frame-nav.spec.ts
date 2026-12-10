@@ -3,24 +3,10 @@
  * it goes is kept up to where it was and the next one writes, and a frame that goes to a page no
  * extension gets into is covered.
  */
-import type { Frame, Page } from '@playwright/test';
-import { pageKeyOf } from 'pageink-core/hash';
-import { expect, type InkNote, type Pt, readStorage, stroke, stubDone, tabId, test } from './fixtures';
+import type { Page } from '@playwright/test';
+import { expect, frameById, notesOf, type Pt, stroke, stubDone, tabId, test } from './fixtures';
 
 test.use({ build: 'bench' });
-
-const notesOf = async (ext: Page, top: string): Promise<InkNote[]> => {
-  const key = pageKeyOf(top);
-  return ((await readStorage(ext, [key]))[key] as { notes: InkNote[] } | undefined)?.notes ?? [];
-};
-
-async function frameById(page: Page, id: string): Promise<Frame> {
-  for (const f of page.frames()) {
-    const el = await f.frameElement().catch(() => null);
-    if ((await el?.getAttribute('id')) === id) return f;
-  }
-  throw new Error(`no frame #${id}`);
-}
 
 const boxOf = async (page: Page, id: string) => (await page.locator(`#${id}`).boundingBox())!;
 const wave = (b: { x: number; y: number; width: number; height: number }, dy = 0): Pt[] =>

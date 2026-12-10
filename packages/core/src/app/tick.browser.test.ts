@@ -6,15 +6,9 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { describe as describeBox } from '../anchor/describe';
-import { pageIdentity } from '../anchor/identity';
 import { dropModel } from '../anchor/text';
-import { newId } from '../hash';
-import { memoryKV } from '../store/memory';
-import { emptyRecord } from '../store/patch';
-import { createStore } from '../store/store';
-import { makeStroke } from '../strokes/stroke';
-import type { Note, PageRecord } from '../types';
-import { closeAll, filler, openViewer, quiet, wait } from './testkit';
+import type { Note } from '../types';
+import { closeAll, filler, noteOf, openViewer, quiet, seed, wait } from './testkit';
 
 beforeAll(async () => {
   await page.viewport(900, 800);
@@ -124,32 +118,10 @@ function noteOn(p: Element, a: number, b: number): Note {
   const c = r.getBoundingClientRect();
   const box = { x: c.left + scrollX - 2, y: c.top + scrollY - 1, w: c.width + 4, h: c.height + 2 };
   const d = describeBox(ctx(), box);
-  const s = makeStroke(
-    [
-      { x: box.x, y: box.y + box.h, p: 0.5, t: 0 },
-      { x: box.x + box.w, y: box.y, p: 0.5, t: 10 },
-    ],
-    d.origin,
-    { tool: 'pen', color: 'ink-1', w: 2 },
-  );
-  return {
-    id: newId(),
-    createdAt: 1,
-    updatedAt: 1,
-    device: 't',
-    kind: 'ink',
-    anchor: d.anchor,
-    frame: d.frame,
-    strokes: [s],
-  };
-}
-
-async function seed(notes: Note[]): Promise<ReturnType<typeof memoryKV>> {
-  const kv = memoryKV();
-  const id = pageIdentity(location.href, document);
-  const rec: PageRecord = { ...emptyRecord(id, 'seed'), notes, updatedAt: 1 };
-  await createStore(kv).save(rec, id);
-  return kv;
+  return noteOf(d, [
+    [box.x, box.y + box.h],
+    [box.x + box.w, box.y],
+  ]);
 }
 
 export interface TickCost {

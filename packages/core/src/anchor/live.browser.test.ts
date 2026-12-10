@@ -3,8 +3,9 @@
  * a feed, a rotating headline) are found again by the live text step, and look-alikes never
  * take a note. Runs in Chromium, WebKit and Firefox.
  */
-import { afterAll, afterEach, beforeAll, beforeEach, expect, describe as group, test } from 'vitest';
+import { afterEach, expect, describe as group, test } from 'vitest';
 import { page } from 'vitest/browser';
+import { keepViewport } from '../testkit';
 import type { Anchor, AnchorContext, Described, LiveAnchor, Point, Rect, Resolver } from '../types';
 import { describe, describeRange } from './describe';
 import { liveStep } from './live';
@@ -12,16 +13,7 @@ import type { Parts } from './resolve';
 import { createResolver } from './resolve';
 import { dropModel } from './text';
 
-let saved: [number, number] = [0, 0];
-beforeAll(() => {
-  saved = [innerWidth, innerHeight];
-});
-afterAll(async () => {
-  await page.viewport(saved[0], saved[1]);
-});
-beforeEach(async () => {
-  await page.viewport(1024, 768);
-});
+keepViewport(1024, 768);
 afterEach(() => {
   dropModel(document);
   scrollTo(0, 0);

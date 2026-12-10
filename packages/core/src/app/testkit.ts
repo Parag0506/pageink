@@ -1,7 +1,9 @@
 // Test helpers for the app folder: fixture pages, pen input (real through CDP in
 // Chromium, built by hand elsewhere), and a viewer whose internals the test can read.
 
-import { expect } from 'vitest';
+import { afterAll, beforeAll, expect } from 'vitest';
+import { page } from 'vitest/browser';
+import { pageIdentity } from '../anchor/identity';
 import { LAYER_TAG } from '../brand';
 import {
   closedRoots,
@@ -11,10 +13,26 @@ import {
   mouseInput,
   type PenPoint,
   STEP_MS,
+  touchEmulation,
 } from '../capture/testkit';
+import { newId } from '../hash';
 import { memoryKV } from '../store/memory';
+import { emptyRecord } from '../store/patch';
+import { createStore } from '../store/store';
+import { makeStroke } from '../strokes/stroke';
 import { frame, quiet, until } from '../testkit';
-import type { InkCommands, KV, Note, Placed, Rect, Viewer, ViewerInternals, ViewerOptions } from '../types';
+import type {
+  Described,
+  InkCommands,
+  KV,
+  Note,
+  PageRecord,
+  Placed,
+  Rect,
+  Viewer,
+  ViewerInternals,
+  ViewerOptions,
+} from '../types';
 import { resetUiSession } from '../ui/ui';
 import { attachTools, resetToolSession } from './tools';
 import { createViewer } from './view';
@@ -27,6 +45,21 @@ export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout
 export const settle = (): Promise<void> => quiet('settle');
 
 // ---- pointer input -------------------------------------------------------------
+
+/**
+ * A touch screen for every test of the file, in a window 900 by 800. Emulated touch makes the
+ * pointer coarse for every later file in this browser, so it is turned off after the file.
+ */
+export function touchScreen(): void {
+  beforeAll(async () => {
+    await page.viewport(900, 800);
+    await touchEmulation(true);
+  });
+  afterAll(async () => {
+    await touchEmulation(false);
+    await page.viewport(414, 896);
+  });
+}
 
 const mouse = mouseInput;
 
@@ -234,6 +267,36 @@ export function centreIn(inner: Rect, outer: Rect, slack = 4): boolean {
     cy >= outer.y - slack &&
     cy <= outer.y + outer.h + slack
   );
+}
+
+// ---- notes ---------------------------------------------------------------------------
+
+/** A note of one pen stroke through pts (document px), from what describe gave for its box. */
+export function noteOf(d: Described, pts: [number, number][]): Note {
+  const s = makeStroke(
+    pts.map(([x, y], i) => ({ x, y, p: 0.5, t: i * 10 })),
+    d.origin,
+    { tool: 'pen', color: 'ink-1', w: 2 },
+  );
+  return {
+    id: newId(),
+    createdAt: 1,
+    updatedAt: 1,
+    device: 't',
+    kind: 'ink',
+    anchor: d.anchor,
+    frame: d.frame,
+    strokes: [s],
+  };
+}
+
+/** A store that holds notes for the page at url, as saved before the viewer opens. */
+export async function seed(notes: Note[], url = location.href): Promise<ReturnType<typeof memoryKV>> {
+  const kv = memoryKV();
+  const id = pageIdentity(url, document);
+  const rec: PageRecord = { ...emptyRecord(id, 'seed'), notes, updatedAt: 1 };
+  await createStore(kv).save(rec, id);
+  return kv;
 }
 
 // ---- viewers -----------------------------------------------------------------------
