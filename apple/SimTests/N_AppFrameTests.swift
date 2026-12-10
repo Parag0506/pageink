@@ -469,7 +469,8 @@ final class N_AppFrameTests: XCTestCase {
     }
     let mk = Page.report()?.rect("mk")
     let still = Shot().inkCount(in: header)
-    lines.append(String(format: "at rest with the marked row at %.0f pt of the app: %d pt of ink over the header", mk?.midY ?? -1, still))
+    let rr = Page.report()
+    lines.append(String(format: "at rest with the marked row at %.0f pt of the app (scrolled %@, height %@, client %@, window %@): %d pt of ink over the header", mk?.midY ?? -1, rr?.values["sy"] ?? "?", rr?.values["sh"] ?? "?", rr?.values["ch"] ?? "?", rr?.values["ih"] ?? "?", still))
     attach(self, "the marked row under the app header")
     XCTAssertTrue((mk?.midY ?? -1) > 4 && (mk?.midY ?? 99) < 46, "The slow drags did not put the marked row under the header: \(mk.map { "\($0.midY)" } ?? "no mark")")
     XCTAssertEqual(still, 0, "The ink shows over the app's header at rest: \(still) pt")

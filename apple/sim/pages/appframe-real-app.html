@@ -87,7 +87,7 @@
         return z === '2147483647' ? 'clip' : 'native' + z;
       };
       setInterval(() => {
-        const m = { k: 'app', sy: Math.round(scrollY + rows.scrollTop), mk: rect(document.getElementById('mk')), stub: performance.getEntriesByName('ink:stub').length, st: typeof ScrollTimeline === 'function' ? 1 : 0, way: way() };
+        const m = { k: 'app', sy: Math.round(scrollY + rows.scrollTop), mk: rect(document.getElementById('mk')), stub: performance.getEntriesByName('ink:stub').length, st: typeof ScrollTimeline === 'function' ? 1 : 0, way: way(), sh: document.scrollingElement.scrollHeight, ch: document.scrollingElement.clientHeight, ih: innerHeight };
         if (views) Object.assign(m, { view: localStorage.getItem('view') || 'a', la: rect(document.getElementById('la')), lb: rect(document.getElementById('lb')) });
         top.postMessage(m, '*');
       }, 300);

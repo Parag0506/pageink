@@ -915,7 +915,7 @@ for (const c of CASES)
       expect(Math.max(...r.map((x) => x.err)), 'px of the cut off the bars').toBeLessThanOrEqual(2);
     });
 
-/** WebKit and Firefox, where the scroll can be moved in a frame before the cut that follows it is. */
+/** WebKit and Firefox, where the scroll can be moved in a frame before the timeline that follows it. */
 const LATE_CUT = !/Chrom(e|ium)\//.test(navigator.userAgent);
 
 /** Rows 2, 5, 8 and so on to 38 of a fling's page, each with a green mark at x 330 to 340 (`MARK`). */
@@ -1023,11 +1023,10 @@ for (const wv of WAYS)
     expect(wayOf(f.contentDocument!), 'the way taken').toEqual(wv.want);
     expect(new Set(out.map((x) => x.s)).size, 'frames read at different places').toBeGreaterThan(6);
     expect(offs.length, 'frames with a stroke and its mark in sight').toBeGreaterThan(3);
-    // On both ways the ink stays in the flow: never off its row.
-    expect(Math.max(...offs), 'px of the ink off its row in a frame shown').toBeLessThanOrEqual(1);
-    // The clip way in WebKit and Firefox: the cut can be late in a fling (CONTRACT, WEBKIT_CLIP);
-    // counted above, not held to 0.
+    // The clip way in WebKit and Firefox: the timeline that moves the ink and the cut can be a
+    // frame behind the scroll in a fling (CONTRACT, WEBKIT_CLIP); counted above, not held to 0.
     if (wv.want.way === 'native' || !LATE_CUT) {
+      expect(Math.max(...offs), 'px of the ink off its row in a frame shown').toBeLessThanOrEqual(1);
       expect(over, 'frames with ink over the header').toEqual([]);
       expect(hid, 'frames with a stroke hidden').toEqual([]);
     }
