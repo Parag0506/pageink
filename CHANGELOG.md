@@ -20,6 +20,12 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   sticks. A bar lower on the page, a bar at the bottom that comes in from below, a bar that lets
   go at the end of its section, two bars that stack, and a bar the app makes fixed as it scrolls
   are each cut out from the start, in every frame.
+- On such an app, the ink now goes under the app's bars by the browser's own order of layers
+  wherever the app's layers allow it, so it moves with the content and the bars exactly as they
+  do, also in a fling on the iPad. Where they do not (a box of the app over the notes, or the
+  content and the header in one layer), the bars are still cut out, and the ink itself stays in
+  the content: at worst the edge of a bar is cut a frame late, never the ink off its words. A
+  dialog or a popover the app opens is over the ink.
 - A note on an app shown in a frame of another site belongs to the view it was written on. When
   the app shows another view in its frame (a hidden section, new content in place of the old, a
   hash change), the note hides at once and comes back with its view, also after a reload that

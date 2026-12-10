@@ -561,11 +561,53 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
     content or the window's size changes, 150 ms after a scroll and after a transition; never in
     each frame. The cut is the opaque part of the bar: a box narrower than the screen (a
     composer at the bottom) hides only the ink under it.
-    - On the document, while the app shows bars: the ink is in a box fixed to the screen whose
-      clip path cuts the bars out, and a scroll timeline of the document (`ScrollTimeline`, made
-      once, a range in px so it moves 1 px per px whatever the page's height) moves the ink in it
-      as the content. The browser does both in each frame; no script runs while it scrolls. With
-      no bars, the ink stays in the document as before.
+    - On the document the ink always stays in the document's flow, which the browser scrolls, so
+      it is never off its words, whichever way it goes under the bars. Two ways, chosen per frame
+      and again on each change the frame follows (nodes, a class or a style, a resize, after a
+      scroll), with no script per frame on either:
+      - First, by the browser's own stacking (the native way). Each bar's level is the z-index of
+        the outermost stacking context it is in (0 for none), read as it is now. The ink's boxes go
+        just under the lowest bar: at that level less 1, after the app's content in the tree; or,
+        when the lowest bar is at level 0 (a sticky header with no z-index), at level 0 before the
+        app's content (between `head` and `body`), where every positioned box of the app is painted
+        over it by the order of the tree and the content that is not positioned under it. The app's
+        styles are not touched. Taken only while no box of the app's content is painted at the
+        bars' lowest level or above where the notes are: a box that forms a stacking context or is
+        positioned, in no other stacking context, not itself fixed or sticky, whose box meets a
+        note's. Such a box would hide the ink, so the frame takes the clip way instead.
+      - Else, while the app shows bars and scroll timelines run (the clip way): the ink's boxes are
+        at the top level and the box that holds the ink has a clip path that cuts each bar out
+        where it is on the screen at each scroll, in the document's space; a scroll timeline of the
+        document (`ScrollTimeline`, a range in px up to the page's end of scroll, made again when
+        that or the bars change) moves only the clip path, by keyframes at each sticky bar's
+        offsets. Nothing moves the ink: it stays in the flow, so a cut that is late never takes the
+        ink off its words. Until the timeline runs, the clip path is put where it is now, so a
+        switch between the ways moves no ink and hides none.
+      - With no bars, the ink stays in the document at the top level, as before.
+      - Boxes of the app in the top layer (a modal dialog, a popover) are over the ink on both ways,
+        as over everything. A box fixed to the screen that is not a bar (a panel, a toast) is over
+        the ink on the native way when its level is above the ink's, as over the content; on the
+        clip way the ink is over it, as before. An absolutely placed box of the app over the notes
+        at the bars' level or above (a dialog made of a box with a z-index) makes the frame take
+        the clip way, the ink over it.
+      - Limit of the clip way in WebKit and Firefox (WEBKIT_CLIP): the engine can move the scroll
+        in a frame before the clip path that follows it, so during a fling some frames show the cut
+        behind the bar: ink shows over part of the bar, or ink just under the bar is cut. The ink
+        itself is never off its words. The native way has no such frame. Measured (screencast
+        frames of flings down past a header that sticks after 300 px and back, a blue stroke on
+        each of 13 marked rows read against its mark): frames with ink over the header, native
+        way 0 in each engine, clip way 0 of 48 in Chromium, 1 to 4 of about 66 in Firefox, 8 to 10
+        of about 20 in WebKit; strokes off their mark by more than 1 px, 0 on both ways in each engine.
+        Tried in WebKit and Firefox before this: the ink in a box fixed to the screen moved back by
+        the timeline (as built before; the ink was off its row in 8 or 9 of about 40 frames in
+        WebKit and 2 to 4 in Firefox); the same boxes promoted to their own layers (no change);
+        boxes round the ink that move with the screen and back, with the ink in the flow (in
+        Firefox the two moves were not always in the same frame: the ink off its row by up to 57 px
+        in 5 of 40 frames). Script reads in each frame (the hole's box against the bar, inside one
+        animation frame and after it) and one-pass screenshots never showed the fault (0 of 258
+        frames, 0 of 155 pictures); only the screencast, which shows what was put on the screen,
+        does: the fault is in how the engine puts its layers on the screen, not in the page's
+        state.
     - Without scroll timelines, where the document's root makes fixed boxes scroll (a transform,
       a filter, a perspective, contain or will-change on it), and in an element that scrolls: the
       ink stays in the content and goes under the bars by z-index, one less than the lowest
@@ -578,11 +620,10 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
       the content up to the offset where it sticks (its place in the flow less its inset), held at
       the edge while stuck, and with the content again past the end of its box, where it lets go;
       a bar with a bottom inset the same way from below. Its place in the flow is read while it is
-      not stuck, else from the bottom of what comes before it. A pair of boxes round the ink takes
-      each bar (up to 4, the nearest): the outer one cuts the bar out with a clip path and the
-      scroll timeline moves it by keyframes at those offsets, the inner one moves back by as much,
-      so the ink stays put. Only boxes move, so the browser runs it with the scroll; no script runs
-      per frame. A class or a style the app's scroll handler changes (a bar made fixed) is read in
+      not stuck, else from the bottom of what comes before it. On the clip way the clip path cuts
+      each bar (up to 4, the nearest) where its top is at each scroll, by keyframes at those
+      offsets; no script runs per frame. On the native way nothing is needed: the browser paints
+      the bar over the ink wherever it is. A class or a style the app's scroll handler changes (a bar made fixed) is read in
       the frame of the change. Without scroll timelines and in an element that scrolls, the z-index
       rule above counts sticky bars that have not stuck yet too.
       Measured as shown, the scroll going on (Chromium and Firefox, `src/content/held.browser.test.ts`,
@@ -1024,7 +1065,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Boxes (`content/box.js`), minified           | under 7,086 B (`test/stub-size.test.ts`)                                                                                          | 7,076 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Frame content (`content/framed.js`)          | under 8,340 B (`test/stub-size.test.ts`)                                                                                          | 8,317 B in Chrome                                                       |
-| Frame watch (`content/watch.js`), minified   | under 13,770 B (`test/stub-size.test.ts`)                                                                                         | 13,751 B in Chrome                                                      |
+| Frame watch (`content/watch.js`), minified   | under 14,700 B (`test/stub-size.test.ts`)                                                                                         | 14,672 B in Chrome                                                      |
 | Frame references (`content/frefs.js`)        | under 42,630 B (`test/stub-size.test.ts`)                                                                                         | 42,605 B in Chrome                                                      |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
