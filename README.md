@@ -184,7 +184,8 @@ nobody until you connect a cloud, and then only to that provider.
 ## How to use it
 
 - **Pen.** On a device with a pen (Apple Pencil, Windows and Android pens), touch the page and write.
-  No switch is needed. A finger still scrolls and taps links.
+  No switch is needed. A finger still scrolls and taps links. A pen's barrel button swaps the pen and
+  the eraser.
 - **Draw toggle.** With a mouse, a trackpad or a finger, turn on **Draw** first: from the toolbar
   button, from the bar on the page, or with **Alt+Shift+D**. While it is on, the mouse and the trackpad
   draw, and fingers still scroll (see below). Press **Esc** to stop. You can also draw with the mouse
@@ -237,6 +238,11 @@ nobody until you connect a cloud, and then only to that provider.
 - **Ads, videos and bars.** A note over an ad, a video player or a frame belongs to that box and the
   page round it, and comes back in the same place whichever ad is served. A note on a bar or banner
   pinned to the screen stays on it while the page scrolls (0.2.3).
+- **Turning the device.** When an iPad turns or the window takes another width, a note on or right
+  beside an ad or a video keeps its place on it at its new size.
+- **Apps in a frame.** A note on an app shown in a frame of another site stays on the app's
+  content. It shows only with the view of the app it was written on, passes under the app's own
+  sticky bars, and stays on its words when the width changes.
 - **Dialogs and popovers.** Ink written on a modal dialog or an open popover is drawn above it.
 - **Translated pages.** While the browser shows a translation, notes whose words changed wait in the
   tray under their own heading and come back when you show the original.

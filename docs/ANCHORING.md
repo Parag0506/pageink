@@ -188,7 +188,11 @@ because it was found.
    the window has another width than when the note was written. Ink
    over a frame is the page's and is found this way over the frame element (FORMAT "Frames"). A note an
    earlier version wrote inside a frame is found the same way; its words are the frame's, so it never
-   goes on the top page's words. One ladder: words, then live text, then the box, then the tray.
+   goes on the top page's words. Ink on the content of an app in a frame that PageInk runs in is
+   anchored twice: on the frame's box here, and in the frame's own document by the same describe
+   and ladder (`box.s.r`, FORMAT "Boxes"). The frame finds it again each time its content changes,
+   so the note follows its words when the width changes and hides while the app shows another view.
+   One ladder: words, then live text, then the box, then the tray.
 6. **References.** A note with `refs` that no step found is placed where two or more of them agree,
    with no wait. In the layout it was written in, two or more that agree on another place than the
    step that found it win too, and so do they when that step found it on content that is not the
