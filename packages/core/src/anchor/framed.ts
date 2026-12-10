@@ -220,10 +220,10 @@ export function useFramed(
     // While a note is selected the frame draws none of them, but it is still told what each is on,
     // so it goes on finding them and the page keeps showing them where it does. So is a note the
     // page draws elsewhere for a while, as one a lasso holds and moves: the frame does not lose it,
-    // so the page does not hide it under the pen.
+    // so the page does not hide it under the pen. Never one the reader took back (kept).
     if (sel) g = i = [];
     const live = new Set(record?.().notes.map((x) => x.id));
-    for (const [id, x] of p.n ?? []) if (live.has(id)) nn[id] ??= x;
+    for (const [id, x] of p.n ?? []) if (live.has(id) && !kept.has(id)) nn[id] ??= x;
     const s = JSON.stringify([g, nn]);
     if (s === p.hs) return;
     p.hs = s;

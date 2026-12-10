@@ -325,7 +325,7 @@ export const POINTER_BUDGET = 750;
  * frames what they show when a move starts, and a part that keeps telling its frame about a note the
  * lasso holds) and without the swatch's second theme: 7,886 B. A note written before references
  * laid on a view once, as a step the bar undoes, never again once taken back, and told to the frame
- * with the scroll it was written at: 8,508 B; the limit was set once more.
+ * with the scroll it was written at, and none the reader took back told to the frame: 8,519 B; the limit was set once more.
  */
 export const FRAMED_BUDGET = 8_525;
 

@@ -434,7 +434,7 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // content is tied to it, a part that keeps telling its frame about a note the lasso holds, and
     // no second theme for the swatches: framed.js 7,891 B. A note written before references laid on
     // a view once, as a step the bar undoes, and told to the frame with the scroll it was written
-    // at: framed.js 8,513 B; the limit was set once more.
+    // at: framed.js 8,524 B; the limit was set once more.
     expect(loader.match(/globalThis\.__ink\.need\(`framed`\)/g)).toHaveLength(1);
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);

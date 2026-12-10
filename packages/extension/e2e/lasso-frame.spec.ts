@@ -562,6 +562,64 @@ test('lasso in an app frame: a note on the app, selected and moved inside the fr
   await page.close();
 });
 
+/** What a stored note on the app's content holds of what it is on there (`box.s.r`). */
+const refOf = (n: InkNote) => (n.anchor as unknown as { box?: { s?: { r?: unknown } } }).box?.s?.r;
+
+test('lasso in an app frame: an old note on the app (written before notes kept what they are on) moved inside the frame gets references where it is dropped', async ({
+  context,
+  ext,
+}) => {
+  test.setTimeout(150_000);
+  const { top, page, f } = await open(context);
+  await ringAt(page, ext, top, await rowBox(f, 'r3'));
+  await expect.poll(async () => (await notesOf(ext, top)).filter((n) => !!refOf(n)).length).toBe(1);
+  // Stored as 6df47d2 wrote it: the place on the app's content, its scroll, nothing it is on.
+  await ext.evaluate(async () => {
+    const all = await chrome.storage.local.get(null);
+    const up: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(all)) {
+      const rec = v as { notes?: { anchor: { box?: { s?: { r?: unknown } } } }[] };
+      if (!rec?.notes?.some((n) => n.anchor.box?.s?.r)) continue;
+      for (const n of rec.notes) delete n.anchor.box?.s?.r;
+      up[k] = rec;
+    }
+    await chrome.storage.local.set(up);
+  });
+  expect((await notesOf(ext, top)).filter((n) => !!refOf(n))).toHaveLength(0);
+  await page.reload();
+  await stubDone(page);
+  const f2 = await appFrame(page);
+  const tab = await tabId(ext, `${A}/shell.html*`);
+  await ext.evaluate((t) => chrome.tabs.sendMessage(t, { ink: 'draw', on: true }, { frameId: 0 }), tab);
+  await expect.poll(async () => (await layerInfo(page))?.bar?.draw).toBe(true);
+  // With Draw on, the frame lays the old note on the view it agrees with, holds it, and that is
+  // one step: Undo takes it off the view, Redo lays it back.
+  await expect.poll(() => exposeHeld(page, f2), { timeout: 15_000 }).toBe(1);
+  await page.waitForTimeout(400);
+  await barClick(page, 'Undo');
+  await expect
+    .poll(() => exposeHeld(page, f2), { timeout: 15_000, message: 'Undo takes it off the view' })
+    .toBe(0);
+  await barClick(page, 'Redo');
+  await expect.poll(() => exposeHeld(page, f2), { timeout: 15_000, message: 'Redo lays it back' }).toBe(1);
+  await page.waitForTimeout(400);
+  const ink = (await heldBox(page, f2))!;
+  await barClick(page, 'Lasso');
+  await page.waitForTimeout(300);
+  await lassoRound(page, ink);
+  await moveSel(page, f2, ink, 100, 120, 'old note');
+  const moved = async () => (await notesOf(ext, top)).filter(onApp);
+  await expect.poll(async () => (await moved()).length).toBe(1);
+  // Ink the page writes on the app's content gets what it is on there, from the frame.
+  await expect
+    .poll(async () => !!refOf((await moved())[0]!), {
+      timeout: 15_000,
+      message: 'the moved note has references',
+    })
+    .toBe(true);
+  await page.close();
+});
+
 test('lasso in an app frame: a note on the app moved onto the page’s own words becomes a note on those words', async ({
   context,
   ext,
