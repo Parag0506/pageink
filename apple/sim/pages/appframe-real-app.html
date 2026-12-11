@@ -38,6 +38,22 @@
         st.textContent = '#wrap{position:relative;z-index:1}';
         document.head.append(st);
       }
+      // The shell's buttons: the marked row's middle to 25 px, under the header (50 px), or to y. To a place
+      // in the document, so a second message (a tap can click twice) or a scroll the frame applies
+      // late does not move it further.
+      addEventListener('message', (e) => {
+        if (e.data && e.data.k === 'under') {
+          const mk = document.getElementById('mk');
+          scrollTo(0, mk.offsetTop + mk.offsetHeight / 2 - (e.data.y ?? 25));
+        }
+      });
+      // mutate=1: at each of its scrolls the app changes an attribute of a row, as apps do while
+      // they scroll (a row seen, a lazy image), so the frame's notes are placed again then, also
+      // while the document bounces past its top or bottom.
+      if (location.search.includes('mutate=1')) {
+        let n = 0;
+        addEventListener('scroll', () => document.querySelector('.row')?.setAttribute('data-seen', String(++n)), { passive: true });
+      }
       const views = location.search.includes('views=1');
       if (!views)
         for (let i = 1; i <= 80; i++) {

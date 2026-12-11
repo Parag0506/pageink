@@ -228,7 +228,15 @@ final class L_BarScrollTests: XCTestCase {
           let zoom = q.width / r0.width
           let off = abs((q.bar - q.ink) - (r0.bar - r0.ink) * zoom)
           let ctl = abs((q.bar - q.strip) - (r0.bar - r0.strip) * zoom)
-          if ctl > 2 { apart += 1 }
+          // The page's own strip is not where the zoom puts it either: Safari drew the page's fixed
+          // boxes apart in this frame (seen in frames of a pinch out at about 1x and below), so the zoom does not
+          // say where anything fixed is in it. Such a shot is noted, not judged.
+          if ctl > 2 {
+            apart += 1
+            z.of -= 1
+            vals.append(String(format: "%.2fx/apart %.1f, note %.1f", zoom, ctl, off))
+            continue
+          }
           z.worst = max(z.worst, off)
           z.n += 1
           if off > 2 {

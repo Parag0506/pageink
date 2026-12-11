@@ -26,7 +26,7 @@
       the app shows views by a hash in its frame, and says which view shows and where the links to
       views A and B are.
     -->
-    <div id="bar"><header><div id="report"></div></header></div>
+    <div id="bar"><header><div id="report"></div><button id="under" style="margin-left:auto;font:12px sans-serif">Mark under header</button><button id="edge" style="font:12px sans-serif">Mark at the header edge</button></header></div>
     <main><div id="box"></div></main>
     <iframe id="aux" title="aux"></iframe>
     <script>
@@ -39,12 +39,28 @@
       // views=1: the app shows views by a hash in its frame; the shell's own hash is the view it starts on.
       const views = location.search.includes('views=1');
       // clip=1: the app's content is in a box with a z-index of its own (see the app).
-      f.src = other + '/appframe-real-app.html?t=' + token + (location.search.includes('list=1') ? '&list=1' : '') + (location.search.includes('clip=1') ? '&clip=1' : '') + (views ? '&views=1' + location.hash : '');
+      f.src = other + '/appframe-real-app.html?t=' + token + (location.search.includes('list=1') ? '&list=1' : '') + (location.search.includes('clip=1') ? '&clip=1' : '') + (location.search.includes('mutate=1') ? '&mutate=1' : '') + (views ? '&views=1' + location.hash : '');
       document.getElementById('box').append(f);
       let app = null;
       addEventListener('message', (e) => {
         if (e.data && e.data.k === 'app') app = e.data;
+        // A diagnostics build: the frame's placement passes, kept with the run's logs (see below).
+        if (e.data && e.data['ink-diag-pass']) passes.push(e.data);
       });
+      // With a diagnostics build the frame tells each of its placement passes; they go to the page
+      // server's placing log each second. force=1 asks the frame for a pass at each of its scrolls,
+      // so one comes while its document bounces past an end.
+      const passes = [];
+      // The button asks the app to scroll its marked row under its header, for a test that needs
+      // it there at rest: a script's scroll, to the exact place.
+      document.getElementById('under').addEventListener('click', () => f.contentWindow.postMessage({ k: 'under' }, '*'));
+      // The other puts the row's middle 4 px below the header, the top of its mark under it.
+      document.getElementById('edge').addEventListener('click', () => f.contentWindow.postMessage({ k: 'under', y: 55 }, '*'));
+      setInterval(() => {
+        if (location.search.includes('force=1')) f.contentWindow.postMessage({ 'ink-diag-force': 1 }, '*');
+        if (!passes.length) return;
+        fetch('/place', { method: 'POST', body: JSON.stringify({ page: location.search, passes: passes.splice(0) }) }).catch(() => {});
+      }, 1000);
       const rect = (el) => {
         if (!el) return '-';
         const r = el.getBoundingClientRect();
