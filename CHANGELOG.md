@@ -5,9 +5,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
-- On a long page, a note on a picture is drawn with the picture again, in the same frame as the
-  notes on the words round it. Since 0.2.3 it waited for the whole page's text, as a note on an ad
-  or a video does, and came 100 to 180 ms after the picture on a long article.
+- On a long page, a note on an image is drawn with the image again, in the same frame as the notes
+  on the words round it. Since 0.2.3 it waited for the whole page's text, as a note on an ad or a
+  video does, and came 100 to 180 ms after the image on a long article.
 - A note on a clock that ticked before the page first placed the note stays on the clock's time. In
   that first pass its live part was not saved yet, so the clock, which the page puts in again with
   each tick, could give it references to the page round it; those then placed it, and the live part
