@@ -625,12 +625,13 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
         with a z-index between two bars: the clip way, the ink over that content and under both
         bars. A dialog and a popover over the notes: no ink in them on either way; a panel fixed to
         the screen with z-index 100: no ink in it on the native way. A note written on a bar: 0 px
-        from the bar over 360 px on each way. WebKit, 20 runs of the native cases and the flings
-        at low load: 775 fling frames on the native way with no ink over the header, none hidden,
-        no stroke off its mark; 19 of 20 runs passed every test, and in one run the section bar
-        with a z-index showed ink over the bar at 2 of 101 steps, not seen again in 12 more runs
-        of it nor in 606 steps of a probe. Before (the cut as the only way), in WebKit a fling
-        under a header with a z-index showed ink over it.
+        from the bar over 360 px on each way. WebKit, 20 runs of the native cases, their flings and
+        the switches, at low load: 768 fling frames on the native way with no ink over the header,
+        none hidden, no stroke off its mark; 19 of 20 runs passed every test, and in one run a
+        header with no z-index showed ink over it at 2 of 31 steps (about 32 px), as a section bar
+        with a z-index did once in 20 runs before. Neither came back in 12 more runs of that test
+        nor in 2,156 steps of probes that read the bar from the same picture. Before (the cut as
+        the only way), in WebKit a fling under a header with a z-index showed ink over it.
       - Which way: the real shape's app in `e2e/app-frame.spec.ts` (a sticky header with no
         z-index, a bar at the bottom with 4, content not positioned) takes the native way at
         level 0; its app with views (header z-index 3) the native way at 2. In the simulator,
