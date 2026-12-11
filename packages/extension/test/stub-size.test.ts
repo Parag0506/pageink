@@ -454,12 +454,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // content/frefs.ts: the page's anchoring, in the frame. New and unreleased: its limit is what it
     // measures, plus a little: 42,512 B in Chrome and Safari. A view that cannot scroll as far as a
     // note written before references was is not taken for its view: 42,605 B in Chrome. With an
-    // image's note left to the quick rung: 42,622 B. Only the frame's viewer and the watch script ask for
+    // image's note left to the quick rung: 42,622 B. With a live note's
+    // text read again when its words changed since: 42,726 B. Only the frame's viewer and the watch script ask for
     // it, by name; the stub never does.
     expect(frefs).not.toContain('globalThis.__ink.loader');
     expect(loader.match(/need\?\.\(`frefs`\)|need\?\.\("frefs"\)|need\?\.\('frefs'\)/g)?.length ?? 0).toBe(1);
     expect(watch).toMatch(/frefs/);
-    expect(Buffer.byteLength(frefs)).toBeLessThan(42_640);
+    expect(Buffer.byteLength(frefs)).toBeLessThan(42_750);
   });
 
   test('the viewer asks for the front chunk through the stub, and it fits its budget', () => {
