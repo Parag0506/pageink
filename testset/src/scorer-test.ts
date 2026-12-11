@@ -17,6 +17,10 @@ interface Case {
   truth: Truth;
   anchor?: Partial<Anchor>;
   textOff?: number;
+  /** For words a note is under: how far before the end of the block above their quote started on A. */
+  tailOff?: number;
+  /** The word the expected origin must sit on, in #a. */
+  word?: string;
   expect: { present: boolean; how?: string | RegExp; elId?: string; x?: number; y?: number };
 }
 
@@ -150,7 +154,29 @@ const CASES: Case[] = [
     ),
     anchor: anchorOf('orbits around the Sun, although'),
     textOff: 6,
+    word: 'orbits',
     expect: { present: true, how: 'edited', elId: 'a' },
+  },
+  {
+    name: 'words a note is under, edited at the end of the block: expected where that last line is now, not at its first',
+    html: `<p id="a">${filler}${filler}Because these materials were rare, the planets could not grow very large.[25]</p><p id="b">The giant planets formed further out, beyond the frost line, where ices were common.</p>`,
+    truth: {
+      kind: 'gap',
+      before: {
+        exact: filler.slice(0, 60),
+        blockText: `${filler}${filler}Because these materials were rare, the planets could not grow very large.[24]`,
+        tail: 'Because these materials were rare, the planets could not grow very large.[24]'.slice(-70),
+      },
+      after: {
+        exact: 'The giant planets formed further out, beyond the frost lin',
+        blockText: 'The giant planets formed further out, beyond the frost line, where ices were common.',
+      },
+      relY: 0.3,
+    },
+    anchor: anchorOf('the planets could not grow very large.[24]', 'text', 'below'),
+    tailOff: 'the planets could not grow very large.[24]'.length,
+    word: 'the planets',
+    expect: { present: true, elId: 'a' },
   },
 ];
 
@@ -248,7 +274,7 @@ async function main(): Promise<number> {
     await page.setContent(`${CSS}${c.html}`);
     await page.evaluate(bundle);
     const got = (await page.evaluate(
-      `window.__inkTest.truthHere(${JSON.stringify(c.truth)}, ${JSON.stringify(c.anchor ?? null) === 'null' ? 'undefined' : JSON.stringify(c.anchor)}, ${c.textOff ?? 0})`,
+      `window.__inkTest.truthHere(${JSON.stringify(c.truth)}, ${JSON.stringify(c.anchor ?? null) === 'null' ? 'undefined' : JSON.stringify(c.anchor)}, ${c.textOff ?? 0}, ${c.tailOff})`,
     )) as { present: boolean; how: string; elId: string; points: { x: number; y: number }[] };
     const e = c.expect;
     const errs: string[] = [];
@@ -256,11 +282,11 @@ async function main(): Promise<number> {
     if (e.how && !(typeof e.how === 'string' ? got.how === e.how : e.how.test(got.how)))
       errs.push(`how ${got.how}, want ${e.how}`);
     if (e.elId !== undefined && got.elId !== e.elId) errs.push(`element #${got.elId}, want #${e.elId}`);
-    if (c.textOff !== undefined && c.anchor) {
+    if (c.word && c.anchor) {
       // The expected origin must sit on the anchor's own first word, not on the truth's.
       const want = (await page.evaluate(`(() => {
         const t = document.getElementById('a').firstChild;
-        const i = t.data.indexOf('orbits');
+        const i = t.data.indexOf(${JSON.stringify(c.word)});
         const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 1);
         const b = r.getClientRects()[0]; return { x: b.left + scrollX, y: b.top + scrollY };
       })()`)) as { x: number; y: number };

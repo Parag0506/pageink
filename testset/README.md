@@ -84,7 +84,8 @@ relative position wins. A gap note's neighbour above is also found by its last c
 borders the gap. A table is found by its caption, then by its place in the text with nearly the same header
 row (a column added or removed), then by its header row and first column, then by a lightly edited header row
 that no other table comes close to. When the anchor's own quote was edited away, its start is taken at the
-same distance from the truth's words as it had on version A.
+same distance from the truth's words as it had on version A. For words a note is under, the last line of the
+block above it, that distance is taken from the end of that block, where its last line is now.
 
 Each note is written in the layout the page has once the note is in view. Some pages lay out lazily
 (`content-visibility`), so the harness scrolls to the note, waits for the page to render, and takes the note's

@@ -90,6 +90,8 @@ export interface Written extends GenNote {
   aHow?: string;
   /** On A, where the anchor's quote starts relative to the truth's words, in characters. */
   aTextOff?: number;
+  /** On A, for words a note is under (its block's last line), how far before the block's end their quote starts. */
+  aTailOff?: number;
   /** The truth content was painted on A. Only such content can be closed on B. */
   aShown?: boolean;
 }
@@ -1079,7 +1081,9 @@ function quoteNear(
 /**
  * Acceptable origins for this anchor on the located content, per FORMAT "Units".
  * When the anchor's own quote is no longer there (the words were edited), its start is taken
- * at the same distance from the truth's words as it had on A (`textOff`).
+ * at the same distance from the truth's words as it had on A (`textOff`). Words a note is under
+ * are the last line of their block: those are taken at the same distance from the block's end
+ * (`tailOff`), where its last line is now.
  */
 export function expectedPoints(
   ix: TextIndex,
@@ -1088,6 +1092,7 @@ export function expectedPoints(
   textOff = 0,
   liveOff?: Point,
   boxOff?: Point & { w: number },
+  tailOff?: number,
 ): Point[] {
   if (!loc.present || !loc.el) return [];
   const out: Point[] = [];
@@ -1106,7 +1111,8 @@ export function expectedPoints(
   }
   const shifted = loc.start === undefined ? undefined : Math.max(0, loc.start + textOff);
   if (anchor.type === 'text') {
-    const s = quoteNear(ix, anchor, loc.el, loc.start) ?? shifted;
+    const tail = tailOff !== undefined && loc.el ? Math.max(0, spanOf(ix, loc.el)[1] - tailOff) : undefined;
+    const s = quoteNear(ix, anchor, loc.el, loc.start) ?? tail ?? shifted;
     if (s !== undefined) {
       const r = rangeOf(ix, s, Math.min(ix.text.length, s + Math.max(1, norm(anchor.quote.exact).length)));
       const rc = r && firstRect(r);
@@ -1161,6 +1167,7 @@ export function truthHere(
   t: Truth,
   anchor?: Anchor,
   textOff = 0,
+  tailOff?: number,
 ): { present: boolean; how: string; elId: string; points: Point[] } {
   const ix = buildIndex(document);
   const loc = locate(ix, t, anchor);
@@ -1168,7 +1175,7 @@ export function truthHere(
     present: loc.present,
     how: loc.how,
     elId: loc.el?.id ?? '',
-    points: anchor ? expectedPoints(ix, anchor, loc, textOff) : [],
+    points: anchor ? expectedPoints(ix, anchor, loc, textOff, undefined, undefined, tailOff) : [],
   };
 }
 
@@ -1268,6 +1275,9 @@ export async function write(seed: string, count: number): Promise<Written[]> {
     const qs = loc.start !== undefined ? quoteNear(ix, w.described.anchor, loc.el, loc.start) : undefined;
     if (qs !== undefined && loc.start !== undefined && Math.abs(qs - loc.start) < 200)
       w.aTextOff = qs - loc.start;
+    const da = w.described.anchor;
+    if (qs !== undefined && loc.el && da.type === 'text' && da.place === 'below')
+      w.aTailOff = spanOf(ix, loc.el)[1] - qs;
     if (near.i >= 0) {
       w.aDist = near.d;
       w.aCand = near.i;
@@ -1420,7 +1430,7 @@ export function score(
     if (!results.length) firstMs = ms;
     totalMs += ms;
     const loc = locate(ix, n.truth, anchor);
-    let pts = expectedPoints(ix, anchor, loc, n.aTextOff, n.truth.liveOff, n.truth.boxOff);
+    let pts = expectedPoints(ix, anchor, loc, n.aTextOff, n.truth.liveOff, n.truth.boxOff, n.aTailOff);
     // Edited words move a little inside their sentence, so the tolerance is wider there.
     const tol = tolFor(loc.el) * (loc.how === 'edited' ? 3 : 1);
     // When describe on A disagreed with the truth rule, carry the same offset over to B.
