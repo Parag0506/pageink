@@ -766,3 +766,468 @@ test('in a list that scrolls inside the app (no hole, by z-index): its sticky he
     'steps with ink over the list header',
   ).toEqual([]);
 });
+
+// ---- two ways under the bars ----------------------------------------------------------------
+//
+// First by the browser's own stacking (the native way): the ink stays in the document, which the
+// browser scrolls, at the level just under the app's lowest bar; at level 0 before the app's
+// content, so the bars that have no z-index are painted over it by the order of the tree. Only
+// while no box of the app's content is painted at that level or above where the notes are. Else
+// the bars are cut out of the screen (the clip way). Each case of the sticky list on both ways.
+
+const MAXZ = '2147483647';
+
+/** The way the holder puts the ink under the bars now, the level of its boxes, and whether they come before the app's content. */
+const wayOf = (d: Document, host?: Element): { way: string; z: string; first: boolean } => {
+  const h = host ?? [...d.documentElement.children].find((e) => e.localName.endsWith('-held'))!;
+  const z = d.defaultView!.getComputedStyle(h).zIndex;
+  return {
+    way: z === MAXZ ? 'clip' : 'native',
+    z,
+    first: !!(h.compareDocumentPosition(d.body) & Node.DOCUMENT_POSITION_FOLLOWING),
+  };
+};
+
+const rowsOf = (n: number, p: string) =>
+  Array.from({ length: n }, (_, i) => `<div class="row" id="${p}${i}">${p} ${i}</div>`).join('');
+
+interface Case {
+  name: string;
+  bars: string[];
+  /** The page's style, with each bar's z-index rule as `z` gives it (by the bar's index). */
+  css: (z: (i: number) => string) => string;
+  body: string;
+  ink: [number, number];
+  steps: number[];
+  start?: number;
+  app?: (w: Window, d: Document) => void;
+}
+
+const CASES: Case[] = [
+  {
+    name: 'a header that sticks after 300 px',
+    bars: ['hd'],
+    css: (z) => `#hd{position:sticky;top:0;height:50px;background:#333${z(0)}}`,
+    body: `<div style="height:300px">Intro</div><div id="hd">Header</div>${ROWS}`,
+    ink: [350, 1500],
+    steps: range(200, 500, 10),
+  },
+  {
+    name: 'a sticky footer that comes in from below',
+    bars: ['fb'],
+    css: (z) => `#fb{position:sticky;bottom:0;height:40px;background:#333${z(0)}}`,
+    body: `<div style="height:600px">Intro</div><section>${ROWS}<div id="fb">Footer</div></section><div style="height:400px"></div>`,
+    ink: [600, 1800],
+    steps: range(200, 500, 10),
+  },
+  {
+    name: 'a section bar let go at the section end and back',
+    bars: ['sb'],
+    css: (z) => `#sb{position:sticky;top:0;height:50px;background:#333${z(0)}}`,
+    body: `<div style="height:100px">Intro</div><section><div id="sb">Section bar</div>${rowsOf(20, 's')}</section>${rowsOf(40, 'n')}`,
+    ink: [100, 2000],
+    start: 600,
+    steps: [...range(600, 1100, 10), ...range(1090, 600, -10)],
+  },
+  {
+    name: 'two sticky bars that stack',
+    bars: ['b1', 'b2'],
+    css: (z) =>
+      `#b1{position:sticky;top:0;height:50px;background:#333${z(0)}}#b2{position:sticky;top:50px;height:40px;background:#555${z(1)}}`,
+    body: `<div id="b1">First</div><div style="height:250px">Intro</div><div id="b2">Second</div>${ROWS}`,
+    ink: [340, 1500],
+    steps: range(150, 450, 10),
+  },
+  {
+    name: 'a bar the app makes fixed by a class',
+    bars: ['hd'],
+    css: (z) =>
+      `#ph{height:50px}#hd{height:50px;background:#333${z(0)}}#hd.fx{position:fixed;top:0;left:0;right:0}`,
+    body: `<div style="height:300px">Intro</div><div id="ph"><div id="hd">Header</div></div>${ROWS}`,
+    ink: [350, 1500],
+    steps: range(200, 500, 10),
+    app: (w, d) => {
+      const hd = d.getElementById('hd')!;
+      w.addEventListener('scroll', () => hd.classList.toggle('fx', w.scrollY >= 300));
+    },
+  },
+  {
+    name: 'a sticky header and a bar fixed at the bottom',
+    bars: ['hd', 'ft'],
+    css: (z) =>
+      `#hd{position:sticky;top:0;height:50px;background:#333${z(0)}}#ft{position:fixed;left:100px;width:200px;bottom:0;height:40px;background:#9ab${z(1)}}`,
+    body: `<div id="hd">Header</div>${ROWS}<div id="ft">Composer</div>`,
+    ink: [210, 1500],
+    steps: range(100, 400, 10),
+  },
+];
+
+interface Way {
+  name: string;
+  z: (i: number) => string;
+  /** More of the app's content. */
+  more: (c: Case) => string;
+  want: { way: string; z: string; first: boolean };
+}
+
+const WAYS: Way[] = [
+  {
+    name: 'native, bars with a z-index (10 and 15)',
+    z: (i) => `;z-index:${10 + 5 * i}`,
+    more: () => '',
+    want: { way: 'native', z: '9', first: false },
+  },
+  {
+    name: 'native, bars with none',
+    z: () => '',
+    more: () => '',
+    want: { way: 'native', z: '0', first: true },
+  },
+  {
+    name: 'clip, a positioned box of the app on the notes',
+    z: () => '',
+    more: (c) =>
+      `<div id="on" style="position:absolute;left:60px;top:${c.ink[0] + 100}px;width:20px;height:20px"></div>`,
+    want: { way: 'clip', z: MAXZ, first: false },
+  },
+];
+
+for (const c of CASES)
+  for (const wv of WAYS)
+    test(`${c.name}, ${wv.name}: no ink over a bar at any step, the cut where the bars are`, async () => {
+      const f = await stickyApp(c.css(wv.z), c.body + wv.more(c));
+      const w = f.contentWindow!;
+      const d = f.contentDocument!;
+      c.app?.(w, d);
+      if (c.start) {
+        w.scrollTo(0, c.start);
+        await raf(w);
+      }
+      holder(d)(block(...c.ink));
+      await raf(w);
+      await raf(w);
+      const r = report(`${c.name}, ${wv.name}`, await through(f, c.steps, c.bars, c.ink));
+      expect(wayOf(d), 'the way taken').toEqual(wv.want);
+      expect(
+        r.filter((x) => x.over > 0).map((x) => x.s),
+        'steps with ink over a bar',
+      ).toEqual([]);
+      expect(Math.max(...r.map((x) => x.err)), 'px of the cut off the bars').toBeLessThanOrEqual(2);
+    });
+
+/** WebKit and Firefox, where the scroll can be moved in a frame before the timeline that follows it. */
+const LATE_CUT = !/Chrom(e|ium)\//.test(navigator.userAgent);
+
+/** Rows 2, 5, 8 and so on to 38 of a fling's page, each with a green mark at x 330 to 340 (`MARK`). */
+const MARKED = Array.from({ length: 13 }, (_, i) => 2 + 3 * i);
+const MARK = `${MARKED.map((i) => `#r${i}`).join(',')}{background:linear-gradient(90deg,transparent 330px,#00a000 330px,#00a000 340px,transparent 340px)}`;
+/** The ink of a fling: the red block, and on each marked row a blue stroke 50 by 20 at x 250, 5 px under its top. */
+const flingInk = (c: Case): Held => ({
+  ...block(...c.ink),
+  g: [
+    ...block(...c.ink).g,
+    ...MARKED.map(
+      (i) =>
+        [
+          0,
+          `translate(250 ${350 + 40 * (i - 1) + 5})`,
+          ['#0000e0', 'M0 0L50 0L50 20L0 20Z'],
+        ] as Held['g'][number],
+    ),
+  ],
+});
+
+/**
+ * Reads a fling down to 900 and back to the top, `n` times, from what the browser shows: red
+ * over the header, rows under it not red, and how far the blue stroke is from its row's mark.
+ */
+async function fling(
+  f: HTMLIFrameElement,
+  n: number,
+): Promise<{ s: number; over: number; err: number; off: number | null; hid: number }[]> {
+  const w = f.contentWindow!;
+  // The header is read from the same picture, by its grey in a column the ink does not reach
+  // (x 320). Ink is right under the header in every place, so the 10 rows under it are red unless
+  // the cut is off.
+  const grey = (c: number[]) => c.every((v) => Math.abs(v - 0x33) < 24);
+  const blue = (c: number[]) => c[2]! > 170 && c[0]! < 90 && c[1]! < 90;
+  const green = (c: number[]) => c[1]! > 120 && c[0]! < 90 && c[2]! < 90;
+  const read = async (): Promise<{
+    s: number;
+    over: number;
+    err: number;
+    off: number | null;
+    hid: number;
+  }> => {
+    const s = w.scrollY;
+    const at = await shown();
+    const o = f.getBoundingClientRect();
+    const ys = Array.from({ length: 300 }, (_, j) => j + 0.5);
+    const rows = ys.filter((y) => grey(at(o.left + 320, o.top + y)));
+    // Each stroke is 5 px under its mark's top; read only marks whole in sight, clear of the
+    // header and the frame's edges.
+    const hb = rows.length ? rows.at(-1)! : -1;
+    const run = (ok: (c: number[]) => boolean, x: number): number[][] => {
+      const out: number[][] = [];
+      for (const y of ys)
+        if (ok(at(o.left + x, o.top + y))) {
+          const l = out.at(-1);
+          if (l && y - l[1]! <= 1) l[1] = y;
+          else out.push([y, y]);
+        }
+      return out;
+    };
+    // Its rows are 6 to 23 px under the mark's top, as shown at rest. A stroke within 45 px of its place is that stroke (marked rows are 120 px apart); none
+    // there is a stroke hidden.
+    const bl = run(blue, 275);
+    let off: number | null = null;
+    let hid = 0;
+    for (const [g0, g1] of run(green, 335))
+      if (g1! - g0! > 30 && g0! > hb + 3 && g1! < 297) {
+        const m = bl.find(([b0]) => Math.abs(b0! - (g0! + 5)) <= 45);
+        // A stroke a cut covers in part shows one edge where it was: either edge in place is in place.
+        if (m) off = Math.max(off ?? 0, Math.min(Math.abs(m[0]! - (g0! + 5)), Math.abs(m[1]! - (g0! + 23))));
+        else hid++;
+      }
+    if (!rows.length) return { s, over: 0, err: 0, off, hid };
+    const [t, b] = [rows[0]!, hb];
+    let over = 0;
+    for (let y = t + 2; y < b - 2; y++) if (isRed(at(o.left + 140, o.top + y))) over++;
+    let err = 0;
+    for (let y = b + 3; y < Math.min(b + 13, 298); y++) if (!isRed(at(o.left + 140, o.top + y))) err++;
+    return { s, over, err, off, hid };
+  };
+  const out: { s: number; over: number; err: number; off: number | null; hid: number }[] = [];
+  for (let k = 0; k < n; k++)
+    for (const top of [900, 0]) {
+      w.scrollTo({ top, behavior: 'smooth' });
+      for (let i = 0; i < 40 && (w.scrollY !== top || i < 3); i++) out.push(await read());
+    }
+  return out;
+}
+
+for (const wv of WAYS)
+  test(`flings down past a header that sticks after 300 px and back to the top, ${wv.name}: no ink over it in any frame shown, the ink on its row`, async () => {
+    const c = CASES[0]!;
+    const f = await stickyApp(c.css(wv.z) + MARK, c.body + wv.more(c));
+    holder(f.contentDocument!)(flingInk(c));
+    await raf(f.contentWindow!);
+    const out = await fling(f, 3);
+    report(`fling, ${wv.name}`, out);
+    const offs = out.map((x) => x.off).filter((x): x is number => x !== null);
+    const over = out.filter((x) => x.over > 0).map((x) => x.s);
+    const hid = out.filter((x) => x.hid > 0).map((x) => x.s);
+    console.log(
+      `fling, ${wv.name}: the stroke off its row's mark in ${offs.length} frames, most ${Math.max(...offs)} px; frames with ink over the header ${over.length}, with a stroke hidden ${hid.length}, of ${out.length}`,
+    );
+    expect(wayOf(f.contentDocument!), 'the way taken').toEqual(wv.want);
+    expect(new Set(out.map((x) => x.s)).size, 'frames read at different places').toBeGreaterThan(6);
+    expect(offs.length, 'frames with a stroke and its mark in sight').toBeGreaterThan(3);
+    // The clip way in WebKit and Firefox: the timeline that moves the ink and the cut can be a
+    // frame behind the scroll in a fling (CONTRACT, WEBKIT_CLIP); counted above, not held to 0.
+    if (wv.want.way === 'native' || !LATE_CUT) {
+      expect(Math.max(...offs), 'px of the ink off its row in a frame shown').toBeLessThanOrEqual(1);
+      expect(over, 'frames with ink over the header').toEqual([]);
+      expect(hid, 'frames with a stroke hidden').toEqual([]);
+    }
+  });
+
+test('switching between the two ways moves no ink and hides none: a bar that gets a z-index, a box of the app that comes onto the notes and goes', async () => {
+  const f = await stickyApp(
+    '#hd{position:sticky;top:0;height:50px;background:#333}#hd.z{z-index:12}#bx{left:60px;top:500px;width:20px;height:20px}#bx.on{position:absolute}',
+    `<div id="hd">Header</div>${ROWS}<div id="bx"></div>`,
+  );
+  const w = f.contentWindow!;
+  const d = f.contentDocument!;
+  const roots = rootsOf(w);
+  holder(d)(block(210, 1500));
+  await raf(w);
+  await raf(w);
+  const hd = d.getElementById('hd')!;
+  const bx = d.getElementById('bx')!;
+  const flips: [Element, string][] = [
+    [bx, 'on'],
+    [hd, 'z'],
+    [bx, 'on'],
+    [hd, 'z'],
+    [bx, 'on'],
+    [bx, 'on'],
+  ];
+  const path = () =>
+    roots
+      .flatMap((r) => [...r.querySelectorAll('path')])
+      .find((p) => p.getAttribute('fill') === RED && p.isConnected)!;
+  // In each frame of smooth scrolls down and up, a switch every 8 frames: the ink on its row.
+  const off: number[] = [];
+  const ways: string[] = [];
+  let k = 0;
+  for (const top of [700, 100, 700]) {
+    w.scrollTo({ top, behavior: 'smooth' });
+    for (let i = 0; i < 48; i++) {
+      await raf(w);
+      if (i % 8 === 4) {
+        const [el, cl] = flips[k++ % flips.length]!;
+        el.classList.toggle(cl);
+      }
+      off.push(
+        Math.abs(path().getBoundingClientRect().top - d.getElementById('r5')!.getBoundingClientRect().top),
+      );
+      ways.push(`${wayOf(d).way}${wayOf(d).z}`);
+    }
+  }
+  // At rest under the stuck header, each switch as shown: no ink over the header and none hidden.
+  w.scrollTo(0, 300);
+  await raf(w);
+  await raf(w);
+  const shownOut: { s: number; over: number; err: number; way: string }[] = [];
+  for (const [el, cl] of [...flips, ...flips]) {
+    el.classList.toggle(cl);
+    shownOut.push({ s: 300, ...(await asShown(f, [hd], [210, 1500])), way: `${wayOf(d).way}${wayOf(d).z}` });
+  }
+  console.log(
+    `switches: ways ${JSON.stringify([...new Set(ways)])}, ink off its row per frame max ${Math.max(...off).toFixed(2)} px over ${off.length} frames; as shown after each switch ${JSON.stringify(shownOut.map((x) => [x.way, x.over, x.err]))}`,
+  );
+  expect(new Set(ways)).toEqual(new Set(['native0', `clip${MAXZ}`, 'native11']));
+  expect(Math.max(...off), 'px of the ink off its row in a frame').toBeLessThanOrEqual(0.5);
+  expect(
+    shownOut.filter((x) => x.over || x.err > 2),
+    'pictures with ink over the header, or hidden (rows off, as in the steps above)',
+  ).toEqual([]);
+});
+
+test('a bar with a z-index inside a box with a transform: by the level of that box; the clip way when the box holds the content', async () => {
+  // The header's own box has the transform and a z-index: the bars are at its level, 7.
+  const a = await stickyApp(
+    '#hw{position:sticky;top:0;z-index:7;transform:translateZ(0)}#hd{position:relative;z-index:50;height:50px;background:#333}',
+    `<div id="hw"><div id="hd">Header</div></div>${ROWS}`,
+  );
+  holder(a.contentDocument!)(block(210, 1500));
+  await raf(a.contentWindow!);
+  const ra = report('transform, header box', await through(a, range(100, 300, 10), ['hd'], [210, 1500]));
+  // The whole app in a box with a transform and no z-index: the header is at level 0 in it, with
+  // the content; the ink cannot be put between them.
+  const b = await stickyApp(
+    '#shell{transform:translateZ(0)}#hd{position:sticky;top:0;z-index:10;height:50px;background:#333}',
+    `<div id="shell"><div id="hd">Header</div>${ROWS}</div>`,
+  );
+  holder(b.contentDocument!)(block(210, 1500));
+  await raf(b.contentWindow!);
+  const rb = report('transform, app shell', await through(b, range(100, 300, 10), ['hd'], [210, 1500]));
+  expect(wayOf(a.contentDocument!)).toEqual({ way: 'native', z: '6', first: false });
+  expect(wayOf(b.contentDocument!).way).toBe('clip');
+  for (const r of [ra, rb]) {
+    expect(r.filter((x) => x.over > 0).map((x) => x.s)).toEqual([]);
+    expect(Math.max(...r.map((x) => x.err))).toBeLessThanOrEqual(2);
+  }
+});
+
+test('content with a z-index between two bars, on the notes: the clip way, the ink over that content and under both bars', async () => {
+  const f = await stickyApp(
+    '#hd{position:sticky;top:0;height:50px;background:#333;z-index:5}#ft{position:fixed;left:100px;width:200px;bottom:0;height:40px;background:#9ab;z-index:30}#card{position:relative;z-index:20;height:200px}',
+    `<div id="hd">Header</div>${rowsOf(4, 'a')}<div id="card">Card</div>${ROWS}<div id="ft">Composer</div>`,
+  );
+  const d = f.contentDocument!;
+  holder(d)(block(210, 1500));
+  await raf(f.contentWindow!);
+  const r = report('between two bars', await through(f, range(100, 400, 10), ['hd', 'ft'], [210, 1500]));
+  // The card at rest: the ink shows over it.
+  const w = f.contentWindow!;
+  w.scrollTo(0, 150);
+  await raf(w);
+  await raf(w);
+  const card = d.getElementById('card')!.getBoundingClientRect();
+  const on = await redIn(f, 60, card.top + 10, 100, 40);
+  expect(wayOf(d).way).toBe('clip');
+  expect(r.filter((x) => x.over > 0).map((x) => x.s)).toEqual([]);
+  expect(Math.max(...r.map((x) => x.err))).toBeLessThanOrEqual(2);
+  expect(on, 'ink shown on the card').toBeGreaterThan(100);
+});
+
+test('a dialog, a popover and a fixed panel of the app over the notes: the ink under each, on both ways', async () => {
+  const out: Record<string, number[]> = {};
+  for (const wv of WAYS) {
+    const f = await stickyApp(
+      `#hd{position:sticky;top:0;height:50px;background:#333${wv.z(0)}}dialog,[popover]{margin:0;left:60px;top:120px;width:120px;height:60px;border:0;padding:0;background:#fff}::backdrop{background:transparent}#pn{position:fixed;left:60px;top:200px;width:120px;height:60px;background:#fff;z-index:100}#pn.off{display:none}`,
+      `<div id="hd">Header</div>${ROWS}<dialog id="dl">Dialog</dialog><div id="pp" popover="manual">Popover</div><div id="pn" class="off">Panel</div>${wv.more(CASES[0]!)}`,
+    );
+    const w = f.contentWindow!;
+    const d = f.contentDocument!;
+    holder(d)(block(60, 1500));
+    w.scrollTo(0, 100);
+    await raf(w);
+    await raf(w);
+    const inside = async (id: string) => {
+      const r = d.getElementById(id)!.getBoundingClientRect();
+      return redIn(f, r.left + 4, r.top + 4, r.width - 8, r.height - 8);
+    };
+    (d.getElementById('dl') as HTMLDialogElement).showModal();
+    await raf(w);
+    const dl = await inside('dl');
+    (d.getElementById('dl') as HTMLDialogElement).close();
+    (d.getElementById('pp') as HTMLElement & { showPopover(): void }).showPopover();
+    await raf(w);
+    const pp = await inside('pp');
+    d.getElementById('pn')!.classList.remove('off');
+    await raf(w);
+    await raf(w);
+    const pn = await inside('pn');
+    // Beside them the ink shows.
+    const beside = await redIn(f, 200, 120, 30, 60);
+    out[`${wv.name}: ${wayOf(d).way}`] = [dl, pp, pn, beside];
+    f.remove();
+  }
+  console.log(`over the notes, red inside [dialog, popover, fixed panel, beside]: ${JSON.stringify(out)}`);
+  for (const [k, [dl, pp, pn, beside]] of Object.entries(out)) {
+    expect(dl, `${k}: ink in the dialog`).toBe(0);
+    expect(pp, `${k}: ink in the popover`).toBe(0);
+    if (k.endsWith('native')) expect(pn, `${k}: ink in the fixed panel`).toBe(0);
+    expect(beside, `${k}: ink beside them`).toBeGreaterThan(100);
+  }
+});
+
+test('a note written on a bar is drawn in the bar and moves with it, on both ways of the notes on the content', async () => {
+  const gaps: Record<string, number[]> = {};
+  for (const wv of WAYS) {
+    document.body.innerHTML =
+      `<style>#hd{position:sticky;top:0;height:50px;background:#333${wv.z(0)}}</style><div id="hd"></div>` +
+      `<div style="height:3000px">${ROWS}</div>${wv.more(CASES[0]!)}`;
+    scrollTo(0, 0);
+    const hd = document.getElementById('hd')!;
+    const h = hd.getBoundingClientRect();
+    const pts = Array.from({ length: 10 }, (_, i) => ({ x: h.left + 20 + i * 15, y: h.top + 25 }));
+    const e = scrollerAt(pts[5]!, pts);
+    expect(e, 'the stroke is on the header').toBeDefined();
+    const roots = rootsOf(window);
+    const onBar = holder(document);
+    onBar({
+      v: 1,
+      b: 'multiply',
+      e: e!,
+      g: [[0, `translate(${h.left + 20} ${h.top + scrollY + 15})`, [RED, 'M0 0L150 0L150 20L0 20Z']]],
+    });
+    // Holders of the turns before put their boxes back on this page: this one's are read.
+    const n0 = roots.length;
+    const onContent = holder(document);
+    onContent(block(350, 1500));
+    const mine = roots[n0]!.host;
+    await raf(window);
+    const p = roots
+      .flatMap((r) => [...r.querySelectorAll('path')])
+      .find((x) => x.getAttribute('fill') === RED)!;
+    const gap: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      await raf(window);
+      scrollBy(0, 12);
+      await raf(window);
+      gap.push(Math.round((p.getBoundingClientRect().top - hd.getBoundingClientRect().top) * 10) / 10);
+    }
+    gaps[`${wv.name}: ${wayOf(document, mine).way}`] = [...new Set(gap)];
+    scrollTo(0, 0);
+    onBar({ v: 2, b: 'multiply', g: [] });
+    onContent({ v: 2, b: 'multiply', g: [] });
+    for (const x of [...document.documentElement.children]) if (x.localName.endsWith('-held')) x.remove();
+  }
+  console.log(`note on the header, ink top less header top: ${JSON.stringify(gaps)}`);
+  expect(Object.keys(gaps).map((k) => k.split(': ')[1])).toEqual(['native', 'native', 'clip']);
+  for (const g of Object.values(gaps)) expect(g).toEqual([15]);
+});

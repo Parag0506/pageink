@@ -4,13 +4,16 @@
  * frame of a scroll of the document, a fling included. Used by ./watch.ts.
  *
  * The ink passes under the app's own bars, as its content does: boxes that stay at the top or
- * bottom of the screen (sticky or fixed) and hide what is under them. On the document, the ink is
- * in a box fixed to the screen that the bars cut out, and the browser moves the ink in it by the
- * document's scroll (a scroll timeline), so no script runs while it scrolls. A sticky bar is cut
- * out from the start, before it sticks: its hole moves on the same timeline, with the content up
- * to where the bar sticks, held at the edge while it is stuck, and with the content again once its
- * box lets it go. Without scroll timelines, and in an element that scrolls, the ink goes under
- * the bars by their z-index, sticky bars that have not stuck yet included.
+ * bottom of the screen (sticky or fixed) and hide what is under them. On the document, first by
+ * the browser's own stacking: the ink stays in the document at the level just under the app's
+ * lowest bar, while no box of the app's content is painted at that level or above where the notes
+ * are. Else the ink is in a box fixed to the screen that the bars cut out, and the browser moves
+ * the ink in it by the document's scroll (a scroll timeline), so no script runs while it scrolls.
+ * A sticky bar is cut out from the start, before it sticks: its hole moves on the same timeline,
+ * with the content up to where the bar sticks, held at the edge while it is stuck, and with the
+ * content again once its box lets it go. Without scroll timelines, and in an element that
+ * scrolls, the ink goes under the bars by their z-index, sticky bars that have not stuck yet
+ * included.
  */
 import type { Move } from 'pageink-core/anchor/frameref';
 import { OURS, PREFIX } from 'pageink-core/brand';
@@ -206,6 +209,80 @@ export function stickyIn(root: Element, port: Element | null): Element[] {
   });
 }
 
+/** Whether a box forms a stacking context, with the style of its parent. */
+const stacks = (cs: CSSStyleDeclaration, pc: CSSStyleDeclaration): boolean => {
+  const c = cs as CSSStyleDeclaration & Record<string, string | undefined>;
+  return (
+    /fixed|sticky/.test(cs.position) ||
+    (cs.zIndex !== 'auto' && (cs.position !== 'static' || /flex|grid/.test(pc.display))) ||
+    +cs.opacity < 1 ||
+    cs.mixBlendMode !== 'normal' ||
+    cs.isolation === 'isolate' ||
+    [
+      'transform',
+      'filter',
+      'perspective',
+      'clipPath',
+      'maskImage',
+      'translate',
+      'rotate',
+      'scale',
+      'backdropFilter',
+    ].some((k) => (c[k] ?? 'none') !== 'none') ||
+    /paint|layout|strict|content/.test(cs.contain) ||
+    /size/.test(c.containerType ?? '') ||
+    /transform|opacity|filter|perspective|z-index|clip|mask|isolation|translate|rotate|scale/.test(
+      cs.willChange,
+    )
+  );
+};
+
+/**
+ * A box of the app that is painted in a layer of the document's own stacking order: the box, its
+ * level there (its z-index; 0 for none), and whether it forms a stacking context (else it is
+ * positioned, painted at level 0 after the content that is not).
+ */
+export type Layer = [Element, number, boolean];
+
+/**
+ * The boxes of the app that take part in the document's stacking order on their own: those that
+ * form a stacking context and are in none, and the positioned ones that are in none. What is in
+ * a stacking context is painted with it, at its level.
+ */
+export function layersOf(doc: Document): Layer[] {
+  const b = doc.body;
+  const v = doc.defaultView!;
+  const out: Layer[] = [];
+  const shut = new Set<Element>();
+  for (const e of b ? [b, ...b.querySelectorAll('*')] : []) {
+    const p = e.parentElement!;
+    if (shut.has(p) || e.hasAttribute(OURS)) {
+      shut.add(e);
+      continue;
+    }
+    const cs = v.getComputedStyle(e);
+    if (stacks(cs, v.getComputedStyle(p))) {
+      out.push([e, Number.parseInt(cs.zIndex, 10) || 0, true]);
+      shut.add(e);
+    } else if (cs.position !== 'static') out.push([e, 0, false]);
+  }
+  return out;
+}
+
+/**
+ * The level a box of the app is painted at in the document's stacking order: the z-index of the
+ * outermost stacking context it is in, read as it is now.
+ */
+export const levelOf = (e: Element): number => {
+  const v = e.ownerDocument.defaultView!;
+  let z = 0;
+  for (let x: Element | null = e; x?.parentElement; x = x.parentElement) {
+    const cs = v.getComputedStyle(x);
+    if (stacks(cs, v.getComputedStyle(x.parentElement))) z = Number.parseInt(cs.zIndex, 10) || 0;
+  }
+  return z;
+};
+
 /** Sets rules one by one, which a page's policy on inline styles allows. */
 const style = (e: HTMLElement | SVGElement, rules: string): void => {
   for (const r of rules.split(';')) {
@@ -311,12 +388,14 @@ export interface Holder {
  * moves with it. When the element is not found, or no longer scrolls or stays, the ink is drawn on
  * the document as for content of the document itself.
  *
- * On the document, the ink is in a box fixed to the screen with the app's bars cut out of it, and
- * a scroll timeline of the document moves it as the content: the browser does both in each frame.
- * Without scroll timelines, or where the root makes fixed boxes scroll, the ink stays in the
- * document and goes under the bars that have a z-index of 1 or more (one less than the lowest),
- * as it does in an element that scrolls; over bars with none. The bars are read again when the
- * layout, the content or the window's size changes, after a scroll and after a transition.
+ * On the document, the ink stays in the document under the app's bars by the browser's own
+ * stacking when that is safe (the native way). Else it is in a box fixed to the screen with the
+ * app's bars cut out of it, and a scroll timeline of the document moves it as the content: the
+ * browser does both in each frame (the clip way). Without scroll timelines, or where the root
+ * makes fixed boxes scroll, the ink stays in the document and goes under the bars that have a
+ * z-index of 1 or more (one less than the lowest), as it does in an element that scrolls; over
+ * bars with none. The bars are read again when the layout, the content or the window's size
+ * changes, after a scroll and after a transition.
  *
  * Once the frame places notes by what they are on (`at`), each note is moved from where the page
  * drew it to where the frame found it, or hidden while it is not found.
@@ -347,6 +426,8 @@ export function holder(doc: Document): Holder {
   };
   /** The app's sticky bars, read again when its nodes, classes or styles change; at most each 100 ms. */
   let sticky: Element[] = [];
+  /** The boxes that take part in the document's stacking order, read with the sticky bars. */
+  let layers: Layer[] = [];
   let dirty = true;
   let read = Number.NEGATIVE_INFINITY;
   let due = false;
@@ -369,6 +450,7 @@ export function holder(doc: Document): Holder {
         }, 100) as unknown as number;
     } else if (dirty) {
       sticky = stickyIn(own ?? doc.body ?? r, own);
+      layers = own ? [] : layersOf(doc);
       dirty = false;
       read = now;
     }
@@ -399,17 +481,60 @@ export function holder(doc: Document): Holder {
       bars.some((b) => b[0] === p[0]) ? -1 : Math.abs(p[0].getBoundingClientRect().top);
     go.sort((m, n) => near(m) - near(n)).splice(HOLES);
     const still = bars.filter(([b]) => !go.some((m) => m[0] === b));
-    const fix = can && bars.length + go.length > 0;
-    const zs = [...bars.map(([b]) => b), ...sticky]
-      .map((b) => {
-        let z = 0;
-        for (let x: Element | null = b; x && !x.contains(sc ?? r); x = x.parentElement) {
-          const n = +v.getComputedStyle(x).zIndex;
-          if (!Number.isNaN(n)) z = n;
+    // First, by the browser's own stacking: the ink stays in the document, which the browser
+    // scrolls, at the level just under the app's lowest bar; at level 0 it comes before the app's
+    // content, so every positioned box of the app is painted over it. Only while no box of the
+    // app's content (not one that stays on the screen) is painted at that level or above where
+    // the notes are: the ink would be under it.
+    const all = [...bars.map(([b]) => b), ...sticky];
+    const lv = all.map((b) => levelOf(b));
+    const low = Math.min(...lv);
+    // Without either way, under the bars of level 1 or more (one less than the lowest).
+    const zs = lv.filter((z) => z > 0);
+    const ink: DOMRect[] = [];
+    for (const h of els)
+      for (const g of inner.get(h)![0]!.querySelectorAll('g'))
+        if (g.getAttribute('visibility') !== 'hidden') ink.push(g.getBoundingClientRect());
+    const meets = (a: DOMRect): boolean =>
+      ink.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
+    const native =
+      !own &&
+      !!all.length &&
+      low >= 0 &&
+      !!doc.body &&
+      !layers.some(
+        ([x, l]) =>
+          l >= low &&
+          !/fixed|sticky/.test(v.getComputedStyle(x).position) &&
+          meets(x.getBoundingClientRect()),
+      );
+    // Else cut out of the screen, where scroll timelines run.
+    const fix = can && all.length > 0 && !native;
+    // The ink's boxes after the app's content, or before it at level 0.
+    let moved = false;
+    for (const h of els)
+      if (h.parentNode === r && doc.body) {
+        const after = h.compareDocumentPosition(doc.body) & 2;
+        if (native && !low ? after : !after) {
+          moved = true;
+          if (after) r.insertBefore(h, doc.body);
+          else r.append(h);
         }
-        return z;
-      })
-      .filter((z) => z > 0);
+      }
+    // Not a change of the app's: unless it changed something too.
+    if (
+      moved &&
+      (back
+        .takeRecords()
+        .some(
+          (m) =>
+            m.target !== r || ![...m.addedNodes, ...m.removedNodes].every((n) => els.includes(n as Element)),
+        ) ||
+        els.some((h) => !h.isConnected))
+    ) {
+      dirty = true;
+      queueMicrotask(put);
+    }
     const line = (): AnimationTimeline => new T!({ source: doc.scrollingElement ?? r, axis: 'block' });
     const on = (el: HTMLElement, k: Keyframe[]): Animation =>
       el.animate(k, {
@@ -433,17 +558,22 @@ export function holder(doc: Document): Holder {
             [my!, 'block', 'Y'],
             [mx!, 'inline', 'X'],
           ] as const
-        ).map(([el, axis, d]) =>
-          el.animate({ transform: [`translate${d}(0)`, `translate${d}(-${RANGE}px)`] }, {
+        ).map(([el, axis, d]) => {
+          // Where the move puts it now, until the move runs; not important, so the move wins. A
+          // switch from the native way neither moves the ink nor hides it.
+          el.style.transform = `translate${d}(${-(d === 'Y' ? v.scrollY : v.scrollX)}px)`;
+          return el.animate({ transform: [`translate${d}(0)`, `translate${d}(-${RANGE}px)`] }, {
             timeline: new T!({ source: doc.scrollingElement ?? r, axis }),
             fill: 'both',
             rangeStart: '0px',
             rangeEnd: `${RANGE}px`,
-          } as KeyframeAnimationOptions),
-        );
+          } as KeyframeAnimationOptions);
+        });
         moves.set(h, a);
       } else if (!fix && a) {
         for (const x of a) x.cancel();
+        my!.style.removeProperty('transform');
+        mx!.style.removeProperty('transform');
         moves.delete(h);
       }
       // Each sticky bar's hole: a box the timeline moves where the bar goes, whose clip path cuts
@@ -476,7 +606,7 @@ export function holder(doc: Document): Holder {
         holes.set(h, { k: key, a: an });
       }
       // Only what changed, as this runs again on each class or style the app changes.
-      const css = `${fix ? `${BOX};position:fixed;width:auto;height:auto;right:0;bottom:0` : BOX};clip-path:${fix ? cutOut(still.map((b) => b[1])) : 'none'}|${fix || !zs.length ? MAX : Math.min(...zs) - 1}`;
+      const css = `${fix ? `${BOX};position:fixed;width:auto;height:auto;right:0;bottom:0` : BOX};clip-path:${fix ? cutOut(still.map((b) => b[1])) : 'none'}|${native ? Math.max(low - 1, 0) : fix || !zs.length ? MAX : Math.min(...zs) - 1}`;
       if (set.get(h) !== css) {
         set.set(h, css);
         const [c, z] = css.split('|') as [string, string];

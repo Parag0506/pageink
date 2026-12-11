@@ -153,7 +153,12 @@ export async function shown(): Promise<(x: number, y: number) => [number, number
     const bin = atob(f.jpeg);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+    // WebKit's screencast now and then sends an empty picture: ask again, as for an old one.
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' })).catch(() => undefined);
+    if (!bmp) {
+      if (performance.now() > end) throw new Error('the browser sent only empty pictures of the page');
+      continue;
+    }
     const c = document.createElement('canvas');
     c.width = bmp.width;
     c.height = bmp.height;

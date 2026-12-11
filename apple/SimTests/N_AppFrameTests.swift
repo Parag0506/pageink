@@ -398,11 +398,25 @@ final class N_AppFrameTests: XCTestCase {
   /// note level with the mark whenever both show: with the row put under the header by slow drags,
   /// during a fling down that ends in the bounce at the top, and during a fling up. Then a note
   /// written on the header stays on the header while the content flings under it.
+  ///
+  /// The app's header has a z-index (2) and its content none: the extension puts the ink under the
+  /// header by stacking (the native way), its box at z-index 1.
   func test06_RealShapeInkPassesUnderTheAppHeader() throws {
-    Page.currentPath = "appframe-real.html?bars=1"
-    Page.open("appframe-real.html?bars=1")
+    try underHeader("appframe-real.html?bars=1", "realunderheader", way: "native1")
+  }
+
+  /// As test06, with the app's header and content in a box with a z-index of its own
+  /// (appframe-real.html?bars=1&clip=1): the ink cannot go between them by stacking, so the extension
+  /// cuts the header out of the screen (the clip way). The same flings both ways, the same checks.
+  func test07_RealShapeClipWayUnderTheAppHeader() throws {
+    try underHeader("appframe-real.html?bars=1&clip=1", "realclipway", way: "clip")
+  }
+
+  private func underHeader(_ path: String, _ tag: String, way want: String) throws {
+    Page.currentPath = path
+    Page.open(path)
     guard let r1 = Page.report(within: 25, where: { $0.rect("mk") != nil && $0.screen(.zero).x.isFinite && $0.rect("rf") != nil }), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
-    else { return XCTFail("appframe-real.html?bars=1 did not load its app") }
+    else { return XCTFail("\(path) did not load its app") }
     XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
     XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
     let rowY = r1.screen(CGPoint(x: 0, y: f1.minY + m1.midY)).y
@@ -455,7 +469,8 @@ final class N_AppFrameTests: XCTestCase {
     }
     let mk = Page.report()?.rect("mk")
     let still = Shot().inkCount(in: header)
-    lines.append(String(format: "at rest with the marked row at %.0f pt of the app: %d pt of ink over the header", mk?.midY ?? -1, still))
+    let rr = Page.report()
+    lines.append(String(format: "at rest with the marked row at %.0f pt of the app (scrolled %@, height %@, client %@, window %@): %d pt of ink over the header", mk?.midY ?? -1, rr?.values["sy"] ?? "?", rr?.values["sh"] ?? "?", rr?.values["ch"] ?? "?", rr?.values["ih"] ?? "?", still))
     attach(self, "the marked row under the app header")
     XCTAssertTrue((mk?.midY ?? -1) > 4 && (mk?.midY ?? 99) < 46, "The slow drags did not put the marked row under the header: \(mk.map { "\($0.midY)" } ?? "no mark")")
     XCTAssertEqual(still, 0, "The ink shows over the app's header at rest: \(still) pt")
@@ -490,8 +505,11 @@ final class N_AppFrameTests: XCTestCase {
       off.append(s.inkCenter(in: onHeader).map { abs($0.y - h0.y) } ?? 99)
     }
     lines.append("scroll timelines in the app's frame: \(Page.report()?.values["st"] == "1" ? "yes" : "no")")
+    let way = Page.report()?.values["way"] ?? "?"
+    lines.append("way under the header: \(way)")
     lines.append(String(format: "note on the header during a fling: %d shots, worst %.1f pt from where it was, %d without it", shots, off.max() ?? -1, off.filter { $0 == 99 }.count))
-    note("realunderheader", lines.joined(separator: "; "))
+    note(tag, lines.joined(separator: "; "))
+    XCTAssertEqual(way, want, "The way the extension put the ink under the app's header")
     attach(self, "real shape after the flings under the header")
     XCTAssertLessThanOrEqual(off.max() ?? 99, 1.5, "The note on the header left the header during the fling")
   }

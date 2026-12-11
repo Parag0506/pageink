@@ -38,7 +38,8 @@
       const token = Math.random().toString(36).slice(2);
       // views=1: the app shows views by a hash in its frame; the shell's own hash is the view it starts on.
       const views = location.search.includes('views=1');
-      f.src = other + '/appframe-real-app.html?t=' + token + (location.search.includes('list=1') ? '&list=1' : '') + (views ? '&views=1' + location.hash : '');
+      // clip=1: the app's content is in a box with a z-index of its own (see the app).
+      f.src = other + '/appframe-real-app.html?t=' + token + (location.search.includes('list=1') ? '&list=1' : '') + (location.search.includes('clip=1') ? '&clip=1' : '') + (views ? '&views=1' + location.hash : '');
       document.getElementById('box').append(f);
       let app = null;
       addEventListener('message', (e) => {
@@ -53,7 +54,7 @@
       const marks = (n) => performance.getEntriesByName(n).length;
       setInterval(() => {
         const parts = ['report', 'me=' + rect(out), 'stub=' + marks('ink:stub'), 'rf=' + rect(f)];
-        parts.push('sy=' + (app ? app.sy : '-'), 'mk=' + (app ? app.mk : '-'), 'astub=' + (app ? app.stub : '-'), 'st=' + (app ? app.st : '-'));
+        parts.push('sy=' + (app ? app.sy : '-'), 'mk=' + (app ? app.mk : '-'), 'astub=' + (app ? app.stub : '-'), 'st=' + (app ? app.st : '-'), 'way=' + (app ? app.way : '-'), 'sh=' + (app ? app.sh : '-'), 'ch=' + (app ? app.ch : '-'), 'ih=' + (app ? app.ih : '-'));
         if (views) parts.push('view=' + (app ? app.view : '-'), 'la=' + (app ? app.la : '-'), 'lb=' + (app ? app.lb : '-'));
         parts.push('layers=' + document.querySelectorAll('ink-layer').length, 'end');
         out.textContent = parts.join(' ');

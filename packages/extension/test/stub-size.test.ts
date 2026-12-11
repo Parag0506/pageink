@@ -441,9 +441,11 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     expect(framed.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).framed)return;')).toBe(true);
     expect(framed).toMatch(/=globalThis\.__ink\.loader;/);
     expect(Buffer.byteLength(framed)).toBeLessThan(8_530);
-    // A plain script that needs nothing of PageInk in the frame it goes into.
+    // A plain script that needs nothing of PageInk in the frame it goes into. New and unreleased:
+    // ink under the app's bars by the browser's own stacking first, with the cut as the second
+    // way, took it to 15,595 B; its limit was set once more.
     expect(watch).not.toContain('globalThis.__ink.loader');
-    expect(Buffer.byteLength(watch)).toBeLessThan(13_770);
+    expect(Buffer.byteLength(watch)).toBeLessThan(15_620);
   });
 
   test('what ink on an app frame is on comes in a script of its own, asked for only in such a frame', () => {
