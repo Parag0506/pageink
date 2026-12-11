@@ -250,6 +250,8 @@ func openExtensionPage(_ s: XCUIApplication) -> String? {
   let allow = s.switches["Allow Extension"]
   // The list slides in. Asked while it does, isHittable can fail the test ("Activation point
   // invalid"), so the row is tapped where it lies once its frame keeps still, which asks nothing.
+  // The point is taken from that frame, on the app: a point on the row itself is found again as
+  // the tap is made, and a row gone by then (the list moved on) gave an infinite point.
   for _ in 0..<3 where !allow.exists {
     var last = CGRect.null
     _ = waitFor(6, poll: 0.3) {
@@ -257,7 +259,9 @@ func openExtensionPage(_ s: XCUIApplication) -> String? {
       defer { last = f }
       return !f.isEmpty && f == last
     }
-    if row.exists { row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    if !last.isEmpty, last.midX.isFinite, last.midY.isFinite {
+      s.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: last.midX, dy: last.midY)).tap()
+    }
     _ = allow.waitForExistence(timeout: 10)
   }
   guard allow.exists else { return "The extension's page in Settings did not open" }
