@@ -686,6 +686,15 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
   };
   return {
     resolve(anchor: Anchor, frame: NoteFrame): Resolved | null {
+      // Live words change all the time, as a clock's each second. When the page changed them since
+      // its text was read and nothing told the resolver yet, the text is read again first: the live
+      // step would miss them in the old text, and approximate words would place the note.
+      if (anchor.live && hasModel(ctx)) {
+        const m = getModel(ctx);
+        const e = resolvePath(ctx, anchor.path).next().value;
+        const sp = e && m.spanOf(e);
+        if (sp && !m.fresh(sp.start, sp.end)) invalidate();
+      }
       const ladder = (): Resolved | null => {
         let r = attempt(ctx, getModel(ctx), memo, anchor, frame);
         if (r === STALE) {

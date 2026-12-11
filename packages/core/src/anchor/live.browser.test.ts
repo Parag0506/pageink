@@ -8,9 +8,10 @@ import { page } from 'vitest/browser';
 import { keepViewport } from '../testkit';
 import type { Anchor, AnchorContext, Described, LiveAnchor, Point, Rect, Resolver } from '../types';
 import { describe, describeRange } from './describe';
+import * as fuzzy from './fuzzy';
 import { liveStep } from './live';
 import type { Parts } from './resolve';
-import { createResolver } from './resolve';
+import { createResolver, useFuzzy } from './resolve';
 import { dropModel } from './text';
 
 keepViewport(1024, 768);
@@ -305,6 +306,31 @@ group('while the page is open', () => {
     expect(got.method).toBe('live');
     expect(got.scale).toBeCloseTo(1, 3);
     near(got.origin, textBox($('#tk b')), 2);
+  });
+
+  test('a clock that ticks after its text was read keeps a live note on the live step, not on approximate words', () => {
+    useFuzzy(fuzzy);
+    try {
+      clockPage('08:07:28pm');
+      const d = write($('#clock'));
+      const { r, told } = liveResolver();
+      r.resolve(d.anchor, d.frame);
+      setClock($('#clock'), '08:07:29pm');
+      r.invalidate();
+      r.resolve(d.anchor, d.frame);
+      const anchor: Anchor = { ...d.anchor, live: told[0]!.live };
+      // The next load reads the page's text for another note first.
+      const r2 = liveResolver().r;
+      r2.resolve(write($('#dd')).anchor, write($('#dd')).frame);
+      // The clock ticks before the next pass, one digit off the words the note was written on, so
+      // approximate search would take them; the text the resolver read is old now.
+      setClock($('#clock'), '08:07:21pm');
+      const got = r2.resolve(anchor, d.frame);
+      expect(got?.method).toBe('live');
+      near(got!.origin, textBox($('#clock')));
+    } finally {
+      useFuzzy(undefined);
+    }
   });
 
   test('the next load finds a live note by its element and its row, without its words', () => {
