@@ -608,10 +608,10 @@ the same mode and size, and the ring drawn while erasing has the same radius (`L
           mark in any engine, the cut late in some frames, and in Firefox a frame with all of the
           ink hidden now and then; in Mobile Safari the cut stayed where it was made, 258 pt of
           ink over the header at rest.
-        Script reads in each frame (the hole's box against the bar, inside one animation frame and
-        after it) and one-pass screenshots never showed a late frame (0 of 258 frames, 0 of 155
-        pictures); only the screencast, which shows what was put on the screen, does: the fault is
-        in how the engine puts its layers on the screen, not in the page's state.
+          Script reads in each frame (the hole's box against the bar, inside one animation frame and
+          after it) and one-pass screenshots never showed a late frame (0 of 258 frames, 0 of 155
+          pictures); only the screencast, which shows what was put on the screen, does: the fault is
+          in how the engine puts its layers on the screen, not in the page's state.
       - Measured, both ways (`src/content/held.browser.test.ts`, Chromium, WebKit and Firefox,
         screencast frames): each of six cases of the sticky list (a header that sticks after
         300 px, a footer that comes in from below, a section bar let go and back, two bars that

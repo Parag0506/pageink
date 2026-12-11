@@ -1087,7 +1087,7 @@ test('switching between the two ways moves no ink and hides none: a bar that get
   console.log(
     `switches: ways ${JSON.stringify([...new Set(ways)])}, ink off its row per frame max ${Math.max(...off).toFixed(2)} px over ${off.length} frames; as shown after each switch ${JSON.stringify(shownOut.map((x) => [x.way, x.over, x.err]))}`,
   );
-  expect(new Set(ways)).toEqual(new Set(['native0', 'clip' + MAXZ, 'native11']));
+  expect(new Set(ways)).toEqual(new Set(['native0', `clip${MAXZ}`, 'native11']));
   expect(Math.max(...off), 'px of the ink off its row in a frame').toBeLessThanOrEqual(0.5);
   expect(
     shownOut.filter((x) => x.over || x.err > 2),
