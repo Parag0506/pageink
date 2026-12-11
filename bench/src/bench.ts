@@ -1065,6 +1065,8 @@ async function main(): Promise<number> {
       images: Map<string, [number, number]>;
       items: Record<string, unknown>;
       noteCss: Record<string, string>;
+      /** Per note: its anchor's kind and what it carries, to name the near notes that came late. */
+      kinds: Record<string, string>;
       count: number;
     }
     const prepare = async (sd: SeedDef): Promise<Prepared> => {
@@ -1078,8 +1080,22 @@ async function main(): Promise<number> {
       const id = await identityOf(url);
       const rec = recordFrom(id, title, written, size);
       const noteCss: Record<string, string> = {};
-      for (const n of rec.notes) if (n.anchor.path?.css) noteCss[n.id] = n.anchor.path.css;
-      return { url, images, items: storageItems(id, rec), noteCss, count: rec.notes.length };
+      const kinds: Record<string, string> = {};
+      for (const n of rec.notes) {
+        const a = n.anchor;
+        if (a.path?.css) noteCss[n.id] = a.path.css;
+        kinds[n.id] = [
+          a.type,
+          a.place,
+          a.live && 'live',
+          a.refs && 'refs',
+          a.box && 'box',
+          a.frame && 'frame',
+        ]
+          .filter(Boolean)
+          .join(' ');
+      }
+      return { url, images, items: storageItems(id, rec), noteCss, kinds, count: rec.notes.length };
     };
 
     /**
@@ -1175,6 +1191,10 @@ async function main(): Promise<number> {
       lastAnchor: number | null;
       stubStart: number | null;
       viewStart: number | null;
+      /** First-screen notes whose ink came after their content's first paint: id, anchor kind, times. */
+      late: string[];
+      /** Each chunk asked of the background, and each injection: name or duration, and when. */
+      chunks: string[];
     }
     const measureLatency = async (page: Page, pr: Prepared): Promise<LatencyRun> => {
       const got = (await page.evaluate(`(async () => {
@@ -1205,6 +1225,7 @@ async function main(): Promise<number> {
       let drawn = 0;
       let sameFrame = 0;
       let elementTimed = 0;
+      const late: string[] = [];
       for (const [id, s] of Object.entries(pr.noteCss)) {
         const a = got.a[s];
         if (got.near[id]) near++;
@@ -1226,11 +1247,14 @@ async function main(): Promise<number> {
           waitsPaint.push(painted - a);
           // Ink inserted before that paint was in the DOM when the frame was painted.
           if (d <= painted) sameFrame++;
+          else late.push(`${id} ${pr.kinds[id]}: in ${r1(a)}, painted ${r1(painted)}, ink ${r1(d)}`);
         }
       }
       const anchors = Object.values(got.a).filter((t) => t >= 0);
       const stub = got.m.ink.filter((e) => e.name === 'ink:stub' && e.type === 'measure');
       const view = mark('ink:view-start');
+      const needs = got.m.ink.filter((e) => e.name.startsWith('ink:need-') && e.type === 'mark');
+      const injects = got.m.ink.filter((e) => e.name === 'ink:inject' && e.type === 'measure');
       return {
         worstNear: lagsNear.length ? r1(Math.max(...lagsNear)) : null,
         worstNearFrame: lagsFrame.length ? r1(Math.max(...lagsFrame)) : null,
@@ -1251,6 +1275,11 @@ async function main(): Promise<number> {
         // Where the time goes: stub start and the viewer starting.
         stubStart: stub.length ? r1(stub[0]!.start) : null,
         viewStart: view === null ? null : r1(view),
+        late,
+        chunks: [
+          ...needs.map((e) => `${e.name.slice(9)}@${r1(e.start)}`),
+          ...injects.map((e) => `in@${r1(e.start)}+${r1(e.dur)}`),
+        ],
       };
     };
     const summary = (runs: LatencyRun[]) => {
