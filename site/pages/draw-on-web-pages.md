@@ -16,14 +16,12 @@ With a pen, such as Apple Pencil, you do not need to turn on Draw. Touch the pag
 
 ## Which drawing tools are there?
 
-- A pen, in any of eight colours. Press P to pick it.
-- A red pointer, to show something without writing. Its trail fades by itself.
-- A highlighter, in any of six colours. Press H.
-- An eraser. Press E. It takes whole strokes, or only the part it passes over if you choose that.
-- A lasso to select ink and move it. Press L.
+- Two pen colours. Press P to pick the pen.
+- A highlighter. Press H.
+- An eraser. Press E.
 - Undo and redo, with Ctrl+Z and Ctrl+Shift+Z.
 
-Press a pen, the highlighter or the eraser on the bar again while it is in use to choose its colour and size. The letter keys work while Draw is on. There is no shape tool and no text box. Lines, arrows, circles and boxes are drawn by hand.
+The letter keys work while Draw is on. There is no shape tool and no text box. Lines, arrows, circles and boxes are drawn by hand.
 
 ## Can I draw with the mouse without turning on Draw?
 
@@ -50,12 +48,14 @@ Use the eraser, or undo. To remove all ink on a page, choose **Clear page** in t
 
 ## Can I draw on a PDF?
 
-Yes, in the extension's own PDF viewer. The ink stays on the PDF page at any zoom, and printing prints the PDF with its ink. In Chrome, Edge and Safari, a PDF opens in the viewer by itself. In Firefox, open the PageInk settings, choose **Open a PDF** and pick the file.
+Yes, in the extension's own PDF viewer. The ink stays on the PDF page at any zoom, and printing prints the PDF with its ink. In Chrome, Edge and Safari, a PDF opens in the viewer by itself. In Firefox, open the PageInk settings, choose **Open a PDF** and pick the file. The [PDF guide](/write-on-pdf-in-browser/) has each step.
 
 ## Related guides
 
 - [How to write on any web page](/write-on-web-pages/), with the steps for each browser.
 - [How to highlight text on any web page](/highlight-web-pages/).
 - [How to write on a web page in Safari on iPad with Apple Pencil](/apple-pencil-safari/).
+- [How to write on web pages with a pen on Windows or a Chromebook](/pen-on-windows-chromebook/).
+- [A marked up screenshot or notes on the live page](/screenshot-vs-live-page/).
 
 To see how PageInk differs from a drawing tool such as Page Marker, read [Page Marker compared](/page-marker-vs-pageink/).

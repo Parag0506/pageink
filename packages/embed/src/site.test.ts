@@ -60,10 +60,14 @@ const indexed = [
   'write-on-web-pages/index.html',
   'draw-on-web-pages/index.html',
   'highlight-web-pages/index.html',
-  'notes-stay-after-reload/index.html',
   'apple-pencil-safari/index.html',
+  'annotate-web-pages-ipad/index.html',
+  'write-on-pdf-in-browser/index.html',
+  'pen-on-windows-chromebook/index.html',
+  'notes-stay-after-reload/index.html',
   'edge-web-notes-alternative/index.html',
   'draw-for-coding-agents/index.html',
+  'screenshot-vs-live-page/index.html',
   'safari-markup-vs-pageink/index.html',
   'page-marker-vs-pageink/index.html',
   'web-highlights-vs-pageink/index.html',
@@ -100,6 +104,7 @@ test('the build writes the pages, the sitemap, the stylesheet, the script and th
     '404.html',
     'sitemap.xml',
     'llms.txt',
+    'robots.txt',
     'site.css',
     'ads.js',
     'assets/og.png',
@@ -176,16 +181,45 @@ describe('the guides', () => {
     for (const said of html.match(/[^>.]*in review/g) ?? []) expect(said).not.toContain('Firefox');
   });
 
+  const STORE_LINKS = [
+    'https://apps.apple.com/app/id6837846057',
+    'https://chromewebstore.google.com/detail/pageink/okegfngejejaddeaobgpamojcdddlmgf',
+    'https://microsoftedge.microsoft.com/addons/detail/pageink/nocfjhikfelnnjakadlpchhppdihamdo',
+    'https://addons.mozilla.org/firefox/addon/pageink/',
+  ];
+
   test.each(guides)('%s links the stores and says which version it was checked against', (f) => {
     const html = read(out, f);
-    expect(html).toMatch(/<p class="get">[^\n]*chromewebstore\.google\.com[^\n]*apps\.apple\.com/);
-    expect(html).toMatch(/<p class="get">[^\n]*addons\.mozilla\.org\/firefox\/addon\/pageink\//);
+    const end = /<p class="get">([^\n]*)<\/p>/.exec(html)?.[1] ?? '';
+    for (const url of STORE_LINKS) expect(end).toContain(`<a href="${url}">`);
     for (const said of html.match(/[^>.]*in review/g) ?? []) expect(said).not.toContain('Firefox');
     const applies = /Applies to (\S+) (\S+)\. Last checked \d{1,2} [A-Z][a-z]+ \d{4}\./.exec(seen(html));
     expect(applies?.slice(1)).toEqual([NAME, version]);
     // The footer links the source, the issues, the changelog, the licence and the policy.
     for (const end of ['/issues', '/blob/main/CHANGELOG.md', '/blob/main/LICENSE', '../privacy/'])
       expect(html).toMatch(new RegExp(`<a href="[^"]*${end.replace(/\./g, '\\.')}"`));
+  });
+
+  test.each(indexed.filter((f) => f !== 'index.html'))(
+    '%s lists the four stores under its first paragraph, above the first part of the page',
+    (f) => {
+      const html = read(out, f);
+      const block =
+        /<\/h1>\n<p>[^\n]*<\/p>\n<div class="get-top">\n<p>[^<]+<\/p>\n<ul class="stores">\n([\s\S]*?)<\/ul>\n<\/div>/.exec(
+          html,
+        );
+      const links = [...(block?.[1] ?? '').matchAll(/<a href="([^"]+)">/g)].map((m) => m[1]);
+      expect([...links].sort()).toEqual([...STORE_LINKS].sort());
+      expect(html.indexOf('<div class="get-top">')).toBeLessThan(html.indexOf('<h2') >>> 0);
+    },
+  );
+
+  test('the Apple Pencil page lists the App Store first, and the Chrome pages the Chrome Web Store', () => {
+    const first = (f: string) => /<div class="get-top">[\s\S]*?<a href="([^"]+)">/.exec(read(out, f))?.[1];
+    expect(first('apple-pencil-safari/index.html')).toBe(STORE_LINKS[0]);
+    expect(first('annotate-web-pages-ipad/index.html')).toBe(STORE_LINKS[0]);
+    expect(first('write-on-web-pages/index.html')).toBe(STORE_LINKS[1]);
+    expect(first('draw-on-web-pages/index.html')).toBe(STORE_LINKS[1]);
   });
 
   test('a screenshot in a guide is a file of the site, with its size and alt text', () => {
@@ -340,6 +374,19 @@ describe('what search engines and shared links read', () => {
   });
 });
 
+test.each(guides.filter((f) => !['faq/index.html', 'compare/index.html'].includes(f)))(
+  '%s is an article whose headline is its h1',
+  (f) => {
+    const html = read(out, f);
+    const [data] = ld(html);
+    const article = data['@graph'].find((o: { '@type': string }) => o['@type'] === 'TechArticle');
+    const h1 = seen(`<body>${/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1]}`);
+    expect(article.headline).toBe(h1);
+    expect(article.url).toBe(SITE + f.replace(/index\.html$/, ''));
+    expect(article.dateModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  },
+);
+
 test('llms.txt names the stores, and every address of this site in it is a page the build wrote', () => {
   const text = read(out, 'llms.txt');
   expect(text).toMatch(new RegExp(`^# ${NAME}\n\n> `));
@@ -356,6 +403,23 @@ test('llms.txt names the stores, and every address of this site in it is a page 
   for (const f of indexed.filter((f) => f !== 'index.html'))
     expect(text, f).toContain(`(${SITE}${f.replace(/index\.html$/, '')})`);
   expect(text).not.toContain(String.fromCharCode(0x2014));
+});
+
+test('robots.txt lets every crawler in and names the sitemap', () => {
+  const text = read(out, 'robots.txt');
+  expect(text).not.toMatch(/Disallow/i);
+  for (const bot of [
+    'GPTBot',
+    'OAI-SearchBot',
+    'ChatGPT-User',
+    'ClaudeBot',
+    'PerplexityBot',
+    'Google-Extended',
+    'Bingbot',
+  ])
+    expect(text).toContain(`User-agent: ${bot}\n`);
+  expect(text).toContain('User-agent: *\nAllow: /\n');
+  expect(text).toContain(`Sitemap: ${SITE}sitemap.xml\n`);
 });
 
 test('the home page plays the short film from the site itself, with captions and a poster', () => {
