@@ -623,6 +623,11 @@ export interface AnchorContext {
    * made in these nodes, block by block. False when it cannot, and the text is then built again.
    */
   patch?(nodes: readonly Node[]): boolean;
+  /**
+   * Set by the live text chunk (anchor/live.ts): true for an anchor whose words it found live, while
+   * the live part is on its way to the note. The refs chunk learns no references for it.
+   */
+  liveTold?(a: Anchor): boolean;
   /** The viewer's layer, once made: the refs chunk builds the parts that keep notes on bars in it. */
   layer?(): Layer | null;
   /**

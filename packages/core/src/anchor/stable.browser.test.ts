@@ -8,8 +8,8 @@ import { page } from 'vitest/browser';
 import { closeAll, openViewer, until, wait } from '../app/testkit';
 import { hashKey } from '../hash';
 import type { memoryKV } from '../store/memory';
-import type { Note, Placed } from '../types';
-import { liveStep } from './live';
+import type { Note, PageRecord, Patch, Placed } from '../types';
+import { liveStep, useLive } from './live';
 import { useRefs } from './refs';
 import type { Parts } from './resolve';
 import { createResolver } from './resolve';
@@ -477,6 +477,50 @@ describe('references decide only where the anchor cannot', () => {
     const r = at(n)!;
     expect(r.origin.x - was.x).toBeCloseTo($('#tk').getBoundingClientRect().left - x0, 0);
     expect(r.origin.y).toBeCloseTo(was.y, 0);
+  });
+
+  test('a clock that ticked before the note on it was first seen: the live step holds it, and it gets no references', async () => {
+    article();
+    // As time.is shows it: one element per digit, in a box of its own under the city's name.
+    const digits = (t: string) => [...t].map((ch) => (/\d/.test(ch) ? `<span>${ch}</span>` : ch)).join('');
+    $('main').insertAdjacentHTML(
+      'afterbegin',
+      `<div id="msg">Time in Boston now:</div><div id="twd"><div id="clock0_bg"><time id="clock">${digits('08:07:28pm')}</time></div></div>`,
+    );
+    const n = noteAt(box($('#clock'), -2, -1, $('#clock').getBoundingClientRect().width + 4, 26));
+    expect(n.anchor.quote.exact).toBe('08:07:28pm');
+    dropModel(document);
+    const c = ctx();
+    const res = createResolver(c);
+    // The viewer's record: an update takes the note's place.
+    let notes = [n];
+    const saved: Note[] = [];
+    const commit = (p: Patch) => {
+      for (const u of p.update ?? []) notes = notes.map((x) => (x.id === u.id ? u : x));
+      saved.push(...(p.update ?? []));
+    };
+    const record = () => ({ notes }) as unknown as PageRecord;
+    useLive(res, c, record, commit);
+    useRefs(res, c, record, commit, hashKey);
+    // The clock ticks, rebuilt in place, before the page placed the note: its words are put in late.
+    $('#clock').innerHTML = digits('08:07:29pm');
+    await wait(0);
+    const r = res.resolve(n.anchor, n.frame)!;
+    expect(r).toBeTruthy();
+    const placed: Placed = {
+      id: n.id,
+      origin: r.origin,
+      scale: r.scale,
+      bbox: { x: r.origin.x, y: r.origin.y, w: 90, h: 20 },
+      anchorBox: r.box,
+      docked: false,
+      method: r.method,
+    };
+    c.placed!([placed]);
+    // The live step saves its live part once the pass is over. References would take the note from
+    // it: they would place it by the page round the clock.
+    await until(() => saved.some((x) => x.anchor.live), 'the live part saved');
+    expect(saved.filter((x) => x.anchor.refs)).toEqual([]);
   });
 
   test('a note over an ad whose words change: the live text step never carries it to a look-alike ad elsewhere', async () => {

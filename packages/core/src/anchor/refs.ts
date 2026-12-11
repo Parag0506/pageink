@@ -1148,11 +1148,15 @@ export function useRefs(
    * A note keeps references unless it is in a frame or on words of the page's own, which it holds to alone, and no strokes
    * joined it here over anything else (g). A note tied to words it is under is not on them, and keeps them.
    */
-  const want = (a: Anchor, g?: boolean): boolean => {
+  const want = (a: Anchor, g?: boolean): unknown => {
     const el = resolvePath(ctx, a.path).next().value;
     // None learned for a note on live text: the live step holds it, where the page may have moved it.
+    // So also while its live part is on its way, as in the pass that found its words live.
     return (
-      !a.frame && !a.live && (g || a.type !== 'text' || a.place !== 'on' || !!a.refs || !!(el && foreign(el)))
+      !a.frame &&
+      !a.live &&
+      !ctx.liveTold?.(a) &&
+      (g || a.type !== 'text' || a.place !== 'on' || a.refs || (el && foreign(el)))
     );
   };
 

@@ -5,6 +5,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note on a clock that ticked before the page first placed the note stays on the clock's time. In
+  that first pass its live part was not saved yet, so the clock, which the page puts in again with
+  each tick, could give it references to the page round it; those then placed it, and the live part
+  could wait for another pass.
 - When an iPad turns, a note written on an ad or on a video in its slot keeps its place on it at its
   new size. Sites size their ads and players with the screen, and such a note was placed at its old
   distance from the page round the box, so after a turn it could lie on the ad next to it.

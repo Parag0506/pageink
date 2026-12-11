@@ -624,30 +624,30 @@ function splice(ctx: AnchorContext, m: TextModel, b: Element): boolean {
   return true;
 }
 
-/** Adds the live text step to a viewer's resolver. Live parts are stored in the viewer's record. */
+/**
+ * Adds the live text step to a viewer's resolver. A live part is stored in the note that holds the
+ * anchor, once, as a note update, when the placement pass is over. Till then the refs chunk learns
+ * no references for that note (anchor/refs.ts).
+ */
 export function useLive(
   resolver: Resolver,
   ctx: AnchorContext,
   record: () => PageRecord,
   commit: (p: Patch) => void,
 ): void {
-  resolver.use?.((p: Parts) => liveStep(ctx, p, storeLive(record, commit)));
+  // The live step tells of each anchor once.
+  const soon = new Set<Anchor>();
+  ctx.liveTold = (a) => soon.has(a);
+  resolver.use?.((p: Parts) =>
+    liveStep(ctx, p, (a, live) => {
+      soon.add(a);
+      setTimeout(() => {
+        soon.delete(a);
+        const n = record().notes.find((x) => x.anchor === a);
+        if (n && !n.anchor.live) commit({ update: [{ ...n, anchor: { ...n.anchor, live } }] });
+      });
+    }),
+  );
   // The document text kept up to date as live text changes, not built again each time.
   ctx.patch = (nodes) => patch(ctx, nodes);
-}
-
-/**
- * An OnLive that stores the live part in the note that holds the anchor, once, as a note update.
- * It waits for the placement pass to end.
- */
-export function storeLive(record: () => PageRecord, commit: (p: Patch) => void): OnLive {
-  const told = new WeakSet<Anchor>();
-  return (a, live) => {
-    if (told.has(a)) return;
-    told.add(a);
-    setTimeout(() => {
-      const n = record().notes.find((x) => x.anchor === a);
-      if (n && !n.anchor.live) commit({ update: [{ ...n, anchor: { ...n.anchor, live } }] });
-    });
-  };
 }
