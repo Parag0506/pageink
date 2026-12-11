@@ -238,14 +238,29 @@ func openExtensionPage(_ s: XCUIApplication) -> String? {
   s.swipeDown()
   s.swipeDown()
   s.swipeDown()
-  let ext = s.staticTexts["Extensions"].firstMatch.reveal(in: s)
-  guard ext.isHittable else { return "No Extensions row in Settings > Apps > Safari" }
+  // A slow Settings may draw Safari's page late: the row is waited for before any swipe.
+  let ext = s.staticTexts["Extensions"].firstMatch
+  _ = ext.waitForExistence(timeout: 15)
+  ext.reveal(in: s)
+  guard ext.settled(6) else { return "No Extensions row in Settings > Apps > Safari" }
   let row = s.buttons["\(Sim.appId).extension"]
   guard ext.tap(until: { row.exists }, wait: 10) else {
     return "The extension is not listed. Was the app installed and opened once?"
   }
   let allow = s.switches["Allow Extension"]
-  guard row.tap(until: { allow.exists }, wait: 10) else { return "The extension's page in Settings did not open" }
+  // The list slides in. Asked while it does, isHittable can fail the test ("Activation point
+  // invalid"), so the row is tapped where it lies once its frame keeps still, which asks nothing.
+  for _ in 0..<3 where !allow.exists {
+    var last = CGRect.null
+    _ = waitFor(6, poll: 0.3) {
+      let f = row.exists ? row.frame : .null
+      defer { last = f }
+      return !f.isEmpty && f == last
+    }
+    if row.exists { row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    _ = allow.waitForExistence(timeout: 10)
+  }
+  guard allow.exists else { return "The extension's page in Settings did not open" }
   return nil
 }
 
