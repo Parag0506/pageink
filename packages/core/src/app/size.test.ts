@@ -259,11 +259,12 @@ export const BOX_BUDGET = 7_457;
  * ad's words, and a box note hidden only when its path finds nothing: 16,351 B. With the bars seen in this
  * load kept, so a stroke over one empty for a moment is still the bar's: 17,565 B. Joined, with
  * no box of ours and no app's frame in the page's flow taken for such a bar: 17,785 B. With a sticky
- * part that keeps only what is left of a top margin that passed through its block: 17,796 B. The
+ * part that keeps only what is left of a top margin that passed through its block: 17,796 B. With
+ * no references learned for a note while its live part is on its way: 17,808 B. The
  * chunk is new and unreleased, so its limit was set once more to what the
  * finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 17_815;
+export const REFS_BUDGET = 17_820;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was

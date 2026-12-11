@@ -380,13 +380,14 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // With the bars seen in this load kept for a stroke over one empty for a moment: 17,628 B.
   // Joined, with no box of ours and no app's frame in the page's flow taken for such a bar: 17,848 B.
   // With a sticky part that keeps only what is left of a top margin that passed through its block: 17,859 B.
+  // With no references learned for a note while its live part is on its way: 17,871 B.
   // The chunk is new and unreleased, so its limit was set once more to what the finished mechanism
   // measures, plus a little.
   test('the viewer asks for the refs chunk through the stub, and it fits its budget', () => {
     expect(loader.match(/globalThis\.__ink\.need\(`refs`\)/g)).toHaveLength(1);
     expect(refs.startsWith('(()=>{"use strict";if((globalThis.__ink??={}).refs)return;')).toBe(true);
     expect(refs).toMatch(/=globalThis\.__ink\.loader;/);
-    expect(Buffer.byteLength(refs)).toBeLessThan(17_880);
+    expect(Buffer.byteLength(refs)).toBeLessThan(17_885);
   });
 
   // The approximate search, which finds a note whose words changed, and the string matcher it
@@ -452,12 +453,13 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   test('what ink on an app frame is on comes in a script of its own, asked for only in such a frame', () => {
     // content/frefs.ts: the page's anchoring, in the frame. New and unreleased: its limit is what it
     // measures, plus a little: 42,512 B in Chrome and Safari. A view that cannot scroll as far as a
-    // note written before references was is not taken for its view: 42,605 B in Chrome. Only the frame's viewer and the watch script ask for
+    // note written before references was is not taken for its view: 42,605 B in Chrome. With an
+    // image's note left to the quick rung: 42,622 B. Only the frame's viewer and the watch script ask for
     // it, by name; the stub never does.
     expect(frefs).not.toContain('globalThis.__ink.loader');
     expect(loader.match(/need\?\.\(`frefs`\)|need\?\.\("frefs"\)|need\?\.\('frefs'\)/g)?.length ?? 0).toBe(1);
     expect(watch).toMatch(/frefs/);
-    expect(Buffer.byteLength(frefs)).toBeLessThan(42_630);
+    expect(Buffer.byteLength(frefs)).toBeLessThan(42_640);
   });
 
   test('the viewer asks for the front chunk through the stub, and it fits its budget', () => {

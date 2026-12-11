@@ -987,7 +987,7 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them, unless a note is on
   fixed or sticky content (`PlacerHost.onPinned`). The refs chunk stays
-  under 17,815 B in core and 17,880 B as `content/refs.js`: new and unreleased, its limit was set once
+  under 17,820 B in core and 17,885 B as `content/refs.js`: new and unreleased, its limit was set once
   more to what the finished mechanism measures, plus a little, after it took on notes over content a
   script builds before the page is first seen, joined strokes, rows, bars and scrolling areas,
   notes on live text left to the live step, with that step's element held to the anchor's rule, and
@@ -1162,7 +1162,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Frame content (`content/framed.js`)          | under 8,530 B (`test/stub-size.test.ts`)                                                                                          | 8,524 B in Chrome                                                       |
 | Frame watch (`content/watch.js`), minified   | under 15,620 B (`test/stub-size.test.ts`)                                                                                         | 15,595 B in Chrome                                                      |
-| Frame references (`content/frefs.js`)        | under 42,630 B (`test/stub-size.test.ts`)                                                                                         | 42,605 B in Chrome                                                      |
+| Frame references (`content/frefs.js`)        | under 42,640 B (`test/stub-size.test.ts`)                                                                                         | 42,605 B in Chrome                                                      |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
 | Tool options (`content/opts.js`), minified   | under 5,290 B (`test/stub-size.test.ts`)                                                                                          | 5,262 B in Chrome                                                       |
