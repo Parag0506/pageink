@@ -13,12 +13,19 @@ export { FORMER_NAMES, NAME, OURS, PREFIX, SLUG } from 'pageink-core/brand';
  */
 export const STORE_NAME = `${NAME}: Handwrite and Annotate Web Pages`;
 
+/** The same for the Chrome Web Store, which allows a longer name than Edge (75 against 45). */
+export const STORE_NAME_CHROME = `${NAME}: Handwrite, Highlight and Annotate Web Pages and PDFs`;
+
 /** The same for Firefox Add-ons. */
 export const STORE_NAME_FIREFOX = `${NAME}: Handwrite on Web Pages`;
 
 /** Store and manifest description, for Chrome, Edge and Firefox. It names no browser. */
 export const DESCRIPTION =
   'Handwrite and annotate web pages and PDFs with a pen, finger or mouse. Notes return on the same words. Free, no account.';
+
+/** The Chrome Web Store's description. Chrome allows 132 characters. */
+export const DESCRIPTION_CHROME =
+  'Write, draw and highlight on any web page or PDF with a pen, finger or mouse. Notes come back on the same words. Free, no account.';
 
 /**
  * The same for Safari. The App Store refuses a manifest description over 112 characters, so

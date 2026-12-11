@@ -9,10 +9,12 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DESCRIPTION,
+  DESCRIPTION_CHROME,
   DESCRIPTION_SAFARI,
   FIREFOX_ID,
   NAME,
   STORE_NAME,
+  STORE_NAME_CHROME,
   STORE_NAME_FIREFOX,
 } from '../src/brand.ts';
 import { toolbarIcons } from './icons.ts';
@@ -222,6 +224,7 @@ export function diagOrigin(t: Target, env: Record<string, string | undefined> = 
  */
 export function storeName(t: Target): string {
   if (t === 'safari') return NAME;
+  if (t === 'chrome') return STORE_NAME_CHROME;
   return t === 'firefox' ? STORE_NAME_FIREFOX : STORE_NAME;
 }
 
@@ -340,7 +343,7 @@ export function manifestFor(t: Target, mode?: string): Record<string, unknown> {
     name: agent ? AGENT_NAME : isFake() ? `${storeName(t)} (test build)` : storeName(t),
     short_name: NAME,
     ...(agent ? { version_name: agentVersionName() } : {}),
-    description: t === 'safari' ? DESCRIPTION_SAFARI : DESCRIPTION,
+    description: t === 'safari' ? DESCRIPTION_SAFARI : t === 'chrome' ? DESCRIPTION_CHROME : DESCRIPTION,
     permissions: perms.permissions,
     ...(perms.optional ? { optional_permissions: perms.optional } : {}),
     host_permissions: ['<all_urls>'],

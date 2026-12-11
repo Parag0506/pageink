@@ -15,7 +15,11 @@ const DESC =
   'Handwrite and annotate web pages and PDFs with a pen, finger or mouse. Notes return on the same words. Free, no account.';
 
 const WANT: Record<Target, { name: string; description: string }> = {
-  chrome: { name: 'PageInk: Handwrite and Annotate Web Pages', description: DESC },
+  chrome: {
+    name: 'PageInk: Handwrite, Highlight and Annotate Web Pages and PDFs',
+    description:
+      'Write, draw and highlight on any web page or PDF with a pen, finger or mouse. Notes come back on the same words. Free, no account.',
+  },
   edge: { name: 'PageInk: Handwrite and Annotate Web Pages', description: DESC },
   firefox: { name: 'PageInk: Handwrite on Web Pages', description: DESC },
   safari: {
