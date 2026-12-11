@@ -524,8 +524,12 @@ export function useRefs(
         set(box, 'width', cb.w);
         set(box, 'height', cb.h);
         const st = box.lastElementChild!;
-        set(box.firstElementChild!, 'height', at - px(cs.marginTop));
-        set(st, 'margin', `${cs.marginTop} 0 ${cs.marginBottom} ${r1(r.x - cb.x)}px`);
+        // A top margin that passed through the containing block (it collapses with the block's
+        // own, as a first child's does) is above the block already: only what is left of it is
+        // kept, or the surface would sit that much lower than el until it sticks.
+        const mt = Math.min(px(cs.marginTop), at);
+        set(box.firstElementChild!, 'height', at - mt);
+        set(st, 'margin', `${r1(mt)}px 0 ${cs.marginBottom} ${r1(r.x - cb.x)}px`);
         set(st, 'width', r.w);
         set(st, 'height', r.h);
         set(st, 'top', cs.top);

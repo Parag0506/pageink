@@ -104,7 +104,7 @@ export const frefs: Frefs = {
     const made = new Map<string, FrameRef>();
     let said = '';
     let waiting = false;
-    const run = (): void => {
+    const run = (why?: string): void => {
       const p: Record<string, Move> = {};
       const n: Record<string, FrameRef> = {};
       waiting = false;
@@ -137,6 +137,26 @@ export const frefs: Frefs = {
         p[id] = r ? refs.find(r) : 0;
       }
       const s = JSON.stringify([p, n]);
+      if (__INK_DIAG__) {
+        // The diagnostics build: each pass, with what started it and the scroll as each reading
+        // gives it, for the simulator's placing log. Numbers only.
+        const v = win.visualViewport;
+        const se = doc.scrollingElement ?? doc.documentElement;
+        win.top?.postMessage(
+          {
+            'ink-diag-pass': why ?? 'told',
+            t: Math.round(win.performance.now()),
+            sy: win.scrollY,
+            st: se.scrollTop,
+            vo: v?.offsetTop,
+            vp: v?.pageTop,
+            dt: doc.documentElement.getBoundingClientRect().top,
+            p,
+            same: s === said,
+          },
+          __INK_DIAG_ORIGIN__,
+        );
+      }
       if (s === said) return;
       said = s;
       say(p, n);
@@ -153,24 +173,41 @@ export const frefs: Frefs = {
     // The observers of the document's own window, so their callbacks come in its frames.
     const W = (doc === document ? globalThis : win) as typeof globalThis;
     const mo = new W.MutationObserver((list) => {
-      if (!list.every(ours)) run();
+      if (!list.every(ours)) __INK_DIAG__ ? run('nodes') : run();
     });
     mo.observe(doc, { childList: true, subtree: true, attributes: true, characterData: true });
-    const ro = new W.ResizeObserver(() => run());
+    const ro = new W.ResizeObserver(() => (__INK_DIAG__ ? run('size') : run()));
     for (const el of [doc.documentElement, doc.body]) if (el) ro.observe(el);
     // A note written before references waits for its content to come into view.
     const scrolled = (): void => {
-      if (waiting) run();
+      if (waiting) __INK_DIAG__ ? run('scroll') : run();
+      // The diagnostics build, when the simulator page asks: a pass at each scroll, so one comes
+      // while the document bounces past its end.
+      else if (__INK_DIAG__ && (win as { __inkForce?: boolean }).__inkForce) run('forced');
     };
-    const evs: [EventTarget, string, () => void][] = [
-      [win, 'hashchange', run],
-      [win, 'popstate', run],
-      [win, 'resize', run],
-      [win, 'scroll', scrolled],
-      [doc.fonts, 'loadingdone', run],
-    ];
+    // In the diagnostics build, each with what started its pass.
+    const evs: [EventTarget, string, () => void][] = __INK_DIAG__
+      ? [
+          [win, 'hashchange', () => run('hash')],
+          [win, 'popstate', () => run('history')],
+          [win, 'resize', () => run('resize')],
+          [win, 'scroll', scrolled],
+          [doc.fonts, 'loadingdone', () => run('fonts')],
+        ]
+      : [
+          [win, 'hashchange', run],
+          [win, 'popstate', run],
+          [win, 'resize', run],
+          [win, 'scroll', scrolled],
+          [doc.fonts, 'loadingdone', run],
+        ];
     for (const [t, k, f] of evs) t.addEventListener(k, f, { passive: true });
-    run();
+    if (__INK_DIAG__)
+      win.addEventListener('message', (e) => {
+        if (e.origin === __INK_DIAG_ORIGIN__ && (e.data as Record<string, unknown>)?.['ink-diag-force'])
+          (win as { __inkForce?: boolean }).__inkForce = true;
+      });
+    __INK_DIAG__ ? run('start') : run();
     return {
       run,
       stop() {

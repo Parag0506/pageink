@@ -248,6 +248,32 @@ describe('a note on a sticky element', () => {
     const seen = await scrollAlong(rig, n.id, $('#ad'), 0, 30);
     expect(seen).toEqual(seen.map(() => ({ x: at.x, y: at.y })));
   });
+
+  test('a header sticky from the page top, whose top margin passes through the body, has its note on it before and after it sticks', async () => {
+    // As many pages have it: the header is the body's first box and its top margin is the body's
+    // too (they collapse), so in the flow it is no lower than where it sticks. Its part must not
+    // add that margin again: the note was 12 px under the header until the page scrolled.
+    document.body.innerHTML =
+      '<style>body{margin:0;font:16px/1.5 Arial,sans-serif}main{width:600px;margin:0 120px}</style>' +
+      `<div id="hd" style="position:sticky;top:12px;margin-top:12px;background:#eee">${AD('ad', 300, 50)}</div><main>${WORDS.repeat(60)}</main>`;
+    const rig = await openViewer();
+    expect(Math.round($('#hd').getBoundingClientRect().top)).toBe(12);
+    const a = $('#ad').getBoundingClientRect();
+    const n = await write(rig, line([a.left + 100, a.top + 10], [a.left + 160, a.top + 40]));
+    expect(partOf(rig, n.id).position).toBe('sticky');
+    const at = from(rig, n.id, $('#ad'));
+    // Written 10 px below the ad's top, with a pen some px wide: its ink starts within the ad.
+    expect(at.y).toBeGreaterThanOrEqual(0);
+    expect(at.y).toBeLessThan(12);
+    const seen = [
+      ...(await scrollAlong(rig, n.id, $('#ad'), 400, 20)),
+      ...(await scrollAlong(rig, n.id, $('#ad'), 0, 20)),
+    ];
+    await wait(300);
+    await settle();
+    expect(seen).toEqual(seen.map(() => ({ x: at.x, y: at.y })));
+    expect(from(rig, n.id, $('#ad'))).toEqual(at);
+  });
 });
 
 describe('a stroke partly on a bar and partly on the page', () => {

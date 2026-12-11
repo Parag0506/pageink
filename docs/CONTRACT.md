@@ -752,6 +752,19 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
       a fling (before: gone with the content in all 18). Screenshots come about every 0.15 s there,
       so they do not count single frames, and they did not catch the old ink over the header
       during a fling either.
+    - Past the top or the end (the bounce). In Mobile Safari a frame's document reads a negative
+      scroll while it bounces past its top, and its boxes move with it: the scroll and the boxes
+      agree, so a placement pass during the bounce finds each note where it finds it at rest.
+      Measured with the diagnostics build (the frame's placing log, phase N test08 with a pass at
+      each scroll): 572 passes in a fling to the top with its bounce, 20 of them at a scroll below
+      0 (down to -7 px), the root's top always the scroll negated, every note found where it was
+      written. A shot of the fling that followed once read the note 7.0 and 8.2 pt off its row:
+      the fling had left the row's red mark partly under the app's header, so the middle of what
+      was seen of the mark was lower than the mark's. With the mark 15 pt under the header, at
+      rest (test10): 0.0 pt off against the row the app reports, 7.5 pt read from the cut mark.
+      The test reads a mark only while it is whole. An ordinary page (bounce.html, test09): a note
+      on a row and one on the sticky header through a fling past the top and past the end with
+      their bounces, each on its mark in every shot.
     - On a page itself (no frame), the layer's ink on the content still shows over the page's
       own sticky header (`render/layer.browser.test.ts`, "today"). The same mechanism fits the
       layer without a change in `anchor/refs.ts`: the layer's surfaces of the document go into two
@@ -974,7 +987,7 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
   `live`, `refs` or `frame`, or when the tools load. A page whose notes are
   all on words and found by them, and where nobody writes, never loads them, unless a note is on
   fixed or sticky content (`PlacerHost.onPinned`). The refs chunk stays
-  under 17,800 B in core and 17,865 B as `content/refs.js`: new and unreleased, its limit was set once
+  under 17,815 B in core and 17,880 B as `content/refs.js`: new and unreleased, its limit was set once
   more to what the finished mechanism measures, plus a little, after it took on notes over content a
   script builds before the page is first seen, joined strokes, rows, bars and scrolling areas,
   notes on live text left to the live step, with that step's element held to the anchor's rule, and

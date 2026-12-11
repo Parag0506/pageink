@@ -341,10 +341,19 @@ final class N_AppFrameTests: XCTestCase {
     XCTAssertEqual(wb, 0, "The note showed on view B in \(wb) of \(nb) shots")
     tap("la", rb)
     guard let ra = ready("a") else { return XCTFail("The app did not show view A again") }
-    Thread.sleep(forTimeInterval: 0.5)
-    let ga = gap(Shot(), Page.report() ?? ra).map { abs($0 - g0) } ?? -1
-    lines.append(String(format: "view A again: %.1f pt off the mark", ga))
-    XCTAssertTrue(ga >= 0 && ga <= 1, "Back on view A the note is \(ga) pt off its row")
+    // The first shot, within 5 s, with the note and the mark both in sight: -1 when none has.
+    func back(_ r0: Report) -> (CGFloat, TimeInterval) {
+      let t0 = Date()
+      while Date().timeIntervalSince(t0) < 5 {
+        if let g = gap(Shot(), Page.report() ?? r0) { return (abs(g - g0), Date().timeIntervalSince(t0)) }
+        Thread.sleep(forTimeInterval: 0.1)
+      }
+      return (-1, 5)
+    }
+    let (ga, ta) = back(ra)
+    lines.append(String(format: "view A again: %.1f pt off the mark (in sight after %.1f s)", ga, ta))
+    XCTAssertTrue(ga >= 0, "Back on view A the note or the mark was not in sight within 5 s")
+    XCTAssertTrue(ga <= 1, "Back on view A the note is \(ga) pt off its row")
 
     // A rotation each way: shots from the turn on, judged against the latest report; then settled.
     func turn(_ o: UIDeviceOrientation, _ name: String) {
@@ -384,10 +393,10 @@ final class N_AppFrameTests: XCTestCase {
     XCTAssertEqual(wr, 0, "After a reload on view B the note showed in \(wr) of \(nr) shots")
     tap("la", rb2)
     guard let ra2 = ready("a") else { return XCTFail("The app did not show view A after the reload") }
-    Thread.sleep(forTimeInterval: 1)
-    let gr = gap(Shot(), Page.report() ?? ra2).map { abs($0 - g0) } ?? -1
-    lines.append(String(format: "then view A: %.1f pt off the mark", gr))
-    XCTAssertTrue(gr >= 0 && gr <= 1, "After the reload, on view A the note is \(gr) pt off its row")
+    let (gr, tr) = back(ra2)
+    lines.append(String(format: "then view A: %.1f pt off the mark (in sight after %.1f s)", gr, tr))
+    XCTAssertTrue(gr >= 0, "After the reload, on view A the note or the mark was not in sight within 5 s")
+    XCTAssertTrue(gr <= 1, "After the reload, on view A the note is \(gr) pt off its row")
     note("realviews", lines.joined(separator: "; "))
     attach(self, "views after the reload")
   }
@@ -412,6 +421,154 @@ final class N_AppFrameTests: XCTestCase {
     try underHeader("appframe-real.html?bars=1&clip=1", "realclipway", way: "clip")
   }
 
+  /// As test06, with an app that changes an attribute of a row at each of its scrolls
+  /// (mutate=1), so the frame places its notes again at each scroll, also while the app's document
+  /// bounces past its top at the end of the fling down, not only when a pass happens to come then.
+  /// The note must be on its mark in every shot after. With the diagnostics build
+  /// (INK_SIM_DIAG=1 INK_SIM_ONLY=N) the frame's passes are kept in the run's placing log, and
+  /// force=1 adds a pass at each scroll from the frame itself.
+  func test08_RealShapeForcedPassAtTheBounce() throws {
+    let diag = ProcessInfo.processInfo.environment["INK_DIAG"] == "1"
+    try underHeader("appframe-real.html?bars=1&mutate=1\(diag ? "&force=1" : "")", "realforcedbounce", way: "native1")
+  }
+
+  /// An ordinary page, not a frame (bounce.html?mutate=1, which changes a row at each scroll so
+  /// its notes are placed again while it bounces): a note across a marked row and a note on the
+  /// sticky header, through a fling past the top with its bounce; then, scrolled to the end, a
+  /// note across a marked row near the end, through a fling past the end with its bounce. In every
+  /// screenshot each note level with its mark (the header's at its right end).
+  func test09_PageNotesThroughTheBounce() throws {
+    Page.currentPath = "bounce.html?mutate=1"
+    Page.open("bounce.html?mutate=1")
+    guard let r1 = Page.report(within: 25, where: { $0.rect("mk") != nil && $0.rect("hd") != nil && $0.screen(.zero).x.isFinite && $0.int("ih") > 0 }),
+      let m1 = r1.rect("mk"), let h1 = r1.rect("hd")
+    else { return XCTFail("bounce.html did not load") }
+    let left = r1.screen(.zero).x
+    let width = h1.width
+    let x0 = left + 60
+    func write(_ y: CGFloat, _ a: CGFloat, _ b: CGFloat) {
+      XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+      XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+      Touch.drag(CGPoint(x: left + a, y: y), CGPoint(x: left + b, y: y + 2))
+      Thread.sleep(forTimeInterval: 2)
+      XCTAssertTrue(Popup.setDraw(false))
+      Thread.sleep(forTimeInterval: 1)
+    }
+    write(r1.screen(CGPoint(x: 0, y: m1.midY)).y, 60, 240)
+    write(r1.screen(CGPoint(x: 0, y: h1.midY)).y, width - 260, width - 80)
+    let top = r1.screen(.zero).y
+    let bottom = top + CGFloat(r1.int("ih"))
+    // A note's middle less its mark's, in one shot: the row's note right of its mark at the left
+    // edge, the header's note left of its mark at the right end; nil when either is out of sight.
+    let rowGap = { (s: Shot) -> CGFloat? in
+      guard let i = s.inkCenter(in: CGRect(x: x0 + 20, y: top, width: 140, height: bottom - top)),
+        let m = s.redCenter(in: CGRect(x: left, y: top, width: 14, height: bottom - top))
+      else { return nil }
+      return i.y - m.y
+    }
+    let headGap = { (s: Shot) -> CGFloat? in
+      guard let i = s.inkCenter(in: CGRect(x: left + width - 250, y: top, width: 160, height: 200)),
+        let m = s.redCenter(in: CGRect(x: left + width - 14, y: top, width: 14, height: 200))
+      else { return nil }
+      return i.y - m.y
+    }
+    var lines: [String] = []
+    var bad = 0
+    var raw: [String] = []
+    func watch(_ secs: TimeInterval, _ name: String, _ r0: CGFloat?, _ h0: CGFloat?) {
+      var shots = 0
+      var rows: [CGFloat] = []
+      var heads: [CGFloat] = []
+      let t0 = Date()
+      while Date().timeIntervalSince(t0) < secs {
+        let s = Shot()
+        shots += 1
+        if let r0, let g = rowGap(s) { rows.append(abs(g - r0)) }
+        if let h0, let g = headGap(s) {
+          heads.append(abs(g - h0))
+          if raw.count < 40 { raw.append(String(format: "%.1f", g)) }
+        }
+      }
+      bad += rows.filter { $0 > 1.5 }.count + heads.filter { $0 > 1.5 }.count
+      lines.append(String(format: "%@: %d shots, row note in %d, worst %.1f pt; header note in %d, worst %.1f pt", name, shots, rows.count, rows.max() ?? -1, heads.count, heads.max() ?? -1))
+      if (rows + heads).contains(where: { $0 > 1.5 }) { attach(self, "page notes after \(name)") }
+    }
+    let s0 = Shot()
+    attach(self, "page notes at rest at the top")
+    guard let g0 = rowGap(s0), let gh = headGap(s0) else {
+      attach(self, "page notes at rest")
+      let ri = s0.inkCount(in: CGRect(x: x0 + 20, y: top, width: 140, height: bottom - top))
+      let hi = s0.inkCount(in: CGRect(x: left + width - 250, y: top, width: 160, height: 200))
+      let rm = s0.redCenter(in: CGRect(x: left, y: top, width: 14, height: bottom - top)).map { "\($0)" } ?? "none"
+      let hm = s0.redCenter(in: CGRect(x: left + width - 14, y: top, width: 14, height: 200)).map { "\($0)" } ?? "none"
+      return XCTFail("A note or its mark is not in sight at rest: row ink \(ri), row mark \(rm), header ink \(hi), header mark \(hm); screen from \(top) to \(bottom), left \(left), width \(width)")
+    }
+    // At the top: a fling down pulls the page past its top, and it springs back.
+    Touch.drag(CGPoint(x: x0 + 260, y: top + 200), CGPoint(x: x0 + 260, y: top + 700), velocity: .fast)
+    watch(2.5, "fling past the top", g0, gh)
+    // To the end, a note across row 78, then a fling up past the end.
+    for _ in 0..<4 {
+      Touch.drag(CGPoint(x: x0 + 260, y: bottom - 150), CGPoint(x: x0 + 260, y: top + 150), velocity: .fast)
+      Thread.sleep(forTimeInterval: 1.5)
+    }
+    Thread.sleep(forTimeInterval: 1.5)
+    guard let r2 = Page.report(within: 5, where: { ($0.rect("mb")?.minY ?? -1) > 60 && $0.screen(.zero).y.isFinite }), let mb = r2.rect("mb")
+    else { return XCTFail("Row 78 is not in sight at the end: \(Page.report()?.values["sy"] ?? "?")") }
+    write(r2.screen(CGPoint(x: 0, y: mb.midY)).y, 60, 240)
+    guard let g1 = rowGap(Shot()) else { return XCTFail("The note on row 78 or its mark is not in sight") }
+    // At rest at the end, before the fling: the header's note against its mark.
+    watch(1, "at rest at the end", nil, gh)
+    Touch.drag(CGPoint(x: x0 + 260, y: bottom - 150), CGPoint(x: x0 + 260, y: top + 250), velocity: .fast)
+    watch(2.5, "fling past the end", g1, gh)
+    let r3 = Page.report()
+    lines.append("scrolled \(r3?.values["sy"] ?? "?"), visual viewport offset \(r3?.values["vt"] ?? "?") and page top \(r3?.values["vp"] ?? "?")")
+    lines.append(String(format: "at first the row note %.1f pt and the header note %.1f pt from their marks; the header note's after: ", g0, gh) + raw.joined(separator: " "))
+    note("pagebounce", lines.joined(separator: "; "))
+    attach(self, "page notes after the bounces")
+    XCTAssertEqual(bad, 0, "Screenshots with a note more than 1.5 pt off its mark: \(bad)")
+  }
+
+  /// The fling up of test06 can leave the marked row in part under the app's header. Read from the
+  /// mark's middle, the note then looks several points off its row although it is on it: the
+  /// header hides the top of the mark, so its middle is lower. The shell's other button puts the
+  /// row's middle 4 pt below the header (the mark 14 pt under it), at rest: the note against the
+  /// row the app reports must be where it was, and the reading from the cut mark is noted.
+  func test10_MarkInPartUnderTheHeader() throws {
+    Page.currentPath = "appframe-real.html?bars=1"
+    Page.open("appframe-real.html?bars=1")
+    guard let r1 = Page.report(within: 25, where: { $0.rect("mk") != nil && $0.screen(.zero).x.isFinite && $0.rect("rf") != nil }), let m1 = r1.rect("mk"), let f1 = r1.rect("rf")
+    else { return XCTFail("appframe-real.html?bars=1 did not load its app") }
+    XCTAssertTrue(Popup.setDraw(true), "Draw did not turn on")
+    XCTAssertTrue(Fingers.write(), "One finger writes could not be chosen")
+    let view = r1.screen(CGPoint(x: f1.minX, y: f1.minY))
+    let x0 = view.x + 60
+    let rowY = view.y + m1.midY
+    Touch.drag(CGPoint(x: x0, y: rowY), CGPoint(x: x0 + 180, y: rowY + 2))
+    XCTAssertTrue(waitFor(5) { Shot().inkCount(in: CGRect(x: x0 - 10, y: rowY - 30, width: 200, height: 60)) > 10 }, "The stroke over the app was not drawn")
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertTrue(Popup.setDraw(false))
+    Thread.sleep(forTimeInterval: 1)
+    let below = { (x: CGFloat, w: CGFloat) in CGRect(x: x, y: view.y + 53, width: w, height: f1.height - 56) }
+    // The note's middle less the row's middle as the app reports it, and less the mark's middle.
+    func read(_ r: Report) -> (row: CGFloat, mark: CGFloat, red: CGFloat)? {
+      let s = Shot()
+      guard let mk = r.rect("mk"), let i = s.inkCenter(in: below(x0 + 20, 140)), let m = s.redCenter(in: below(view.x, 14)), let sp = s.redSpan(in: below(view.x, 14))
+      else { return nil }
+      return (i.y - (view.y + mk.midY), i.y - m.y, sp.height)
+    }
+    guard let rr = Page.report(), let a = read(rr) else { return XCTFail("The note or its mark is not in sight at first") }
+    let edge = Sim.safari.webViews.buttons["Mark at the header edge"]
+    XCTAssertTrue(edge.waitForExistence(timeout: 5), "The shell's button is not there")
+    edge.tap()
+    guard let r2 = Page.report(within: 5, where: { abs(($0.rect("mk")?.midY ?? 0) - 55) < 2 }) else { return XCTFail("The app did not put its row at the header's edge") }
+    Thread.sleep(forTimeInterval: 1)
+    guard let b = read(Page.report() ?? r2) else { return XCTFail("The note or its mark is not in sight at the header's edge") }
+    note("realmarkcut", String(format: "at first: mark %.0f pt high; at the header's edge: mark %.0f pt high, the note %.1f pt from where it was against the row the app reports, read %.1f pt off from the cut mark's middle", a.red, b.red, abs(b.row - a.row), abs(b.mark - a.mark)))
+    attach(self, "mark in part under the header")
+    XCTAssertLessThan(b.red, 34, "The mark is not in part under the header, so this is not the case meant")
+    XCTAssertLessThanOrEqual(abs(b.row - a.row), 1, "The note is off its row, against the row the app reports")
+  }
+
   private func underHeader(_ path: String, _ tag: String, way want: String) throws {
     Page.currentPath = path
     Page.open(path)
@@ -432,8 +589,16 @@ final class N_AppFrameTests: XCTestCase {
     // The app's header (50 pt and its border) over the stroke's columns, and the content below it.
     let header = CGRect(x: x0 + 10, y: view.y + 3, width: 160, height: 44)
     let below = { (x: CGFloat, w: CGFloat) in CGRect(x: x, y: view.y + 53, width: w, height: f1.height - 56) }
+    // The mark is read only while it is whole (36 pt of red below the header): one the header
+    // covers in part has its middle lower, and the note is then wrongly read as off its row.
+    func whole(_ s: Shot) -> Bool { (s.redSpan(in: below(markX, 14))?.height ?? 0) >= 34 }
     func gap(_ s: Shot) -> CGFloat? {
-      guard let i = s.inkCenter(in: below(x0 + 20, 140)), let m = s.redCenter(in: below(markX, 14)) else { return nil }
+      guard whole(s), let i = s.inkCenter(in: below(x0 + 20, 140)), let m = s.redCenter(in: below(markX, 14)) else { return nil }
+      return i.y - m.y
+    }
+    // As read before the mark had to be whole: for the shots of a mark the header covers in part.
+    func cutGap(_ s: Shot) -> CGFloat? {
+      guard !whole(s), let i = s.inkCenter(in: below(x0 + 20, 140)), let m = s.redCenter(in: below(markX, 14)) else { return nil }
       return i.y - m.y
     }
     guard let g0 = gap(Shot()) else { return XCTFail("The ink or the mark is not in sight") }
@@ -443,6 +608,7 @@ final class N_AppFrameTests: XCTestCase {
       var shots = 0
       var over = 0
       var gaps: [CGFloat] = []
+      var cut: [CGFloat] = []
       var worstOver = 0
       let t0 = Date()
       while Date().timeIntervalSince(t0) < secs {
@@ -452,12 +618,19 @@ final class N_AppFrameTests: XCTestCase {
         if n > 3 { over += 1 }
         worstOver = max(worstOver, n)
         if let g = gap(s) { gaps.append(abs(g - g0)) }
+        if let g = cutGap(s) { cut.append(abs(g - g0)) }
       }
-      lines.append(String(format: "%@: %d shots, %d with ink over the header (most %d pt), %d with ink and mark, worst %.1f pt off the mark", name, shots, over, worstOver, gaps.count, gaps.max() ?? -1))
+      lines.append(String(format: "%@: %d shots, %d with ink over the header (most %d pt), %d with ink and mark, worst %.1f pt off the mark; %d with the mark in part under the header (read so, worst %.1f pt)", name, shots, over, worstOver, gaps.count, gaps.max() ?? -1, cut.count, cut.max() ?? -1))
       return (over, gaps.filter { $0 > 1.5 }.count)
     }
-    // Slow drags that put the marked row under the header. They start well above the bottom of
-    // the screen, where the bar may be, and stay inside the app.
+    // The marked row under the header: the shell's button has the app scroll it there by script,
+    // to the exact place. Slow drags that start well above the bottom of the screen, where the
+    // bar may be, and stay inside the app, put it there if the button is not answered.
+    let under = Sim.safari.webViews.buttons["Mark under header"]
+    if ProcessInfo.processInfo.environment["INK_N_DRAGS"] != "1", under.waitForExistence(timeout: 5) {
+      under.tap()
+      _ = waitFor(5) { (Page.report()?.rect("mk").map { abs($0.midY - 25) < 4 }) ?? false }
+    }
     for _ in 0..<8 {
       guard let r = Page.report(within: 5, where: { $0.rect("mk") != nil }), let m = r.rect("mk") else { continue }
       let d = m.midY - 25
@@ -516,6 +689,22 @@ final class N_AppFrameTests: XCTestCase {
 }
 
 extension Shot {
+  /// The rows of pure red in a rectangle (in points), top to bottom, one sample per point, or nil with none.
+  func redSpan(in rect: CGRect) -> CGRect? {
+    var y0: CGFloat?
+    var y1: CGFloat = 0
+    for y in stride(from: rect.minY, through: rect.maxY, by: 1) {
+      for x in stride(from: rect.minX, through: rect.maxX, by: 1) {
+        if let (px, py) = pixel(CGPoint(x: x, y: y)), let (r, g, b) = rgb(px, py), r > 200, g < 70, b < 70 {
+          if y0 == nil { y0 = y }
+          y1 = y
+          break
+        }
+      }
+    }
+    return y0.map { CGRect(x: rect.minX, y: $0, width: rect.width, height: y1 - $0 + 1) }
+  }
+
   /// The middle of pure red in a rectangle (in points), one sample per point, or nil with none.
   func redCenter(in rect: CGRect) -> CGPoint? {
     var n: CGFloat = 0

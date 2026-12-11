@@ -258,10 +258,12 @@ export const BOX_BUDGET = 7_457;
  * placed by it, and a note on a box that is not there hidden in another layout: 16,104 B. With a block's width kept, an x over it at its width now: 16,198 B. With that share only for a note on a player's or an
  * ad's words, and a box note hidden only when its path finds nothing: 16,351 B. With the bars seen in this
  * load kept, so a stroke over one empty for a moment is still the bar's: 17,565 B. Joined, with
- * no box of ours and no app's frame in the page's flow taken for such a bar: 17,785 B. The chunk is new and unreleased, so its limit was set once more to what the
+ * no box of ours and no app's frame in the page's flow taken for such a bar: 17,785 B. With a sticky
+ * part that keeps only what is left of a top margin that passed through its block: 17,796 B. The
+ * chunk is new and unreleased, so its limit was set once more to what the
  * finished mechanism measures, plus a little.
  */
-export const REFS_BUDGET = 17_800;
+export const REFS_BUDGET = 17_815;
 /**
  * Approximate search (anchor/fuzzy.ts) and the string matcher it uses: a chunk of its own, loaded
  * with the live text chunk when a note is not found, since most pages find every quote as it was
