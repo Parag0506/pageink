@@ -221,6 +221,21 @@ main,
   border-color: var(--accent);
 }
 
+/* The stores just under a page's first paragraph. */
+.get-top {
+  margin: 1.25rem 0 2rem;
+}
+
+.get-top p {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+
+.get-top .stores {
+  margin: 0;
+  gap: 0.5rem;
+}
+
 main {
   padding-block: 1rem 3rem;
 }

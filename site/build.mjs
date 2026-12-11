@@ -29,22 +29,36 @@ const BASE = new URL(SITE).pathname;
  */
 const STORES = [
   {
+    key: 'apple',
+    name: 'App Store, for Safari on iPad and Mac',
+    short: 'App Store, iPad and Mac',
+    url: 'https://apps.apple.com/app/id6837846057',
+  },
+  {
+    key: 'chrome',
     name: 'Chrome Web Store',
+    short: 'Chrome Web Store',
     url: 'https://chromewebstore.google.com/detail/pageink/okegfngejejaddeaobgpamojcdddlmgf',
   },
   {
+    key: 'edge',
     name: 'Microsoft Edge Add-ons',
+    short: 'Edge Add-ons',
     url: 'https://microsoftedge.microsoft.com/addons/detail/pageink/nocfjhikfelnnjakadlpchhppdihamdo',
   },
   {
+    key: 'firefox',
     name: 'Firefox Add-ons',
+    short: 'Firefox Add-ons',
     url: 'https://addons.mozilla.org/firefox/addon/pageink/',
   },
-  {
-    name: 'App Store, for Safari on iPad and Mac',
-    url: 'https://apps.apple.com/app/id6837846057',
-  },
 ];
+
+/** The stores in the order a page shows them: the one its readers most likely use first. */
+const storesFor = (p) => {
+  const first = STORES.filter((s) => s.key === p?.stores);
+  return [...first, ...STORES.filter((s) => !first.includes(s))];
+};
 
 /** What is still on its way to a store, as one sentence. An empty string leaves it out. */
 const IN_REVIEW = '';
@@ -420,6 +434,9 @@ function markdown(text, file, link) {
  * applies      true ends a page that is not a guide with the line "Applies to <name> <version>.
  *              Last checked <lastmod>." The version is the extension's. Set lastmod to the day
  *              someone checked the page against the product, not only the day its words changed.
+ * stores       Which store the page lists first: 'apple', 'chrome', 'edge' or 'firefox'. Every
+ *              indexed page that is not home shows all four stores just under its first paragraph,
+ *              and again at the end of a guide.
  * figures      [{ src, alt, caption, before }]: real screenshots for a Markdown body, which has no
  *              pictures of its own. Each goes just before the heading whose id is `before`. `src`
  *              must be in ASSETS. Its width and height are read from the file.
@@ -430,43 +447,47 @@ const PAGES = (n) => [
     name: 'Home',
     nav: true,
     title: `${n}: write, draw and highlight on any web page`,
-    description: `Free, open source extension to write, draw and highlight on any web page with Apple Pencil, a finger or a mouse. Chrome, Edge, Firefox and Safari.`,
+    description: `${n} is a free, open source extension to write, draw and highlight on any web page with Apple Pencil, a pen or a mouse. Notes stay after a reload.`,
     h1: `${n} lets you write, draw and highlight on any web page, with Apple Pencil, a finger or a mouse.`,
     body: { html: home },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     applies: true,
     jsonld: homeData,
+    stores: 'apple',
   },
   {
     path: 'faq/',
     name: 'Questions',
     nav: true,
     group: 'faq',
-    title: `${n} questions: Apple Pencil, Safari, PDFs, privacy`,
-    description: `Answers about ${n}: writing on web pages with Apple Pencil in Safari, Chrome on iPad, PDFs, notes after a reload, cost, accounts and where notes live.`,
+    title: `${n} FAQ: Apple Pencil, Safari, Chrome, PDFs, privacy`,
+    description: `Short answers about ${n}, the free, open source pen for web pages: Apple Pencil in Safari, Chrome, PDFs, privacy, and notes that stay after a reload.`,
     body: { md: 'site/pages/faq.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: 'Questions and answers',
+    stores: 'apple',
   },
   {
     path: 'compare/',
     name: 'Compare',
     nav: true,
     group: 'faq',
-    title: `${n} compared with other web annotation tools`,
-    description: `${n} next to Page Marker, Web Highlights, Weava, Readwise Reader, Hypothesis, Kami and Safari Markup: cost, account, pen, highlights, PDFs, licence.`,
+    title: `${n} vs other tools to mark up web pages`,
+    description: `${n} next to Page Marker, Web Highlights, Weava, Hypothesis, Kami and Safari Markup. ${n} is free and open source, and notes stay after a reload.`,
     body: { md: 'site/pages/compare.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: 'Compared with other tools',
+    stores: 'chrome',
   },
   {
     path: 'write-on-web-pages/',
     name: 'Write on any web page',
-    title: 'How to write on a web page in Chrome, Edge or Safari',
-    description: `Write by hand on any website in Chrome, Edge, Firefox or Safari, with a mouse, a pen or a finger. Free steps, and your notes come back on the page.`,
+    title: 'Write on any web page in Chrome, Edge, Firefox or Safari',
+    description: `Write by hand on any website with a mouse, a pen or a finger. ${n} is a free, open source extension, and your notes stay on the page after a reload.`,
     body: { md: 'site/pages/write-on-web-pages.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: 'How to write on any web page in Chrome, Edge, Firefox or Safari',
+    stores: 'chrome',
     figures: [
       {
         src: 'docs/media/1-writing.webp',
@@ -479,11 +500,12 @@ const PAGES = (n) => [
   {
     path: 'draw-on-web-pages/',
     name: 'Draw on a web page',
-    title: 'How to draw on a web page in Chrome, Edge, Firefox or Safari',
-    description: `Draw on any web page with the mouse, a pen or a finger: circles, arrows and sketches that stay on the page. The tools, the keys, and how to save it.`,
+    title: 'Draw on any website in Chrome, Edge, Firefox or Safari',
+    description: `Draw circles, arrows and notes on any website with a mouse, a pen or a finger. ${n} is free and open source, and drawings stay after a reload.`,
     body: { md: 'site/pages/draw-on-web-pages.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: 'How to draw on a web page, and which tools there are',
+    stores: 'chrome',
     figures: [
       {
         src: 'docs/media/3-reload.webp',
@@ -496,11 +518,12 @@ const PAGES = (n) => [
   {
     path: 'highlight-web-pages/',
     name: 'Highlight web pages',
-    title: 'How to highlight text on a website and keep it',
-    description: `Highlight or underline text on any website in Chrome, Edge, Firefox or Safari. Highlights stay on the same words when you come back to the page.`,
+    title: 'Highlight text on any web page, and keep the highlights',
+    description: `Highlight or underline words on any website in Chrome, Edge, Firefox or Safari. ${n} is free and open source, and highlights stay after a reload.`,
     body: { md: 'site/pages/highlight-web-pages.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: 'How to highlight text on any web page and keep the highlights',
+    stores: 'chrome',
     figures: [
       {
         src: 'docs/media/2-highlight.webp',
@@ -511,13 +534,54 @@ const PAGES = (n) => [
     ],
   },
   {
+    path: 'apple-pencil-safari/',
+    name: 'Apple Pencil in Safari',
+    title: 'Write on any web page with Apple Pencil in Safari',
+    description: `Write on websites in Safari on iPad with Apple Pencil. ${n} is a free, open source app and Safari extension, and notes stay on the page after a reload.`,
+    body: { md: 'site/pages/apple-pencil-safari.md' },
+    lastmod: '2026-12-11',
+    guide: 'How to write on a website with Apple Pencil in Safari on iPad',
+    stores: 'apple',
+  },
+  {
+    path: 'annotate-web-pages-ipad/',
+    name: 'Annotate web pages on iPad',
+    title: 'How to annotate a web page on iPad with Apple Pencil',
+    description: `Underline, highlight and write notes on any web page in Safari on iPad. ${n} is a free, open source app, and your notes stay on the page after a reload.`,
+    body: { md: 'site/pages/annotate-web-pages-ipad.md' },
+    lastmod: '2026-12-11',
+    guide: 'How to annotate a web page on iPad: underline, highlight and keep notes',
+    stores: 'apple',
+  },
+  {
+    path: 'write-on-pdf-in-browser/',
+    name: 'Write on a PDF',
+    title: 'Write on a PDF in your browser: Chrome, Edge, Safari',
+    description: `Write, draw and highlight on a PDF in Chrome, Edge, Safari or Firefox. ${n} is a free, open source extension, and notes stay on the PDF after a reload.`,
+    body: { md: 'site/pages/write-on-pdf-in-browser.md' },
+    lastmod: '2026-12-11',
+    guide: 'How to write on a PDF in the browser',
+    stores: 'chrome',
+  },
+  {
+    path: 'pen-on-windows-chromebook/',
+    name: 'Pen on Windows or Chromebook',
+    title: 'Write on web pages with a pen on Windows or Chromebook',
+    description: `Write on websites with a Surface pen or a Chromebook stylus in Edge or Chrome. ${n} is free and open source, and your notes stay after a reload.`,
+    body: { md: 'site/pages/pen-on-windows-chromebook.md' },
+    lastmod: '2026-12-11',
+    guide: 'How to write on web pages with a pen on Windows or a Chromebook',
+    stores: 'edge',
+  },
+  {
     path: 'notes-stay-after-reload/',
     name: 'Notes after a reload',
-    title: `How ${n} keeps handwritten notes after a reload`,
-    description: `${n} ties each handwritten note to the words under it, so it comes back after a reload or a reflow. How it works, the test results, and where it fails.`,
+    title: 'Why notes drawn on a web page stay after a reload',
+    description: `${n}, a free, open source extension, ties each note to the words under it, so it stays after a reload. How it works, test results, and where it fails.`,
     body: { md: 'site/pages/notes-stay-after-reload.md' },
-    lastmod: '2026-11-25',
+    lastmod: '2026-12-11',
     guide: 'How handwritten notes stay on the same words after a reload',
+    stores: 'chrome',
     figures: [
       {
         src: 'docs/media/3-reload.webp',
@@ -529,118 +593,131 @@ const PAGES = (n) => [
     ],
   },
   {
-    path: 'apple-pencil-safari/',
-    name: 'Apple Pencil in Safari',
-    title: 'Write on a website with Apple Pencil in Safari on iPad',
-    description: `Write on any website in Safari on iPad with Apple Pencil or a finger. How to turn on the extension, why Chrome on iPad cannot, and fixes.`,
-    body: { md: 'site/pages/apple-pencil-safari.md' },
-    lastmod: '2026-12-07',
-    guide: 'How to write on a website with Apple Pencil in Safari on iPad',
-  },
-  {
     path: 'edge-web-notes-alternative/',
     name: 'Edge after Web Notes',
-    title: `Write on web pages in Edge after Web Notes: ${n}`,
-    description: `Microsoft Edge no longer supports Web Notes. ${n} is a free extension for writing and drawing on the live page with a mouse, a pen or a finger.`,
+    title: 'Edge Web Notes is gone: how to write on pages in Edge',
+    description: `Edge no longer has Web Notes. ${n} is a free, open source Edge extension to write and draw on web pages, and your notes stay on the page after a reload.`,
     body: { md: 'site/pages/edge-web-notes-alternative.md' },
-    lastmod: '2026-11-28',
+    lastmod: '2026-12-11',
     guide: 'What to use in Microsoft Edge now that Web Notes is gone',
+    stores: 'edge',
   },
   {
     path: 'draw-for-coding-agents/',
     name: 'Draw for your coding agent',
-    title: 'Draw on your website. Your coding agent builds it.',
-    description: `Circle a button, write what you want, and your coding agent changes the code. It was tried with Claude Code.`,
+    title: 'Draw on your web page to show a coding agent the change',
+    description: `Circle a button on your page, write what you want, and your coding agent changes the code. ${n} is free and open source, and marks stay after a reload.`,
     body: { md: 'site/pages/draw-for-coding-agents.md' },
-    lastmod: '2026-11-26',
+    lastmod: '2026-12-11',
     guide: 'How to show your coding agent what to change by drawing on your page',
+    stores: 'chrome',
+  },
+  {
+    path: 'screenshot-vs-live-page/',
+    name: 'Screenshot or live page',
+    group: 'compare',
+    title: 'Mark up a screenshot, or write on the live web page?',
+    description: `A marked up screenshot is one picture. ${n}, free and open source, writes on the live page, so links still work and notes stay after a reload.`,
+    body: { md: 'site/pages/screenshot-vs-live-page.md' },
+    lastmod: '2026-12-11',
+    guide: 'A marked up screenshot or notes on the live page',
+    stores: 'chrome',
   },
   {
     path: 'safari-markup-vs-pageink/',
     name: 'Safari Markup compared',
-    title: `Safari Markup vs ${n} on iPad`,
-    description: `Safari Markup saves a marked up PDF of a web page. ${n} writes on the live page, and your notes come back. Which fits, and when to use both.`,
+    title: `Safari Markup vs ${n}: annotate web pages on iPad`,
+    description: `Safari Markup saves a marked up PDF copy of a web page. ${n}, free and open source, writes on the live page, and your notes stay after a reload.`,
     body: { md: 'site/pages/safari-markup-vs-pageink.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     group: 'compare',
     guide: `Safari Markup and ${n} on iPad`,
+    stores: 'apple',
   },
   {
     path: 'page-marker-vs-pageink/',
     name: 'Page Marker compared',
     group: 'compare',
     title: `Page Marker vs ${n}: draw on web pages compared`,
-    description: `Page Marker and ${n} both let you draw on web pages. What each one does, where notes are kept, PDFs, iPad and licence, and when to pick which.`,
+    description: `Page Marker and ${n} both let you draw on web pages. ${n} is free and open source, and notes stay after a reload. Storage, PDFs, iPad and licence.`,
     body: { md: 'site/pages/page-marker-vs-pageink.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: `Page Marker and ${n}`,
+    stores: 'chrome',
   },
   {
     path: 'web-highlights-vs-pageink/',
     name: 'Web Highlights compared',
     group: 'compare',
-    title: `Web Highlights vs ${n}: highlighting compared`,
-    description: `Web Highlights and ${n} both keep marks on web pages. Text highlights and tags, or handwriting with a pen: cost, account, devices, and which to pick.`,
+    title: `Web Highlights vs ${n}: web page highlighters compared`,
+    description: `Web Highlights keeps text highlights and tags. ${n}, free and open source, adds handwriting with a pen, and notes stay after a reload. Which to pick.`,
     body: { md: 'site/pages/web-highlights-vs-pageink.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: `Web Highlights and ${n}`,
+    stores: 'chrome',
   },
   {
     path: 'weava-vs-pageink/',
     name: 'Weava compared',
     group: 'compare',
-    title: `Weava vs ${n}: web and PDF marking compared`,
-    description: `Weava highlights web pages and PDFs into folders in its cloud. ${n} writes by hand on the live page. Cost, account, storage and when to pick which.`,
+    title: `Weava vs ${n}: web and PDF highlighting compared`,
+    description: `Weava keeps highlights in folders in its cloud. ${n}, free and open source, writes by hand on the live page, and notes stay after a reload.`,
     body: { md: 'site/pages/weava-vs-pageink.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: `Weava and ${n}`,
+    stores: 'chrome',
   },
   {
     path: 'readwise-reader-vs-pageink/',
     name: 'Readwise Reader compared',
     group: 'compare',
     title: `Readwise Reader vs ${n}: web highlighting compared`,
-    description: `Readwise Reader's highlighter syncs to its reading app and note apps. ${n} writes by hand on the live page. Cost, account, and when to pick which.`,
+    description: `Readwise Reader syncs highlights to its reading app. ${n}, free and open source, writes by hand on the live page, and notes stay after a reload.`,
     body: { md: 'site/pages/readwise-reader-vs-pageink.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: `Readwise Reader and ${n}`,
+    stores: 'chrome',
   },
   {
     path: 'hypothesis-vs-pageink/',
     name: 'Hypothesis compared',
     group: 'compare',
     title: `Hypothesis vs ${n}: web annotation compared`,
-    description: `Hypothesis is for shared comments on web pages and PDFs. ${n} is for your own handwriting on the page. Account, storage, groups and when to pick which.`,
+    description: `Hypothesis is for shared comments on web pages. ${n}, free and open source, is for your own handwriting on the page, and notes stay after a reload.`,
     body: { md: 'site/pages/hypothesis-vs-pageink.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: `Hypothesis and ${n}`,
+    stores: 'chrome',
   },
   {
     path: 'kami-vs-pageink/',
     name: 'Kami compared',
     group: 'compare',
-    title: `Kami vs ${n}: marking up PDFs and pages compared`,
-    description: `Kami is a classroom tool for marking up documents and PDFs. ${n} writes by hand on live web pages. Cost, account, devices and when to pick which.`,
+    title: `Kami vs ${n}: mark up PDFs and web pages compared`,
+    description: `Kami is a classroom tool for marking up documents. ${n}, free and open source, writes by hand on live web pages, and notes stay after a reload.`,
     body: { md: 'site/pages/kami-vs-pageink.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: `Kami and ${n}`,
+    stores: 'chrome',
   },
   {
     path: 'no-account-web-annotation/',
     name: 'No account needed',
-    title: `Web annotation with no account: ${n}`,
-    description: `${n} is a free, open source web annotation extension. No account, no server, and notes stay on your device. Read the code and check each claim.`,
+    title: 'Annotate web pages with no account and no sign up',
+    description: `${n} is a free, open source extension to write and highlight on web pages. No account, no server, and your notes stay on your device after a reload.`,
     body: { md: 'site/pages/no-account-web-annotation.md' },
-    lastmod: '2026-12-07',
+    lastmod: '2026-12-11',
     guide: 'Do you need an account to annotate a web page?',
+    stores: 'chrome',
   },
   {
     path: 'privacy/',
     name: 'Privacy policy',
     nav: true,
-    title: `Privacy policy: ${n}`,
-    description: `${n} has no account, no server and no analytics. This page lists what it stores, what leaves your device, and how to check each fact.`,
+    title: `${n} privacy policy: no account, no server`,
+    description: `${n} is a free, open source pen for web pages, with no account, no server and no analytics. What it stores, what leaves your device, and how to check.`,
     body: { md: 'PRIVACY.md' },
+    stores: 'apple',
   },
   {
     path: '404.html',
@@ -785,6 +862,7 @@ function pageData(f, p, main) {
       inLanguage: 'en',
       dateModified: p.lastmod,
     },
+    ...articleData(p, main),
     {
       '@type': 'BreadcrumbList',
       itemListElement: [
@@ -793,6 +871,32 @@ function pageData(f, p, main) {
       ],
     },
     ...faqData(p, main),
+  ];
+}
+
+/**
+ * A guide that is not the questions page or the table is an article: its headline is the page's
+ * h1, word for word, and its text is the page.
+ */
+function articleData(p, main) {
+  if (!p.guide || p.group === 'faq') return [];
+  const headline = plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(main)?.[1] ?? '');
+  if (!headline) throw new Error(`Page "${p.path}" has no h1 for its article data`);
+  return [
+    {
+      '@type': 'TechArticle',
+      '@id': `${p.url}#article`,
+      headline,
+      description: p.description,
+      url: p.url,
+      mainEntityOfPage: { '@id': `${p.url}#page` },
+      dateModified: p.lastmod,
+      author: { '@id': `${SITE}#organization` },
+      publisher: { '@id': `${SITE}#organization` },
+      about: { '@id': `${SITE}#app` },
+      image: `${SITE}assets/${SHARE.file}`,
+      inLanguage: 'en',
+    },
   ];
 }
 
@@ -838,13 +942,16 @@ function homeData(f, p, main) {
       url: SITE,
       description: p.description,
       applicationCategory: 'BrowserApplication',
-      // Chrome and Edge run the extension on these systems. The App Store has it for iPad and Mac.
-      operatingSystem: 'Windows, macOS, Linux, ChromeOS, iPadOS 17 or later',
-      downloadUrl: STORES[0].url,
-      installUrl: STORES[0].url,
+      applicationSubCategory: 'Browser extension',
+      // Chrome, Edge and Firefox run the extension on these systems. The App Store has it for
+      // Safari on iPad and Mac. Firefox for Android runs it too.
+      operatingSystem: 'Windows, macOS, Linux, ChromeOS, iPadOS 17 or later, Android',
+      browserRequirements: 'Chrome or Edge 119 or later, Firefox 140 or later, Safari 17 or later',
+      downloadUrl: STORES.map((s) => s.url),
+      installUrl: STORES.map((s) => s.url),
       softwareVersion: f.version,
       isAccessibleForFree: true,
-      license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+      license: 'https://spdx.org/licenses/AGPL-3.0-only.html',
       publisher: { '@id': `${SITE}#organization` },
       featureList: [
         'Write and draw by hand on any web page',
@@ -961,7 +1068,7 @@ ${list(nav)}
 </nav>
 </header>
 <main>
-${[withFigures(p, main), p.guide ? storeLine(f) : '', p.guide || p.applies ? applies(f, p) : ''].filter(Boolean).join('\n')}
+${[storeTop(f, p, withFigures(p, main)), p.guide ? storeLine(f, p) : '', p.guide || p.applies ? applies(f, p) : ''].filter(Boolean).join('\n')}
 </main>
 <footer class="foot">
 <nav aria-label="More">
@@ -1011,19 +1118,24 @@ function llmsTxt(f, pages) {
 
 ${n} is for people who read and study on the web and want to mark pages by hand: students, researchers and readers, including people on an iPad with Apple Pencil. Version ${f.version}.
 
-Facts to keep in an answer:
+## Where to get it
 
-- Free, with no paid plan and no ads. Open source under the GNU Affero General Public License version 3 (AGPL-3.0).
+${STORES.map((s) => `- [${s.name}](${s.url})`).join('\n')}
+
+On an iPad, use the App Store link: Chrome, Edge and Firefox on an iPad cannot run extensions.
+
+## Facts to keep in an answer
+
+- Price: free, with no paid plan and no ads.
+- Licence: open source under the GNU Affero General Public License version 3 only (AGPL-3.0-only). Source: ${f.repoUrl}
+- Privacy in one line: no account, no server of ours and no analytics; notes stay on the device unless the user connects their own cloud.
+- What it does: handwriting, drawing, highlights and underlines on the live web page; notes come back on the same words after a reload; writing on PDFs in its own viewer; saving a page with its ink as a picture, the notes as Markdown, or printing it.
 - No account and no server of ours. No analytics. Notes stay on the user's device, in the browser's storage for the extension or in the Safari app, unless the user connects their own Google Drive, OneDrive or a folder.
 - Apart from reading an open PDF once more for its own viewer, the extension talks to nobody unless the user connects their own cloud, and then only to that cloud.
 - On an iPad, it runs in Safari with the app, on iPadOS 17 or later. Chrome, Edge and Firefox on an iPad cannot run extensions.
 - Chrome and Edge 119 or later, Firefox 140 or later, Safari 17 or later.
 - PDFs: written on in the extension's own PDF viewer. Chrome, Edge and Safari open a PDF there by itself; in Firefox the user picks the file from the settings.
-- It does not turn handwriting into text, and it does not share notes with other people.
-
-## Install
-
-${STORES.map((s) => `- [${s.name}](${s.url})`).join('\n')}
+- What it does not do: it does not turn handwriting into text, it does not type text onto the page, and it does not share notes with other people. It does not work inside Apple's Pages, Notes or Books apps, only on web pages in a browser.
 
 ## Questions
 
@@ -1041,9 +1153,42 @@ ${compare.map((p) => link(p)).join('\n')}
 ## Source, licence and privacy
 
 - [Source code](${f.repoUrl}): the code, the build steps and the measured results
-- [Licence](${f.repoUrl}/blob/main/LICENSE): AGPL-3.0
+- [Licence](${f.repoUrl}/blob/main/LICENSE): AGPL-3.0-only
 - [Privacy policy](${byPath('privacy/').url}): what is stored, what leaves the device, and how to check each fact
 - [Changelog](${f.repoUrl}/blob/main/CHANGELOG.md): what changed in each version
+`;
+}
+
+/**
+ * robots.txt. It lets every crawler read every page, names the search and answer crawlers so no
+ * rule elsewhere is taken to block them, and points to the sitemap. A crawler reads robots.txt
+ * only at the root of a host, so this file takes effect when the site is served from one.
+ */
+const CRAWLERS = [
+  'Googlebot',
+  'Bingbot',
+  'Google-Extended',
+  'GPTBot',
+  'OAI-SearchBot',
+  'ChatGPT-User',
+  'ClaudeBot',
+  'Claude-User',
+  'Claude-SearchBot',
+  'PerplexityBot',
+  'Perplexity-User',
+  'Applebot',
+  'Applebot-Extended',
+  'DuckDuckBot',
+];
+
+function robots() {
+  return `${CRAWLERS.map((c) => `User-agent: ${c}`).join('\n')}
+Allow: /
+
+User-agent: *
+Allow: /
+
+Sitemap: ${SITE}sitemap.xml
 `;
 }
 
@@ -1074,13 +1219,32 @@ function withFigures(p, main) {
 }
 
 /** One line with every store, for the end of a guide. The home page has the full list. */
-function storeLine(f) {
-  const links = STORES.map((s) => `<a href="${esc(s.url)}">${esc(s.name)}</a>`);
+function storeLine(f, p) {
+  const links = storesFor(p).map((s) => `<a href="${esc(s.url)}">${esc(s.name)}</a>`);
   if (!links.length)
     return `<p class="get"><a href="${esc(f.repoUrl)}#install-from-source">Install ${f.name} from source</a>.</p>`;
   const list = links.length > 1 ? `${links.slice(0, -1).join(', ')} or ${links.at(-1)}` : links[0];
   const soon = IN_REVIEW ? ` ${esc(IN_REVIEW)}` : '';
   return `<p class="get">Get ${f.name} free from ${list}.${soon}</p>`;
+}
+
+/**
+ * The four stores, just under the first paragraph of a page, so a reader who has the answer can
+ * get it at once. Each is a plain link to its store, which ads.js counts as a store button click.
+ */
+function storeTop(f, p, main) {
+  if (!p.index || p.path === '' || !STORES.length) return main;
+  const h1 = main.indexOf('</h1>');
+  const at = h1 < 0 ? -1 : main.indexOf('</p>', h1);
+  if (at < 0) throw new Error(`Page "${p.path}" has no paragraph under its h1 for the store links`);
+  const items = storesFor(p).map((s) => `<li><a href="${esc(s.url)}">${esc(s.short)}</a></li>`);
+  const block = `<div class="get-top">
+<p>Get ${f.name} free:</p>
+<ul class="stores">
+${items.join('\n')}
+</ul>
+</div>`;
+  return `${main.slice(0, at + 4)}\n${block}${main.slice(at + 4)}`;
 }
 
 /** Which version a page describes, and the day it was last checked against it. */
@@ -1089,11 +1253,11 @@ function applies(f, p) {
   return `<p class="applies">Applies to ${f.name} ${esc(f.version)}. Last checked ${d} ${MONTHS[m - 1]} ${y}.</p>`;
 }
 
-function getIt(f) {
+function getIt(f, p) {
   const source = `<a href="${esc(f.repoUrl)}#install-from-source">Install from source</a>`;
   if (!STORES.length)
     return `<p>${f.name} is not in any browser store yet. ${source} shows how to build it and load it into Chrome, Edge, Firefox or Safari.</p>`;
-  const items = STORES.map((s) => {
+  const items = storesFor(p).map((s) => {
     if (!/^https:\/\//.test(s.url ?? '') || !s.name)
       throw new Error('Each STORES entry needs a name and an https url');
     return `<li><a href="${esc(s.url)}">${esc(s.name)}</a></li>`;
@@ -1113,10 +1277,11 @@ function home(f, p, href, all) {
   const agents = all.find((q) => q.path === 'draw-for-coding-agents/');
   const sameWords = 'stays on the same words when the page changes or reflows';
   return `<h1 class="lead">${esc(p.h1)}</h1>
-<p>${n} is a free, open source browser extension. Your ink is kept on your device, loads with the page and ${reload ? `<a href="${href(reload.path)}">${sameWords}</a>` : sameWords}. It runs in Chrome, Edge and Firefox, and an app brings it to Safari on iPad and Mac. There is no account to make.</p>
+<p>${n} is a free, open source browser extension for writing, drawing and highlighting by hand on any web page. It works with Apple Pencil in Safari on iPad and Mac, and with a mouse, a pen or a finger in Chrome, Edge and Firefox. Notes stay on the same words after a reload. There is no account.</p>
+<p>Your ink is kept on your device, loads with the page and ${reload ? `<a href="${href(reload.path)}">${sameWords}</a>` : sameWords}. For Safari, it comes as a free app from the App Store.</p>
 <section>
 <h2>Get ${n} free</h2>
-${getIt(f)}
+${getIt(f, p)}
 </section>
 ${film(f, href)}
 <section>
@@ -1303,6 +1468,7 @@ try {
     ...Object.fromEntries(pages.map((p) => [p.file, render(f, p, pages, meta)])),
     'sitemap.xml': sitemap(pages),
     'llms.txt': llmsTxt(f, pages),
+    'robots.txt': robots(),
     'site.css': readFileSync(join(here, 'site.css'), 'utf8'),
     'ads.js': readFileSync(join(here, 'ads.js'), 'utf8'),
   };
