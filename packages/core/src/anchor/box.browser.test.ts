@@ -12,9 +12,10 @@ import { newId } from '../hash';
 import type { memoryKV } from '../store/memory';
 import { makeStroke } from '../strokes/stroke';
 import type { AnchorContext, BoxAnchor, Note, Point, Rect } from '../types';
-import { boxed, boxPart, boxUnder, side } from './box';
+import { boxed, boxPart, boxUnder, side, useBox } from './box';
 import { describe as describeInk } from './describe';
 import { useInFrame } from './inframe';
+import { createResolver } from './resolve';
 import { dropModel } from './text';
 
 beforeAll(async () => {
@@ -435,6 +436,29 @@ describe('finding the box again', () => {
     rig = await openViewer(kv);
     await rig.viewer.ready;
     await until(() => rig.viewer.state().tray === 1, 'in the tray');
+  });
+
+  test('before the page text is read, the quick rung places a note on a picture as its ladder would, and leaves a frame to the box rung', () => {
+    adPage(1);
+    $('main').insertAdjacentHTML(
+      'beforeend',
+      '<figure><img id="pic" width="300" height="200" style="display:block" src="/no-such/harbour.png"><figcaption>The harbour at dawn</figcaption></figure>',
+    );
+    const pic = noteOver(rectOf($('#pic'), 20));
+    expect(pic.anchor.box!.up[0]!.tag).toBe('img');
+    const ad = noteOver(rectOf($('#ad-right iframe')));
+    expect(ad.anchor.box!.up[0]!.tag).toBe('iframe');
+    dropModel(document);
+    const c = ctx();
+    const res = createResolver(c);
+    useBox(res, c);
+    // On a long page the text is read in idle slices; till then the quick rung places what it can.
+    const q = res.quick!(pic.anchor, pic.frame)!;
+    expect(q.method).toBe('path');
+    const full = res.resolve(pic.anchor, pic.frame)!;
+    expect(q.origin).toEqual(full.origin);
+    expect(q.scale).toBe(full.scale);
+    expect(res.quick!(ad.anchor, ad.frame)).toBeUndefined();
   });
 
   test('a note saved before boxes, on the words of a player, cannot be placed by its box: it goes to the tray', async () => {

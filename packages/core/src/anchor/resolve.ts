@@ -53,6 +53,8 @@ export interface Found {
 }
 
 const STALE = Symbol('stale');
+/** A box that is a picture, which the media ladder finds before the box rung (anchor/box.ts BOXES). */
+const PICTURE = /^(img|svg|picture)$/;
 
 /** Approximate search (anchor/fuzzy.ts), a chunk the view loads when a note is not found. */
 type Fuzzy = Pick<typeof import('./fuzzy'), 'findFuzzy' | 'nearPlaces'>;
@@ -703,12 +705,15 @@ export const createResolver: CreateResolver = (ctx: AnchorContext): Resolver => 
       let got: { m: TextModel; f: Found } | undefined;
       if (anchor.type === 'viewport') {
         got = { m: new TextModel(ctx, { lazy: true }), f: findViewport(ctx, null, anchor) };
-        // A note on a box is placed by the box rung alone, which keeps its size and place as the
-        // box shows other content. The quick rung would stretch it with the box.
+        // A note on a box from outside the page is placed by the box rung alone, which keeps its
+        // size and place as the box shows other content. The quick rung would stretch it with the
+        // box. A picture keeps its own ladder first (anchor/box.ts), and this rung is that ladder's
+        // first step: so on a long page its note is placed with the others, not after the text.
         // A note on live text is placed by the live text step, which masks its numbers. The path
         // rung needs its exact words, so it would answer only while they show what they showed when
         // the note was written, and the step that places the note would change with them.
-      } else if (anchor.type === 'media') got = anchor.box ? undefined : quickMedia(ctx, anchor, local);
+      } else if (anchor.type === 'media')
+        got = anchor.box && !PICTURE.test(anchor.box.up[0]!.tag) ? undefined : quickMedia(ctx, anchor, local);
       else got = anchor.live ? undefined : quickQuoted(ctx, anchor, local);
       if (!got) return undefined;
       const r = finish(got.m, memo, anchor, frame, got.f, viewOf(ctx.doc));

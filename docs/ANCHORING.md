@@ -237,7 +237,12 @@ its own, while the parser still runs or the page's text cannot be built in what 
 pass. Words whose context reaches into the next section, as a clock above the article, need the
 blocks round them; on a slow processor that took longer than 1 ms, the first pass of the load had
 spent its budget, and the note was painted a frame or more after its words in about one load in
-eight. Notes it still cannot decide wait. Meanwhile
+eight. A note on a box from outside the page (a frame, a video, a canvas, an embed, an object) is
+left to the box rung, which keeps its size as the box shows other content; a note on a picture keeps
+step 1, since a picture is looked for by its own ladder before the box rung. Before, a note on a
+picture waited for the whole text with the box notes: on a long article it was drawn 100 to 180 ms
+after the picture, while the notes beside it were drawn with their words. Notes it still cannot
+decide wait. Meanwhile
 the document text is built in slices of about 6 ms. Once it is ready, every note is resolved by the full
 ladder: waiting notes are placed, and quick placements are checked and moved if the ladder disagrees.
 On the test set pairs, quick placements agree with the full ladder on every note they decide. On a page
