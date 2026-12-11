@@ -47,9 +47,8 @@ Your notes are kept in the browser's storage for the extension, on your device. 
 - Write in two pen colours, highlight, erase, undo and redo. With Draw on, the keys P, H and E pick the pen, the highlighter and the eraser.
 - Highlight or underline words. A straight line over text becomes a mark on those words. The [highlighting guide](/highlight-web-pages/) shows how.
 - Draw circles, arrows and sketches by hand. The [drawing guide](/draw-on-web-pages/) lists the tools.
-- Use the lasso to move, split or join notes.
 - Use the **More** menu on the bar to **Save as image**, **Save notes as Markdown**, **Copy for chat** or **Print** the page with its ink.
-- Write on PDFs in the extension's own viewer. In Chrome, Edge and Safari, a PDF opens there by itself.
+- Write on PDFs in the extension's own viewer. In Chrome, Edge and Safari, a PDF opens there by itself. The [PDF guide](/write-on-pdf-in-browser/) has the steps.
 
 ## What it cannot do
 
@@ -58,4 +57,4 @@ Your notes are kept in the browser's storage for the extension, on your device. 
 - It does not change the web page for anyone else. Your ink shows only in your own browser.
 - It does not share notes with other people. You can save them as a picture or a file and send that.
 
-More answers are on the [questions page](/faq/). The [comparison page](/compare/) puts PageInk next to other tools for marking up pages.
+With a pen on Windows or a Chromebook, read [writing with a pen on Windows or a Chromebook](/pen-on-windows-chromebook/). More answers are on the [questions page](/faq/). The [comparison page](/compare/) puts PageInk next to other tools for marking up pages.

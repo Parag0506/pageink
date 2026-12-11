@@ -30,7 +30,7 @@ Since version 0.2.3, a note on words that change by themselves, such as a clock,
 
 ## Can I annotate a PDF in the browser?
 
-Yes, in PageInk's own PDF viewer. You write, draw and highlight on the PDF as on a web page, and the notes come back when you open the same file again. In Chrome and Edge, a PDF you open goes to the viewer by itself. In Safari on iPad and Mac, it does too since version 0.2.3, in the same tab. A PDF address opening in the viewer has been checked on the iPad simulator, and not yet on a real iPad. Firefox keeps its own PDF viewer: open the PageInk settings, choose **Open a PDF** and pick the file.
+Yes, in PageInk's own PDF viewer. You write, draw and highlight on the PDF as on a web page, and the notes come back when you open the same file again. In Chrome and Edge, a PDF you open goes to the viewer by itself. In Safari on iPad and Mac, it does too since version 0.2.3, in the same tab. A PDF address opening in the viewer has been checked on the iPad simulator, and not yet on a real iPad. Firefox keeps its own PDF viewer: open the PageInk settings, choose **Open a PDF** and pick the file. [How to write on a PDF in the browser](/write-on-pdf-in-browser/) has each step.
 
 ## Is PageInk free?
 
@@ -57,7 +57,7 @@ Only when you give it to one. **Copy for chat** in the **More** menu puts the te
 - iPad: yes, in Safari, through the PageInk app. iPadOS 17 or later.
 - Mac: yes, in Chrome, Edge and Firefox, and in Safari through the same app. Safari needs macOS 14 or later.
 - Windows and Linux: yes, in Chrome, Edge and Firefox. A pen on a Windows touch screen writes like Apple Pencil.
-- Chromebook: PageInk is a Chrome extension, so it runs in Chrome on ChromeOS as on other computers. Touch screens and pens other than Apple Pencil have been tested with synthetic input only.
+- Chromebook: PageInk is a Chrome extension, so it runs in Chrome on ChromeOS as on other computers. Touch screens and pens other than Apple Pencil have been tested with synthetic input only. [Writing with a pen on Windows or a Chromebook](/pen-on-windows-chromebook/) has the steps.
 - Android: Firefox for Android 142 or later can run it.
 
 Chrome and Edge 119 or later, and Firefox 140 or later, are needed.

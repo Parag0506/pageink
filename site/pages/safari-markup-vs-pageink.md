@@ -56,4 +56,4 @@ Install the free app from the [App Store](https://apps.apple.com/app/id683784605
 
 On your iPad, in the app's own storage, and **Notes** in the app lists every page. There is no account. The app talks to no one until you connect a cloud. [The Apple Pencil guide](/apple-pencil-safari/) says how to keep a copy.
 
-The [comparison page](/compare/) puts PageInk next to other tools too.
+To annotate pages on iPad step by step, read [how to annotate a web page on iPad](/annotate-web-pages-ipad/). The [comparison page](/compare/) puts PageInk next to other tools too, and [screenshot or live page](/screenshot-vs-live-page/) compares a marked up screenshot.

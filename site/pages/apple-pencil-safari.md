@@ -1,6 +1,6 @@
-# How to write on a website with Apple Pencil on iPad
+# How to write on any web page with Apple Pencil in Safari
 
-To write on a website with Apple Pencil, open it in Safari on your iPad with the free PageInk app installed and its Safari extension turned on. Then touch the web page with Apple Pencil and write. The ink sits on the live page, not on a screenshot, and it comes back when you reload.
+To write on a web page with Apple Pencil, open it in Safari on your iPad with the free PageInk app installed and its Safari extension turned on. Then touch the page with Apple Pencil and write. The ink sits on the live page, not on a screenshot, and it comes back when you reload.
 
 Looking for Apple's Pages app instead? This guide is about web pages in Safari. PageInk does not work inside the Pages app. To highlight words in a Pages document on iPad, [Apple's Pages guide](https://support.apple.com/guide/pages-ipad/tanccc10941c/ipados) says to select the text, then tap **Highlight**.
 
@@ -52,7 +52,6 @@ When you scroll, Safari can shrink its toolbar and hide the button. Tap the thin
 - Write and draw in two pen colours.
 - Highlight words. A straight highlighter or pen line over text becomes a mark on those words, and it is redrawn on them at any width.
 - Erase, undo and redo.
-- Use the lasso to move, split or join notes.
 - Write anywhere on a long page. The ink scrolls with the page.
 
 ## What happens when I reload?
@@ -78,4 +77,4 @@ On your iPad, in the app's own storage and not in Safari's website data. There i
 - Since version 0.2.3, a PDF you open in Safari opens in PageInk's own PDF viewer by itself, in the same tab, where you write on it. If Safari's own viewer stays, tap the PageInk button, then **Open in PageInk**. For a file in Files, tap the PageInk button, then **Settings**, then **Open a PDF**, and pick the file. A PDF address opening in the viewer has been checked on the iPad simulator. Neither has been checked on a real iPad yet.
 - PageInk is built to ignore a palm that lands while the Pencil writes.
 
-More answers are on the [questions page](/faq/). To see how PageInk differs from Safari's own Markup, read [Safari Markup compared](/safari-markup-vs-pageink/).
+More answers are on the [questions page](/faq/). To underline, highlight and keep notes, read [how to annotate a web page on iPad](/annotate-web-pages-ipad/). For PDFs, read [how to write on a PDF in the browser](/write-on-pdf-in-browser/). To see how PageInk differs from Safari's own Markup, read [Safari Markup compared](/safari-markup-vs-pageink/).

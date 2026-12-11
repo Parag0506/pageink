@@ -1,8 +1,8 @@
 # What to use in Edge now that Web Notes is gone
 
-Web Notes was a feature of the old Microsoft Edge that let you mark up web pages. [Microsoft's support page](https://support.microsoft.com/en-us/microsoft-edge/find-your-reading-list-web-notes-and-tabs-in-microsoft-edge-3a3c21c2-7e25-9cc1-95f4-9df1f2ad55e5) says the new Edge no longer supports Web notes.
+To write on web pages in Edge now, add a free extension such as PageInk. You write or draw on the live page with a mouse, a pen or a finger, and your notes come back on the same words when you open the page again.
 
-PageInk is a free extension for Edge that does a similar job. You write or draw on the live page with a mouse, a pen or a finger, and your notes come back on the same words when you open the page again. PageInk is not made by Microsoft.
+Web Notes was a feature of the old Microsoft Edge. [Microsoft's support page](https://support.microsoft.com/en-us/microsoft-edge/find-your-reading-list-web-notes-and-tabs-in-microsoft-edge-3a3c21c2-7e25-9cc1-95f4-9df1f2ad55e5) says the new Edge no longer supports Web notes. PageInk is free and open source, and it is not made by Microsoft.
 
 ## How do I start writing on a page in Edge?
 
@@ -15,7 +15,7 @@ PageInk is a free extension for Edge that does a similar job. You write or draw 
 
 For a quick mark, hold Alt and drag with the mouse. You do not need to turn on Draw. In the settings you can change Alt to Control or Meta, or turn this off.
 
-With a pen on a touch screen, touch the page and write. No switch is needed.
+With a pen on a touch screen, touch the page and write. No switch is needed. [Writing with a pen on Windows](/pen-on-windows-chromebook/) has more.
 
 ## Where are my old Web Notes?
 
@@ -24,7 +24,6 @@ The same Microsoft page says that web notes you saved, in Favorites or in OneNot
 ## What can I do with it?
 
 - Write in two pen colours, highlight, erase, undo and redo.
-- Use the lasso to move, split or join notes.
 - Draw a straight line over text to underline or highlight it. The mark is redrawn on the same words when the window is resized.
 - Use the **More** menu on the bar to **Save as image**, **Save notes as Markdown**, **Copy for chat** or **Print**.
 - See every page you wrote on in the **Library** tab of the settings page.

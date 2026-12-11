@@ -28,7 +28,7 @@ Yes. Choose **Save notes as Markdown** in the **More** menu on the bar. The file
 
 ## Can I highlight a PDF?
 
-Yes, in the extension's own PDF viewer. A highlight becomes a mark on the PDF's words. In Chrome, Edge and Safari, a PDF opens in the viewer by itself. In Firefox, open the PageInk settings, choose **Open a PDF** and pick the file.
+Yes, in the extension's own PDF viewer. A highlight becomes a mark on the PDF's words. In Chrome, Edge and Safari, a PDF opens in the viewer by itself. In Firefox, open the PageInk settings, choose **Open a PDF** and pick the file. The [PDF guide](/write-on-pdf-in-browser/) has each step.
 
 ## Where are my highlights kept?
 
@@ -41,4 +41,5 @@ Highlights made in a private window are not saved unless you turn on **Keep ink 
 - [How to write on any web page](/write-on-web-pages/), with the steps for each browser.
 - [How to draw on a web page](/draw-on-web-pages/), with every drawing tool.
 - [How to write on a website with Apple Pencil in Safari on iPad](/apple-pencil-safari/).
+- [How to annotate a web page on iPad](/annotate-web-pages-ipad/).
 - [Web Highlights compared with PageInk](/web-highlights-vs-pageink/), and [other tools](/compare/).

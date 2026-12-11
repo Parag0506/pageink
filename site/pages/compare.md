@@ -1,6 +1,6 @@
 # PageInk compared with other tools for marking up web pages
 
-There are many tools for marking up what you read. They do different jobs. This page puts PageInk next to seven of them, in plain facts, so you can pick the one that fits. The facts about the other tools are from their own websites, help pages and store listings, checked on 7 December 2026. Each tool's own page below lists the sources. PageInk is not connected with any of these tools.
+This page puts PageInk next to seven tools for marking up web pages: what each costs, whether it needs an account, where notes are kept, and whether it writes with a pen. PageInk is free and open source, writes by hand on the live page, and brings your notes back after a reload. The facts about the other tools are from their own websites, help pages and store listings, checked on 7 December 2026. Each tool's own page below lists the sources. PageInk is not connected with any of these tools.
 
 ## The tools side by side
 
@@ -36,6 +36,6 @@ PageInk runs in Safari on iPad through its free app, and Apple Pencil writes on 
 
 ## What does PageInk not do?
 
-It does not turn handwriting into text, share notes with other people, type text onto the page, or sync to note apps. The [questions page](/faq/) has more answers.
+It does not turn handwriting into text, share notes with other people, type text onto the page, or sync to note apps. The [questions page](/faq/) has more answers. To weigh a marked up screenshot against notes on the live page, read [screenshot or live page](/screenshot-vs-live-page/).
 
 If a fact here about another tool is out of date, [open an issue](https://github.com/Parag0506/pageink/issues) and it will be fixed.
