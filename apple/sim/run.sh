@@ -36,6 +36,10 @@
 #                     clock site, its note against a strip the page fixes to the same edge.
 #                     With INK_SIM_DIAG=1 INK_SIM_ONLY=L it runs phase L with the diagnostics build
 #                     and keeps its placing log.
+#   INK_SIM_N_DRAGS=1 phase N puts its marked row under the app's header by slow drags only, as
+#                     it did before the shell page had a button for it.
+#   INK_SIM_N_TEST=<test> phase N runs that test only. With INK_SIM_DIAG=1 INK_SIM_ONLY=N phase N
+#                     runs with the diagnostics build and keeps the app frame's placement passes.
 #   INK_SIM_DIAG=1    instead of B to E, build the diagnostics variant for the device check and
 #                     run phase F: the check page channel and the website check in Mobile Safari.
 #                     With INK_SIM_ONLY=K it runs the time.is part of phase K with that build
@@ -158,8 +162,8 @@ done
 phase() {
   local name="$1"
   say "Phase $name"
-  TEST_RUNNER_INK_PORT="$port" TEST_RUNNER_INK_DIAG="${INK_SIM_DIAG:-0}" TEST_RUNNER_INK_CLOUD_IDS="$cloud_ids" TEST_RUNNER_INK_L_SITE="${INK_SIM_L_SITE:-}" TEST_RUNNER_INK_PDF_REAL="${INK_SIM_PDF_REAL:-0}" xcodebuild -project "$proj" -derivedDataPath "$dd" -scheme SimTests \
-    -destination "id=$id" "${sign[@]}" -only-testing:"SimTests/$name" -resultBundlePath "$out/$name.xcresult" \
+  TEST_RUNNER_INK_PORT="$port" TEST_RUNNER_INK_DIAG="${INK_SIM_DIAG:-0}" TEST_RUNNER_INK_CLOUD_IDS="$cloud_ids" TEST_RUNNER_INK_L_SITE="${INK_SIM_L_SITE:-}" TEST_RUNNER_INK_PDF_REAL="${INK_SIM_PDF_REAL:-0}" TEST_RUNNER_INK_N_DRAGS="${INK_SIM_N_DRAGS:-0}" xcodebuild -project "$proj" -derivedDataPath "$dd" -scheme SimTests \
+    -destination "id=$id" "${sign[@]}" -only-testing:"SimTests/$name${2:+/$2}" -resultBundlePath "$out/$name.xcresult" \
     -collect-test-diagnostics never test-without-building > "$out/$name.log" 2>&1
 }
 
@@ -212,6 +216,10 @@ elif [ "${INK_SIM_DIAG:-}" = 1 ] && [ "$only" = L ]; then
   # Phase L with the diagnostics build: its placing log, with how the bottom of the screen is built
   # (place-*.json), is kept in apple/build/sim. With INK_SIM_L_SITE it visits that real site.
   [ $status -eq 0 ] && { phase L_BarScrollTests || status=1; }
+elif [ "${INK_SIM_DIAG:-}" = 1 ] && [ "$only" = N ]; then
+  # Phase N with the diagnostics build: the app frame's placement passes (place-*.json) are kept
+  # in apple/build/sim. INK_SIM_N_TEST runs one of its tests only, such as test08_RealShapeForcedPassAtTheBounce.
+  [ $status -eq 0 ] && { phase N_AppFrameTests "${INK_SIM_N_TEST:-}" || status=1; }
 elif [ "${INK_SIM_DIAG:-}" = 1 ]; then
   [ $status -eq 0 ] && { phase F_DiagnosticsTests || status=1; }
 elif [ $status -eq 0 ]; then
@@ -247,7 +255,7 @@ elif [ $status -eq 0 ]; then
   # Apps in frames of another site, on a served page.
   if [ -z "$only" ] || [ "$only" = N ]; then
     xcrun simctl terminate "$id" com.apple.mobilesafari > /dev/null 2>&1 || true
-    phase N_AppFrameTests || status=1
+    phase N_AppFrameTests "${INK_SIM_N_TEST:-}" || status=1
   fi
   # The options of a tool from the bar: a colour and a size, and the eraser that cuts.
   if [ -z "$only" ] || [ "$only" = O ]; then

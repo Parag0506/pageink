@@ -52,6 +52,21 @@ g.__inkWatch ??= (() => {
       if (k.split('|')[0] !== me) continue;
       if (!holds.has(k)) holds.set(k, holder(document));
       h = Math.max(h ?? 0, holds.get(k)!(d));
+      // The diagnostics build: each drawing the top page gives, with where it says each note was
+      // written, for the simulator's placing log. Numbers only.
+      if (__INK_DIAG__)
+        top?.postMessage(
+          {
+            'ink-diag-pass': 'given',
+            t: Math.round(performance.now()),
+            sy: scrollY,
+            v: d.v,
+            shown: h,
+            w: Object.fromEntries(Object.entries(d.n ?? {}).map(([id, x]) => [id, x.w])),
+            g: d.g.length,
+          },
+          __INK_DIAG_ORIGIN__,
+        );
     }
     const need = world().need;
     // Where the frame can place notes by what they are on, none shows until it does.
