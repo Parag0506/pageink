@@ -47,7 +47,7 @@ import {
   trayShown,
   writeProbes,
 } from './ad-notes-kit';
-import { type InkNote, layerInfo, line, readStorage, seedStorage, stroke } from './fixtures';
+import { type InkNote, layerInfo, layerPoint, line, readStorage, seedStorage, stroke } from './fixtures';
 
 /** The slot the lab floats a player from, for each kind. */
 const slotOf = (k: FloatKind) => (k[0] === 'd' ? '#vidfig' : '#sp');
@@ -244,6 +244,10 @@ async function ownRow(
       await expect.poll(async () => (await layerInfo(page))?.bar?.tool).toBe(tool);
     }
     await barClick(page, tool);
+    // The options come with a chunk of their own, the first time: their button is there once it is in.
+    await expect
+      .poll(async () => !!(await layerPoint(page, `.iu button[aria-label="${option}"]`)), { timeout: 5000 })
+      .toBe(true);
     await barClick(page, option);
     await page.keyboard.press('Escape');
   };
