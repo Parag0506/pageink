@@ -438,6 +438,44 @@ describe('finding the box again', () => {
     await until(() => rig.viewer.state().tray === 1, 'in the tray');
   });
 
+  test('a picture moved to another section, at another size, with other words round it, keeps the note by its address', async () => {
+    const fig = (w: number) =>
+      `<figure style="margin:0;width:${w + 8}px"><a href="#press"><img width="${w}" height="${w}" style="display:block" src="/no-such/thumb/wine-press.png/250px-wine-press.png"></a><figcaption>An early wine press.</figcaption></figure>`;
+    document.body.innerHTML = `${STYLE}<main><section><h2>Origins</h2><p>Presses for wine and olives were known long before.</p></section><section><h2>The press</h2><p>He adopted the basic design of the screw press and made it his own.</p>${fig(240)}<p>The screw allowed direct pressure on a flat plane.</p></section></main>`;
+    const note = noteOver(rectOf($('img'), 20));
+    expect(note.anchor.box!.up[0]!.tag).toBe('img');
+    const kv = await seed([note]);
+    // A year later: the same picture, smaller, in the first section, between other words.
+    document.body.innerHTML = `${STYLE}<main><section><h2>Origins</h2><div class="thumb">${fig(180)}</div><p>Screw presses were used across Europe for many purposes.</p></section><section><h2>The press</h2><p>The basic design was adopted and mechanised.</p></section></main>`;
+    let rig = await load(kv);
+    const r = $('img').getBoundingClientRect();
+    const p = rig.placed(note.id)!;
+    expect(p.method).toBe('media');
+    expect(p.anchorBox.y).toBeCloseTo(r.top + scrollY, 0);
+    expect(p.anchorBox.w).toBeCloseTo(180, 0);
+    expect(rig.viewer.state().tray).toBe(0);
+    // Two pictures at that address, both between other words: neither is known to be the one.
+    closeAll();
+    document.body.innerHTML = `${STYLE}<main><section><h2>Origins</h2><div class="thumb">${fig(180)}</div><p>Screw presses were used across Europe for many purposes.</p></section><section><h2>Later presses</h2><p>Iron frames replaced the wooden ones.</p><div class="thumb">${fig(180)}</div><p>The basic design was adopted and mechanised.</p></section></main>`;
+    rig = await load(kv);
+    expect(rig.placed(note.id)).toBeUndefined();
+    expect(rig.viewer.state().tray).toBe(1);
+  });
+
+  test('another picture under the same file name, as a rotating ad shows, with other words round it, does not take the note', async () => {
+    const ad = (c: number) =>
+      `<div class="slot"><img width="300" height="250" style="display:block" src="/no-such/creative/${c}/banner_300x250.png"></div>`;
+    document.body.innerHTML = `${STYLE}<main><section><h2>Roses</h2><p>Roses need sun for six hours a day and water at the roots.</p>${ad(111)}<p>Tomatoes grow best against a warm wall and like a deep soak.</p></section></main>`;
+    const note = noteOver(rectOf($('img'), 20));
+    expect(note.anchor.box!.up[0]!.tag).toBe('img');
+    const kv = await seed([note]);
+    // The words the picture sat between are gone, and another creative under the same name sits elsewhere.
+    document.body.innerHTML = `${STYLE}<main><section><h2>Bulbs</h2><p>Plant tulip bulbs in the autumn, a hand deep, pointed end up.</p><aside>${ad(222)}</aside><p>Lift them once the leaves turn yellow in early summer.</p></section></main>`;
+    const rig = await load(kv);
+    expect(rig.placed(note.id)).toBeUndefined();
+    expect(rig.viewer.state().tray).toBe(1);
+  });
+
   test('before the page text is read, the quick rung places a note on a picture as its ladder would, and leaves a frame to the box rung', () => {
     adPage(1);
     $('main').insertAdjacentHTML(

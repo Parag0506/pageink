@@ -6,7 +6,7 @@
  * Every run of white space is folded to one space. A block boundary or <br>
  * counts as white space, so words in neighbouring blocks never run together.
  */
-import type { AnchorContext } from '../types';
+import type { AnchorContext, Rect } from '../types';
 
 /** One text node in the model. */
 export interface Seg {
@@ -687,4 +687,19 @@ export function around(m: TextModel, el: Element): { pre: string; post: string }
     if (words(pre) + words(post) >= 3 || a === m.doc.body) return { pre, post };
   }
   return { pre: t.slice(Math.max(0, p.start - 32), p.start), post: t.slice(p.end, p.end + 32) };
+}
+
+/** The page's scroll, to turn client space into document space. */
+export interface View {
+  sx: number;
+  sy: number;
+}
+
+export function viewOf(doc: Document): View {
+  const w = doc.defaultView;
+  return { sx: w?.scrollX ?? 0, sy: w?.scrollY ?? 0 };
+}
+
+export function toDoc(r: DOMRect | DOMRectReadOnly, v: View): Rect {
+  return { x: r.left + v.sx, y: r.top + v.sy, w: r.width, h: r.height };
 }

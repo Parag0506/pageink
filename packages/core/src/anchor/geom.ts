@@ -3,22 +3,11 @@
  * same functions so that, for one page state, they compute the same origin.
  */
 import { hashKey } from '../hash';
-import type { Anchor, ClipEdge, Point, Rect } from '../types';
-import { flatParent, fold, type Span, type TextModel } from './text';
+import type { Anchor, ClipEdge, Point } from '../types';
+import { flatParent, fold, type Span, type TextModel, type View } from './text';
 
-export interface View {
-  sx: number;
-  sy: number;
-}
-
-export function viewOf(doc: Document): View {
-  const w = doc.defaultView;
-  return { sx: w?.scrollX ?? 0, sy: w?.scrollY ?? 0 };
-}
-
-export function toDoc(r: DOMRect | DOMRectReadOnly, v: View): Rect {
-  return { x: r.left + v.sx, y: r.top + v.sy, w: r.width, h: r.height };
-}
+// In the text model's module, so the box chunk shares them without importing this one.
+export { toDoc, type View, viewOf } from './text';
 
 /** First line box of a range: its first non-empty client rect. */
 export function firstRect(range: Range): DOMRect | null {

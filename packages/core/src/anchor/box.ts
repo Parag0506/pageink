@@ -37,7 +37,18 @@ import type {
   ResolveStep,
 } from '../types';
 import { isStableId, pathOf, resolvePath } from './path';
-import { around, flatParent, fold, getModel, posOf, type TextModel, words } from './text';
+import {
+  around,
+  flatParent,
+  fold,
+  getModel,
+  posOf,
+  type TextModel,
+  toDoc,
+  type View,
+  viewOf,
+  words,
+} from './text';
 
 /** Content the page does not control. Ink over it belongs to the box, and the box is looked for first. */
 export const FOREIGN = new Set(['iframe', 'frame', 'video', 'canvas', 'embed', 'object']);
@@ -54,14 +65,6 @@ const OVERLAY_TEXT = 120;
 /** Most elements of a tag weighed when a box is looked for by its tag alone. */
 const MAX_TAG = 400;
 
-interface View {
-  sx: number;
-  sy: number;
-}
-const viewOf = (doc: Document): View => ({
-  sx: doc.defaultView?.scrollX ?? 0,
-  sy: doc.defaultView?.scrollY ?? 0,
-});
 const area = (r: DOMRect): number => r.width * r.height;
 const r4 = (n: number): number => Math.round(n * 1e4) / 1e4;
 
@@ -566,7 +569,7 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
     const out: Resolved = {
       origin: { x: ox + v.sx, y: oy + v.sy },
       scale: k2,
-      box: { x: rr.left + v.sx, y: rr.top + v.sy, w: rr.width, h: rr.height },
+      box: toDoc(rr, v),
       el: at,
       method: 'box',
       score: 0.6,
@@ -593,11 +596,23 @@ export function boxStep(ctx: AnchorContext, top: boolean): ResolveStep {
     // A box from outside the page is found by its box alone: a frame or a video with the same file
     // name in another slot is another box. A picture keeps its own ladder first.
     if (FOREIGN.has(b.up[0]!.tag)) return place(b, m, false);
-    // A picture found by its path, its address, its name or its caption is taken. One found only by
-    // the text round it must not sit where the text right round its box now disagrees: a look-alike
-    // card in a list. Then the box decides, or the tray.
+    // A picture found by its path, or the page's only one at the note's address, is taken wherever
+    // the page put it now. One found otherwise, by a file name alone (a rotating ad shows other
+    // pictures under one name), its caption, its alt or the text round it, must not sit where the
+    // text right round its box now disagrees: a look-alike card in a list. Then the box decides, or
+    // the tray.
     const r = ladder();
-    if (r && (r.method === 'path' || !against(getModel(ctx), b, r.el))) return r;
+    const mt = getModel(ctx);
+    const s = a.media?.src;
+    const at = (e: Element) =>
+      !!s && ((e as HTMLImageElement).currentSrc || (e as HTMLImageElement).src) === s;
+    if (
+      r &&
+      (r.method === 'path' ||
+        (at(r.el) && mt.media.filter((x) => at(x.el)).length < 2) ||
+        !against(mt, b, r.el))
+    )
+      return r;
     return place(b, m, false);
   };
 }
