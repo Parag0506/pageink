@@ -282,7 +282,9 @@ const oftenOk = often
 const oftenSide = (k) => {
   const o = often[k];
   const again = often.verdict[k] === 'pass' ? '' : `; ${often.verdict[k]} when measured again`;
-  return `${k} ${o.ext.long} of ${o.ext.loads} with the extension, ${o.plain.long} of ${o.plain.loads} alone, ${o.control.long} of ${o.control.loads} with a do-nothing extension${again}`;
+  const p = often.p?.[k]?.control;
+  const chance = Number.isFinite(p) ? ` (chance against the do-nothing extension ${p.toFixed(3)})` : '';
+  return `${k} ${o.ext.long} of ${o.ext.loads} with the extension, ${o.plain.long} of ${o.plain.loads} alone, ${o.control.long} of ${o.control.loads} with a do-nothing extension${chance}${again}`;
 };
 const oftenText = often
   ? `loads with a task over ${budgets.inkLongTaskMs} ms: ${oftenSide('cold')}; ${oftenSide('warm')}`
@@ -331,7 +333,7 @@ const bRows = [
       : sv
         ? `${sv.caused.length} caused by ink; ${oftenText}. Longest task that ran ink script ${ms(stressTask)}, ${ms(B.stress.longestInkTaskInk)} of it ink; ${B.stress.inkLongTasks} such tasks over ${budgets.inkLongTaskMs} ms. Longest page task with / without the extension: cold ${ms(B.stress.cold.longestTask)} / ${ms(B.stress.cold.plainLongestTask)}, warm ${ms(B.stress.warm.longestTask)} / ${ms(B.stress.warm.plainLongestTask)}`
         : `${ms(stressTask)}${Number.isFinite(B.stress?.longestInkTaskInk) ? `, of which ${ms(B.stress.longestInkTaskInk)} inside ink calls, layout they forced included` : ''}`,
-    `no task over ${budgets.inkLongTaskMs} ms that would be within it without its ink part, or with over ${budgets.inkLongTaskMs} ms of ink; ${often ? 'loads with a long task no more often than with a do-nothing extension, beyond chance, in two measures' : 'none only with the extension'}`,
+    `no task over ${budgets.inkLongTaskMs} ms that would be under ${budgets.inkLongTaskMs} ms without its ink part, or with over ${budgets.inkLongTaskMs} ms of ink; ${often ? `loads with a long task no more often than with a do-nothing extension beyond chance (under ${often.alpha ?? 0.05}), in a first measure and again in a second` : 'none only with the extension'}`,
     !Number.isFinite(stressTask)
       ? 'not run'
       : mark(sv ? sv.caused.length === 0 && oftenOk : stressTask < budgets.inkLongTaskMs),
@@ -386,7 +388,13 @@ const sizeText = B.meta.sizes
 const extNote = /(^|\/)ext-real$/.test(B.meta.ext)
   ? `, a copy of the Chrome bench build: the release code plus the performance marks the bench reads`
   : '';
-const bSource = `\`${rel(bPath)}\`, extension \`${B.meta.ext}\`${B.meta.extVersion ? ` (${B.meta.extName} ${B.meta.extVersion})` : ''}${extNote}, run of ${day(B.meta.started)}`;
+/**
+ * The extension's name as results say it: PageInk. The bench records the manifest's short_name.
+ * A run saved before that recorded the manifest's name, which is the Chrome store name
+ * (STORE_NAME_CHROME in packages/extension/src/brand.ts: the name, a colon, then what it does).
+ */
+const extName = String(B.meta.extName ?? '').split(': ')[0];
+const bSource = `\`${rel(bPath)}\`, extension \`${B.meta.ext}\`${B.meta.extVersion ? ` (${extName} ${B.meta.extVersion})` : ''}${extNote}, run of ${day(B.meta.started)}`;
 const bWarn = realExt
   ? ''
   : `\n\nThis bench run measured \`${B.meta.ext}\`, a stand-in that does what the stub does on a page without ink. It is not the built extension. Rerun with \`--ext real\` for the product's numbers.`;

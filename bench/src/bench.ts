@@ -630,7 +630,8 @@ async function main(): Promise<number> {
     meta: {
       ext: ext.startsWith(REPO) ? ext.slice(REPO.length + 1) : ext,
       product: values.ext !== 'dummy' && !/dummy/.test(ext),
-      extName: manifest.name,
+      // The product's name (short_name), not the Chrome store name the manifest's name now carries.
+      extName: manifest.short_name ?? manifest.name,
       extVersion: manifest.version,
       extDigest: digest(ext, [
         'manifest.json',
