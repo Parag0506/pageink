@@ -432,6 +432,21 @@ export function holder(doc: Document): Holder {
   let read = Number.NEGATIVE_INFINITY;
   let due = false;
   let soon = 0;
+  /**
+   * Reads the bars in the next animation frame, once: after the browser has moved that frame's
+   * scroll, and before it paints. A switch to the clip way made between frames would put the
+   * ink's box where the scroll is then, and the move that follows the scroll runs only from the
+   * frame after next: in the frame between, a scroll that went on (a fling) would show the ink
+   * that far off its row.
+   */
+  const frame = (): void => {
+    if (due) return;
+    due = true;
+    doc.defaultView?.requestAnimationFrame(() => {
+      due = false;
+      cut();
+    });
+  };
   /** Reads the app's bars and puts the ink under them: cut out of its box, or by z-index. */
   const cut = (): void => {
     const r = doc.documentElement;
@@ -446,7 +461,7 @@ export function holder(doc: Document): Holder {
       if (!soon)
         soon = setTimeout(() => {
           soon = 0;
-          cut();
+          frame();
         }, 100) as unknown as number;
     } else if (dirty) {
       sticky = stickyIn(own ?? doc.body ?? r, own);
@@ -641,7 +656,7 @@ export function holder(doc: Document): Holder {
         if (h.parentNode !== r) r.append(h);
         style(h as HTMLElement, 'left:0;top:0');
       }
-      cut();
+      frame();
       return;
     }
     if (!wrap) {
@@ -664,7 +679,7 @@ export function holder(doc: Document): Holder {
     const dx = x - l - (w.left - b.left - sc.clientLeft + sc.scrollLeft);
     const dy = y - t - (w.top - b.top - sc.clientTop + sc.scrollTop);
     for (const h of els) style(h as HTMLElement, `left:${dx}px;top:${dy}px`);
-    cut();
+    frame();
   };
   // A script that replaces the document's nodes, the page that removes ours, or an app that makes
   // its scroller again or changes what is in it: the ink goes back to its place.
@@ -678,12 +693,7 @@ export function holder(doc: Document): Holder {
   const marks = new MutationObserver((list) => {
     if (list.every((m) => (m.target as Element).hasAttribute(OURS))) return;
     dirty = true;
-    if (due) return;
-    due = true;
-    doc.defaultView?.requestAnimationFrame(() => {
-      due = false;
-      cut();
-    });
+    frame();
   });
   const sizes = new ResizeObserver(() => {
     dirty = true;
@@ -694,7 +704,7 @@ export function holder(doc: Document): Holder {
   // After a scroll (a sticky bar that has stuck or come loose), a transition, or a new window size.
   const again = (): void => {
     clearTimeout(settle);
-    settle = setTimeout(cut, 150) as unknown as number;
+    settle = setTimeout(frame, 150) as unknown as number;
   };
   for (const k of ['scroll', 'transitionend', 'animationend', 'resize'])
     doc.defaultView?.addEventListener(k, again, { capture: true, passive: true });

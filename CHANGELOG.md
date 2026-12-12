@@ -9,6 +9,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   on the picture when the picture is the page's only one at the same address. Since 0.2.3 it went
   to the tray. A picture that only shares the file name, as a rotating ad's next picture does, is
   not taken, and neither is one of two at the same address.
+- On an app frame with its own bars, ink that switches to the box fixed to the screen during a
+  scroll stays on its row. The switch could be made between two frames, and the ink then showed
+  one frame's scroll off its row (98 px once in Chromium) until the next frame. The frame now reads
+  the bars and switches only in an animation frame.
 - On a long page, a note on an image is drawn with the image again, in the same frame as the notes
   on the words round it. Since 0.2.3 it waited for the whole page's text, as a note on an ad or a
   video does, and came 100 to 180 ms after the image on a long article.
