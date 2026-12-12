@@ -628,7 +628,11 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
         path cuts the bars out, and a scroll timeline of the document (`ScrollTimeline`, made once,
         a range in px so it moves 1 px per px whatever the page's height) moves the ink in it as
         the content. Until the move runs, the ink's box is put where the move would put it, so a
-        switch between the ways moves no ink and hides none.
+        switch between the ways moves no ink and hides none. The bars are read, and the way
+        switched, only in an animation frame, after the browser has moved that frame's scroll: in
+        Chromium the move runs only from the frame after the one it is made for, so a switch made
+        between two frames (a read that waited, a new drawing from the top page) left the ink
+        one frame's scroll off its row while the scroll went on (98 px once in a smooth scroll).
       - With no bars, the ink stays in the document at the top level, as before.
       - Boxes of the app in the top layer (a modal dialog, a popover) are over the ink on both ways,
         as over everything. A box fixed to the screen that is not a bar (a panel, a toast) is over
@@ -1161,7 +1165,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Boxes (`content/box.js`), minified           | under 7,488 B (`test/stub-size.test.ts`)                                                                                          | 7,478 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Frame content (`content/framed.js`)          | under 8,530 B (`test/stub-size.test.ts`)                                                                                          | 8,524 B in Chrome                                                       |
-| Frame watch (`content/watch.js`), minified   | under 15,620 B (`test/stub-size.test.ts`)                                                                                         | 15,595 B in Chrome                                                      |
+| Frame watch (`content/watch.js`), minified   | under 15,620 B (`test/stub-size.test.ts`)                                                                                         | 15,607 B in Chrome                                                      |
 | Frame references (`content/frefs.js`)        | under 42,750 B (`test/stub-size.test.ts`)                                                                                         | 42,726 B in Chrome                                                      |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |

@@ -535,9 +535,9 @@ async function stickyApp(style: string, body: string): Promise<HTMLIFrameElement
   return f;
 }
 
-/** A red block of ink 200 wide at x 40, from document y `y0` to `y1`. */
-const block = (y0: number, y1: number, e?: string): Held => ({
-  v: 1,
+/** A red block of ink 200 wide at x 40, from document y `y0` to `y1`; version `v`. */
+const block = (y0: number, y1: number, e?: string, v = 1): Held => ({
+  v,
   b: 'multiply',
   ...(e ? { e } : {}),
   g: [[0, `translate(40 ${y0})`, [RED, `M0 0L200 0L200 ${y1 - y0}L0 ${y1 - y0}Z`]]],
@@ -1093,6 +1093,92 @@ test('switching between the two ways moves no ink and hides none: a bar that get
     shownOut.filter((x) => x.over || x.err > 2),
     'pictures with ink over the header, or hidden (rows off, as in the steps above)',
   ).toEqual([]);
+});
+
+// A switch to the clip way puts the ink's box where the scroll is when it is made, until the move
+// that follows the scroll runs: from the frame after the one it is made for. Made between two
+// frames, a scroll that goes on before the next frame (a fling) would show the ink that far off its
+// row in that frame. Here the scroll goes on by 40 px right after each switch, as in a fling.
+test('a switch to the clip way made by a read that waited, then the scroll goes on before the next frame: the ink on its row', async () => {
+  const f = await stickyApp(
+    '#hd{position:sticky;top:0;height:50px;background:#333}#bx{left:60px;top:500px;width:20px;height:20px}#bx.on{position:absolute}',
+    `<div id="hd">Header</div>${ROWS}<div id="bx"></div>`,
+  );
+  const w = f.contentWindow!;
+  const d = f.contentDocument!;
+  const roots = rootsOf(w);
+  w.scrollTo(0, 200);
+  holder(d)(block(210, 1500));
+  await raf(w);
+  await raf(w);
+  const host = [...d.documentElement.children].find((e) => e.localName.endsWith('-held'))!;
+  const path = () =>
+    roots
+      .flatMap((r) => [...r.querySelectorAll('path')])
+      .find((p) => p.getAttribute('fill') === RED && p.isConnected)!;
+  const off = () =>
+    Math.abs(path().getBoundingClientRect().top - d.getElementById('r5')!.getBoundingClientRect().top);
+  let moved = 0;
+  new MutationObserver(() => {
+    if (wayOf(d).way === 'clip' && !moved) {
+      moved = w.scrollY + 40;
+      w.scrollTo(0, moved);
+    }
+  }).observe(host, { attributes: true });
+  // A class on the bar: read in the next frame. A box onto the notes right after: that read
+  // waits, as reads come at most each 100 ms, and the clip way is taken when it is made.
+  d.getElementById('hd')!.classList.add('x');
+  await raf(w);
+  await raf(w);
+  expect(wayOf(d).way, 'the way before the box comes').toBe('native');
+  d.getElementById('bx')!.classList.add('on');
+  const out: number[] = [];
+  for (let i = 0; i < 30 && out.length < 3; i++) {
+    await raf(w);
+    if (moved) out.push(off());
+  }
+  expect(w.scrollY, 'the scroll gone on after the switch').toBe(moved);
+  expect(wayOf(d).way).toBe('clip');
+  expect(Math.max(...out), 'px of the ink off its row in the frames after the switch').toBeLessThanOrEqual(
+    0.5,
+  );
+});
+
+test('a new drawing on the clip way given between two frames, then the scroll goes on before the next frame: the ink on its row', async () => {
+  const f = await stickyApp(
+    '#hd{position:sticky;top:0;height:50px;background:#333}#bx{position:absolute;left:60px;top:500px;width:20px;height:20px}',
+    `<div id="hd">Header</div>${ROWS}<div id="bx"></div>`,
+  );
+  const w = f.contentWindow!;
+  const d = f.contentDocument!;
+  const roots = rootsOf(w);
+  const hold = holder(d);
+  w.scrollTo(0, 200);
+  hold(block(210, 1500));
+  await raf(w);
+  await raf(w);
+  expect(wayOf(d).way).toBe('clip');
+  const path = () =>
+    roots
+      .flatMap((r) => [...r.querySelectorAll('path')])
+      .find((p) => p.getAttribute('fill') === RED && p.isConnected)!;
+  const out: number[] = [];
+  for (let v = 2; v < 8; v++) {
+    await raf(w);
+    // Between two frames, as a word from the top page comes.
+    await new Promise((r) => setTimeout(r, 0));
+    hold(block(210, 1500, undefined, v));
+    w.scrollTo(0, w.scrollY + 40);
+    await raf(w);
+    out.push(
+      Math.abs(path().getBoundingClientRect().top - d.getElementById('r5')!.getBoundingClientRect().top),
+    );
+  }
+  expect(wayOf(d).way).toBe('clip');
+  expect(
+    Math.max(...out),
+    'px of the ink off its row in the frame after each new drawing',
+  ).toBeLessThanOrEqual(0.5);
 });
 
 test('a bar with a z-index inside a box with a transform: by the level of that box; the clip way when the box holds the content', async () => {
