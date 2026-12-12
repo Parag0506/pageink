@@ -317,6 +317,8 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
   // of its own not counted for a box under it: box.js 7,076 B. A box that grew or shrank evenly in
   // another layout placing its note: 7,399 B. With those rules held only when the window has another
   // width: 7,478 B. The chunk is unreleased, so its limit was set to what it measures, plus about 10 B.
+  // It shipped in 0.2.3 with that limit. A picture found as the page's only one at its address taken
+  // wherever the page put it, with the scroll and rect helpers shared from the viewer: 7,477 B.
   test('the box, bar and off chunks fit their budgets', () => {
     expect(Buffer.byteLength(box)).toBeLessThan(7_488);
     expect(Buffer.byteLength(bar)).toBeLessThan(3_000);

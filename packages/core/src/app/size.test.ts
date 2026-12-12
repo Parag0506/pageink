@@ -217,7 +217,9 @@ export const LIVE_BUDGET = 8_202;
  * another layout placing its note at its scale, and a note on a box in its slot hidden while the box
  * floats in another layout: 7,368 B. With those rules held only when the window has another width
  * than when the note was written: 7,447 B. The chunk is new and unreleased, so its limit was set to
- * what it measures, plus about 10 B.
+ * what it measures, plus about 10 B. It shipped in 0.2.3 with that limit. A picture found as the
+ * page's only one at its address taken wherever the page put it, with the scroll and rect helpers
+ * shared from the text model: 7,452 B. The limit did not change.
  */
 export const BOX_BUDGET = 7_457;
 /**

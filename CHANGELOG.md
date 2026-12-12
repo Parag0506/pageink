@@ -5,6 +5,10 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- A note on a picture that the page moved to another place, with other words round it, comes back
+  on the picture when the picture is the page's only one at the same address. Since 0.2.3 it went
+  to the tray. A picture that only shares the file name, as a rotating ad's next picture does, is
+  not taken, and neither is one of two at the same address.
 - On a long page, a note on an image is drawn with the image again, in the same frame as the notes
   on the words round it. Since 0.2.3 it waited for the whole page's text, as a note on an ad or a
   video does, and came 100 to 180 ms after the image on a long article.
