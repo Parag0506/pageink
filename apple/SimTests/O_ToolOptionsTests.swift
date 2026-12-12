@@ -308,10 +308,12 @@ final class O_ToolOptionsTests: XCTestCase {
     let path: [NSValue] = (0...steps).map { i in
       NSValue(cgPoint: CGPoint(x: start.x, y: start.y + dy * CGFloat(i) / CGFloat(steps)))
     }
-    let count = min(40, Int(((0.3 + duration) / pace).rounded(.up)) + 2)
+    // Shots go on for as long as the drag may take on a busy Mac, however long each one takes: the
+    // replay of the touch can take half as long again as planned, and a shot's time varies.
+    let span = Int((0.3 + duration * 1.8) * 1000)
     let got = expectation(description: "shots")
     var times: [(t0: Double, t1: Double)] = []
-    let ask = URLSession.shared.dataTask(with: Sim.url("shots?n=\(count)")) { data, _, _ in
+    let ask = URLSession.shared.dataTask(with: Sim.url("shots?for=\(span)")) { data, _, _ in
       if let data, let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Double]] {
         times = list.map { ($0["t0"] ?? 0, $0["t1"] ?? 0) }
       }
@@ -322,19 +324,25 @@ final class O_ToolOptionsTests: XCTestCase {
     let began = Date().timeIntervalSince1970 * 1000
     var e: NSError?
     XCTAssertTrue(SynthTouches([path], duration, Touch.orientation, &e), "The drag failed: \(e?.localizedDescription ?? "")")
-    wait(for: [got], timeout: 30)
+    // The touch is replayed to its end before SynthTouches returns. On a busy Mac the replay takes
+    // longer than planned, and the finger is where the replay has got to, not where the plan says:
+    // its time is spread evenly over the time the replay really took.
+    let took = max(duration, (Date().timeIntervalSince1970 * 1000 - began) / 1000 - 0.05)
+    wait(for: [got], timeout: 60)
     var rows: [String] = []
     var worst: CGFloat = 0
     var tallest: CGFloat = 0
     var lines = 0
     var first = Double.infinity
     var last = 0.0
+    /** How far the ink's top was behind the finger in the last shot of the drag. */
+    var endLag: CGFloat = 0
     let wide = CGRect(x: band.minX - 40, y: band.minY - 40, width: band.width + 80, height: band.height + dy + 80)
     for (k, t) in times.enumerated() {
       let a = (t.t0 - began) / 1000
       let z = (t.t1 - began) / 1000
       // Only the shots taken while the finger moved.
-      guard a > 0.05, z < duration - 0.05,
+      guard a > 0.05, z < took - 0.05,
         let png = try? Data(contentsOf: Sim.url("shot-\(k).png")), let image = UIImage(data: png)
       else { continue }
       first = min(first, a)
@@ -363,19 +371,20 @@ final class O_ToolOptionsTests: XCTestCase {
       }
       lines = max(lines, grey)
       // Where the finger was while the shot was taken: between the two times.
-      let lo = line.box.minY + dy * CGFloat(max(0, min(1, a / duration)))
-      let hi = line.box.minY + dy * CGFloat(max(0, min(1, z / duration)))
+      let lo = line.box.minY + dy * CGFloat(max(0, min(1, a / took)))
+      let hi = line.box.minY + dy * CGFloat(max(0, min(1, z / took)))
       let off = bx.minY < lo ? lo - bx.minY : bx.minY > hi ? bx.minY - hi : 0
       worst = max(worst, off)
+      endLag = lo - bx.minY
       tallest = max(tallest, bx.height)
       rows.append(String(format: "%.2f to %.2f s: ink top %.0f, finger %.0f to %.0f, ink %.0f tall, %d grey points of a line", a, z, bx.minY, lo, hi, bx.height, grey))
     }
     attach(self, "dragged")
-    note("lassomove", "\(rows.count) shots during the drag of \(String(format: "%.1f", duration)) s, a shot \(String(format: "%.2f", pace)) s; ink top from the finger's place at most \(String(format: "%.0f", worst)) pt; ink at most \(String(format: "%.0f", tallest)) pt tall, the line \(String(format: "%.0f", line.box.height)) pt; \(rows.prefix(12).joined(separator: "; "))")
+    note("lassomove", "\(rows.count) shots during the drag of \(String(format: "%.1f", duration)) s (replayed in \(String(format: "%.1f", took)) s), a shot \(String(format: "%.2f", pace)) s; ink top from the finger's place at most \(String(format: "%.0f", worst)) pt, \(String(format: "%.0f", endLag)) pt behind it at the end; ink at most \(String(format: "%.0f", tallest)) pt tall, the line \(String(format: "%.0f", line.box.height)) pt; \(rows.prefix(12).joined(separator: "; "))")
     XCTAssertGreaterThan(rows.count, 3, "Too few shots during the drag (a shot took \(String(format: "%.2f", pace)) s)")
     // The shots cover the drag: one taken in its first third, one in its last third.
-    XCTAssertTrue(first < duration / 3 && last > duration * 2 / 3,
-      "The shots do not cover the drag: from \(String(format: "%.2f", first)) to \(String(format: "%.2f", last)) s of \(String(format: "%.1f", duration)) s")
+    XCTAssertTrue(first < took / 3 && last > took * 2 / 3,
+      "The shots do not cover the drag: from \(String(format: "%.2f", first)) to \(String(format: "%.2f", last)) s of \(String(format: "%.1f", took)) s")
     // Within the simulator's limits: a shot takes a while, and the frames it shows lag the touch.
     XCTAssertLessThanOrEqual(worst, 40, "The ink was not under the finger during the drag")
     // A line drawn from the grab to the finger would make the ink far taller than the line.

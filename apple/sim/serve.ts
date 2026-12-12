@@ -55,15 +55,19 @@ createServer((req, res) => {
   }
   // Screenshots of the simulator taken from this Mac while a test's touch goes on, which the test
   // itself cannot take then: n of them one after the other, each with the times it was taken
-  // between, in ms since 1970. Then each one as a picture. Needs the run's device (run.sh).
+  // between, in ms since 1970. Then each one as a picture. Needs the run's device (run.sh). With
+  // `for`, shots are taken until that many ms have passed (at most 40), however long each takes.
   if (path === '/shots') {
     const dev = process.env.INK_SIM_DEVICE;
-    const n = Math.min(40, Number(new URL(req.url ?? '/', 'http://x').searchParams.get('n') ?? 8));
+    const q = new URL(req.url ?? '/', 'http://x').searchParams;
+    const span = Number(q.get('for') ?? 0);
+    const n = span > 0 ? 40 : Math.min(40, Number(q.get('n') ?? 8));
+    const from = Date.now();
     if (!dev) return void res.writeHead(404, base).end('no device');
     mkdirSync(logs, { recursive: true });
     const got: { t0: number; t1: number }[] = [];
     const next = (k: number): void => {
-      if (k >= n) return void res.writeHead(200, { ...base, 'content-type': 'application/json' }).end(JSON.stringify(got));
+      if (k >= n || (span > 0 && Date.now() - from >= span)) return void res.writeHead(200, { ...base, 'content-type': 'application/json' }).end(JSON.stringify(got));
       const t0 = Date.now();
       execFile('xcrun', ['simctl', 'io', dev, 'screenshot', '--type=png', join(logs, `shot-${k}.png`)], () => {
         got.push({ t0, t1: Date.now() });
