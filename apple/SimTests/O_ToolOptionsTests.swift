@@ -243,8 +243,10 @@ final class O_ToolOptionsTests: XCTestCase {
   }
 
   /// A wavy line, selected with the lasso, dragged 200 pt down with one finger. Shots taken while
-  /// the finger moves find the ink under it each time, never a line drawn from where it was
-  /// grabbed; after the lift and after a reload the ink is 200 pt lower.
+  /// the finger moves, from the start of the drag to its end, find the ink under it each time,
+  /// never a line drawn from where it was grabbed; after the lift and after a reload the ink is
+  /// 200 pt lower. The drag lasts as long as the shots need: a shot takes about 0.25 s, and up to
+  /// 0.6 s while other work loads the Mac, when a drag of a fixed 2.4 s held only 3 of them.
   func test02_LassoMovesWithTheFinger() throws {
     Page.currentPath = "sim.html"
     Page.open("sim.html")
@@ -282,16 +284,34 @@ final class O_ToolOptionsTests: XCTestCase {
     XCTAssertTrue(Self.control("Done").waitForExistence(timeout: 5), "Nothing was selected: the selection's bar did not show")
     attach(self, "selected")
 
-    // The drag: 200 pt down from the middle of the line over 2.4 s, shots all along.
+    // The test cannot take a shot while its touch goes on: the run's page server takes them from
+    // the Mac (serve.ts, /shots), asked just before the touch starts. How long one takes now is
+    // measured first, with two shots.
+    var pace: Double = 0.25
+    let probe = expectation(description: "pace")
+    URLSession.shared.dataTask(with: Sim.url("shots?n=2")) { data, _, _ in
+      if let data, let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Double]],
+        let slow = list.map({ (($0["t1"] ?? 0) - ($0["t0"] ?? 0)) / 1000 }).max(), slow > 0
+      {
+        pace = slow
+      }
+      probe.fulfill()
+    }.resume()
+    wait(for: [probe], timeout: 30)
+
+    // The drag: 200 pt down from the middle of the line, at least 2.4 s and long enough for about
+    // eight shots at that pace (at most 8 s), shots all along.
     let start = CGPoint(x: line.box.midX, y: line.box.midY)
     let dy: CGFloat = 200
-    let duration: TimeInterval = 2.4
-    let path: [NSValue] = (0...48).map { i in NSValue(cgPoint: CGPoint(x: start.x, y: start.y + dy * CGFloat(i) / 48)) }
-    // The test cannot take a shot while its touch goes on: the run's page server takes them from
-    // the Mac (serve.ts, /shots), asked just before the touch starts.
+    let duration: TimeInterval = min(8, max(2.4, pace * 8))
+    let steps = max(48, Int(duration * 20))
+    let path: [NSValue] = (0...steps).map { i in
+      NSValue(cgPoint: CGPoint(x: start.x, y: start.y + dy * CGFloat(i) / CGFloat(steps)))
+    }
+    let count = min(40, Int(((0.3 + duration) / pace).rounded(.up)) + 2)
     let got = expectation(description: "shots")
     var times: [(t0: Double, t1: Double)] = []
-    let ask = URLSession.shared.dataTask(with: Sim.url("shots?n=10")) { data, _, _ in
+    let ask = URLSession.shared.dataTask(with: Sim.url("shots?n=\(count)")) { data, _, _ in
       if let data, let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Double]] {
         times = list.map { ($0["t0"] ?? 0, $0["t1"] ?? 0) }
       }
@@ -307,6 +327,8 @@ final class O_ToolOptionsTests: XCTestCase {
     var worst: CGFloat = 0
     var tallest: CGFloat = 0
     var lines = 0
+    var first = Double.infinity
+    var last = 0.0
     let wide = CGRect(x: band.minX - 40, y: band.minY - 40, width: band.width + 80, height: band.height + dy + 80)
     for (k, t) in times.enumerated() {
       let a = (t.t0 - began) / 1000
@@ -315,6 +337,8 @@ final class O_ToolOptionsTests: XCTestCase {
       guard a > 0.05, z < duration - 0.05,
         let png = try? Data(contentsOf: Sim.url("shot-\(k).png")), let image = UIImage(data: png)
       else { continue }
+      first = min(first, a)
+      last = max(last, z)
       let s = Shot(image)
       let pts = s.inkPoints(in: wide)
       guard !pts.isEmpty else {
@@ -347,8 +371,11 @@ final class O_ToolOptionsTests: XCTestCase {
       rows.append(String(format: "%.2f to %.2f s: ink top %.0f, finger %.0f to %.0f, ink %.0f tall, %d grey points of a line", a, z, bx.minY, lo, hi, bx.height, grey))
     }
     attach(self, "dragged")
-    note("lassomove", "\(rows.count) shots during the drag; ink top from the finger's place at most \(String(format: "%.0f", worst)) pt; ink at most \(String(format: "%.0f", tallest)) pt tall, the line \(String(format: "%.0f", line.box.height)) pt; \(rows.prefix(12).joined(separator: "; "))")
-    XCTAssertGreaterThan(rows.count, 3, "Too few shots during the drag")
+    note("lassomove", "\(rows.count) shots during the drag of \(String(format: "%.1f", duration)) s, a shot \(String(format: "%.2f", pace)) s; ink top from the finger's place at most \(String(format: "%.0f", worst)) pt; ink at most \(String(format: "%.0f", tallest)) pt tall, the line \(String(format: "%.0f", line.box.height)) pt; \(rows.prefix(12).joined(separator: "; "))")
+    XCTAssertGreaterThan(rows.count, 3, "Too few shots during the drag (a shot took \(String(format: "%.2f", pace)) s)")
+    // The shots cover the drag: one taken in its first third, one in its last third.
+    XCTAssertTrue(first < duration / 3 && last > duration * 2 / 3,
+      "The shots do not cover the drag: from \(String(format: "%.2f", first)) to \(String(format: "%.2f", last)) s of \(String(format: "%.1f", duration)) s")
     // Within the simulator's limits: a shot takes a while, and the frames it shows lag the touch.
     XCTAssertLessThanOrEqual(worst, 40, "The ink was not under the finger during the drag")
     // A line drawn from the grab to the finger would make the ink far taller than the line.
