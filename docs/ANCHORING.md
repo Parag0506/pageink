@@ -869,16 +869,18 @@ pairs are added. It does not measure speed on real devices; the bench and the de
 <!-- results:anchoring:start -->
 | measure                                                           | result | target          | status |
 | ----------------------------------------------------------------- | -----: | --------------- | ------ |
-| Right place, of notes whose content still exists (document pages) |  99.4% | 95.0% or better | pass   |
+| Right place, of notes whose content still exists (document pages) |  99.3% | 95.0% or better | pass   |
 | Accounted for, placed or in the tray (all runs)                   | 100.0% | 100.0%          | pass   |
-| Wrong place (document pages)                                      |   0.3% | under 2.0%      | pass   |
+| Wrong place (document pages)                                      |   0.4% | under 2.0%      | pass   |
 
 | note kind    | notes | right | tray, correct | miss | wrong | right of present | wrong |
 | ------------ | ----: | ----: | ------------: | ---: | ----: | ---------------: | ----: |
-| figure       |   262 |   254 |             6 |    0 |     0 |           100.0% |  0.0% |
+| box          |     6 |     3 |             1 |    0 |     2 |            75.0% | 33.3% |
+| figure       |   262 |   252 |             6 |    2 |     0 |            99.2% |  0.0% |
 | gap          |   215 |   209 |             4 |    2 |     0 |            99.1% |  0.0% |
 | heading      |   791 |   755 |            32 |    1 |     3 |            99.7% |  0.4% |
 | line         |   617 |   589 |            26 |    0 |     0 |            99.3% |  0.0% |
+| live         |    24 |    23 |             1 |    0 |     0 |           100.0% |  0.0% |
 | margin-left  |   401 |   382 |            15 |    2 |     0 |            99.2% |  0.0% |
 | margin-right |   338 |   324 |            11 |    0 |     1 |            99.7% |  0.3% |
 | table        |   136 |   123 |             2 |    2 |     6 |            94.6% |  4.4% |
@@ -886,14 +888,16 @@ pairs are added. It does not measure speed on real devices; the bench and the de
 
 | ladder step | notes | right | tray, correct | miss | wrong | right of present | wrong |
 | ----------- | ----: | ----: | ------------: | ---: | ----: | ---------------: | ----: |
-| exact       |   703 |   698 |             0 |    0 |     5 |            99.4% |  0.7% |
+| box         |     5 |     3 |             0 |    0 |     2 |            75.0% | 40.0% |
+| exact       |   704 |   699 |             0 |    0 |     5 |            99.4% |  0.7% |
 | fuzzy       |    34 |    31 |             0 |    0 |     3 |           100.0% |  8.8% |
 | hidden      |     7 |     0 |             0 |    0 |     0 |           100.0% |  0.0% |
-| media       |    39 |    38 |             0 |    0 |     1 |           100.0% |  2.6% |
-| path        |  3035 |  3023 |             0 |    0 |     4 |            99.9% |  0.1% |
-| tray        |   145 |     0 |           134 |   11 |     0 |             0.0% |  0.0% |
+| live        |    23 |    23 |             0 |    0 |     0 |           100.0% |  0.0% |
+| media       |    37 |    36 |             0 |    0 |     1 |           100.0% |  2.7% |
+| path        |  3034 |  3022 |             0 |    0 |     4 |            99.9% |  0.1% |
+| tray        |   149 |     0 |           136 |   13 |     0 |             0.0% |  0.0% |
 
-Source: `testset/results/latest.json`, anchor module `packages/core/src/anchor/index.ts`, run of 2026-11-22, 3,963 notes. Per category of change: [RESULTS.md](RESULTS.md).
+Source: `testset/results/latest.json`, anchor module `packages/core/src/anchor/index.ts`, run of 2026-12-12, 3,993 notes. Per category of change: [RESULTS.md](RESULTS.md).
 <!-- results:anchoring:end -->
 
 ## Failure classes that remain
