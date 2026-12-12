@@ -1057,17 +1057,26 @@ test('switching between the two ways moves no ink and hides none: a bar that get
     roots
       .flatMap((r) => [...r.querySelectorAll('path')])
       .find((p) => p.getAttribute('fill') === RED && p.isConnected)!;
-  // In each frame of smooth scrolls down and up, a switch every 8 frames: the ink on its row.
+  // The way the classes call for: the box on the notes takes the clip way unless the header is
+  // above it.
+  const want = () =>
+    hd.classList.contains('z') ? 'native11' : bx.classList.contains('on') ? `clip${MAXZ}` : 'native0';
+  // In each frame of smooth scrolls down and up, a switch every 8 frames: the ink on its row. A
+  // switch waits until the last one is shown: a read the bars wait for (at most each 100 ms) comes
+  // in the frame after its timer, which on a slow machine can be past the 8 frames.
   const off: number[] = [];
   const ways: string[] = [];
   let k = 0;
+  let next = 4;
   for (const top of [700, 100, 700]) {
     w.scrollTo({ top, behavior: 'smooth' });
+    next = 4;
     for (let i = 0; i < 48; i++) {
       await raf(w);
-      if (i % 8 === 4) {
+      if (i >= next && `${wayOf(d).way}${wayOf(d).z}` === want()) {
         const [el, cl] = flips[k++ % flips.length]!;
         el.classList.toggle(cl);
+        next = i + 8;
       }
       off.push(
         Math.abs(path().getBoundingClientRect().top - d.getElementById('r5')!.getBoundingClientRect().top),
@@ -1085,8 +1094,9 @@ test('switching between the two ways moves no ink and hides none: a bar that get
     shownOut.push({ s: 300, ...(await asShown(f, [hd], [210, 1500])), way: `${wayOf(d).way}${wayOf(d).z}` });
   }
   console.log(
-    `switches: ways ${JSON.stringify([...new Set(ways)])}, ink off its row per frame max ${Math.max(...off).toFixed(2)} px over ${off.length} frames; as shown after each switch ${JSON.stringify(shownOut.map((x) => [x.way, x.over, x.err]))}`,
+    `switches: ${k} made, ways ${JSON.stringify([...new Set(ways)])}, ink off its row per frame max ${Math.max(...off).toFixed(2)} px over ${off.length} frames; as shown after each switch ${JSON.stringify(shownOut.map((x) => [x.way, x.over, x.err]))}`,
   );
+  expect(k, 'switches made in the scrolls').toBeGreaterThanOrEqual(12);
   expect(new Set(ways)).toEqual(new Set(['native0', `clip${MAXZ}`, 'native11']));
   expect(Math.max(...off), 'px of the ink off its row in a frame').toBeLessThanOrEqual(0.5);
   expect(

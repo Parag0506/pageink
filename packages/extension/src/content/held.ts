@@ -548,7 +548,7 @@ export function holder(doc: Document): Holder {
         els.some((h) => !h.isConnected))
     ) {
       dirty = true;
-      queueMicrotask(put);
+      queueMicrotask(() => put(1));
     }
     const line = (): AnimationTimeline => new T!({ source: doc.scrollingElement ?? r, axis: 'block' });
     const on = (el: HTMLElement, k: Keyframe[]): Animation =>
@@ -646,7 +646,8 @@ export function holder(doc: Document): Holder {
       }
     }
   };
-  const put = (): void => {
+  /** Puts the boxes back in their place; reads the bars at once when called in a frame (`now`), else in the next. */
+  const put = (now?: number): void => {
     const r = doc.documentElement;
     if (!r) return;
     const sc = e ? scrollerOf(doc, e) : null;
@@ -656,7 +657,7 @@ export function holder(doc: Document): Holder {
         if (h.parentNode !== r) r.append(h);
         style(h as HTMLElement, 'left:0;top:0');
       }
-      frame();
+      now ? cut() : frame();
       return;
     }
     if (!wrap) {
@@ -679,7 +680,7 @@ export function holder(doc: Document): Holder {
     const dx = x - l - (w.left - b.left - sc.clientLeft + sc.scrollLeft);
     const dy = y - t - (w.top - b.top - sc.clientTop + sc.scrollTop);
     for (const h of els) style(h as HTMLElement, `left:${dx}px;top:${dy}px`);
-    frame();
+    now ? cut() : frame();
   };
   // A script that replaces the document's nodes, the page that removes ours, or an app that makes
   // its scroller again or changes what is in it: the ink goes back to its place.
@@ -698,7 +699,7 @@ export function holder(doc: Document): Holder {
   const sizes = new ResizeObserver(() => {
     dirty = true;
     cut();
-    doc.defaultView?.requestAnimationFrame(put);
+    doc.defaultView?.requestAnimationFrame(() => put(1));
   });
   let settle = 0;
   // After a scroll (a sticky bar that has stuck or come loose), a transition, or a new window size.
