@@ -42,10 +42,11 @@ export interface Truth {
   kind: 'text' | 'block' | 'gap' | 'media' | 'table' | 'live' | 'box';
   /**
    * A box: the value of the data-ink-box attribute of the embedded box the note was written over,
-   * an ad frame, a player or a picture. Its content changes between A and B, so the box is the truth.
+   * an ad frame, a player or a picture. Its content changes between A and B, so the box is the truth,
+   * or the page's own part that holds the note when one carries data-ink-held with the same key.
    */
   box?: string;
-  /** A box: the note's origin less the box's corner on A, and the box's width on A. Set by write(). */
+  /** A box: the note's origin less the truth's corner on A, and the truth's width on A. Set by write(). */
   boxOff?: Point & { w: number };
   /**
    * Live text: the value of the data-ink-note attribute of the element the note was written on.
@@ -351,7 +352,14 @@ function textStart(el: Element): Point | null {
 
 const liveEl = (key: string): Element | null =>
   document.querySelector(`[data-ink-note="${CSS.escape(key)}"]`);
-const boxEl = (key: string): Element | null => document.querySelector(`[data-ink-box="${CSS.escape(key)}"]`);
+/**
+ * The truth of a box note: the page's own part that holds it (data-ink-held with the box's key), as
+ * for a note over an ad, else the box itself. The note is written over the box either way.
+ */
+const boxEl = (key: string): Element | null => {
+  const k = CSS.escape(key);
+  return document.querySelector(`[data-ink-held="${k}"]`) ?? document.querySelector(`[data-ink-box="${k}"]`);
+};
 
 /** A box page: one note over the middle of each marked box, a scribble on it. */
 function boxNotes(): GenNote[] {

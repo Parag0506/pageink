@@ -2089,7 +2089,7 @@
         "url": "fixtures/box/box-ad-twins/b.html",
         "label": "a later visit"
       },
-      "note": "Two look-alike ad slots with no id. The note is on the second. B has one more slot above both."
+      "note": "Two look-alike ad slots with no id. The note is on the second. B has one more slot above both. The note stays where it was written on the page, held by the page round the slots, and does not follow a slot."
     },
     {
       "id": "box-ad-gone",
@@ -2107,7 +2107,7 @@
         "url": "fixtures/box/box-ad-gone/b.html",
         "label": "a later visit"
       },
-      "note": "The ad slot and the paragraphs round it are gone on B. The note belongs in the tray."
+      "note": "The ad slot and the paragraphs round it are gone on B, and the page round them is there. The note stays where it was written on the page, held by that page; it goes to the tray only when that page is gone."
     },
     {
       "id": "box-player",

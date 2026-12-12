@@ -37,8 +37,12 @@ and each one is checked against the truth: the content it was written on.
   write on carries `data-ink-box`, with the same key on A and B, and that box is the truth. The note is a
   scribble over the middle of the box, written as the viewer writes once its box chunk is in (`boxed`), and
   every resolver the scorer makes has the box step after the live text step (`boxStep`). A note is right
-  when it keeps its place on its box, scaled with the box's width. Where the box and the text round it are
-  gone, the note belongs in the tray.
+  when it keeps its place on its box, scaled with the box's width. A note over an ad is the page's, as
+  decided for 0.2.3: the page's own part round the slot holds it at the distance it was written at, and it
+  never follows an ad or goes when one does. So in the pairs where slots move or go (box-ad-twins,
+  box-ad-gone) that part carries `data-ink-held` with the box's key, and the note is right when it keeps
+  its place there. A picture never climbs: where its card is gone (box-picture-gone), the note belongs in
+  the tray.
 
 About 20 notes per page: on words, on a whole line, in the left and right margins, between paragraphs,
 on figures, on tables and on headings. Each note is a box in document space passed to `describe`.

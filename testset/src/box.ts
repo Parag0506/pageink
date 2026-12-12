@@ -3,7 +3,12 @@
 // data-ink-box, the same key on A and B, and that box is the truth, not its words or its address.
 // B is the page on a later visit: the ad has a new address and new words, the player a new title
 // and a new video element, the picture a new source. A note is right when it keeps its place on its
-// box. In two pairs the box and the text round it are gone, and the note belongs in the tray.
+// box. In one pair the card with the picture is gone, and the note belongs in the tray.
+//
+// A note over an ad frame is the page's: it is held by the page's own part round the slot (the
+// stable ancestor the box chunk keeps, here <main>), at the distance it was written at. It never
+// follows an ad and never goes when one does (the decision of 0.2.3). In the pairs where slots move
+// or go, that part carries data-ink-held with the box's key, and the truth is that part, not the ad.
 import type { Pair } from './sources.ts';
 
 const CSS = `body { margin: 0; font: 18px/1.5 Georgia, serif; color: #222; background: #fff; }
@@ -21,11 +26,11 @@ const INTRO =
 const OUTRO =
   'Readers may write on any part of this page. A note written on a box should stay with that box.';
 
-function page(title: string, body: string): string {
+function page(title: string, body: string, held = ''): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title><style>${CSS}</style></head>
-<body><main><h1>${title}</h1><p>${INTRO}</p>
+<body><main${held ? ` data-ink-held="${held}"` : ''}><h1>${title}</h1><p>${INTRO}</p>
 ${body}
 <p>${OUTRO}</p></main></body></html>
 `;
@@ -64,14 +69,15 @@ export const BOXES: Record<string, BoxCase> = {
     b: () => page('Gardening weekly', `${P1}${slot(4242, 'ad', 'ad-right')}${P2}`),
   },
   'ad-twins': {
-    note: 'Two look-alike ad slots with no id. The note is on the second. B has one more slot above both.',
-    a: () => page('Gardening weekly', `${P1}${slot(1)}${P2}${slot(2, 'ad2')}${P3}`),
-    b: () => page('Gardening weekly', `${slot(99)}${P1}${slot(5)}${P2}${slot(6, 'ad2')}${P3}`),
+    note: 'Two look-alike ad slots with no id. The note is on the second. B has one more slot above both. The note stays where it was written on the page, held by the page round the slots, and does not follow a slot.',
+    a: () => page('Gardening weekly', `${P1}${slot(1)}${P2}${slot(2, 'ad2')}${P3}`, 'ad2'),
+    b: () => page('Gardening weekly', `${slot(99)}${P1}${slot(5)}${P2}${slot(6, 'ad2')}${P3}`, 'ad2'),
   },
   'ad-gone': {
-    note: 'The ad slot and the paragraphs round it are gone on B. The note belongs in the tray.',
-    a: () => page('Gardening weekly', `${P1}${slot(3)}${P2}${slot(8, 'ad')}${P3}`),
-    b: () => page('Gardening weekly', `${P1}${slot(30)}<p>A new paragraph now follows the only slot.</p>`),
+    note: 'The ad slot and the paragraphs round it are gone on B, and the page round them is there. The note stays where it was written on the page, held by that page; it goes to the tray only when that page is gone.',
+    a: () => page('Gardening weekly', `${P1}${slot(3)}${P2}${slot(8, 'ad')}${P3}`, 'ad'),
+    b: () =>
+      page('Gardening weekly', `${P1}${slot(30)}<p>A new paragraph now follows the only slot.</p>`, 'ad'),
   },
   player: {
     note: 'A video player whose title and timer sit over the video. B has another title, another time, and a new video element.',
