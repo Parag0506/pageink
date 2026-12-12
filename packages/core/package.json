@@ -91,7 +91,7 @@
   },
   "dependencies": {
     "approx-string-match": "^2.0.3",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "perfect-freehand": "^1.2.3"
   }
 }
