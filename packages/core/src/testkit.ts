@@ -29,8 +29,9 @@ interface Tracker {
 // The setup file and the tests may load this module as separate instances, so the state
 // lives on the window.
 const KEY = '__inkTracker';
-const tracker = (): Tracker | undefined =>
-  typeof window === 'undefined' ? undefined : (window as unknown as Record<string, Tracker>)[KEY];
+const tracker = (
+  win: Window | undefined = typeof window === 'undefined' ? undefined : window,
+): Tracker | undefined => (win as unknown as Record<string, Tracker> | undefined)?.[KEY];
 
 /** Wrap the scheduling calls of `win` so pending work can be counted. Safe to call twice. */
 export function track(win: Win = window as Win): void {
@@ -85,8 +86,8 @@ export function track(win: Win = window as Win): void {
 }
 
 /** Frame callbacks, idle callbacks and short timers scheduled and not run yet. */
-export function busy(): { frames: number; idle: number; timers: number } {
-  const pending = tracker()?.pending ?? { frames: new Set(), idle: new Set(), timers: new Set() };
+export function busy(win?: Window): { frames: number; idle: number; timers: number } {
+  const pending = tracker(win)?.pending ?? { frames: new Set(), idle: new Set(), timers: new Set() };
   return { frames: pending.frames.size, idle: pending.idle.size, timers: pending.timers.size };
 }
 
@@ -143,10 +144,12 @@ declare module 'vitest/browser' {
  * The frame is proven to be new. On a busy machine the browser puts a picture on the screen
  * some frames after the page asked for it, and the first frames of a screencast can still show
  * the page as it was. The command puts a mark in the corner of the page after it starts, so
- * only a frame with the mark in it shows what the test drew before the call. A frame without
- * it is asked for again.
+ * a frame without the mark is asked for again. The mark dates the outer page. Tests can read
+ * the app's scroll and bars from reference pixels in the same picture as the ink.
  */
-export async function shown(): Promise<(x: number, y: number) => [number, number, number]> {
+export async function shown(
+  keep?: (jpeg: Uint8Array) => void,
+): Promise<(x: number, y: number) => [number, number, number]> {
   const end = performance.now() + WAIT_MS;
   for (;;) {
     const f = await commands.shown();
@@ -175,6 +178,7 @@ export async function shown(): Promise<(x: number, y: number) => [number, number
       1,
     ).data;
     if (m[2]! > 180 && Math.abs(m[0]! - m[1]!) > 120) {
+      keep?.(bytes);
       return (x, y) => {
         const d = ctx.getImageData(Math.round((f.x + x * s) * k), Math.round((f.y + y * s) * k), 1, 1).data;
         return [d[0]!, d[1]!, d[2]!];

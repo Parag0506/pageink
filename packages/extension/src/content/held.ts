@@ -395,7 +395,7 @@ export interface Holder {
  * makes fixed boxes scroll, the ink stays in the document and goes under the bars that have a
  * z-index of 1 or more (one less than the lowest), as it does in an element that scrolls; over
  * bars with none. The bars are read again when the layout, the content or the window's size
- * changes, after a scroll and after a transition.
+ * changes, after a scroll settles and when a transition or animation ends.
  *
  * Once the frame places notes by what they are on (`at`), each note is moved from where the page
  * drew it to where the frame found it, or hidden while it is not found.
@@ -447,6 +447,16 @@ export function holder(doc: Document): Holder {
       cut();
     });
   };
+  // The timeline can still show the previous scroll. The host is at the current one.
+  const bounds = (g: SVGGElement): DOMRect => {
+    const h = (g.getRootNode() as ShadowRoot).host;
+    const r = g.getBoundingClientRect();
+    const o = h.getBoundingClientRect();
+    const m = inner.get(h)![2]!.getBoundingClientRect();
+    r.x += o.x - m.x;
+    r.y += o.y - m.y;
+    return r;
+  };
   /** Reads the app's bars and puts the ink under them: cut out of its box, or by z-index. */
   const cut = (): void => {
     const r = doc.documentElement;
@@ -457,12 +467,13 @@ export function holder(doc: Document): Holder {
     const cs = v.getComputedStyle(r);
     const own = sc && !/fixed|sticky/.test(v.getComputedStyle(sc).position) ? sc : null;
     const now = v.performance.now();
-    if (dirty && now - read < 100) {
+    const wait = 100 + read - now;
+    if (dirty && wait > 0) {
       if (!soon)
         soon = setTimeout(() => {
           soon = 0;
           frame();
-        }, 100) as unknown as number;
+        }, wait) as unknown as number;
     } else if (dirty) {
       sticky = stickyIn(own ?? doc.body ?? r, own);
       layers = own ? [] : layersOf(doc);
@@ -509,7 +520,7 @@ export function holder(doc: Document): Holder {
     const ink: DOMRect[] = [];
     for (const h of els)
       for (const g of inner.get(h)![0]!.querySelectorAll('g'))
-        if (g.getAttribute('visibility') !== 'hidden') ink.push(g.getBoundingClientRect());
+        if (g.getAttribute('visibility') !== 'hidden') ink.push(bounds(g));
     const meets = (a: DOMRect): boolean =>
       ink.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
     const native =
@@ -689,12 +700,12 @@ export function holder(doc: Document): Holder {
     dirty = true;
     put();
   });
-  // A class or a style that makes a box sticky or fixed, or moves it, as the app's script scrolls:
-  // read again before that frame is painted.
-  const marks = new MutationObserver((list) => {
-    if (list.every((m) => (m.target as Element).hasAttribute(OURS))) return;
+  const changed = (): void => {
     dirty = true;
     frame();
+  };
+  const marks = new MutationObserver((list) => {
+    if (!list.every((m) => (m.target as Element).hasAttribute(OURS))) changed();
   });
   const sizes = new ResizeObserver(() => {
     dirty = true;
@@ -702,13 +713,13 @@ export function holder(doc: Document): Holder {
     doc.defaultView?.requestAnimationFrame(() => put(1));
   });
   let settle = 0;
-  // After a scroll (a sticky bar that has stuck or come loose), a transition, or a new window size.
+  // After a scroll settles, check where the bars are.
   const again = (): void => {
     clearTimeout(settle);
     settle = setTimeout(frame, 150) as unknown as number;
   };
   for (const k of ['scroll', 'transitionend', 'animationend', 'resize'])
-    doc.defaultView?.addEventListener(k, again, { capture: true, passive: true });
+    doc.defaultView?.addEventListener(k, k === 'scroll' ? again : changed, { capture: true, passive: true });
   const hold = (d: Held): number => {
     // Words can pass each other on the way: only a newer drawing replaces the one shown.
     if (d.v > v) {
@@ -732,6 +743,7 @@ export function holder(doc: Document): Holder {
       found = p;
       by = since();
       place();
+      frame();
     },
     notes: () => given?.n ?? {},
     box(id: string) {
@@ -756,14 +768,7 @@ export function holder(doc: Document): Holder {
     },
     where(id: string) {
       const g = notes.get(id)?.find((x) => x.getAttribute('visibility') !== 'hidden');
-      const r = g?.getBoundingClientRect();
-      const h = els.find((x) => inner.get(x)?.[2]?.contains(g!));
-      if (!r || !h) return r;
-      // In the box fixed to the screen, the scroll moves the ink when the frame is painted; until
-      // then a read gives the place of the last frame. The host scrolls with the document now.
-      const o = h.getBoundingClientRect();
-      const m = inner.get(h)![2]!.getBoundingClientRect();
-      return new DOMRect(r.left + o.left - m.left, r.top + o.top - m.top, r.width, r.height);
+      return g && bounds(g);
     },
   });
 }

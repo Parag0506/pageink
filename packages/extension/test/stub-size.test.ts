@@ -449,7 +449,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // ink under the app's bars by the browser's own stacking first, with the cut as the second
     // way, took it to 15,595 B; its limit was set once more. The bars read only in an animation
     // frame, so a switch of the way is made with that frame's scroll: 15,607 B. A read already in a
-    // frame made at once: 15,632 B; its limit was set once more.
+    // frame made at once: 15,632 B; its limit was set once more. The
+    // overlap read at the scroll now, a read after a note is placed, and a read at once after a
+    // transition or animation: 15,590 B.
     expect(watch).not.toContain('globalThis.__ink.loader');
     expect(Buffer.byteLength(watch)).toBeLessThan(15_650);
   });

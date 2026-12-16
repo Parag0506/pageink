@@ -7,8 +7,8 @@
  */
 
 import type { Held } from 'pageink-core/types';
-import { afterEach, expect, test } from 'vitest';
-import { shown } from '../../../core/src/testkit';
+import { afterEach, expect, test, vi } from 'vitest';
+import { busy, shown, track as trackWork, until } from '../../../core/src/testkit';
 import { drawHeld, holder } from './held';
 import { scrollerAt } from './here';
 
@@ -524,6 +524,9 @@ const scrolling = (w: Window): (() => void) => {
   return () => w.clearInterval(t);
 };
 
+// The holder sets its timers here and runs the reads in the app's window.
+const holderIdle = (w: Window) => until(() => !busy().timers && !busy(w).frames, 'the holder has read');
+
 /** An app frame 400 by 300 on white, with this body and style. */
 async function stickyApp(style: string, body: string): Promise<HTMLIFrameElement> {
   const f = document.createElement('iframe');
@@ -891,6 +894,170 @@ const WAYS: Way[] = [
     want: { way: 'clip', z: MAXZ, first: false },
   },
 ];
+
+for (const [name, c, x, y] of [
+  ['single header', CASES[0]!, 0, 200],
+  ['stacked bars', CASES[3]!, 0, 150],
+  ['horizontal scroll', CASES[0]!, 200, 0],
+] as const)
+  test(`${name}: the resize follow-up checks overlap at the scroll just set in its frame`, async () => {
+    const left = x ? 240 : 40;
+    const start = x ? 300 : 0;
+    const f = await stickyApp(
+      `${c.css(() => '')}body{width:900px}#on{position:absolute;left:${left + 20}px;top:${c.ink[0] + 100}px;width:20px;height:20px;background:#fff}`,
+      `${c.body}<div id="on"></div>`,
+    );
+    const w = f.contentWindow!;
+    const d = f.contentDocument!;
+    const roots = rootsOf(w);
+    const card = d.getElementById('on')!;
+    w.scrollTo(0, start);
+    await raf(w);
+    const first = await holderAfterResize();
+    expect(first.before, 'clip established before the step').toBe('clip');
+    expect(first.scroll).toEqual([x, start + y]);
+    expect(first.rawOverlap, 'the timeline still has the old scroll during the read').toBe(false);
+    expect(first.after, 'the way as soon as the resize read returns').toBe('clip');
+    w.scrollTo(x, c.ink[0] + 10);
+    await raf(w);
+    await raf(w);
+    const r = card.getBoundingClientRect();
+    expect(await redIn(f, r.left + 4, r.top + 4, 12, 12), 'ink on the opaque card').toBeGreaterThan(0);
+    expect(await redIn(f, r.left + 4, 12, 12, 30), 'ink over the header').toBe(0);
+
+    function holderAfterResize() {
+      return new Promise<{ before: string; after: string; rawOverlap: boolean; scroll: number[] }>((done) => {
+        // This observer is created first. Put the scroll callback immediately before the holder's
+        // resize follow-up, and record its result before another frame or timer can run.
+        const first = new ResizeObserver(() => {
+          first.disconnect();
+          const request = w.requestAnimationFrame.bind(w);
+          w.requestAnimationFrame = (read) => {
+            w.requestAnimationFrame = request;
+            let before: string;
+            let rawOverlap: boolean;
+            request(() => {
+              before = wayOf(d).way;
+              w.scrollTo(x, start + y);
+              const a = roots[1]!.querySelector('path')!.getBoundingClientRect();
+              const b = card.getBoundingClientRect();
+              rawOverlap = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+            });
+            return request((t) => {
+              read(t);
+              done({ before, rawOverlap, after: wayOf(d).way, scroll: [w.scrollX, w.scrollY] });
+            });
+          };
+        });
+        first.observe(d.documentElement);
+        const drawing = block(...c.ink);
+        drawing.g[0]![1] = `translate(${left} ${c.ink[0]})`;
+        holder(d)(drawing);
+      });
+    }
+  });
+
+test('placing a hidden note over an opaque app card and moving it clear rechecks the way', async () => {
+  const f = await stickyApp(
+    '#hd{position:sticky;top:0;height:50px;background:#333}#card{position:absolute;left:60px;top:220px;width:40px;height:40px;background:#fff}',
+    `<div id="hd">Header</div>${ROWS}<div id="card"></div>`,
+  );
+  const w = f.contentWindow!;
+  const d = f.contentDocument!;
+  trackWork(w as Window & typeof globalThis);
+  const hold = holder(d);
+  hold.at({});
+  hold({ ...block(210, 270), i: ['n1'], n: { n1: { w: [40, 210] } } });
+  await raf(w);
+  await raf(w);
+  await holderIdle(w);
+  expect(hold.where('n1')).toBeUndefined();
+  expect(wayOf(d).way).toBe('native');
+  hold.at({ n1: [0, 0, 1] });
+  await raf(w);
+  expect(wayOf(d).way, 'first read after revealing the note').toBe('clip');
+  hold.at({ n1: [200, 0, 1] });
+  await raf(w);
+  expect(wayOf(d).way, 'first read after moving the note clear').toBe('native');
+});
+
+test('a card added just after a scan is seen on the first frame after the remaining scan interval', async () => {
+  const f = await stickyApp(
+    '#hd{position:sticky;top:0;height:50px;background:#333}#card{position:absolute;left:60px;top:220px;width:40px;height:40px;background:#fff}',
+    `<div id="hd">Header</div>${ROWS}`,
+  );
+  const w = f.contentWindow!;
+  const d = f.contentDocument!;
+  trackWork(w as Window & typeof globalThis);
+  holder(d)(block(210, 270));
+  await raf(w);
+  await raf(w);
+  await holderIdle(w);
+  let now = w.performance.now() + 1000;
+  const clock = vi.spyOn(w.performance, 'now').mockImplementation(() => now);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    d.getElementById('hd')!.classList.add('changed');
+    await raf(w);
+    await raf(w);
+    expect(wayOf(d).way, 'the clean scan').toBe('native');
+    now += 10;
+    vi.advanceTimersByTime(10);
+    const card = d.createElement('div');
+    card.id = 'card';
+    d.body.append(card);
+    await raf(w);
+    await raf(w);
+    expect(wayOf(d).way, 'still within the scan interval').toBe('native');
+    now += 89;
+    vi.advanceTimersByTime(89);
+    await raf(w);
+    expect(wayOf(d).way, '99 ms since the scan').toBe('native');
+    now++;
+    vi.advanceTimersByTime(1);
+    await raf(w);
+    expect(wayOf(d).way, 'first frame after 100 ms').toBe('clip');
+  } finally {
+    vi.useRealTimers();
+    clock.mockRestore();
+  }
+});
+
+test('a bar that changes height in a CSS animation is cut at its final height while scroll events continue', async () => {
+  const f = await stickyApp(
+    '#hd{position:sticky;top:0;height:50px;background:#333}#card{position:absolute;left:60px;top:220px;width:40px;height:40px;background:#fff}' +
+      '#ft{position:fixed;left:100px;width:200px;bottom:0;height:40px;background:#9ab;animation:tall 180ms linear both paused}@keyframes tall{to{height:80px}}',
+    `<div id="hd">Header</div>${ROWS}<div id="card"></div><div id="ft">Composer</div>`,
+  );
+  const w = f.contentWindow!;
+  const d = f.contentDocument!;
+  const roots = rootsOf(w);
+  const footer = d.getElementById('ft')!;
+  trackWork(w as Window & typeof globalThis);
+  holder(d)(block(210, 1500));
+  await raf(w);
+  await raf(w);
+  await holderIdle(w);
+  const clip = () => w.getComputedStyle(roots[1]!.firstElementChild!).clipPath;
+  expect(clip()).toContain('100px 260px');
+  const stop = scrolling(w);
+  try {
+    const after = new Promise<string>((done) => {
+      footer.addEventListener(
+        'animationend',
+        () => {
+          w.dispatchEvent(new Event('scroll'));
+          w.requestAnimationFrame(() => done(clip()));
+        },
+        { once: true },
+      );
+    });
+    footer.getAnimations()[0]!.play();
+    expect(await after, 'cut at the first read after animationend').toContain('100px 220px');
+  } finally {
+    stop();
+  }
+});
 
 for (const c of CASES)
   for (const wv of WAYS)

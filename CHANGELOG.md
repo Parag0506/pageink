@@ -5,6 +5,9 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
 
 ## Unreleased
 
+- Ink in an app frame uses the current scroll and note placement when it checks for content
+  that could cover it. The frame checks bars promptly after a resize, transition or animation,
+  even while scrolling. A pending scan waits only for the rest of its 100 ms interval.
 - A note on a picture that the page moved to another place, with other words round it, comes back
   on the picture when the picture is the page's only one at the same address. Since 0.2.3 it went
   to the tray. A picture that only shares the file name, as a rotating ad's next picture does, is

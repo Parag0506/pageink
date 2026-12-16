@@ -606,12 +606,13 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
     fixed box at most half the screen high with an opaque background (a colour at least half
     opaque, or an image), found where it shows along the top and bottom edges of the screen (and
     of an element that scrolls): what a point 1 px inside the edge is in, at five places across,
-    and then what is right next to each bar found. The bars are read again when the layout, the
-    content or the window's size changes, 150 ms after a scroll and after a transition; never in
-    each frame. The cut is the opaque part of the bar: a box narrower than the screen (a
-    composer at the bottom) hides only the ink under it.
+    and then what is right next to each bar found. A resize or the end of a transition or
+    animation marks the scan dirty and asks for a read in the next animation frame. Scroll
+    events ask for a read after 150 ms without another scroll event. The cut follows the opaque
+    part of the bar. A narrow composer at the bottom hides only the ink under it.
     - On the document, two ways, chosen per frame and again on each change the frame follows
-      (nodes, a class or a style, a resize, after a scroll), with no script per frame on either:
+      (nodes, a class or a style, a resize, completed CSS motion, note placement or the end of
+      scrolling), with no script per frame on either:
       - First, by the browser's own stacking (the native way). The ink stays in the document's
         flow, which the browser scrolls. Each bar's level is the z-index of the outermost stacking
         context it is in (0 for none), read as it is now. The ink's boxes go just under the lowest
@@ -622,7 +623,9 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
         touched. Taken only while no box of the app's content is painted at the bars' lowest level
         or above where the notes are: a box that forms a stacking context or is positioned, in no
         other stacking context, not itself fixed or sticky, whose box meets a note's. Such a box
-        would hide the ink, so the frame takes the clip way instead.
+        would hide the ink, so the frame takes the clip way instead. The overlap check and
+        `Holder.where` use the ink host's current origin. A note revealed or moved by
+        `Holder.at` is checked again in the next animation frame.
       - Else, while the app shows bars and scroll timelines run (the clip way, as built before):
         the ink's boxes are at the top level, the ink is in a box fixed to the screen whose clip
         path cuts the bars out, and a scroll timeline of the document (`ScrollTimeline`, made once,
@@ -699,8 +702,11 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
       with no z-index of its own: as before.
     - A sticky bar counts from the start, before it sticks: the frame finds the app's sticky
       elements by their computed style (opaque, at most half the screen high, moved by the
-      document's scroll), read again when nodes, a class or a style change (at most each 100 ms),
-      on a resize and after a scroll. For each it works out where its top is at each scroll: with
+      document's scroll). Changes to nodes, classes and styles dirty the scan, as do resize and
+      completed transitions and animations. Full scans run at least 100 ms apart. If a read comes
+      sooner, it can use the cached list and schedule a read in the first animation frame after
+      the remaining time. Each read checks the geometry of the bars it knows. For each sticky
+      bar it works out where its top is at each scroll: with
       the content up to the offset where it sticks (its place in the flow less its inset), held at
       the edge while stuck, and with the content again past the end of its box, where it lets go;
       a bar with a bottom inset the same way from below. Its place in the flow is read while it is
@@ -709,8 +715,8 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
       path and the scroll timeline moves it by keyframes at those offsets, the inner one moves
       back by as much, so the ink stays put. Only boxes move, so the browser runs it with the
       scroll; no script runs per frame. On the native way nothing more is needed: the browser
-      paints the bar over the ink wherever it is. A class or a style the app's scroll handler changes (a bar made fixed) is read in
-      the frame of the change. Without scroll timelines and in an element that scrolls, the z-index
+      paints the bar over the ink wherever it is. A class or style change by the app's scroll
+      handler asks for an animation-frame read. Without scroll timelines and in an element that scrolls, the z-index
       rule above counts sticky bars that have not stuck yet too.
       Measured as shown, the scroll going on (Chromium and Firefox, `src/content/held.browser.test.ts`,
       steps of 10 px with a scroll event every 30 ms): a header that sticks after 300 px, steps with
@@ -734,7 +740,8 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
       ink and its row move together; WebKit on the Mac showed the ink one step behind in some
       frames. A read of the ink's box right after a scroll made by script gives the place of the
       last frame in Chromium and Firefox until the next frame (the timeline is read at the start
-      of each frame); `Holder.where` gives the place the frame paints. Mobile Safari on the iPad simulator (iOS 26.5) has scroll
+      of each frame). The holder corrects the ink bounds to the current scroll for overlap checks
+      and placement reports. Mobile Safari on the iPad simulator (iOS 26.5) has scroll
       timelines in the app's frame, and the ink keeps to its row there in a fling and the bounce.
     - Measured, as shown on the screen. Lab (`src/content/held.browser.test.ts`, Chromium, WebKit
       and Firefox, screencast frames): at 17 steps of a scroll that takes a note under a sticky
@@ -1167,7 +1174,7 @@ https://github.com/WebKit/WebKit/commit/8f690ea0194be50ad844294dcd88df0224b270cd
 | Boxes (`content/box.js`), minified           | under 7,488 B (`test/stub-size.test.ts`)                                                                                          | 7,477 B in Chrome                                                       |
 | One bar (`content/bar.js`), minified         | under 3,000 B (`test/stub-size.test.ts`)                                                                                          | 2,984 B in Chrome                                                       |
 | Frame content (`content/framed.js`)          | under 8,530 B (`test/stub-size.test.ts`)                                                                                          | 8,524 B in Chrome                                                       |
-| Frame watch (`content/watch.js`), minified   | under 15,650 B (`test/stub-size.test.ts`)                                                                                         | 15,632 B in Chrome                                                      |
+| Frame watch (`content/watch.js`), minified   | under 15,650 B (`test/stub-size.test.ts`)                                                                                         | 15,590 B in Chrome                                                      |
 | Frame references (`content/frefs.js`)        | under 42,750 B (`test/stub-size.test.ts`)                                                                                         | 42,726 B in Chrome                                                      |
 | Layer in front (`content/front.js`)          | under 1,430 B (`test/stub-size.test.ts`)                                                                                          | 1,406 B in Chrome                                                       |
 | Share (`content/share.js`), minified         | under 3,660 B (`test/stub-size.test.ts`)                                                                                          | 3,640 B in Chrome                                                       |
