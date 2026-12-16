@@ -7,12 +7,14 @@
  */
 
 import type { Held } from 'pageink-core/types';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, type TestContext, test, vi } from 'vitest';
 import { busy, shown, track as trackWork, until } from '../../../core/src/testkit';
 import { drawHeld, holder } from './held';
 import { scrollerAt } from './here';
 
 afterEach(() => {
+  if (unread.length)
+    console.log(`pictures taken again, the app's content not readable: ${unread.splice(0).join('; ')}`);
   document.body.innerHTML = '';
 });
 
@@ -527,12 +529,48 @@ const scrolling = (w: Window): (() => void) => {
 // The holder sets its timers here and runs the reads in the app's window.
 const holderIdle = (w: Window) => until(() => !busy().timers && !busy(w).frames, 'the holder has read');
 
+const GREEN = '#00b000';
+const PURPLE = '#b000e0';
+const green = ([r, g, b]: number[]) => g! > 115 && r! < 90 && b! < 90;
+const purple = ([r, g, b]: number[]) => r! > 110 && g! < 90 && b! > 140;
+const cell = 6;
+const code = (n: number, bits: number) => [
+  GREEN,
+  ...Array.from({ length: bits }, (_, i) => ((n >> i) & 1 ? PURPLE : GREEN)),
+];
+
+// The content ruler has a numbered mark every 64 px. It is painted in the scrolling background.
+const RULER_X = 344;
+const RULER_STEP = 64;
+const RULER_HEIGHT = 16;
+const RULER = encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="2048">${Array.from({ length: 32 }, (_, i) =>
+    code(i, 5)
+      .map(
+        (fill, j) =>
+          `<rect x="${j * cell}" y="${i * RULER_STEP}" width="${cell}" height="${RULER_HEIGHT}" fill="${fill}"/>`,
+      )
+      .join(''),
+  ).join('')}</svg>`,
+);
+
+const BLUE_BAR = '#0080f0';
+const GOLD_BAR = '#e0b000';
+const blueBar = ([r, g, b]: number[]) => r! < 80 && g! > 85 && b! > 180;
+const goldBar = ([r, g, b]: number[]) => r! > 170 && g! > 125 && b! < 80;
+const barStripe = (x: number, color: string) =>
+  `linear-gradient(90deg,transparent ${x - 8}px,${color} ${x - 8}px ${x + 8}px,transparent ${x + 8}px)`;
+const PICTURE_REFS =
+  `body,#list{background-image:url("data:image/svg+xml,${RULER}");background-repeat:no-repeat;background-position:${RULER_X}px 0}#list{background-color:white;background-attachment:local}` +
+  `#hd,#fb,#sb,#b1,#lh{background-image:${barStripe(320, BLUE_BAR)}}` +
+  `#b2{background-image:${barStripe(320, GOLD_BAR)}}#ft{background-image:${barStripe(180, BLUE_BAR)}}`;
+
 /** An app frame 400 by 300 on white, with this body and style. */
 async function stickyApp(style: string, body: string): Promise<HTMLIFrameElement> {
   const f = document.createElement('iframe');
   f.style.cssText = 'width:400px;height:300px;border:0;display:block';
   const loaded = new Promise((r) => f.addEventListener('load', r, { once: true }));
-  f.srcdoc = `<!doctype html><style>html,body{margin:0;background:#fff}.row{height:40px}${style}</style>${body}`;
+  f.srcdoc = `<!doctype html><style>html,body{margin:0;background:#fff}.row{height:40px}${style}${PICTURE_REFS}</style>${body}`;
   document.body.append(f);
   await loaded;
   return f;
@@ -546,37 +584,154 @@ const block = (y0: number, y1: number, e?: string, v = 1): Held => ({
   g: [[0, `translate(40 ${y0})`, [RED, `M0 0L200 0L200 ${y1 - y0}L0 ${y1 - y0}Z`]]],
 });
 
+type Pixels = Awaited<ReturnType<typeof shown>>;
+type Band = [top: number, bottom: number];
+
+const bands = (at: Pixels, x: number, color: (c: number[]) => boolean): Band[] => {
+  const out: Band[] = [];
+  for (let y = 0; y < 300; y++) {
+    if (!color(at(x, y))) continue;
+    const last = out.at(-1);
+    if (last?.[1] === y) last[1]++;
+    else out.push([y, y + 1]);
+  }
+  return out;
+};
+
+const readCode = (at: Pixels, x: number, y: number, bits: number): number => {
+  // The cells are read from the mark's own left edge in the picture: WebKit's pictures can place
+  // the frame's content a few px off across, which put the last cell's middle on its edge.
+  let left = x - cell;
+  while (left < x + cell && !green(at(left, y))) left++;
+  let n = 0;
+  for (let i = 0; i < bits; i++) {
+    const color = at(left + (i + 1.5) * cell, y);
+    if (purple(color)) n |= 1 << i;
+    else expect(green(color), `colour of bit ${i} at row ${y}`).toBe(true);
+  }
+  return n;
+};
+
+const picturedScroll = (at: Pixels): number => {
+  const marks = bands(at, RULER_X + cell / 2, green).filter(
+    ([t, b]) => t > 0 && b < 300 && Math.abs(b - t - RULER_HEIGHT) <= 1,
+  );
+  expect(marks.length, 'complete content ruler marks in the picture').toBeGreaterThan(0);
+  const offsets = marks.map(([t, b]) => readCode(at, RULER_X, (t + b) / 2, 5) * RULER_STEP - t);
+  expect(Math.max(...offsets) - Math.min(...offsets), 'content ruler marks agree').toBeLessThanOrEqual(1);
+  return offsets[0]!;
+};
+
+const barName = (id: string) => (id === 'ft' ? 'fixed footer #ft' : `bar #${id}`);
+
+const pictureBar = (at: Pixels, id: string) => {
+  // The footer spans x 100 to 300. The other bars span the frame or its list.
+  const footer = id === 'ft';
+  const parts = bands(at, footer ? 280 : 320, id === 'b2' ? goldBar : blueBar);
+  expect(parts.length, `contiguous bar reference for #${id}`).toBeLessThanOrEqual(1);
+  const band = parts[0];
+  return (
+    band && {
+      name: barName(id),
+      top: band[0],
+      bottom: band[1],
+      left: footer ? 100 : 0,
+      right: footer ? 300 : 400,
+    }
+  );
+};
+
 /**
- * As shown now: red over the bars (samples, one per 2 px), and the rows of the column at x 140
- * where the red shown differs from the ink's place less the bars (1 px rows, the 2 px round each
- * edge left out): ink hidden where it should show, or shown over a bar.
+ * The app frame's part of a picture of the page. WebKit's screencast now and then sends a picture
+ * at a lower resolution than asked for (225 to 407 px wide for 414): its marks and cells are then
+ * blurred past reading. Such a picture is taken again before anything in it is read, at most nine
+ * more times, and counted in `unread`.
  */
-async function asShown(
-  f: HTMLIFrameElement,
-  bars: Element[],
-  ink: [number, number],
-  inList?: Element,
-): Promise<{ over: number; err: number }> {
-  const w = f.contentWindow!;
-  const at = await shown();
-  const o = f.getBoundingClientRect();
-  const sy = inList ? inList.scrollTop - inList.getBoundingClientRect().top : w.scrollY;
-  const rs = bars.map((b) => b.getBoundingClientRect()).filter((r) => r.height > 0);
+async function appPicture(f: HTMLIFrameElement, keep?: (jpeg: Uint8Array) => void): Promise<Pixels> {
+  const { left, top } = f.getBoundingClientRect();
+  for (let k = 0; ; k++) {
+    let scale = 1;
+    const at = await shown((jpeg, s) => {
+      scale = s;
+      keep?.(jpeg);
+    });
+    if (scale > 0.99) return (x, y) => at(left + x, top + y);
+    expect(k, `pictures at a lower resolution than asked for, the last at ${scale}`).toBeLessThan(9);
+    unread.push(`a picture at ${scale.toFixed(3)} of the page's resolution`);
+  }
+}
+
+interface PictureError {
+  scroll: number;
+  over: number;
+  err: number;
+  errors: Record<string, number>;
+  barOver: Record<string, number>;
+}
+
+/** Pictures taken again because the app's own content in them did not agree with itself. */
+const unread: string[] = [];
+
+/**
+ * Compare the ink, content ruler and bar references in one picture. A picture in which the app's
+ * own references cannot be read (WebKit and Firefox now and then send a picture with the app's
+ * content not painted yet, or at another scale) says nothing of the ink: it is taken again, at
+ * most three more times, and counted in `unread`. Only the references decide this, never the ink.
+ */
+async function asShown(f: HTMLIFrameElement, bars: string[], ink: [number, number]): Promise<PictureError> {
+  let at!: Pixels;
+  let scroll!: number;
+  let rs!: NonNullable<ReturnType<typeof pictureBar>>[];
+  for (let k = 0; ; k++) {
+    try {
+      at = await appPicture(f);
+      scroll = picturedScroll(at);
+      rs = bars.flatMap((id) => pictureBar(at, id) ?? []);
+      break;
+    } catch (error) {
+      if (k === 3) throw error;
+      unread.push(String(error).split('\n')[0]!.slice(0, 100));
+    }
+  }
+  const empty = Object.fromEntries(bars.map((id) => [barName(id), 0]));
+  const barOver = { ...empty };
   let over = 0;
-  for (const r of rs)
-    for (let j = Math.max(r.top, 0) + 1; j < Math.min(r.bottom, 300); j += 2)
-      for (let i = r.left + 1; i < r.right; i += 2) if (isRed(at(o.left + i, o.top + j))) over++;
+  for (const r of rs) {
+    let count = 0;
+    for (let j = r.top + 1; j < r.bottom; j += 2)
+      for (let i = r.left + 1; i < r.right; i += 2) if (isRed(at(i, j))) count++;
+    barOver[r.name] = count;
+    over += count;
+  }
   let err = 0;
-  const near = (y: number, e: number[]) => e.some((x) => Math.abs(y - x) <= 2);
-  const edges = [ink[0] - sy, ink[1] - sy, ...rs.flatMap((r) => [r.top, r.bottom])];
+  const errors: Record<string, number> = { 'ink leading edge': 0, 'ink trailing edge': 0, ...empty };
+  const start = ink[0] - scroll;
+  const end = ink[1] - scroll;
+  const inkEdges: [number, string][] = [
+    [start, 'ink leading edge'],
+    [end, 'ink trailing edge'],
+  ];
+  const edges: [number, string][] = [
+    ...inkEdges,
+    ...rs.flatMap((r): [number, string][] => [
+      [r.top, r.name],
+      [r.bottom, r.name],
+    ]),
+  ];
   for (let j = 0; j < 300; j++) {
     const y = j + 0.5;
-    if (near(y, edges)) continue;
-    const want =
-      y + sy > ink[0] && y + sy < ink[1] && !rs.some((r) => y > r.top && y < r.bottom && r.left < 140);
-    if (want !== isRed(at(o.left + 140, o.top + y))) err++;
+    if (edges.some(([x]) => Math.abs(y - x) <= 2)) continue;
+    const bar = rs.find((r) => y > r.top && y < r.bottom);
+    const inInk = y > start && y < end;
+    if ((inInk && !bar) === isRed(at(140, y))) continue;
+    const nearest = (inInk ? edges : inkEdges).reduce((a, b) =>
+      Math.abs(y - a[0]) <= Math.abs(y - b[0]) ? a : b,
+    );
+    const name = inInk && bar ? bar.name : nearest[1];
+    errors[name] = errors[name]! + 1;
+    err++;
   }
-  return { over, err };
+  return { scroll, over, err, errors, barOver };
 }
 
 /** Scrolls the app through `steps` with its scroll going on, and reads each step as shown. */
@@ -592,7 +747,7 @@ async function through(
   const d = f.contentDocument!;
   const el = list ? d.getElementById(list)! : undefined;
   const stop = scrolling(w);
-  const out: { s: number; over: number; err: number }[] = [];
+  const out: (PictureError & { s: number; way?: string })[] = [];
   try {
     for (const s of steps) {
       if (el) el.scrollTop = s;
@@ -600,15 +755,8 @@ async function through(
       step?.(s);
       await raf(w);
       await raf(w);
-      out.push({
-        s,
-        ...(await asShown(
-          f,
-          bars.map((b) => d.getElementById(b)!),
-          ink,
-          el,
-        )),
-      });
+      const way = el ? undefined : wayOf(d).way;
+      out.push({ s, way, ...(await asShown(f, bars, ink)) });
     }
   } finally {
     stop();
@@ -616,11 +764,27 @@ async function through(
   return out;
 }
 
-const report = (name: string, r: { s: number; over: number; err: number }[]) => {
+const report = <T extends { s: number; over: number; err: number } & Partial<PictureError>>(
+  name: string,
+  r: T[],
+) => {
   console.log(
     `${name}: steps with ink over a bar ${r.filter((x) => x.over > 0).length} of ${r.length}, most samples over ${Math.max(...r.map((x) => x.over))}; cut-out error per step, px ${JSON.stringify(r.map((x) => x.err))}`,
   );
+  const wrong = r.filter((x) => (x.err || x.over) && x.errors);
+  if (wrong.length)
+    console.log(
+      JSON.stringify(wrong.map(({ s, scroll, errors, barOver }) => ({ s, scroll, errors, barOver }))),
+    );
   return r;
+};
+
+const expectCut = (r: PictureError[]) => {
+  const errors = r.filter((x) => x.err > 0).map(({ scroll, errors }) => ({ scroll, errors }));
+  expect(
+    Math.max(...r.map((x) => x.err)),
+    `ink and bar errors by pictured scroll: ${JSON.stringify(errors)}`,
+  ).toBeLessThanOrEqual(2);
 };
 
 const range = (a: number, b: number, k: number) =>
@@ -638,7 +802,7 @@ test('a header that sticks after 300 px of scroll is cut out from the start: no 
     r.filter((x) => x.over > 0).map((x) => x.s),
     'steps with ink over the header',
   ).toEqual([]);
-  expect(Math.max(...r.map((x) => x.err)), 'px of the cut-out off the header').toBeLessThanOrEqual(2);
+  expectCut(r);
 });
 
 test('a sticky footer bar that comes in from below is cut out as it comes in', async () => {
@@ -653,7 +817,7 @@ test('a sticky footer bar that comes in from below is cut out as it comes in', a
     r.filter((x) => x.over > 0).map((x) => x.s),
     'steps with ink over the footer',
   ).toEqual([]);
-  expect(Math.max(...r.map((x) => x.err))).toBeLessThanOrEqual(2);
+  expectCut(r);
 });
 
 test('a sticky bar in a section is let go at the section end, and comes back from the top: cut out where it is', async () => {
@@ -664,6 +828,7 @@ test('a sticky bar in a section is let go at the section end, and comes back fro
     `<div style="height:100px">Intro</div><section><div id="sb">Section bar</div>${rows(20, 's')}</section>${rows(40, 'n')}`,
   );
   const w = f.contentWindow!;
+  trackWork(w as Window & typeof globalThis);
   w.scrollTo(0, 600);
   await raf(w);
   holder(f.contentDocument!)(block(100, 2000));
@@ -671,14 +836,14 @@ test('a sticky bar in a section is let go at the section end, and comes back fro
   await raf(w);
   const down = report('section, down', await through(f, range(600, 1100, 10), ['sb'], [100, 2000]));
   // Let the holder read the bars at rest, out of sight, then back up through the end.
-  await new Promise((x) => setTimeout(x, 300));
+  await holderIdle(w);
   const up = report('section, up', await through(f, range(1100, 600, -10), ['sb'], [100, 2000]));
   const all = [...down, ...up];
   expect(
     all.filter((x) => x.over > 0).map((x) => x.s),
     'steps with ink over the bar',
   ).toEqual([]);
-  expect(Math.max(...all.map((x) => x.err)), 'px of the cut-out off the bar').toBeLessThanOrEqual(2);
+  expectCut(all);
 });
 
 test('two sticky bars that stack: the second, which sticks under the first after 250 px, is cut out from the start', async () => {
@@ -693,7 +858,7 @@ test('two sticky bars that stack: the second, which sticks under the first after
     r.filter((x) => x.over > 0).map((x) => x.s),
     'steps with ink over a bar',
   ).toEqual([]);
-  expect(Math.max(...r.map((x) => x.err))).toBeLessThanOrEqual(2);
+  expectCut(r);
 });
 
 test('a bar the app makes fixed by a class as it scrolls is cut out in the frame of the change', async () => {
@@ -712,46 +877,6 @@ test('a bar the app makes fixed by a class as it scrolls is cut out in the frame
   expect(
     r.filter((x) => x.over > 0).map((x) => x.s),
     'steps with ink over the bar',
-  ).toEqual([]);
-});
-
-test('a fling down past a header that sticks after 300 px, and back to the top: no ink over it in any frame shown', async () => {
-  const f = await stickyApp(
-    '#hd{position:sticky;top:0;height:50px;background:#333}',
-    `<div style="height:300px">Intro</div><div id="hd">Header</div>${ROWS}`,
-  );
-  const w = f.contentWindow!;
-  holder(f.contentDocument!)(block(350, 1500));
-  await raf(w);
-  // A smooth scroll moves on while a picture is taken: the header is read from the same picture,
-  // by its grey in a column the ink does not reach (x 320). Ink is right under the header in every
-  // place, so the 10 rows under it are red unless the cut-out is off.
-  const grey = (c: number[]) => c.every((v) => Math.abs(v - 0x33) < 24);
-  const read = async (): Promise<{ s: number; over: number; err: number }> => {
-    const s = w.scrollY;
-    const at = await shown();
-    const o = f.getBoundingClientRect();
-    const rows = Array.from({ length: 300 }, (_, j) => j + 0.5).filter((y) =>
-      grey(at(o.left + 320, o.top + y)),
-    );
-    if (!rows.length) return { s, over: 0, err: 0 };
-    const [t, b] = [rows[0]!, rows.at(-1)!];
-    let over = 0;
-    for (let y = t + 2; y < b - 2; y++) if (isRed(at(o.left + 140, o.top + y))) over++;
-    let err = 0;
-    for (let y = b + 3; y < Math.min(b + 13, 298); y++) if (!isRed(at(o.left + 140, o.top + y))) err++;
-    return { s, over, err };
-  };
-  const out: { s: number; over: number; err: number }[] = [];
-  for (const top of [900, 0]) {
-    w.scrollTo({ top, behavior: 'smooth' });
-    for (let i = 0; i < 40 && (w.scrollY !== top || i < 3); i++) out.push(await read());
-  }
-  report('fling', out);
-  expect(new Set(out.map((x) => x.s)).size, 'frames read at different places').toBeGreaterThan(2);
-  expect(
-    out.filter((x) => x.over > 0).map((x) => x.s),
-    'frames with ink over the header',
   ).toEqual([]);
 });
 
@@ -1079,115 +1204,207 @@ for (const c of CASES)
         r.filter((x) => x.over > 0).map((x) => x.s),
         'steps with ink over a bar',
       ).toEqual([]);
-      expect(Math.max(...r.map((x) => x.err)), 'px of the cut off the bars').toBeLessThanOrEqual(2);
+      expectCut(r);
     });
 
 /** WebKit and Firefox, where the scroll can be moved in a frame before the timeline that follows it. */
 const LATE_CUT = !/Chrom(e|ium)\//.test(navigator.userAgent);
 
-/** Rows 2, 5, 8 and so on to 38 of a fling's page, each with a green mark at x 330 to 340 (`MARK`). */
+/** Rows 2, 5, 8 and so on to 38, each with a distinct mark beside the blue stroke. */
 const MARKED = Array.from({ length: 13 }, (_, i) => 2 + 3 * i);
-const MARK = `${MARKED.map((i) => `#r${i}`).join(',')}{background:linear-gradient(90deg,transparent 330px,#00a000 330px,#00a000 340px,transparent 340px)}`;
-/** The ink of a fling: the red block, and on each marked row a blue stroke 50 by 20 at x 250, 5 px under its top. */
-const flingInk = (c: Case): Held => ({
-  ...block(...c.ink),
-  g: [
-    ...block(...c.ink).g,
-    ...MARKED.map(
-      (i) =>
-        [
-          0,
-          `translate(250 ${350 + 40 * (i - 1) + 5})`,
-          ['#0000e0', 'M0 0L50 0L50 20L0 20Z'],
-        ] as Held['g'][number],
-    ),
-  ],
-});
+const MARK_X = 304;
+const MARK = MARKED.map((row, i) => {
+  const stripes = code(i, 4).map(
+    (color, j) => `${color} ${MARK_X + j * cell}px ${MARK_X + (j + 1) * cell}px`,
+  );
+  return `#r${row}{background-image:linear-gradient(90deg,transparent ${MARK_X}px,${stripes.join(',')},transparent ${MARK_X + 5 * cell}px)}`;
+}).join('');
+const rowTop = (i: number) => 350 + 40 * (i - 1);
+
+// This mark, at the left edge, stays clear of the bar probes, the ruler, the row marks and the ink,
+// so a code's cells are never read into it. Its colour follows the hosts.
+const FLING_WAY =
+  `#way{position:fixed;left:0;top:144px;width:8px;height:12px;pointer-events:none;z-index:${MAXZ}}` +
+  `html:has(> ink-held[style*="z-index: 9 !important"]) #way{background:${BLUE_BAR}}` +
+  `html:has(> ink-held ~ body) #way{background:${PURPLE}}` +
+  `html:has(> ink-held[style*="z-index: ${MAXZ} !important"]) #way{background:${GREEN}}`;
+
+const picturedWay = (at: Pixels): string => {
+  const c = at(4, 150);
+  if (green(c)) return `clip${MAXZ}`;
+  if (purple(c)) return 'native0';
+  expect(blueBar(c), 'the colour of the holder way reference').toBe(true);
+  return 'native9';
+};
+
+/** The red block, and on each marked row a blue stroke 50 by 20, 5 px below the top. */
+const flingInk = (c: Case): Held => {
+  const drawing = block(...c.ink);
+  for (const row of MARKED)
+    drawing.g.push([0, `translate(250 ${rowTop(row) + 5})`, ['#0000e0', 'M0 0L50 0L50 20L0 20Z']]);
+  return drawing;
+};
+
+interface FlingFrame {
+  s: number;
+  way: string;
+  over: number;
+  err: number;
+  off: number | null;
+  hid: number;
+  jpeg?: Uint8Array;
+}
+
+const readFling = (at: Pixels): FlingFrame => {
+  const s = picturedScroll(at);
+  const way = picturedWay(at);
+  const header = pictureBar(at, 'hd');
+  const ht = Math.max(0, 300 - s);
+  const hb = Math.min(300, ht + 50);
+  expect(
+    Math.abs((header?.top ?? 300) - ht),
+    'header band starts at the pictured scroll',
+  ).toBeLessThanOrEqual(2);
+  expect(
+    Math.abs((header?.bottom ?? 300) - hb),
+    'header band ends at the pictured scroll',
+  ).toBeLessThanOrEqual(2);
+
+  // Validate the visible rows against the ruler, including marks clipped at the viewport or bar.
+  const bottom = header?.bottom ?? 0;
+  const expected = MARKED.map((row) => {
+    const y = rowTop(row) - s;
+    return { top: Math.max(0, bottom, y), end: Math.min(300, y + 40) };
+  });
+  const marks = bands(at, MARK_X + cell / 2, green).filter(([t, b]) => b - t > 2);
+  const seen = new Set<number>();
+  const blue = ([r, g, b]: number[]) => b! > 170 && r! < 90 && g! < 90;
+  const strokes = bands(at, 275, blue);
+  let off: number | null = null;
+  let hid = 0;
+  for (const [t, b] of marks) {
+    const i = readCode(at, MARK_X, (t + b) / 2, 4);
+    const mark = expected[i];
+    expect(mark, `known row code ${i} at scroll ${s}`).toBeDefined();
+    expect(seen.has(i), `one visible mark for row ${MARKED[i]} at scroll ${s}`).toBe(false);
+    seen.add(i);
+    expect(Math.abs(t - mark!.top), `top of row ${MARKED[i]}'s mark at scroll ${s}`).toBeLessThanOrEqual(2);
+    expect(Math.abs(b - mark!.end), `bottom of row ${MARKED[i]}'s mark at scroll ${s}`).toBeLessThanOrEqual(
+      2,
+    );
+    if (b - t > 30 && t > bottom + 3 && b < 298) {
+      // Marks are 120 px apart. The 45 px window binds a blue run to just one coded row.
+      const stroke = strokes.find(([start]) => Math.abs(start - (t + 5)) <= 45);
+      if (stroke)
+        off = Math.max(off ?? 0, Math.min(Math.abs(stroke[0] - (t + 5)), Math.abs(stroke[1] - (t + 24))));
+      else hid++;
+    }
+  }
+  for (const [i, { top, end }] of expected.entries())
+    if (end - top > 4) expect(seen.has(i), `visible mark for row ${MARKED[i]} at scroll ${s}`).toBe(true);
+
+  let over = 0;
+  let err = 0;
+  if (header) {
+    for (let y = header.top + 2.5; y < header.bottom - 2.5; y++) if (isRed(at(140, y))) over++;
+    for (let y = header.bottom + 2.5; y < Math.min(header.bottom + 12.5, 298); y++)
+      if (!isRed(at(140, y))) err++;
+  }
+  return { s, way, over, err, off, hid };
+};
 
 /**
- * Reads a fling down to 900 and back to the top, `n` times, from what the browser shows: red
- * over the header, rows under it not red, and how far the blue stroke is from its row's mark.
+ * Samples the pictures shown during each fling, and keeps the first suspect picture. A picture in
+ * which the app's own content does not agree with itself (Firefox shows a fling before it has
+ * painted the content there: blank or shifted rows, the header off the ruler) cannot be read for
+ * the ink: it is counted in `bad`, with its first picture kept, and left out.
  */
 async function fling(
   f: HTMLIFrameElement,
   n: number,
-): Promise<{ s: number; over: number; err: number; off: number | null; hid: number }[]> {
+  annotate: TestContext['annotate'],
+): Promise<FlingFrame[] & { bad: string[] }> {
   const w = f.contentWindow!;
-  // The header is read from the same picture, by its grey in a column the ink does not reach
-  // (x 320). Ink is right under the header in every place, so the 10 rows under it are red unless
-  // the cut is off.
-  const grey = (c: number[]) => c.every((v) => Math.abs(v - 0x33) < 24);
-  const blue = (c: number[]) => c[2]! > 170 && c[0]! < 90 && c[1]! < 90;
-  const green = (c: number[]) => c[1]! > 120 && c[0]! < 90 && c[2]! < 90;
-  const read = async (): Promise<{
-    s: number;
-    over: number;
-    err: number;
-    off: number | null;
-    hid: number;
-  }> => {
-    const s = w.scrollY;
-    const at = await shown();
-    const o = f.getBoundingClientRect();
-    const ys = Array.from({ length: 300 }, (_, j) => j + 0.5);
-    const rows = ys.filter((y) => grey(at(o.left + 320, o.top + y)));
-    // Each stroke is 5 px under its mark's top; read only marks whole in sight, clear of the
-    // header and the frame's edges.
-    const hb = rows.length ? rows.at(-1)! : -1;
-    const run = (ok: (c: number[]) => boolean, x: number): number[][] => {
-      const out: number[][] = [];
-      for (const y of ys)
-        if (ok(at(o.left + x, o.top + y))) {
-          const l = out.at(-1);
-          if (l && y - l[1]! <= 1) l[1] = y;
-          else out.push([y, y]);
-        }
-      return out;
-    };
-    // Its rows are 6 to 23 px under the mark's top, as shown at rest. A stroke within 45 px of its place is that stroke (marked rows are 120 px apart); none
-    // there is a stroke hidden.
-    const bl = run(blue, 275);
-    let off: number | null = null;
-    let hid = 0;
-    for (const [g0, g1] of run(green, 335))
-      if (g1! - g0! > 30 && g0! > hb + 3 && g1! < 297) {
-        const m = bl.find(([b0]) => Math.abs(b0! - (g0! + 5)) <= 45);
-        // A stroke a cut covers in part shows one edge where it was: either edge in place is in place.
-        if (m) off = Math.max(off ?? 0, Math.min(Math.abs(m[0]! - (g0! + 5)), Math.abs(m[1]! - (g0! + 23))));
-        else hid++;
-      }
-    if (!rows.length) return { s, over: 0, err: 0, off, hid };
-    const [t, b] = [rows[0]!, hb];
-    let over = 0;
-    for (let y = t + 2; y < b - 2; y++) if (isRed(at(o.left + 140, o.top + y))) over++;
-    let err = 0;
-    for (let y = b + 3; y < Math.min(b + 13, 298); y++) if (!isRed(at(o.left + 140, o.top + y))) err++;
-    return { s, over, err, off, hid };
-  };
-  const out: { s: number; over: number; err: number; off: number | null; hid: number }[] = [];
+  const out = Object.assign([] as FlingFrame[], { bad: [] as string[] });
+  let kept = false;
   for (let k = 0; k < n; k++)
     for (const top of [900, 0]) {
       w.scrollTo({ top, behavior: 'smooth' });
-      for (let i = 0; i < 40 && (w.scrollY !== top || i < 3); i++) out.push(await read());
+      for (let i = 0; i < 40 && (w.scrollY !== top || i < 3); i++) {
+        let jpeg: Uint8Array | undefined;
+        try {
+          const at = await appPicture(f, (bytes) => {
+            jpeg = bytes;
+          });
+          const frame = readFling(at);
+          if (!kept && (frame.over || frame.hid || (frame.off ?? 0) > 1)) {
+            frame.jpeg = jpeg;
+            kept = true;
+          }
+          out.push(frame);
+        } catch (error) {
+          if (!out.bad.length && jpeg)
+            await annotate('Invalid fling reference', { body: jpeg, contentType: 'image/jpeg' });
+          out.bad.push(String(error).split('\n')[0]!.slice(0, 120));
+        }
+      }
     }
   return out;
 }
 
+const attachFling = async (out: FlingFrame[], annotate: TestContext['annotate']) => {
+  const frame = out.find((x) => x.jpeg);
+  if (frame)
+    await annotate(`Fling at pictured scroll ${frame.s}, ${frame.way}`, {
+      body: frame.jpeg,
+      contentType: 'image/jpeg',
+    });
+};
+
+test('a fling down past a header that sticks after 300 px, and back to the top: no ink over it in any frame shown', async ({
+  annotate,
+}) => {
+  const c = CASES[0]!;
+  const f = await stickyApp(c.css(() => '') + MARK + FLING_WAY, `${c.body}<div id="way"></div>`);
+  holder(f.contentDocument!)(flingInk(c));
+  await raf(f.contentWindow!);
+  const out = await fling(f, 1, annotate);
+  await attachFling(out, annotate);
+  report('fling', out);
+  expect(
+    out.bad.length,
+    `pictures the app's content did not agree in: ${out.bad.join('; ')}`,
+  ).toBeLessThanOrEqual((out.length + out.bad.length) / 4);
+  expect(new Set(out.map((x) => x.s)).size, 'frames read at different places').toBeGreaterThan(2);
+  expect(
+    out.filter((x) => x.over > 0).map((x) => x.s),
+    'frames with ink over the header',
+  ).toEqual([]);
+});
+
 for (const wv of WAYS)
-  test(`flings down past a header that sticks after 300 px and back to the top, ${wv.name}: no ink over it in any frame shown, the ink on its row`, async () => {
+  test(`flings down past a header that sticks after 300 px and back to the top, ${wv.name}: no ink over it in any frame shown, the ink on its row`, async ({
+    annotate,
+  }) => {
     const c = CASES[0]!;
-    const f = await stickyApp(c.css(wv.z) + MARK, c.body + wv.more(c));
+    const f = await stickyApp(c.css(wv.z) + MARK + FLING_WAY, `${c.body}${wv.more(c)}<div id="way"></div>`);
     holder(f.contentDocument!)(flingInk(c));
     await raf(f.contentWindow!);
-    const out = await fling(f, 3);
+    const out = await fling(f, 3, annotate);
+    await attachFling(out, annotate);
     report(`fling, ${wv.name}`, out);
+    console.log(JSON.stringify(out.map(({ s, way, off, over, hid }) => ({ s, way, off, over, hid }))));
     const offs = out.map((x) => x.off).filter((x): x is number => x !== null);
     const over = out.filter((x) => x.over > 0).map((x) => x.s);
     const hid = out.filter((x) => x.hid > 0).map((x) => x.s);
     console.log(
-      `fling, ${wv.name}: the stroke off its row's mark in ${offs.length} frames, most ${Math.max(...offs)} px; frames with ink over the header ${over.length}, with a stroke hidden ${hid.length}, of ${out.length}`,
+      `fling, ${wv.name}: the stroke off its row's mark in ${offs.length} frames, most ${Math.max(...offs)} px; frames with ink over the header ${over.length}, with a stroke hidden ${hid.length}, of ${out.length}; pictures left out ${out.bad.length}`,
     );
     expect(wayOf(f.contentDocument!), 'the way taken').toEqual(wv.want);
+    expect(
+      out.bad.length,
+      `pictures the app's content did not agree in: ${out.bad.join('; ')}`,
+    ).toBeLessThanOrEqual((out.length + out.bad.length) / 4);
     expect(new Set(out.map((x) => x.s)).size, 'frames read at different places').toBeGreaterThan(6);
     expect(offs.length, 'frames with a stroke and its mark in sight').toBeGreaterThan(3);
     // The clip way in WebKit and Firefox: the timeline that moves the ink and the cut can be a
@@ -1255,13 +1472,13 @@ test('switching between the two ways moves no ink and hides none: a bar that get
   w.scrollTo(0, 300);
   await raf(w);
   await raf(w);
-  const shownOut: { s: number; over: number; err: number; way: string }[] = [];
+  const shownOut: (PictureError & { way: string })[] = [];
   for (const [el, cl] of [...flips, ...flips]) {
     el.classList.toggle(cl);
-    shownOut.push({ s: 300, ...(await asShown(f, [hd], [210, 1500])), way: `${wayOf(d).way}${wayOf(d).z}` });
+    shownOut.push({ ...(await asShown(f, ['hd'], [210, 1500])), way: `${wayOf(d).way}${wayOf(d).z}` });
   }
   console.log(
-    `switches: ${k} made, ways ${JSON.stringify([...new Set(ways)])}, ink off its row per frame max ${Math.max(...off).toFixed(2)} px over ${off.length} frames; as shown after each switch ${JSON.stringify(shownOut.map((x) => [x.way, x.over, x.err]))}`,
+    `switches: ${k} made, ways ${JSON.stringify([...new Set(ways)])}, ink off its row per frame max ${Math.max(...off).toFixed(2)} px over ${off.length} frames; as shown after each switch ${JSON.stringify(shownOut)}`,
   );
   expect(k, 'switches made in the scrolls').toBeGreaterThanOrEqual(12);
   expect(new Set(ways)).toEqual(new Set(['native0', `clip${MAXZ}`, 'native11']));
@@ -1380,7 +1597,7 @@ test('a bar with a z-index inside a box with a transform: by the level of that b
   expect(wayOf(b.contentDocument!).way).toBe('clip');
   for (const r of [ra, rb]) {
     expect(r.filter((x) => x.over > 0).map((x) => x.s)).toEqual([]);
-    expect(Math.max(...r.map((x) => x.err))).toBeLessThanOrEqual(2);
+    expectCut(r);
   }
 });
 
@@ -1402,7 +1619,7 @@ test('content with a z-index between two bars, on the notes: the clip way, the i
   const on = await redIn(f, 60, card.top + 10, 100, 40);
   expect(wayOf(d).way).toBe('clip');
   expect(r.filter((x) => x.over > 0).map((x) => x.s)).toEqual([]);
-  expect(Math.max(...r.map((x) => x.err))).toBeLessThanOrEqual(2);
+  expectCut(r);
   expect(on, 'ink shown on the card').toBeGreaterThan(100);
 });
 

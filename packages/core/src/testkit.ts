@@ -148,7 +148,7 @@ declare module 'vitest/browser' {
  * the app's scroll and bars from reference pixels in the same picture as the ink.
  */
 export async function shown(
-  keep?: (jpeg: Uint8Array) => void,
+  keep?: (jpeg: Uint8Array, scale: number) => void,
 ): Promise<(x: number, y: number) => [number, number, number]> {
   const end = performance.now() + WAIT_MS;
   for (;;) {
@@ -178,7 +178,7 @@ export async function shown(
       1,
     ).data;
     if (m[2]! > 180 && Math.abs(m[0]! - m[1]!) > 120) {
-      keep?.(bytes);
+      keep?.(bytes, k);
       return (x, y) => {
         const d = ctx.getImageData(Math.round((f.x + x * s) * k), Math.round((f.y + y * s) * k), 1, 1).data;
         return [d[0]!, d[1]!, d[2]!];

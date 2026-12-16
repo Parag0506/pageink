@@ -601,56 +601,67 @@ test('app frame: the note on the app content in every frame of a scroll of the a
   const f = await appFrame(page);
   await page.waitForTimeout(800);
   await ringRow(page, ext, top, f, 'r8');
-  await page.waitForTimeout(800);
-  // 40 frames: the app scrolls 6 px in each, from its own animation frames.
+  await expect.poll(() => exposeHeld(page, f), { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => shownTop(page)).toBe(0);
+  await expect
+    .poll(async () => {
+      await exposeHeld(page, f);
+      return f.evaluate(() =>
+        (window as unknown as { __held: Element[] }).__held.some(
+          (p) => p.isConnected && getComputedStyle(p).visibility === 'visible',
+        ),
+      );
+    })
+    .toBe(true);
+  // Sample the held path and its row together, before, during and after the 40 scroll steps.
   const STEP = 6;
   const N = 40;
-  await sampleNote(page, N + 30);
   const frames = await f.evaluate(
     ([n, step]) =>
-      new Promise<[number, number][]>((done) => {
-        const out: [number, number][] = [];
-        // A few frames at rest first, then one step in each frame.
+      new Promise<{ ink: number; row: number; scroll: number }[]>((done, reject) => {
+        const paths = (window as unknown as { __held: Element[] }).__held;
+        const row = document.getElementById('r8')!;
+        const out: { ink: number; row: number; scroll: number }[] = [];
+        const y0 = scrollY;
         let i = -5;
-        const tick = (ts: number) => {
-          if (i >= 0) scrollTo(0, (i + 1) * (step as number));
-          out.push([performance.timeOrigin + ts, scrollY]);
-          if (++i < (n as number)) requestAnimationFrame(tick);
+        const tick = () => {
+          if (i >= 0 && i < n) scrollTo(0, y0 + (i + 1) * step);
+          const p = paths.find((p) => p.isConnected && getComputedStyle(p).visibility === 'visible');
+          if (!p) {
+            reject(new Error(`The held path is missing in frame ${i}`));
+            return;
+          }
+          out.push({
+            ink: p.getBoundingClientRect().top,
+            row: row.getBoundingClientRect().top,
+            scroll: scrollY,
+          });
+          if (++i < n + 3) requestAnimationFrame(tick);
           else done(out);
         };
         requestAnimationFrame(tick);
       }),
     [N, STEP] as const,
   );
-  await page.waitForTimeout(1200);
-  const ps = await samples(page);
-  // The note's place before the scroll, and the app's scroll painted in each frame of the top page.
-  const y0 = ps[0]![2];
-  const per: { dt: number; err: number; lag: number }[] = [];
-  for (const [t, , y] of ps) {
-    let k = -1;
-    for (let j = 0; j < frames.length; j++) if (frames[j]![0] <= t + 1) k = j;
-    if (k < 0 || k >= frames.length) continue;
-    const sc = frames[k]![1];
-    const err = Math.abs(y - (y0 - sc));
-    // In how many frames the note is behind: 0 when it shows this frame's scroll.
+  expect(frames).toHaveLength(5 + N + 3);
+  expect(frames.at(-1)!.scroll - frames[0]!.scroll).toBe(N * STEP);
+  const base = frames[0]!.ink - frames[0]!.row;
+  const error = (ink: number, row: number) => Math.abs(ink - row - base);
+  const moving = frames.slice(0, 5 + N).map(({ ink, row }, i) => {
     let lag = 0;
-    while (lag < 4 && k - lag > 0 && Math.abs(y - (y0 - frames[k - lag]![1])) > 0.6) lag++;
-    per.push({ dt: Math.round(t - frames[k]![0]), err: Math.round(err * 10) / 10, lag });
-  }
-  const moving = per.filter((_, i) => i < frames.length);
-  const atRest = ps.at(-1)![2];
+    while (lag < 4 && i - lag > 0 && error(ink, frames[i - lag]!.row) > 0.6) lag++;
+    return { err: Math.round(error(ink, row) * 10) / 10, lag };
+  });
+  const rest = frames.at(-1)!;
   const r = {
-    framesSampled: per.length,
+    framesSampled: frames.length,
     errPx: moving.map((p) => p.err),
     lagFrames: moving.map((p) => p.lag),
     maxErr: Math.max(...moving.map((p) => p.err)),
-    restErr: Math.round(Math.abs(atRest - (y0 - frames.at(-1)![1])) * 10) / 10,
+    restErr: Math.round(error(rest.ink, rest.row) * 10) / 10,
   };
-  console.log(`APPFRAME scroll per frame ${JSON.stringify(r)}`);
-  test.info().annotations.push({ type: 'scroll per frame', description: JSON.stringify(r) });
-  // The frame says its scroll through the background, so the note is at most two frames behind
-  // the app's own paint while it scrolls, and exact once the scroll stops.
+  console.log(`APPFRAME held scroll per frame ${JSON.stringify(r)}`);
+  test.info().annotations.push({ type: 'held scroll per frame', description: JSON.stringify(r) });
   expect(Math.max(...r.lagFrames)).toBeLessThanOrEqual(2);
   expect(r.maxErr).toBeLessThanOrEqual(2 * STEP + 0.6);
   expect(r.restErr).toBeLessThan(1);

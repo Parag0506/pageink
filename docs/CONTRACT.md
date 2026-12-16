@@ -718,6 +718,15 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
       paints the bar over the ink wherever it is. A class or style change by the app's scroll
       handler asks for an animation-frame read. Without scroll timelines and in an element that scrolls, the z-index
       rule above counts sticky bars that have not stuck yet too.
+      Step tests read the ink, a content ruler and the bars from the same captured picture.
+      Fling tests read coded row marks and the holder's way from each captured picture. A
+      picture in which the app's own ruler, rows or bars do not agree with each other says
+      nothing of the ink and is not judged: Firefox can show a fling before it has painted the
+      content there, and WebKit's screencast now and then sends a picture with the app's content
+      missing. A step takes such a picture again, at most three more times; a fling leaves it
+      out, and fails when more than a quarter of its pictures are left out. A picture at a lower
+      resolution than asked for (WebKit, 225 to 407 px wide for 414) is taken again before it is
+      read, at most nine more times.
       Measured as shown, the scroll going on (Chromium and Firefox, `src/content/held.browser.test.ts`,
       steps of 10 px with a scroll event every 30 ms): a header that sticks after 300 px, steps with
       ink over it 20 of 31 before, 0 after; a sticky footer bar that comes in from below, 20 of 31,
