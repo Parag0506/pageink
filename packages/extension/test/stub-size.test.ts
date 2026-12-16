@@ -451,9 +451,9 @@ describe.each(lazy.map((b) => [b.name, b] as const))('%s view path', (_n, b) => 
     // frame, so a switch of the way is made with that frame's scroll: 15,607 B. A read already in a
     // frame made at once: 15,632 B; its limit was set once more. The
     // overlap read at the scroll now, a read after a note is placed, and a read at once after a
-    // transition or animation: 15,590 B.
+    // transition or animation: 15,590 B; its limit was set once more.
     expect(watch).not.toContain('globalThis.__ink.loader');
-    expect(Buffer.byteLength(watch)).toBeLessThan(15_650);
+    expect(Buffer.byteLength(watch)).toBeLessThan(15_610);
   });
 
   test('what ink on an app frame is on comes in a script of its own, asked for only in such a frame', () => {
