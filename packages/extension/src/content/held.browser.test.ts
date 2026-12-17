@@ -1263,9 +1263,12 @@ const MARK = MARKED.map((row, i) => {
 const rowTop = (i: number) => 350 + 40 * (i - 1);
 
 // This mark, at the left edge, stays clear of the bar probes, the ruler, the row marks and the ink,
-// so a code's cells are never read into it. Its colour follows the hosts.
+// so a code's cells are never read into it. Its colour follows the hosts: gold while they are there
+// at any other level (by the z-index of the bars, under a bar that is not stuck yet), none without
+// them.
 const FLING_WAY =
   `#way{position:fixed;left:0;top:144px;width:8px;height:12px;pointer-events:none;z-index:${MAXZ}}` +
+  `html:has(> ink-held) #way{background:${GOLD_BAR}}` +
   `html:has(> ink-held[style*="z-index: 9 !important"]) #way{background:${BLUE_BAR}}` +
   `html:has(> ink-held ~ body) #way{background:${PURPLE}}` +
   `html:has(> ink-held[style*="z-index: ${MAXZ} !important"]) #way{background:${GREEN}}`;
@@ -1274,9 +1277,11 @@ const picturedWay = (at: Pixels): string => {
   const c = at(4, 150);
   if (green(c)) return `clip${MAXZ}`;
   if (purple(c)) return 'native0';
+  if (blueBar(c)) return 'native9';
+  if (goldBar(c)) return 'other';
   // Its colour comes from the product's hosts: with none it shows the page, and the frame is kept
   // to fail the test, not left out as unreadable. The colour seen is kept for the report.
-  return blueBar(c) ? 'native9' : `unknown ${c.map(Math.round).join(',')}`;
+  return `unknown ${c.map(Math.round).join(',')}`;
 };
 
 /** The red block, and on each marked row a blue stroke 50 by 20, 5 px below the top. */
@@ -1394,7 +1399,11 @@ async function fling(
       }
     }
   expect(
-    out.filter((x) => x.way.startsWith('unknown')).map((x) => `${x.s}: ${x.way}`),
+    out
+      .filter((x) => x.way.startsWith('unknown'))
+      .map(
+        (x) => `${x.s}: ${x.way}; strokes off ${x.off} px, hidden ${x.hid}, red over the header ${x.over}`,
+      ),
     'frames shown with no way of the holder (its hosts gone)',
   ).toEqual([]);
   const gaps: Record<number, number> = {};
@@ -1449,7 +1458,7 @@ for (const wv of WAYS)
     const over = out.filter((x) => x.over > 0).map((x) => x.s);
     const hid = out.filter((x) => x.hid > 0).map((x) => x.s);
     console.log(
-      `fling, ${wv.name}: the stroke off its row's mark in ${offs.length} frames, most ${Math.max(...offs)} px; frames with ink over the header ${over.length}, with a stroke hidden ${hid.length}, of ${out.length}; pictures left out ${out.bad.length}`,
+      `fling, ${wv.name}: the stroke off its row's mark in ${offs.length} frames, most ${Math.max(...offs)} px; frames with ink over the header ${over.length}, with a stroke hidden ${hid.length}, of ${out.length}; pictures left out ${out.bad.length}; ways shown ${JSON.stringify(Object.fromEntries([...new Set(out.map((x) => x.way))].map((k) => [k, out.filter((x) => x.way === k).length])))}`,
     );
     expect(wayOf(f.contentDocument!), 'the way taken').toEqual(wv.want);
     expect(

@@ -730,8 +730,9 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
       Three things are checked before a picture can be left out, and fail the test: a picture
       that cannot be taken; ink moved across toward the references (red at x 256, past the block,
       or a fling stroke with no white between it and its row's mark, read along the stroke's own
-      line where no bar is); and a fling picture whose mark of the way has none of the three colours, as when the
-      frame's ink hosts are gone. A fling stroke is measured by its middle against its row mark's
+      line where no bar is); and a fling picture whose mark of the way shows no colour: the mark
+      takes one from the frame's ink hosts, whatever their level, so it has none only when they
+      are gone. A fling stroke is measured by its middle against its row mark's
       middle, so a stroke 2 px off reads as 2 px.
       Measured as shown, the scroll going on (Chromium and Firefox, `src/content/held.browser.test.ts`,
       steps of 10 px with a scroll event every 30 ms): a header that sticks after 300 px, steps with
