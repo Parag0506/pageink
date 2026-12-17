@@ -3,7 +3,7 @@
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org).
 The record format has its own version (`v` in each record, see [docs/FORMAT.md](docs/FORMAT.md)).
 
-## Unreleased
+## 0.2.4 (2026-12-17)
 
 - Ink in an app frame uses the current scroll and note placement when it checks for content
   that could cover it. The frame checks bars promptly after a resize, transition or animation,
@@ -192,7 +192,6 @@ The record format has its own version (`v` in each record, see [docs/FORMAT.md](
   parts; a PDF of 60 MB in one piece never arrived, and the tab stayed on Safari's own view.
 - A note round a clock that is set to the centre or the right of the page stays round it when the
   clock's digits take another width. It moved with the clock's start, by half or all of the change.
-
 - In Safari, a web font that loads after the page shows its notes places them again, as in other
   browsers. Safari forgot the listener once it had cleaned up unused objects, so notes on words in
   that font could stay where the fallback font had put them.
