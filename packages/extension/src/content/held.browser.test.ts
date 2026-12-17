@@ -587,6 +587,45 @@ const block = (y0: number, y1: number, e?: string, v = 1): Held => ({
 type Pixels = Awaited<ReturnType<typeof shown>>;
 type Band = [top: number, bottom: number];
 
+/** The blue of the fling strokes, told apart from the bars' lighter blue. */
+const blueInk = ([r, g, b]: number[]) => b! > 170 && r! < 90 && g! < 90;
+const dark = (c: number[]) => Math.max(...c) < 100;
+
+/** Red ink never reaches this column: the block ends at x 240 and the first reference is at 272. */
+const RED_CLEAR_X = 256;
+
+/**
+ * Ink moved across onto the app's references would spoil them, and the picture would then be left
+ * out as unreadable. So this is checked first, and a fault here fails the test: no red at x 256,
+ * between the block and the first reference; and in a fling, each blue stroke still ends in white
+ * before its row's mark (x 300 to 304), read along the stroke's own line, so a picture that places
+ * the whole frame a few px off across (WebKit) is not taken for it. Ink over a mark multiplies to
+ * near black there. A line with no mark beside it (content not painted yet) is left to the
+ * references, and so is a line across a bar (its stripe at x 320): ink over a bar is ink off its
+ * row, which the fling counts, and the bar's own grey would read as ink here.
+ */
+const expectInkClear = (at: Pixels, fling: boolean, gaps?: number[]) => {
+  expect(bands(at, RED_CLEAR_X, isRed), `red ink at x ${RED_CLEAR_X}, right of the block`).toEqual([]);
+  if (!fling) return;
+  for (const [t, b] of bands(at, 275, blueInk)) {
+    if (b - t < 4) continue;
+    const y = Math.floor((t + b) / 2);
+    if (blueBar(at(320, y)) || goldBar(at(320, y))) continue;
+    let x = 275;
+    while (x < 400 && blueInk(at(x, y))) x++;
+    let m = x;
+    while (m < x + 24 && !green(at(m, y))) m++;
+    let ink = 0;
+    for (let i = x; i < m; i++) if (dark(at(i, y))) ink++;
+    if (m === x + 24 && !ink) continue;
+    gaps?.push(m - x);
+    expect(
+      { gap: m - x, dark: ink },
+      `white between the blue stroke and its row's mark at y ${y} (from x ${x})`,
+    ).toEqual({ gap: Math.max(m - x, 2), dark: 0 });
+  }
+};
+
 const bands = (at: Pixels, x: number, color: (c: number[]) => boolean): Band[] => {
   const out: Band[] = [];
   for (let y = 0; y < 300; y++) {
@@ -683,8 +722,10 @@ async function asShown(f: HTMLIFrameElement, bars: string[], ink: [number, numbe
   let scroll!: number;
   let rs!: NonNullable<ReturnType<typeof pictureBar>>[];
   for (let k = 0; ; k++) {
+    // A picture that cannot be taken is an error, never an unreadable picture.
+    at = await appPicture(f);
+    expectInkClear(at, false);
     try {
-      at = await appPicture(f);
       scroll = picturedScroll(at);
       rs = bars.flatMap((id) => pictureBar(at, id) ?? []);
       break;
@@ -1233,8 +1274,9 @@ const picturedWay = (at: Pixels): string => {
   const c = at(4, 150);
   if (green(c)) return `clip${MAXZ}`;
   if (purple(c)) return 'native0';
-  expect(blueBar(c), 'the colour of the holder way reference').toBe(true);
-  return 'native9';
+  // Its colour comes from the product's hosts: with none it shows the page, and the frame is kept
+  // to fail the test, not left out as unreadable. The colour seen is kept for the report.
+  return blueBar(c) ? 'native9' : `unknown ${c.map(Math.round).join(',')}`;
 };
 
 /** The red block, and on each marked row a blue stroke 50 by 20, 5 px below the top. */
@@ -1278,8 +1320,7 @@ const readFling = (at: Pixels): FlingFrame => {
   });
   const marks = bands(at, MARK_X + cell / 2, green).filter(([t, b]) => b - t > 2);
   const seen = new Set<number>();
-  const blue = ([r, g, b]: number[]) => b! > 170 && r! < 90 && g! < 90;
-  const strokes = bands(at, 275, blue);
+  const strokes = bands(at, 275, blueInk);
   let off: number | null = null;
   let hid = 0;
   for (const [t, b] of marks) {
@@ -1293,10 +1334,11 @@ const readFling = (at: Pixels): FlingFrame => {
       2,
     );
     if (b - t > 30 && t > bottom + 3 && b < 298) {
-      // Marks are 120 px apart. The 45 px window binds a blue run to just one coded row.
+      // Marks are 120 px apart. The 45 px window binds a blue run to just one coded row. The
+      // stroke's middle against the mark's: both bands end past their last row, so a stroke 5 to
+      // 25 px into a 40 px mark has its middle 5 px above the mark's.
       const stroke = strokes.find(([start]) => Math.abs(start - (t + 5)) <= 45);
-      if (stroke)
-        off = Math.max(off ?? 0, Math.min(Math.abs(stroke[0] - (t + 5)), Math.abs(stroke[1] - (t + 24))));
+      if (stroke) off = Math.max(off ?? 0, Math.abs((stroke[0] + stroke[1]) / 2 - ((t + b) / 2 - 5)));
       else hid++;
     }
   }
@@ -1323,19 +1365,21 @@ async function fling(
   f: HTMLIFrameElement,
   n: number,
   annotate: TestContext['annotate'],
-): Promise<FlingFrame[] & { bad: string[] }> {
+): Promise<FlingFrame[] & { bad: string[]; gaps: number[] }> {
   const w = f.contentWindow!;
-  const out = Object.assign([] as FlingFrame[], { bad: [] as string[] });
+  const out = Object.assign([] as FlingFrame[], { bad: [] as string[], gaps: [] as number[] });
   let kept = false;
   for (let k = 0; k < n; k++)
     for (const top of [900, 0]) {
       w.scrollTo({ top, behavior: 'smooth' });
       for (let i = 0; i < 40 && (w.scrollY !== top || i < 3); i++) {
         let jpeg: Uint8Array | undefined;
+        // A picture that cannot be taken is an error, never an unreadable picture.
+        const at = await appPicture(f, (bytes) => {
+          jpeg = bytes;
+        });
+        expectInkClear(at, true, out.gaps);
         try {
-          const at = await appPicture(f, (bytes) => {
-            jpeg = bytes;
-          });
           const frame = readFling(at);
           if (!kept && (frame.over || frame.hid || (frame.off ?? 0) > 1)) {
             frame.jpeg = jpeg;
@@ -1349,6 +1393,13 @@ async function fling(
         }
       }
     }
+  expect(
+    out.filter((x) => x.way.startsWith('unknown')).map((x) => `${x.s}: ${x.way}`),
+    'frames shown with no way of the holder (its hosts gone)',
+  ).toEqual([]);
+  const gaps: Record<number, number> = {};
+  for (const g of out.gaps) gaps[g] = (gaps[g] ?? 0) + 1;
+  console.log(`fling: px of white between a stroke and its mark, lines per width ${JSON.stringify(gaps)}`);
   return out;
 }
 
