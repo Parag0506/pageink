@@ -801,7 +801,8 @@ stroke is drawn (`e2e/app-frame.spec.ts`, kept as a known failure).
       still blends with the page), cut by the bars, with the two scroll timelines; surfaces of
       inner scrollers, parts of bars and the top layer stay as they are; the view reads the bars
       again on the layout changes it already follows. Not built: it costs about as much as in
-      `content/watch.js` (some 3 KB), and the view has 382 B left under its released limit.
+      `content/watch.js` (some 3 KB), and the viewer (`content/loader.js`, 121,782 B) has 187 B left
+      under its released limit.
   - After a load, the note is not shown until its frame says where its content is. A frame that
     says nothing for 2 s, as one PageInk cannot get into now, sends it to the tray; it comes back
     when the frame speaks. A frame that loads another page is asked again.
@@ -1208,7 +1209,7 @@ Sizes are of the release builds. The bench build adds the performance marks: its
 The frame references (`content/frefs.js`) carry the page's anchoring (describe and the ladder) for
 an app frame: they come only to a frame where a pen writes or that is given notes to draw on its
 content, never with the stub, and never to the top page, which has that code in the viewer.
-The PDF chunk (`content/pdf.js`, in every build) is 3,254 B, and 2,285 B in Safari, which opens the viewer at the top of the tab instead of in a frame. The share chunk holds what the tools do
+The PDF chunk (`content/pdf.js`, in every build) is 3,292 B, and 2,514 B in Safari, which opens the viewer at the top of the tab instead of in a frame. The share chunk holds what the tools do
 now and then: the page's picture, files, the clipboard for chat and a note's thumbnail. The tools
 load it the first time one of these is used, never for a stroke. The tool options, the eraser and
 notes as Markdown are chunks the tools load the same way: the options the first time a tool button is
