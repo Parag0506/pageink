@@ -897,7 +897,7 @@ pairs are added. It does not measure speed on real devices; the bench and the de
 | path        |  3034 |  3022 |             0 |    0 |     4 |            99.9% |  0.1% |
 | tray        |   147 |     0 |           136 |   11 |     0 |             0.0% |  0.0% |
 
-Source: `testset/results/latest.json`, anchor module `packages/core/src/anchor/index.ts`, run of 2026-12-12, 3,993 notes. Per category of change: [RESULTS.md](RESULTS.md).
+Source: `testset/results/latest.json`, anchor module `packages/core/src/anchor/index.ts`, run of 2026-12-17, 3,993 notes. Per category of change: [RESULTS.md](RESULTS.md).
 <!-- results:anchoring:end -->
 
 ## Failure classes that remain
