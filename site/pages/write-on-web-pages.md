@@ -1,6 +1,6 @@
-# How to write on any web page
+# How to write by hand on a web page
 
-To write on a web page, add the free PageInk extension to your browser. Touch the page with a pen, or turn on **Draw** for the mouse or trackpad. To use a finger, turn on **Draw** and tap the finger button on the bar. Your writing sits on the live page. Open the page again later, and your notes are back on the same words.
+To write by hand on a web page, add the free PageInk extension and touch the page with a pen. For a mouse or trackpad, choose **Draw on this page** from the PageInk button. For one-finger writing, turn on **Draw** and tap the finger button. Your notes come back when you reopen the page.
 
 PageInk is free and open source. It runs in Chrome, Edge and Firefox, and an app brings it to Safari on iPad and Mac. There is no account to make.
 
@@ -22,7 +22,7 @@ For a quick mark, hold Alt and drag with the mouse. You do not need to turn on D
 - Open a page, click the PageInk button, then **Draw on this page**, and write. If the button is not in the toolbar, look in the Extensions menu.
 - Press Esc to stop.
 
-Firefox keeps its own PDF viewer. To write on a PDF, open the PageInk settings, choose **Open a PDF** and pick the file.
+For a phone or touch screen, follow the [Firefox drawing and handwriting guide](/draw-on-web-pages-firefox/). Firefox keeps its own PDF viewer. To write on a PDF, open PageInk settings, choose **Open a PDF** and pick the file.
 
 ## How do I write on a web page on an iPad or a Mac?
 
@@ -59,4 +59,4 @@ Your notes are kept on your device, in the browser's storage for the extension o
 - It does not change the web page for anyone else. Your ink shows only in your own browser.
 - It does not share notes with other people. You can save them as a picture or a file and send that.
 
-With a pen on Windows or a Chromebook, read [writing with a pen on Windows or a Chromebook](/pen-on-windows-chromebook/). More answers are on the [questions page](/faq/). The [comparison page](/compare/) puts PageInk next to other tools for marking up pages.
+For device setup, see [how to write with a pen on Windows or Chromebook](/pen-on-windows-chromebook/).

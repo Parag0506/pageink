@@ -1,6 +1,6 @@
-# Stop describing the third button on the right. Circle it.
+# How to draw changes on a web page for a coding agent
 
-Draw on your website, and your coding agent builds it. With PageInk you circle a button and write "blue" beside it, or cross out a section, right on your page. Your coding agent reads the marks, with the page elements each one points at, changes your code, reloads the page and clears the marks.
+To show a coding agent what to change on your web page, use the local PageInk tool and draw on the page. Circle a button and write "blue" beside it, or cross out a section. The agent reads the marks and the page elements they point at.
 
 It works through `pageink-mcp`, a small MCP server that your coding agent starts on your computer. It was tried with Claude Code. Other tools that can start a local stdio MCP server should work, but they have not been tried.
 

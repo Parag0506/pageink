@@ -1,45 +1,32 @@
-# How to highlight text on any web page
+# How to highlight text on a website and keep it
 
-To highlight text on a web page or website, add the free PageInk extension, pick the highlighter and draw a straight line over the words. The line becomes a highlight on those words. It comes back when you open the page again, and it is redrawn on the same words at any window width.
+To highlight text on a website, install the free PageInk extension, choose the highlighter and draw a straight line over the words. The highlight is saved on your device and comes back on those words when you open the page again.
 
-PageInk is free and open source, for Chrome, Edge, Firefox and Safari on iPad and Mac. It works with the mouse, the trackpad, Apple Pencil, another pen or a finger. There is no account to make.
+## Highlight a word, sentence or paragraph
 
-This guide is about web pages in a browser. To highlight words in a document in Apple's Pages app on iPad, [Apple's Pages guide](https://support.apple.com/guide/pages-ipad/tanccc10941c/ipados) says to select the text, then tap **Highlight**.
+1. Add PageInk from the [Chrome Web Store](https://chromewebstore.google.com/detail/pageink/okegfngejejaddeaobgpamojcdddlmgf), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/pageink/nocfjhikfelnnjakadlpchhppdihamdo) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pageink/). On iPad or Mac, install [PageInk from the App Store](https://apps.apple.com/app/id6837846057) and enable its Safari extension.
+2. Open the site. With a mouse or trackpad, open PageInk in the toolbar and choose **Draw on this page**. On a touch screen with no pen, also tap the finger button on the drawing bar. With a pen, touch the page to bring up the bar.
+3. Pick the highlighter on the bar. Press it again to choose from six colours and five sizes.
+4. Draw straight across the words. For a passage that wraps, make a stroke on each line. For an underline, pick the pen and draw just below the words.
+5. Turn off **Draw** when you finish. Reopen the page or change the window width to check the mark on the same words.
 
-## How do I highlight text?
+## Which way should I highlight?
 
-- Add PageInk from the [Chrome Web Store](https://chromewebstore.google.com/detail/pageink/okegfngejejaddeaobgpamojcdddlmgf), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/pageink/nocfjhikfelnnjakadlpchhppdihamdo) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pageink/). For Safari on iPad or Mac, install the app from the [App Store](https://apps.apple.com/app/id6837846057).
-- Open a page and turn on Draw: click the PageInk button, then **Draw on this page**, or press Alt+Shift+D. With a pen you can skip this step.
-- Pick the highlighter on the bar, or press H while Draw is on. Press the active highlighter again to choose from six colours and five sizes. It remembers its own colour.
-- Draw a straight line across the words you want to mark.
-- Press Esc to stop.
+- **Select text in the browser** if you only need to copy it. Ordinary text selection clears when you leave the page.
+- **Use the PageInk highlighter** if you want to see the same words marked when you return. Draw each mark by hand. Use the eraser or Undo to remove a mark.
+- **Save an image** from the **More** menu if you want a copy of the marked page at its current width. Choose **Save notes as Markdown** if you want a file of your notes.
 
-## Can I underline words instead?
+## Find highlights after the page changes
 
-Yes. Draw a straight line with the pen just under the words. It becomes an underline on those words, and it is redrawn on them when the text moves. A straight pen line through the middle of the words crosses them out the same way.
+If the text wraps to new lines, the highlight is redrawn on the same words. If the site removed the passage, open **Moved notes** on the drawing bar. Find the note by its saved words, choose **Place** and tap where it belongs.
 
-## Will my highlights still be there when I come back?
+## What are the limits?
 
-Yes. A highlight is stored with the words it marks, not as a position on the screen. When you open the page again, it is placed on the same words, also when the page is laid out at another width. If the page changed and the words are gone, the highlight waits in the **Moved notes** tray on that page, with its words, until you place it again. [How notes stay after a reload](/notes-stay-after-reload/) has the method and the test results.
+- PageInk highlights the words you mark. To mark a long passage, work through it line by line.
+- Ink in a private window is saved only if you turn on **Keep ink written in private windows**.
+- Your highlights live in the browser's extension storage or in the Safari app. Removing the extension or app deletes that local copy. Export an archive first if you want to keep it.
+- Pen input on Windows and Android, and touch input on touch laptops, have only been tested with synthetic input.
 
-## Can I get a list of what I highlighted?
+## Highlight words in a PDF
 
-Yes. Choose **Save notes as Markdown** in the **More** menu on the bar to save notes from the page you are on. **Copy for chat** copies your notes for a chat.
-
-## Can I highlight a PDF?
-
-Yes, in the extension's own PDF viewer. A highlight becomes a mark on the PDF's words. In Chrome, Edge and Safari, PDF links open in the viewer by default. In Firefox, open the PageInk settings, choose **Open a PDF** and pick the file. The [PDF guide](/write-on-pdf-in-browser/) has each step.
-
-## Where are my highlights kept?
-
-On your device, in the browser's storage for the extension or in the Safari app. There is no PageInk account and no PageInk server. You can export an archive, or keep a copy in your own cloud or a folder where your browser supports it. The [privacy policy](/privacy/) lists what is stored and where.
-
-Highlights made in a private window are not saved unless you turn on **Keep ink written in private windows** in the settings.
-
-## Related guides
-
-- [How to write on any web page](/write-on-web-pages/), with the steps for each browser.
-- [How to draw on a web page](/draw-on-web-pages/), with every drawing tool.
-- [How to write on a website with Apple Pencil in Safari on iPad](/apple-pencil-safari/).
-- [How to annotate a web page on iPad](/annotate-web-pages-ipad/).
-- [Web Highlights compared with PageInk](/web-highlights-vs-pageink/), and [other tools](/compare/).
+Use the highlighter in PageInk's own PDF viewer. Chrome, Edge and Safari open PDF links there by default. In Firefox, choose **Open a PDF** in PageInk settings and pick the file. The [PDF guide](/write-on-pdf-in-browser/) has the steps and Safari testing details.

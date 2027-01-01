@@ -1,6 +1,6 @@
 # Why your handwritten notes stay on the page after a reload
 
-Your notes stay because PageInk saves the words under each note, not only a spot on the screen. When you come back, it finds those words again and puts the note back on them, even if the page is wider, narrower or a little different. This page explains how it does that, what the project's own test measures, and where it still goes wrong.
+Handwritten notes stay after a reload because PageInk saves a link to the words, block or picture under each note. When you reopen the page, it finds that content and puts the ink back. If a passage is gone, look for the note and its saved words in **Moved notes**.
 
 ## Why do drawings on a web page disappear when I refresh?
 

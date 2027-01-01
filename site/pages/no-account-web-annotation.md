@@ -1,6 +1,6 @@
-# Do you need an account to annotate a web page?
+# How to annotate web pages without an account
 
-Not with PageInk. It is a free, open source (AGPL-3.0) browser extension. You install it, write on a page, and your notes stay on your device. There is no account with PageInk and no server of ours.
+To annotate a web page without an account, install the free PageInk extension and write or highlight on the page. Your notes stay on your device, and PageInk puts them back when you reopen the page.
 
 ## Is it really free?
 

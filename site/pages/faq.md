@@ -1,6 +1,6 @@
 # PageInk questions and answers
 
-PageInk is a free, open source browser extension for writing, drawing and highlighting on web pages. These are the questions people ask most, with short answers for version 0.2.4.
+PageInk is a free, open source browser extension for writing, drawing and highlighting on web pages. Find quick answers about setup, PDFs, saved notes and privacy.
 
 ## How do I write on a web page with Apple Pencil in Safari?
 
@@ -42,7 +42,7 @@ Yes. It is free in every store, with no paid plan and no ads. The code is open s
 
 ## Do I need an account?
 
-No. There is no PageInk account and no PageInk server. You install it and write.
+No. There is no PageInk account and no PageInk server. Install it and write. See [how to annotate web pages without an account](/no-account-web-annotation/) for where your notes are stored and how to keep a copy.
 
 ## Where are my notes stored?
 

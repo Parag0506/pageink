@@ -1,6 +1,6 @@
-# Safari Markup compared with PageInk
+# Safari Markup vs PageInk for annotating web pages on iPad
 
-Safari's built in Markup lets you annotate a web page and save the result as a PDF file. PageInk writes on the live page, and your notes come back the next time you open it. They do different jobs, and you can use both. The Markup steps below are from [Apple's iPad guide](https://support.apple.com/guide/ipad/annotate-and-save-a-webpage-as-a-pdf-ipad1696a4e7/ipados), checked on 7 December 2026. PageInk is not made by Apple.
+Use Safari Markup to annotate a web page on iPad and save it as a PDF. Use PageInk to write on the live web page with Apple Pencil and see your notes again when you reopen it. The Markup steps come from [Apple's iPad guide](https://support.apple.com/guide/ipad/annotate-and-save-a-webpage-as-a-pdf-ipad1696a4e7/ipados), checked on 7 December 2026.
 
 ## What does Safari Markup do?
 
@@ -56,4 +56,4 @@ Install the free app from the [App Store](https://apps.apple.com/app/id683784605
 
 On your iPad, in the app's own storage, and **Notes** in the app lists every page. There is no account. The app talks to no one until you connect a cloud. [The Apple Pencil guide](/apple-pencil-safari/) says how to keep a copy.
 
-To annotate pages on iPad step by step, read [how to annotate a web page on iPad](/annotate-web-pages-ipad/). The [comparison page](/compare/) puts PageInk next to other tools too, and [screenshot or live page](/screenshot-vs-live-page/) compares a marked up screenshot.
+The [web annotation comparison table](/compare/) covers other ways to mark pages.
