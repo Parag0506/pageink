@@ -35,6 +35,8 @@ No. The Pencil is meant to write as soon as it touches the page, while a finger 
 
 A common cause is that **All Websites** is still on **Ask**. Safari then does not let PageInk work on a page until you tap its button. The PageInk menu says what to tap, and the app's **Set Up Safari** screen says the step is not done. Choose **Always Allow on Every Website** from the page menu, or set **All Websites** to **Allow** in Settings.
 
+If an app inside the page needs permission for its own site, PageInk can show what to allow. The notice over an app frame appears only when the frame fills at least half the window.
+
 ## Can I write with a finger?
 
 Yes. Turn on Draw first: tap **Draw** on the bar on the page, or open PageInk from Safari's address bar and tap **Draw on this page**. It may sit inside the page menu there. With Draw on, the Pencil writes and fingers still scroll and zoom. The bar says so. To write with a finger, tap the finger on the bar, a hand with one finger up, after the pen tools. It looks pressed, and one finger writes and two fingers scroll. Tap it again and fingers scroll. The choice is kept, so the next time Draw turns on a finger writes at once. The PageInk settings have the same choice, under **Fingers with Draw on, on a touch screen**.
@@ -49,14 +51,17 @@ When you scroll, Safari can shrink its toolbar and hide the button. Tap the thin
 
 ## What can I do with the Pencil?
 
-- Write and draw in two pen colours.
-- Highlight words. A straight highlighter or pen line over text becomes a mark on those words, and it is redrawn on them at any width.
-- Erase, undo and redo.
+- Write and draw in eight pen colours. Highlight in six colours. Each tool has five sizes. Press the active tool again to open its options.
+- Draw a straight highlighter or pen line over text. It becomes a mark on those words and is redrawn on them at any width.
+- Erase a whole stroke or choose **Part of a stroke** in the eraser's options. Use Undo or Redo on the bar.
+- Point with a red dot and a short trail that fades. Use the lasso to select ink, then drag the selection to move it.
 - Write anywhere on a long page. The ink scrolls with the page.
 
 ## What happens when I reload?
 
 Each note is tied to the words, block or picture it was written on. When you open the page again, the ink comes back on them, also when the page is laid out at another width. If a note loses its words because the page changed, it waits in the **Moved notes** tray on that page. Open the tray, choose **Place**, then tap where the note belongs.
+
+When you turn the iPad, ink on or beside an ad or video keeps its place at the new size. If the player floats in a corner after the turn, a note written on the video in its slot hides. Ink on a web app inside a frame stays on the app's content when the width changes, if PageInk has access to that frame.
 
 The method and its test results are in [why notes stay on the page after a reload](/notes-stay-after-reload/).
 
@@ -74,7 +79,7 @@ On your iPad, in the app's own storage and not in Safari's website data. There i
 
 - It does not turn handwriting into typed text.
 - Ink written in a private window is not saved unless you allow it in the settings.
-- Since version 0.2.3, a PDF you open in Safari opens in PageInk's own PDF viewer by itself, in the same tab, where you write on it. If Safari's own viewer stays, tap the PageInk button, then **Open in PageInk**. For a file in Files, tap the PageInk button, then **Settings**, then **Open a PDF**, and pick the file. A PDF address opening in the viewer has been checked on the iPad simulator. Neither has been checked on a real iPad yet.
+- To write on a PDF, use PageInk's own viewer. PDF links in Safari open there by default in the same tab. If Safari's own viewer stays, tap the PageInk button, then **Open in PageInk**. For a file in Files, tap the PageInk button, then **Settings**, then **Open a PDF**, and pick the file. Opening a PDF link in the viewer has been checked on the iPad simulator. It still needs checking on a real iPad.
 - PageInk is built to ignore a palm that lands while the Pencil writes.
 
 More answers are on the [questions page](/faq/). To underline, highlight and keep notes, read [how to annotate a web page on iPad](/annotate-web-pages-ipad/). For PDFs, read [how to write on a PDF in the browser](/write-on-pdf-in-browser/). To see how PageInk differs from Safari's own Markup, read [Safari Markup compared](/safari-markup-vs-pageink/).

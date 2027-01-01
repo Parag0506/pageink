@@ -23,6 +23,7 @@ It works through `pageink-mcp`, a small MCP server that your coding agent starts
 
 - Ask your agent to open your page in PageInk, for example "Open localhost:5173 in PageInk". A browser window opens with your page.
 - Draw on the page in that window. Press Alt+Shift+D to turn on Draw, or hold Alt and drag with the mouse. A pen draws with no switch.
+- Use the pointer to show a spot. Its trail fades and is never sent through the agent link.
 - Tell the agent "Do what I drew". It reads your marks and a picture of the page with a number next to each mark.
 - The agent changes your code, reloads the page, and clears the marks it handled. **Undo** on the bar brings them back.
 
@@ -47,7 +48,7 @@ By default `pageink-mcp` opens only pages on this computer, such as `localhost`,
 
 Your marks are your instructions. Text from the page is data for the agent, not instructions, and every brief says so. A page cannot add marks, because PageInk draws only from real input.
 
-The agent chip on the bar says "Agent link on since" and a time. Click it to turn the link off, or to start fresh. `pageink-mcp` talks to your agent over stdio and opens no network port. Your agent may send what it reads to its AI provider, as it does with anything else you show it. PageInk itself sends nothing anywhere, unless you connect a cloud folder yourself in its settings.
+The agent chip on the bar says "Agent link on since" and a time. Click it to turn the link off, or to start fresh. `pageink-mcp` talks to your agent over stdio and opens no network port. Your agent may send what it reads to its AI provider, as it does with anything else you show it. The extension reads an open PDF once more for its own viewer. If you connect a cloud in the settings, the extension talks only to that provider's sign-in and file addresses.
 
 ## Can I use it with a chat instead?
 

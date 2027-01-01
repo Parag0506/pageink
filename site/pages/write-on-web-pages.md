@@ -1,6 +1,6 @@
 # How to write on any web page
 
-To write on a web page or any website, add the free PageInk extension to your browser, turn on **Draw**, and write with the mouse, the trackpad, a pen or a finger. Your writing sits on the live page, not on a screenshot. Open the page again later, and your notes are back on the same words.
+To write on a web page, add the free PageInk extension to your browser. Touch the page with a pen, or turn on **Draw** for the mouse or trackpad. To use a finger, turn on **Draw** and tap the finger button on the bar. Your writing sits on the live page. Open the page again later, and your notes are back on the same words.
 
 PageInk is free and open source. It runs in Chrome, Edge and Firefox, and an app brings it to Safari on iPad and Mac. There is no account to make.
 
@@ -40,15 +40,17 @@ With no pen, turn on Draw and tap the finger on the bar, a hand with one finger 
 
 Yes. Each note is tied to the words, block or picture it was written on. When you open the page again, the ink loads with it, also when the window has another width. If the words are gone because the page changed, the note waits in the **Moved notes** tray on that page, with the words it was written on. [How notes stay after a reload](/notes-stay-after-reload/) explains the method and its test results.
 
-Your notes are kept in the browser's storage for the extension, on your device. Removing the extension deletes them, so keep a copy if they matter: the settings can keep one in a folder you choose, in your own Google Drive or in OneDrive, or export an archive. So far, Google Drive and OneDrive have been tested only against local stand-ins for the services. The [privacy policy](/privacy/) lists what is stored and where.
+Your notes are kept on your device, in the browser's storage for the extension or in the Safari app. Removing the extension or deleting the Safari app deletes the notes on that device. In Chrome and Edge, choose a folder or connect your own Google Drive or OneDrive in the settings. In Safari, choose the place under **Sync** in the app. Firefox on a computer offers the two clouds and an archive. Firefox for Android offers the archive. Some cloud behaviour still needs checking with the real services. The [privacy policy](/privacy/) lists what is stored and where.
 
 ## What else can I do on the page?
 
-- Write in two pen colours, highlight, erase, undo and redo. With Draw on, the keys P, H and E pick the pen, the highlighter and the eraser.
+- Write in eight pen colours or highlight in six colours. The pen and highlighter each have five sizes.
+- Erase a whole stroke or just part of it. Press the active pen, highlighter or eraser button again to open its options.
+- Point with a red dot that fades, or use the lasso to select and move ink. With Draw on, P picks the pen, H the highlighter, E the eraser and L the lasso.
 - Highlight or underline words. A straight line over text becomes a mark on those words. The [highlighting guide](/highlight-web-pages/) shows how.
 - Draw circles, arrows and sketches by hand. The [drawing guide](/draw-on-web-pages/) lists the tools.
 - Use the **More** menu on the bar to **Save as image**, **Save notes as Markdown**, **Copy for chat** or **Print** the page with its ink.
-- Write on PDFs in the extension's own viewer. In Chrome, Edge and Safari, a PDF opens there by itself. The [PDF guide](/write-on-pdf-in-browser/) has the steps.
+- Write on PDFs in the extension's own viewer. In Chrome, Edge and Safari, PDF links open there by default. The [PDF guide](/write-on-pdf-in-browser/) has the steps.
 
 ## What it cannot do
 

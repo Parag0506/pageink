@@ -17,9 +17,13 @@ PageInk is free and open source. There is no account to make.
 - To highlight, pick the highlighter on the bar and draw a straight line over the words.
 - To underline, draw a straight pen line just under the words.
 - To circle a word or write in the margin, just draw it.
-- Use the bar to erase, undo and redo.
+- Press the active pen or highlighter again to open its options. The pen has eight colours and the highlighter has six. Each has five sizes.
+- Use the bar to erase, undo and redo. In the eraser's options, choose whole strokes or **Part of a stroke**.
+- Use the pointer to point without leaving a mark, or the lasso to select and move ink.
 
 A highlight or an underline is stored with the words it marks, so it is redrawn on them when you turn the iPad and the text flows into new lines.
+
+Ink on or beside an ad or video keeps its place at the new size when you turn the iPad.
 
 ## Can I annotate with a finger?
 
@@ -33,7 +37,7 @@ Yes. Tap **Draw** on the bar, then tap the finger on the bar, a hand with one fi
 
 ## Can I annotate a PDF on iPad?
 
-Yes, in PageInk's own PDF viewer. Since version 0.2.3, a PDF you open in Safari goes there by itself. This has been checked on the iPad simulator, not yet on a real iPad. [How to write on a PDF](/write-on-pdf-in-browser/) has the steps.
+Yes, in PageInk's own PDF viewer. Safari opens PDF links there by default, in the same tab. This has been checked on the iPad simulator. It still needs checking on a real iPad. [How to write on a PDF](/write-on-pdf-in-browser/) has the steps.
 
 ## What it cannot do
 

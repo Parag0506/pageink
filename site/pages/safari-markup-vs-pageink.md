@@ -34,7 +34,7 @@ PageInk adds a pen to Safari itself. You write on the page you are reading, and 
 | Browsers and devices                                | Safari on iPad, as Apple's iPad guide describes it | Chrome, Edge, Firefox, and Safari on iPad and Mac                 |
 | Open source and licence                             | No, it is part of Safari                           | Yes, AGPL-3.0                                                     |
 | Steps before writing                                | Share, then Markup                                 | None with Apple Pencil once set up                                |
-| A file to send                                      | Yes, a PDF                                         | An image or Markdown, or Print                                    |
+| A file to send                                      | Yes, a PDF                                         | An image or a Markdown file                                       |
 
 ## Which one should I use?
 
@@ -50,7 +50,7 @@ Install the free app from the [App Store](https://apps.apple.com/app/id683784605
 
 - It does not have a Save as PDF button. Use **Save as image** or **Save notes as Markdown** from the **More** menu, or **Print**, or use Markup. Printing from PageInk on an iPad has not been checked on a real device.
 - It does not turn handwriting into text.
-- It writes on a PDF only in its own PDF viewer, not in Safari's. Since version 0.2.3, a PDF you open in Safari goes to that viewer by itself, in the same tab. This has been checked on the iPad simulator, not yet on a real iPad.
+- To write on a PDF, use PageInk's own viewer. Safari opens PDF links there by default, in the same tab. This has been checked on the iPad simulator. It still needs checking on a real iPad.
 
 ## Where are PageInk notes kept?
 

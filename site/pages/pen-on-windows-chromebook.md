@@ -11,6 +11,8 @@ PageInk is free and open source. There is no account to make.
 - Touch the page with the pen and write. A bar with the tools shows on the page.
 - To write with the touchpad or the mouse, click the PageInk button, then **Draw on this page**, or press Alt+Shift+D. Press Esc to stop.
 
+If your pen has a barrel button, press it with the tip off the page to switch between the pen and eraser. Hold the button with the tip on the page to erase.
+
 ## How do I set it up on a Chromebook?
 
 PageInk is a Chrome extension, so it runs in Chrome on ChromeOS as on other computers. Add it from the [Chrome Web Store](https://chromewebstore.google.com/detail/pageink/okegfngejejaddeaobgpamojcdddlmgf), open a page, and write with the stylus. With no stylus, turn on Draw and write with the touchpad.
@@ -25,10 +27,14 @@ Yes. Turn on Draw, then tap the finger on the bar, a hand with one finger up. On
 
 ## What tools are there?
 
-- Two pen colours. Press P.
-- A highlighter. Press H. A straight line over text becomes a highlight on those words.
-- An eraser. Press E.
+- A pen with eight colours and five sizes. Press P.
+- A highlighter with six colours and five sizes. Press H. A straight line over text becomes a highlight on those words.
+- An eraser for whole strokes or parts of strokes. Press E.
+- A red pointer that fades without leaving ink.
+- A lasso to select and move ink. Press L.
 - Undo and redo, with Ctrl+Z and Ctrl+Shift+Z.
+
+Press the active pen, highlighter or eraser again to open its options. The letter keys work while Draw is on.
 
 ## Will my notes stay?
 

@@ -15,7 +15,7 @@ You get one picture. The page itself does not change, and the picture does not c
 ## How does writing on the live page work?
 
 - Add PageInk from the store for your browser.
-- Open the page and write with a pen, or turn on Draw and use the mouse or a finger.
+- Open the page and write with a pen, or turn on **Draw** to use the mouse. To write with a finger, turn on **Draw** and tap the finger button on the bar.
 - Close the tab. When you open the page again, your notes are back on the same words.
 
 The links still work, and you can still select and copy the text. A highlight is redrawn on its words when the window has another width. If the page changes and the words are gone, the note waits in a **Moved notes** tray with its words.
@@ -27,7 +27,7 @@ The links still work, and you can still select and copy the text. A highlight is
 | What you mark        | A picture of part of the page | The page itself, from top to bottom                        |
 | Links and text       | No longer work in the picture | Still work                                                 |
 | Notes after a reload | Only in the saved picture     | Back on the same words                                     |
-| A file to send       | Yes, the picture              | **Save as image**, **Save notes as Markdown** or **Print** |
+| A file to send       | Yes, the picture              | **Save as image** or **Save notes as Markdown**            |
 | Install              | Nothing                       | A free extension, or a free app for Safari                 |
 
 ## Which one should I use?

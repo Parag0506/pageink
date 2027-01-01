@@ -450,7 +450,7 @@ const PAGES = (n) => [
     description: `${n} is a free, open source extension to write, draw and highlight on any web page with Apple Pencil, a pen or a mouse. Notes stay after a reload.`,
     h1: `${n} lets you write, draw and highlight on any web page, with Apple Pencil, a finger or a mouse.`,
     body: { html: home },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     applies: true,
     jsonld: homeData,
     stores: 'apple',
@@ -463,7 +463,7 @@ const PAGES = (n) => [
     title: `${n} FAQ: Apple Pencil, Safari, Chrome, PDFs, privacy`,
     description: `Short answers about ${n}, the free, open source pen for web pages: Apple Pencil in Safari, Chrome, PDFs, privacy, and notes that stay after a reload.`,
     body: { md: 'site/pages/faq.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'Questions and answers',
     stores: 'apple',
   },
@@ -475,7 +475,7 @@ const PAGES = (n) => [
     title: `${n} vs other tools to mark up web pages`,
     description: `${n} next to Page Marker, Web Highlights, Weava, Hypothesis, Kami and Safari Markup. ${n} is free and open source, and notes stay after a reload.`,
     body: { md: 'site/pages/compare.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'Compared with other tools',
     stores: 'chrome',
   },
@@ -485,7 +485,7 @@ const PAGES = (n) => [
     title: 'Write on any web page in Chrome, Edge, Firefox or Safari',
     description: `Write by hand on any website with a mouse, a pen or a finger. ${n} is a free, open source extension, and your notes stay on the page after a reload.`,
     body: { md: 'site/pages/write-on-web-pages.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'How to write on any web page in Chrome, Edge, Firefox or Safari',
     stores: 'chrome',
     figures: [
@@ -503,7 +503,7 @@ const PAGES = (n) => [
     title: 'Draw on any website in Chrome, Edge, Firefox or Safari',
     description: `Draw circles, arrows and notes on any website with a mouse, a pen or a finger. ${n} is free and open source, and drawings stay after a reload.`,
     body: { md: 'site/pages/draw-on-web-pages.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'How to draw on a web page, and which tools there are',
     stores: 'chrome',
     figures: [
@@ -521,7 +521,7 @@ const PAGES = (n) => [
     title: 'Highlight text on any web page, and keep the highlights',
     description: `Highlight or underline words on any website in Chrome, Edge, Firefox or Safari. ${n} is free and open source, and highlights stay after a reload.`,
     body: { md: 'site/pages/highlight-web-pages.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'How to highlight text on any web page and keep the highlights',
     stores: 'chrome',
     figures: [
@@ -539,7 +539,7 @@ const PAGES = (n) => [
     title: 'Write on any web page with Apple Pencil in Safari',
     description: `Write on websites in Safari on iPad with Apple Pencil. ${n} is a free, open source app and Safari extension, and notes stay on the page after a reload.`,
     body: { md: 'site/pages/apple-pencil-safari.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'How to write on a website with Apple Pencil in Safari on iPad',
     stores: 'apple',
   },
@@ -549,7 +549,7 @@ const PAGES = (n) => [
     title: 'How to annotate a web page on iPad with Apple Pencil',
     description: `Underline, highlight and write notes on any web page in Safari on iPad. ${n} is a free, open source app, and your notes stay on the page after a reload.`,
     body: { md: 'site/pages/annotate-web-pages-ipad.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'How to annotate a web page on iPad: underline, highlight and keep notes',
     stores: 'apple',
   },
@@ -559,7 +559,7 @@ const PAGES = (n) => [
     title: 'Write on a PDF in your browser: Chrome, Edge, Safari',
     description: `Write, draw and highlight on a PDF in Chrome, Edge, Safari or Firefox. ${n} is a free, open source extension, and notes stay on the PDF after a reload.`,
     body: { md: 'site/pages/write-on-pdf-in-browser.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'How to write on a PDF in the browser',
     stores: 'chrome',
   },
@@ -569,7 +569,7 @@ const PAGES = (n) => [
     title: 'Write on web pages with a pen on Windows or Chromebook',
     description: `Write on websites with a Surface pen or a Chromebook stylus in Edge or Chrome. ${n} is free and open source, and your notes stay after a reload.`,
     body: { md: 'site/pages/pen-on-windows-chromebook.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'How to write on web pages with a pen on Windows or a Chromebook',
     stores: 'edge',
   },
@@ -579,7 +579,7 @@ const PAGES = (n) => [
     title: 'Why notes drawn on a web page stay after a reload',
     description: `${n}, a free, open source extension, ties each note to the words under it, so it stays after a reload. How it works, test results, and where it fails.`,
     body: { md: 'site/pages/notes-stay-after-reload.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'How handwritten notes stay on the same words after a reload',
     stores: 'chrome',
     figures: [
@@ -598,7 +598,7 @@ const PAGES = (n) => [
     title: 'Edge Web Notes is gone: how to write on pages in Edge',
     description: `Edge no longer has Web Notes. ${n} is a free, open source Edge extension to write and draw on web pages, and your notes stay on the page after a reload.`,
     body: { md: 'site/pages/edge-web-notes-alternative.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'What to use in Microsoft Edge now that Web Notes is gone',
     stores: 'edge',
   },
@@ -608,7 +608,7 @@ const PAGES = (n) => [
     title: 'Draw on your web page to show a coding agent the change',
     description: `Circle a button on your page, write what you want, and your coding agent changes the code. ${n} is free and open source, and marks stay after a reload.`,
     body: { md: 'site/pages/draw-for-coding-agents.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'How to show your coding agent what to change by drawing on your page',
     stores: 'chrome',
   },
@@ -619,7 +619,7 @@ const PAGES = (n) => [
     title: 'Mark up a screenshot, or write on the live web page?',
     description: `A marked up screenshot is one picture. ${n}, free and open source, writes on the live page, so links still work and notes stay after a reload.`,
     body: { md: 'site/pages/screenshot-vs-live-page.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'A marked up screenshot or notes on the live page',
     stores: 'chrome',
   },
@@ -629,7 +629,7 @@ const PAGES = (n) => [
     title: `Safari Markup vs ${n}: annotate web pages on iPad`,
     description: `Safari Markup saves a marked up PDF copy of a web page. ${n}, free and open source, writes on the live page, and your notes stay after a reload.`,
     body: { md: 'site/pages/safari-markup-vs-pageink.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     group: 'compare',
     guide: `Safari Markup and ${n} on iPad`,
     stores: 'apple',
@@ -652,7 +652,7 @@ const PAGES = (n) => [
     title: `Web Highlights vs ${n}: web page highlighters compared`,
     description: `Web Highlights keeps text highlights and tags. ${n}, free and open source, adds handwriting with a pen, and notes stay after a reload. Which to pick.`,
     body: { md: 'site/pages/web-highlights-vs-pageink.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: `Web Highlights and ${n}`,
     stores: 'chrome',
   },
@@ -706,7 +706,7 @@ const PAGES = (n) => [
     title: 'Annotate web pages with no account and no sign up',
     description: `${n} is a free, open source extension to write and highlight on web pages. No account, no server, and your notes stay on your device after a reload.`,
     body: { md: 'site/pages/no-account-web-annotation.md' },
-    lastmod: '2026-12-11',
+    lastmod: '2026-12-31',
     guide: 'Do you need an account to annotate a web page?',
     stores: 'chrome',
   },
@@ -1277,7 +1277,7 @@ function home(f, p, href, all) {
   const agents = all.find((q) => q.path === 'draw-for-coding-agents/');
   const sameWords = 'stays on the same words when the page changes or reflows';
   return `<h1 class="lead">${esc(p.h1)}</h1>
-<p>${n} is a free, open source browser extension for writing, drawing and highlighting by hand on any web page. It works with Apple Pencil in Safari on iPad and Mac, and with a mouse, a pen or a finger in Chrome, Edge and Firefox. Notes stay on the same words after a reload. There is no account.</p>
+<p>${n} is a free, open source browser extension for writing, drawing and highlighting by hand on any web page. Use Apple Pencil in Safari on iPad. The extension also runs in Safari on Mac and in Chrome, Edge and Firefox. Notes stay on the same words after a reload. There is no account.</p>
 <p>Your ink is kept on your device, loads with the page and ${reload ? `<a href="${href(reload.path)}">${sameWords}</a>` : sameWords}. For Safari, it comes as a free app from the App Store.</p>
 <section>
 <h2>Get ${n} free</h2>
@@ -1312,18 +1312,19 @@ ${FILM ? `<p>A longer, one-minute film is <a href="${esc(FILM)}">on YouTube</a>.
 <p>${n} is free and open source under the GNU Affero General Public License version 3 (AGPL-3.0). There is no account with us and no server of ours. Apart from reading an open PDF once more for its viewer, the extension talks to nobody unless you connect your own cloud, and then only to that cloud.</p>
 ${homeFaq(f, all, href)}
 ${guides.length ? `<section>\n<h2>Guides</h2>\n<ul>\n${guides.join('\n')}\n</ul>\n</section>` : ''}
-${others.length ? `<section>\n<h2>Compared with other tools</h2>\n${compare ? `<p>The <a href="${href(compare.path)}">comparison table</a> puts ${n} next to each tool below: cost, account, where notes are kept, pen, highlights, PDFs, devices and licence.</p>\n` : ''}<ul>\n${others.join('\n')}\n</ul>\n</section>` : ''}
+${others.length ? `<section>\n<h2>Compared with other tools</h2>\n${compare ? `<p>The <a href="${href(compare.path)}">comparison table</a> covers cost, accounts, storage, drawing tools, devices and licences.</p>\n` : ''}<ul>\n${others.join('\n')}\n</ul>\n</section>` : ''}
 <section>
 <h2>What you can do with it</h2>
 <ul>
 <li>Write and draw by hand on any web page. On an iPad, Apple Pencil writes and a finger still scrolls. A pen on a Windows touch screen writes the same way.</li>
 <li>With a mouse or a trackpad, switch on Draw and write. On a touch screen with no pen, tap the finger on the bar to write with one finger.</li>
+<li>Choose from eight pen colours and six highlighter colours, with five sizes for each tool. Erase all or part of a stroke, point without leaving a mark, or use the lasso to select and move ink.</li>
 <li>Highlight and underline words. A straight highlighter or pen line over text becomes a mark on those words, and it is redrawn on them at any width.</li>
-<li>Annotate PDFs in the extension's own viewer. In Chrome, Edge and Safari a PDF opens there by itself.</li>
+<li>Annotate PDFs in the extension's own viewer. In Chrome, Edge and Safari, PDF links open there by default. In Firefox, pick the file in the settings.</li>
 <li>Come back later and your notes are on the same words. If a passage is gone, its note waits in a tray with its words.</li>
 <li>Save a page with its ink as a picture, save your notes as a Markdown file, or print the page with its ink.</li>
 <li>Show a coding agent what to change on your own web page: draw on it, and the agent reads your marks through a local helper built from the source code${agents ? `. <a href="${href(agents.path)}">How it works</a>` : ''}.</li>
-<li>Keep a copy in a folder you choose, or in your own Google Drive or OneDrive, and see the same notes on another device. So far, Google Drive and OneDrive have been tested only against local stand-ins for the services, and some points still need a check with the real ones.</li>
+<li>Keep a copy in a folder or in your own Google Drive or OneDrive, where supported. Firefox on a computer offers cloud sync and archive export. Firefox for Android offers archive export. Some cloud behaviour still needs checking with the real services.</li>
 </ul>
 </section>
 <section class="panel">

@@ -28,7 +28,7 @@ PageInk adds a pen to the page. You write, circle, draw arrows and highlight by 
 
 - Pick Web Highlights when you mostly highlight text and want tags, a searchable library and exports to Notion or Markdown.
 - Pick PageInk when you want to write by hand on the page, with Apple Pencil in Safari on an iPad, a pen on a touch screen, or a mouse.
-- PageInk does not do tags or a searchable library. **Save notes as Markdown** gives a file with each page, its address and the words of each highlight.
+- PageInk does not do tags or a searchable library. **Save notes as Markdown** on the drawing bar saves the notes from the page you are on.
 
 ## Where do these facts come from?
 
