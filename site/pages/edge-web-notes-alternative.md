@@ -2,7 +2,7 @@
 
 To draw on a web page in Edge, install the free PageInk extension and touch the page with a pen. Choose the highlighter and draw across the words you want to mark. Your ink comes back when you reopen the page.
 
-## Draw or highlight with a pen in Edge
+## How do I draw or highlight with a pen in Edge?
 
 1. Install [PageInk from Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/pageink/nocfjhikfelnnjakadlpchhppdihamdo). Use Edge 119 or later.
 2. Open a web page and touch it with the pen. The drawing bar appears. A finger still scrolls the page. If you have set the pen to wait for **Draw**, open PageInk and choose **Draw on this page** first.

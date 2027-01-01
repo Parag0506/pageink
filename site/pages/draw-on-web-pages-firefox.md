@@ -2,7 +2,7 @@
 
 To draw on a web page in Firefox, add PageInk from Firefox Add-ons and turn on **Draw** on the page. On Android, you can also write with a pen or turn on one-finger drawing. Your marks come back when you open the page again.
 
-## Draw in Firefox on a computer
+## How do I draw in Firefox on a computer?
 
 1. Install [PageInk from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pageink/). Use Firefox 140 or later.
 2. Open the page you want to mark. Open PageInk from the browser toolbar and choose **Draw on this page**.
@@ -11,7 +11,7 @@ To draw on a web page in Firefox, add PageInk from Firefox Add-ons and turn on *
 
 For a quick mouse mark, hold Alt and drag. To change the highlighter colour or size, press the highlighter again when it is selected.
 
-## Draw in Firefox on Android
+## How do I draw in Firefox on Android?
 
 1. Open [PageInk in Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pageink/) with Firefox for Android 142 or later. Install it and open a web page.
 2. With a pen, touch the page and write. A finger still scrolls. Without a pen, open PageInk from Firefox's extensions menu and turn on **Draw**.

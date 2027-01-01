@@ -2,14 +2,14 @@
 
 To draw on a web page in Chrome, add PageInk and choose **Draw on this page** for a mouse or trackpad. On a touch screen, write directly with a pen or turn on one-finger drawing. PageInk saves the ink so it comes back when you reopen the page.
 
-## Draw with a mouse or trackpad
+## How do I draw with a mouse or trackpad?
 
 1. Install [PageInk from the Chrome Web Store](https://chromewebstore.google.com/detail/pageink/okegfngejejaddeaobgpamojcdddlmgf). Use Chrome 119 or later.
 2. Open a web page. Open PageInk from the browser toolbar and choose **Draw on this page**. You can also use Alt+Shift+D.
 3. Pick the pen from the drawing bar. Drag to circle something or write a note in the margin. With **Draw** off, hold Alt and drag with the mouse for a quick mark.
 4. Press Esc to stop. Reopen the page to check that your drawing is still there.
 
-## Draw with a pen or a finger
+## How do I draw with a pen or a finger?
 
 - **Pen.** Touch the page and draw. A finger can still scroll and tap links. If you set the pen to write only in **Draw** mode, turn **Draw** on first.
 - **Finger.** Turn on **Draw**, then tap the finger button on the drawing bar. One finger draws and two fingers scroll. Tap that button again when you want one finger to scroll.

@@ -81,4 +81,3 @@ On your iPad, in the app's own storage and not in Safari's website data. There i
 - Ink written in a private window is not saved unless you allow it in the settings.
 - To write on a PDF, use PageInk's own viewer. PDF links in Safari open there by default in the same tab. If Safari's own viewer stays, tap the PageInk button, then **Open in PageInk**. For a file in Files, tap the PageInk button, then **Settings**, then **Open a PDF**, and pick the file. Opening a PDF link in the viewer has been checked on the iPad simulator. It still needs checking on a real iPad.
 - PageInk is built to ignore a palm that lands while the Pencil writes.
-

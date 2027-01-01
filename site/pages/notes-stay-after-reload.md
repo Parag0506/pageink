@@ -68,11 +68,11 @@ The project keeps a public test set. It holds the same document at two times: Wi
 
 The latest published run is from 17 December 2026.
 
-| Measure                                                           | Result | The project's target |
-| ----------------------------------------------------------------- | ------ | -------------------- |
-| Right place (document pages)                                      | 99.4%  | 95.0% or better      |
-| Wrong place (document pages)                                      | 0.3%   | under 2.0%           |
-| Placed or in the tray (all runs)                                  | 100.0% | 100.0%               |
+| Measure                          | Result | The project's target |
+| -------------------------------- | ------ | -------------------- |
+| Right place (document pages)     | 99.4%  | 95.0% or better      |
+| Wrong place (document pages)     | 0.3%   | under 2.0%           |
+| Placed or in the tray (all runs) | 100.0% | 100.0%               |
 
 The test has limits. The notes are boxes drawn by a script, so the test does not measure how people really write. The set leans towards text-heavy documents in English. Pages are frozen copies without their scripts. The weak spots that remain are short quotes that repeat many times on a page, close matches for content that is gone, and tables and figures in narrow layouts.
 

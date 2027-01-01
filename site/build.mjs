@@ -200,11 +200,11 @@ const UNKNOWN_MARKS = [
 
 /**
  * Turns Markdown into HTML. It knows headings, paragraphs, lists, tables, links, bare
- * https addresses, **bold** and `code`, which is what PRIVACY.md uses. `link` turns the target
- * of a link into an address: a file in the repository, or a page of this site written as
- * "/" (home) or "/name/".
+ * https addresses, **bold** and `code`, which is what PRIVACY.md uses. Guides can also use
+ * ordered lists. `link` turns the target of a link into an address: a file in the repository,
+ * or a page of this site written as "/" (home) or "/name/".
  */
-function markdown(text, file, link) {
+function markdown(text, file, link, { orderedLists = false } = {}) {
   const fail = (line, what) => {
     throw new Error(`${file}:${line}: ${what}. The site's Markdown converter does not know it.`);
   };
@@ -368,7 +368,8 @@ function markdown(text, file, link) {
     } else if (marker.test(l)) {
       const items = [];
       const ordered = /^\d/.test(l);
-      for (let m; (m = marker.exec(at(i))); ) {
+      if (ordered && !orderedLists) fail(i + 1, 'a numbered list');
+      for (let m = marker.exec(at(i)); m; m = marker.exec(at(i))) {
         if (Boolean(m[1]) !== ordered) break;
         if (ordered && m[1] !== String(items.length + 1))
           fail(i + 1, 'a numbered list that does not count up from 1');
@@ -430,13 +431,14 @@ function markdown(text, file, link) {
  *              may leave it out and hold a line such as "Last updated: 21 November 2026." instead.
  * index        false keeps the page out of search: a noindex tag, no canonical, not in the sitemap.
  * jsonld       (f, page) => [objects] for the page's structured data. Without it, an indexed page
- *              that is not home gets a WebPage and a BreadcrumbList.
+ *              that is not home gets a WebPage and a BreadcrumbList. Guides also get FAQ data,
+ *              and articles get a TechArticle.
  * guide        The link text for this guide on the home page and in related-guide lists.
  * related      Three to five paths of guides that help readers take the next step.
  * group        'compare' lists a guide under "Compared with other tools" on the home page.
  *              'compare-index' is the comparison table. 'faq' is the questions page.
  * applies      true ends a page that is not a guide with the line "Applies to <name> <version>.
- *              Updated <lastmod>." The version is the extension's.
+ *              Last checked <lastmod>." The version is the extension's.
  * stores       Which store the page lists first: 'apple', 'chrome', 'edge' or 'firefox'. Every
  *              indexed page that is not home shows all four stores just under its first paragraph,
  *              and again at the end of a guide.
@@ -451,7 +453,7 @@ const PAGES = (n) => [
     nav: true,
     title: `${n}: write and draw on web pages`,
     description: `${n} is a free, open source browser extension for handwriting and highlights. Use Safari on iPad or Mac, or get it for Chrome, Edge or Firefox.`,
-    h1: `${n}: write, draw and highlight on web pages`,
+    h1: `${n} lets you write, draw and highlight on web pages`,
     body: { html: home },
     lastmod: '2026-12-31',
     applies: true,
@@ -467,7 +469,7 @@ const PAGES = (n) => [
     description: `Find out how to set up ${n}, use Apple Pencil in Safari, mark up PDFs and keep your notes after a reload. Includes browser and device requirements.`,
     body: { md: 'site/pages/faq.md' },
     lastmod: '2026-12-31',
-    guide: 'PageInk setup, PDFs and saved notes',
+    guide: `${n} setup, PDFs and saved notes`,
     related: [
       'apple-pencil-safari/',
       'draw-on-web-pages/',
@@ -917,14 +919,28 @@ const jsonld = (graph) =>
 /** HTML as the plain text a reader sees, with the entities esc() writes turned back. */
 const plain = (html) =>
   html
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<[^>]+>/g, '')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
-    .replace(/ ([.,:;?!)])/g, '$1')
     .trim();
+
+/** Use the questions and answers already rendered on the page. */
+function faqData(p, html, heading) {
+  const sections = new RegExp(
+    `<${heading}\\b[^>]*>([^\\n]*)</${heading}>\\n([\\s\\S]*?)(?=<${heading}\\b|$)`,
+    'g',
+  );
+  const mainEntity = [...html.matchAll(sections)].flatMap(([, question, answer]) => {
+    const name = plain(question);
+    const text = plain(answer);
+    if (!name.endsWith('?') || !text) return [];
+    return [{ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } }];
+  });
+  return mainEntity.length ? [{ '@type': 'FAQPage', '@id': `${p.url}#faq`, mainEntity }] : [];
+}
 
 /** The structured data of a page that is not home: what the page is, and where it sits. */
 function pageData(f, p, main) {
@@ -941,6 +957,7 @@ function pageData(f, p, main) {
       dateModified: p.lastmod,
     },
     ...articleData(f, p, main),
+    ...(p.guide ? faqData(p, main, 'h2') : []),
     {
       '@type': 'BreadcrumbList',
       itemListElement: [
@@ -961,7 +978,7 @@ function articleData(f, p, main) {
   if (!headline) throw new Error(`Page "${p.path}" has no h1 for its article data`);
   return [
     {
-      '@type': 'Article',
+      '@type': 'TechArticle',
       '@id': `${p.url}#article`,
       headline,
       description: p.description,
@@ -978,7 +995,8 @@ function articleData(f, p, main) {
 }
 
 /** The site and the product. Only stores where it is published are named. */
-function homeData(f, p) {
+function homeData(f, p, main) {
+  const faq = /<section class="faq">\n([\s\S]*?)\n<\/section>/.exec(main)?.[1] ?? '';
   return [
     {
       '@type': 'WebSite',
@@ -1041,9 +1059,10 @@ function homeData(f, p) {
       inLanguage: 'en',
       image: `${SITE}assets/${SHARE.file}`,
       screenshot: [`${SITE}assets/1-writing.webp`, `${SITE}assets/3-reload.webp`],
-      offers: { '@type': 'Offer', price: 0 },
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       sameAs: [f.repoUrl, ...STORES.map((s) => s.url)],
     },
+    ...faqData(p, faq, 'h3'),
   ];
 }
 
@@ -1107,7 +1126,9 @@ function render(f, p, all, meta) {
       )
       .join('\n');
 
-  const main = p.body.md ? markdown(p.source, p.mdName, linker(f, all, href)) : p.body.html(f, p, href, all);
+  const main = p.body.md
+    ? markdown(p.source, p.mdName, linker(f, all, href), { orderedLists: Boolean(p.guide) })
+    : p.body.html(f, p, href, all);
   // The Markdown converter already holds a file to one "# " heading.
   const h1s = [...main.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)];
   if (!p.body.md && (h1s.length !== 1 || h1s[0][1] !== esc(p.h1)))
@@ -1183,11 +1204,15 @@ ${list(foot)}
 `;
 }
 
-/** The sitemap lists the site's canonical HTML pages with their last significant updates. */
+/** The sitemap lists the canonical HTML pages and their plain-text index. */
 function sitemap(pages) {
-  const urls = pages
-    .filter((p) => p.index)
-    .map((p) => `<url><loc>${p.url}</loc><lastmod>${p.lastmod}</lastmod></url>`);
+  const indexed = pages.filter((p) => p.index);
+  const urls = indexed.map((p) => `<url><loc>${p.url}</loc><lastmod>${p.lastmod}</lastmod></url>`);
+  const lastmod = indexed
+    .map((p) => p.lastmod)
+    .sort()
+    .at(-1);
+  urls.push(`<url><loc>${SITE}llms.txt</loc><lastmod>${lastmod}</lastmod></url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.join('\n')}
@@ -1343,7 +1368,7 @@ ${items.join('\n')}
 /** Which version a page describes and when the page was updated. */
 function applies(f, p) {
   const [y, m, d] = p.lastmod.split('-').map(Number);
-  return `<p class="applies">Applies to ${f.name} ${esc(f.version)}. Updated ${d} ${MONTHS[m - 1]} ${y}.</p>`;
+  return `<p class="applies">Applies to ${f.name} ${esc(f.version)}. Last checked ${d} ${MONTHS[m - 1]} ${y}.</p>`;
 }
 
 function getIt(f, p) {
@@ -1488,7 +1513,7 @@ const HOME_FAQ = (slug) => [
 function homeFaq(f, all, href) {
   const page = all.find((q) => q.group === 'faq' && q.path === 'faq/');
   if (!page) return '';
-  const html = markdown(page.source, page.mdName, linker(f, all, href));
+  const html = markdown(page.source, page.mdName, linker(f, all, href), { orderedLists: true });
   const parts = html.split(/(?=<h2 )/);
   const picked = HOME_FAQ(f.plainName.toLowerCase()).map((id) => {
     const part = parts.find((s) => s.startsWith(`<h2 id="${id}">`));
@@ -1499,8 +1524,8 @@ function homeFaq(f, all, href) {
   return `<section class="faq">
 <h2>Questions people ask</h2>
 ${picked.join('\n')}
-<p>More answers are on the <a href="${href(page.path)}">questions page</a>.</p>
-</section>`;
+</section>
+<p>More answers are on the <a href="${href(page.path)}">questions page</a>.</p>`;
 }
 
 /**

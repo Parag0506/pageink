@@ -22,13 +22,13 @@ The links still work, and you can still select and copy the text. A highlight is
 
 ## Side by side
 
-|                      | Marked up screenshot          | PageInk on the live page                                   |
-| -------------------- | ----------------------------- | ---------------------------------------------------------- |
-| What you mark        | A picture of part of the page | The page itself, from top to bottom                        |
-| Links and text       | No longer work in the picture | Still work                                                 |
-| Notes after a reload | Only in the saved picture     | Back on the same words                                     |
-| A file to send       | Yes, the picture              | **Save as image** or **Save notes as Markdown**            |
-| Install              | Nothing                       | A free extension, or a free app for Safari                 |
+|                      | Marked up screenshot          | PageInk on the live page                        |
+| -------------------- | ----------------------------- | ----------------------------------------------- |
+| What you mark        | A picture of part of the page | The page itself, from top to bottom             |
+| Links and text       | No longer work in the picture | Still work                                      |
+| Notes after a reload | Only in the saved picture     | Back on the same words                          |
+| A file to send       | Yes, the picture              | **Save as image** or **Save notes as Markdown** |
+| Install              | Nothing                       | A free extension, or a free app for Safari      |
 
 ## Which one should I use?
 

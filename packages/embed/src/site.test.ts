@@ -59,6 +59,8 @@ const indexed = [
   'compare/index.html',
   'write-on-web-pages/index.html',
   'draw-on-web-pages/index.html',
+  'draw-on-web-pages-chrome/index.html',
+  'draw-on-web-pages-firefox/index.html',
   'highlight-web-pages/index.html',
   'apple-pencil-safari/index.html',
   'annotate-web-pages-ipad/index.html',
